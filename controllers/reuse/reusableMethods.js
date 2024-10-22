@@ -1,0 +1,284 @@
+const { dd_user_activity } = require("../../models/Activity/activityModel");
+const {
+  dd_ladders_implementation,
+} = require("../../models/ladder/ladderModels");
+const { dd_positions } = require("../../models/position/positionModels");
+const { dd_trades } = require("../../models/trade/tradeModels");
+const {
+  dd_selected_stocks,
+  dd_user_configurations,
+  dd_registrations,
+} = require("../../util/associations");
+const {
+  errorResponse,
+  successResponse,
+} = require("../errorhandler/responseHandler");
+const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
+const {
+  getLtpStockListByTokenSymbols,
+} = require("../smartAPIs/smartApiFunctions");
+const { dd_orders } = require("../../models/order/orderModel");
+const {
+  dd_user_account_details,
+} = require("../../models/userAcount/userAccountModel");
+const {
+  dd_ladders_definition,
+} = require("../../models/ladder/ladderDefinitationModel");
+const {
+  dd_orders_trades,
+} = require("../../models/ordersTrades/ordersTradesModel");
+
+function calculateISINCheckDigit(isinWithoutCheckDigit) {
+  let total = 0;
+  let reverse = isinWithoutCheckDigit.split("").reverse().join("");
+
+  for (let i = 0; i < reverse.length; i++) {
+    let n = parseInt(reverse[i], 36); // Handles both digits and letters
+    if (i % 2 === 0) {
+      n *= 2;
+    }
+    if (n > 9) {
+      n -= 9;
+    }
+    total += n;
+  }
+
+  return (10 - (total % 10)) % 10; // Modulus 10 check digit
+}
+const updateLtpViaBroker = async (req, res, next) => {
+  try {
+    const userId = convertToUnits(req.params.id);
+    const securityCodeArrayOfObject = await dd_selected_stocks.findAll({
+      attributes: ["ss_security_code"],
+      where: { ss_reg_id: userId, ss_removed: 0 },
+      raw: true,
+    });
+    let securityCodeList = securityCodeArrayOfObject.map((ele) => {
+      return ele.ss_security_code;
+    });
+    const tickerLtpDetails = await getLtpStockListByTokenSymbols(
+      securityCodeList
+    );
+    console.log("tickerLtpDetails", tickerLtpDetails);
+    if (tickerLtpDetails.success == false) {
+      return errorResponse(res, 400, tickerLtpDetails.message, {
+        description: `${tickerLtpDetails.message}`,
+        suggestion:
+          "Please try again later or contact support if the issue persists.",
+        code: `${tickerLtpDetails.errorCode}`,
+      });
+    }
+    tickerLtpDetails.fetched.map(async (ele) => {
+      await dd_selected_stocks.update(
+        { ss_ltp_provided_by_broker: ele.ltp },
+        { where: { ss_reg_id: userId, ss_security_code: ele.symbolToken } }
+      );
+    });
+    next();
+  } catch (error) {
+    return errorResponse(res, 500);
+  }
+};
+const getSimulatedCurrentPriceWithTickerAndTickerId = async (
+  tickerIdList,
+  userId
+) => {
+  try {
+    const AllRequiredSimulatedValueParameterList =
+      await dd_selected_stocks.findAll({
+        attributes: [
+          "ss_ticker_id",
+          "ss_reg_id",
+          "ss_ticker",
+          "ss_simulated_price",
+        ],
+        where: { ss_ticker_id: tickerIdList, ss_reg_id: userId },
+        raw: true,
+      });
+    // console.log("AllRequiredSimulatedValueParameterList", AllRequiredSimulatedValueParameterList)
+
+    return AllRequiredSimulatedValueParameterList;
+  } catch (error) {
+    console.log("error", error);
+  }
+};
+const checkCurrentSimulationMode = async (userId) => {
+  try {
+    const tradingMode = await dd_user_configurations.findOne({
+      attributes: ["trading_mode"],
+      where: { reg_id: userId },
+      raw: true,
+    });
+    console.log(
+      "AllRequiredSimulatedValueParameterList",
+      AllRequiredSimulatedValueParameterList
+    );
+
+    return tradingMode;
+  } catch (error) {
+    console.log("error", error);
+  }
+};
+
+const resetUserAccountData = async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
+    // delete ladder data
+    await dd_ladders_implementation.destroy({ where: { lad_user_id: userId } });
+    await dd_ladders_definition.destroy({
+      where: { lad_definition_user_id: userId },
+    });
+    //delete order trade data
+    await dd_orders_trades.destroy({ where: { ot_user_id: userId } });
+    //delete order data
+    await dd_orders.destroy({ where: { order_user_id: userId } });
+
+    //delete trade
+    await dd_trades.destroy({ where: { trade_user_id: userId } });
+    //delete position
+    await dd_positions.destroy({ where: { postn_user_id: userId } });
+    //delete user activity
+    await dd_user_activity.destroy({ where: { act_user_id: userId } });
+    //delete selected stocks
+    await dd_selected_stocks.destroy({
+      where: { ss_reg_id: userId },
+    });
+    //update trading status
+    await dd_registrations.update(
+      { reg_trading_status: false },
+      { where: { reg_id: userId } }
+    );
+    const isUpdated = await dd_user_account_details.update(
+      {
+        account_funds_in_play: 1000000,
+        account_cash_left: 1000000,
+        account_cash_deposit: 1000000,
+        account_unallocated_cash: 1000000,
+        account_cash_for_new_ladders: 1000000,
+        account_cash_left_in_ladders: 0.0,
+        account_cash_needed_for_active_ladders: 0.0,
+        account_extra_cash_left: 0.0,
+        account_extra_cash_generated: 0.0,
+        account_unsold_stocks_cash_gain: 0.0,
+        account_cash_needed_for_inactive_ladders: 0.0,
+        account_selected_tickers_count: 0,
+        account_active_ladders_count: 0,
+        account_inactive_ladders_count: 0,
+        account_open_orders_count: 0,
+        account_realized_profit: 0.0,
+      },
+      { where: { account_user_id: userId } }
+    );
+    return successResponse(res, 200, "Data deleted succesfully", isUpdated);
+  } catch (error) {
+    console.log("error", error);
+    return errorResponse(res, 500);
+  }
+};
+const fetchDefaultBuySellQtyOfLadder = async (ladId) => {
+  try {
+    const ladderDetails = await dd_ladders_implementation.findByPk(ladId, {
+      attributes: ["lad_default_buy_sell_quantity"],
+      raw: true,
+    });
+    return convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
+  } catch (error) {
+    console.log(error);
+    return { status: false, error: error };
+  }
+};
+const fetchLadderStepSize = async (ladId) => {
+  try {
+    const ladderDetails = await dd_ladders_implementation.findByPk(ladId, {
+      attributes: ["lad_step_size"],
+      raw: true,
+    });
+    return convertToCurrency(ladderDetails.lad_step_size);
+  } catch (error) {
+    console.log(error);
+    return { status: false, error: error };
+  }
+};
+const fetchLadderQuantity = async (ladId) => {
+  try {
+    const ladderDetails = await dd_ladders_implementation.findByPk(ladId, {
+      attributes: ["lad_current_quantity"],
+      raw: true,
+    });
+    return convertToUnits(ladderDetails.lad_current_quantity);
+  } catch (error) {
+    console.log(error);
+    return { status: false, error: error };
+  }
+};
+const generateRandomPrice = async (min, max) => {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+};
+const generateRandomNumericCode = async (length) => {
+  const digits = "0123456789";
+  let result = "";
+  for (let i = 0; i < length; i++) {
+    result += digits.charAt(Math.floor(Math.random() * digits.length));
+  }
+  return result;
+};
+const generateDummyUSAISIN = async () => {
+  const countryCode = "US"; // USA ISIN always starts with 'US'
+
+  // Generate random 9-character alphanumeric NSIN (National Securities Identifying Number)
+  const nsin = Array.from({ length: 9 }, () =>
+    Math.floor(Math.random() * 10)
+  ).join("");
+
+  // Combine the country code and NSIN
+  const isinWithoutCheckDigit = countryCode + nsin;
+
+  // Calculate the check digit
+  const checkDigit = calculateISINCheckDigit(isinWithoutCheckDigit);
+
+  // Complete ISIN by adding the check digit
+  const isin = isinWithoutCheckDigit + checkDigit;
+
+  return isin;
+};
+
+const getCurrentPrice = async (tickerId, userId, tradingMode) => {
+  try {
+    if (tradingMode == "SIMULATION") {
+      const tickerCurrentPrice = await dd_selected_stocks.findOne({
+        attributes: ["ss_simulated_price"],
+        where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+      });
+
+      return tickerCurrentPrice.ss_simulated_price;
+    } else {
+      //for angle one
+      // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })
+      // const tickerCurrentPrice = await getLtpStockListByTokenSymbols([tickerDetails.ticker_security_code])
+      // return tickerCurrentPrice.fetched[0].ltp
+
+      const tickerCurrentPrice = await dd_selected_stocks.findOne({
+        attributes: ["ss_ltp_provided_by_broker"],
+        where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+      });
+
+      return tickerCurrentPrice.ss_ltp_provided_by_broker;
+    }
+  } catch (error) {
+    return { status: false, error: error };
+  }
+};
+
+module.exports = {
+  generateRandomPrice,
+  generateRandomNumericCode,
+  generateDummyUSAISIN,
+  fetchDefaultBuySellQtyOfLadder,
+  updateLtpViaBroker,
+  resetUserAccountData,
+  checkCurrentSimulationMode,
+  getSimulatedCurrentPriceWithTickerAndTickerId,
+  fetchLadderStepSize,
+  fetchLadderQuantity,
+  getCurrentPrice,
+};

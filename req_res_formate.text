@@ -1,0 +1,56 @@
+//Success response 
+
+return res.status(200).send({
+  status: true,
+  message: "Success",
+  data: {
+    // Include relevant data here
+  },
+});
+
+return res.status(201).send({
+  status: true,
+  message: "Resource Created",
+  data: {
+    // Include newly created resource information here
+  },
+});
+
+//Error Message
+
+return res.status(404).send({
+          status: false,
+          message: "Close Trades not found",
+          error: {
+            description: "The closed trades for given userId is not found.",
+            suggestion:
+              "Ensure that the userId includes trade information or contact support for assistance.",
+          },
+        });
+
+
+return res.status(400).send({
+  status: false,
+  message: "Bad Request",
+  error: {
+    description: "The server could not understand the request due to invalid syntax.",
+    suggestion: "Please check your request syntax and try again.",
+  },
+});
+
+
+catch (err) {
+      console.log(err);
+      return res.status(500).send({
+        status: false,
+        message: "Internal Server Error",
+        error: {
+          code: "SERVER_ERROR",
+          description: "An unexpected error occurred on the server.",
+          suggestion:
+            "Please try again later or contact support if the issue persists.",
+        },
+        err: err.message,
+      });
+    }
+    

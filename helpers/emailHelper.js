@@ -1,0 +1,100 @@
+const nodemailer = require("nodemailer");
+const hbs = require("nodemailer-express-handlebars");
+const path = require("path");
+require('dotenv').config()
+const handlebarOptions = {
+  viewEngine: {
+    defaultLayout: undefined,
+  },
+  viewPath: path.resolve("./views"),
+  extName: ".hbs",
+};
+
+const transporter = nodemailer.createTransport({
+  // host: 'pro.turbo-smtp.com',
+  // port: 587,
+  // secure: false,
+  // auth: {
+  //   user: 'parvezk@virtualglobetechnology.com',
+  //   pass: 'DsmQcH0F',
+  // },
+
+  host: "mail.smtp2go.com",
+  port: 587,
+  secure: false,
+  requireTLS: true,
+  auth: {
+    user: "virtualglobetechnology.com",
+    pass: "Fdtbbwnj2bh29s9U",
+    // user: process.env.SMTP_USERNAME1,
+    // pass: process.env.SMTP_PASSWORD1,
+  },
+});
+
+transporter.use("compile", hbs(handlebarOptions));
+
+const emailService = (emailId, template, subject, context, attachments) => {
+  const localAttachments = [
+    {
+      filename: "appBarLogo.jpg",
+      path: global.__basedir + "/assets/appBarLogo.jpg",
+      cid: "appBarLogo@1234",
+    },
+  ];
+  if (
+    attachments !== undefined &&
+    attachments !== null &&
+    attachments.length > 0
+  ) {
+    attachments.forEach((attachment) => {
+      localAttachments.push(attachment);
+    });
+  }
+
+  transporter.sendMail({
+    from: "dozendiamonds@virtualglobetechnology.com",
+    to: emailId,
+    subject: subject,
+    template: template,
+    context: context,
+    attachments: localAttachments,
+  });
+};
+const receiveEmailService = (userDetails, subject) => {
+  // const localAttachments = [
+  //   {
+  //     filename: 'appBarLogo.png',
+  //     path: global.__basedir + '/assets/appBarLogo.png',
+  //     cid: 'appBarLogo@1234'
+  //   }
+  // ];
+  // if(attachments !== undefined && attachments !== null && attachments.length > 0) {
+  //   attachments.forEach((attachment) => {
+  //     localAttachments.push(attachment);
+  //   });
+  // }
+
+  try {
+    const mailOptions = {
+      from: `${userDetails.email}`, // sender address
+      to: `khomesh.g@virtualglobetechnology.com`, // list of receivers
+      subject: `Recieved ${userDetails.name} message `, // Subject line
+      //attachments :[ {path: `output${i}.csv`}],
+      html: `<body>
+                            <div class="container bg-primary">
+                                <p>Name:-${userDetails.name}<br>Number:-${userDetails.number}<br>message:-${userDetails.message}<br></P>
+                                <h3>Thank You</h3>
+                                <h4> Dozen Diamonds team</h4>
+                            </div>
+                        </body>`,
+    };
+    transporter.sendMail(mailOptions, function (err, info) {
+      if (err) console.log(err);
+      else console.log(info);
+    });
+  } catch (err) {
+    console.log(err);
+  }
+};
+
+module.exports = { emailService, receiveEmailService };

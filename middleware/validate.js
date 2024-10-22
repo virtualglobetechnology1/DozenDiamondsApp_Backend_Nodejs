@@ -1,0 +1,264 @@
+const { errorResponse, successResponse } = require("../controllers/errorhandler/responseHandler");
+const { convertToUnits } = require("../controllers/reuse/conversion");
+const { dd_ladders_implementation } = require("../models/ladder/ladderModels");
+const { ladderSchema, updateLadderStatusSchema, ladderUpdateSchema, updateAllLadderStatusSchema } = require("../schemas/ladderSchema");
+const { dd_selected_stocks, dd_registrations } = require("../util/associations");
+const querystring = require("querystring")
+const Joi = require('joi');
+const validateCreateLadderdata = (req, res, next) => {
+    try {
+        const { error: bodyError } = ladderSchema.validate(req.body);
+        console.log("bodyError", bodyError)
+        if (bodyError) {
+            return res.status(400).json({ status: false, error: bodyError.details[0].message });
+        }
+        next()
+    }
+    catch (error) {
+        return errorResponse(res, 500)
+    }
+}
+const isUserStockInSelectedStockList = async (req, res, next) => {
+    try {
+        const userId = convertToUnits(req.params.id)
+        const ladtickerId = req.body.lad_ticker_id
+        const result = await dd_selected_stocks.findOne({ where: { ss_ticker_id: ladtickerId, ss_reg_id: userId, ss_removed: 0 }, raw: true })
+        // console.log("result", result)
+        if (result == null) {
+            return errorResponse(res, 400, 'Ladder creation failed', {
+                description: "Please select this stock in your stock list first. Ensure all stock values are accurate before proceeding.",
+                suggestion: "Please try again later or contact support if the issue persists.",
+                code: "CLIENT_ERROR"
+            })
+        }
+        next()
+    }
+    catch (error) {
+        return errorResponse(res, 500)
+    }
+}
+const isDuplicateLadder = async (req, res, next) => {
+    try {
+        const userId = convertToUnits(req.params.id)
+        let requestedData = req.body
+        requestedData.lad_user_id = userId
+        const isDuplicate = await dd_ladders_implementation.findOne({ where: requestedData, raw: true })
+        if (isDuplicate) {
+            return errorResponse(res, 400, 'Ladder creation failed', {
+                description: "Duplicate ladder.",
+                suggestion: "Please edit ladder parameters.",
+                code: "CLIENT_ERROR"
+            })
+        }
+        next()
+    }
+    catch (error) {
+        return errorResponse(res, 500)
+    }
+}
+
+
+const { Op } = require("sequelize");
+const { dd_ticker_list } = require('../models/symbolModels/symbolModel');
+const { addFundsSchema } = require("../schemas/accountSchema");
+
+
+
+
+const validateUpdateLadStatus = (req, res, next) => {
+    const { error } = updateLadderStatusSchema.validate({
+        lad_user_id: req.params.id,
+        lad_id: req.body.lad_id,
+        lad_status: req.body.lad_status
+    });
+    console.log(error)
+    if (error) {
+        return errorResponse(res, 400, error.details[0].message)
+    }
+    next();
+}
+const validateUpdateAllLadderStatus = (req, res, next) => {
+    const { error } = updateAllLadderStatusSchema.validate({
+        lad_user_id: req.params.id,
+        lad_status: req.body.lad_status
+    });
+    console.log("error", error)
+    if (error) {
+        return errorResponse(res, 400, error.details[0].message)
+    }
+    next();
+}
+const validateUpdateLadder = async (req, res, next) => {
+    try {
+        const { error } = ladderUpdateSchema.validate(req.body)
+        if (error) {
+            return errorResponse(res, 400, error.details[0].message)
+        }
+        next();
+    }
+    catch (error) {
+        return errorResponse(res, 500)
+    }
+}
+const validateAddFunds = async (req, res, next) => {
+    try {
+        const { error } = addFundsSchema.validate(req.body)
+        console.log(error, "error")
+        if (error) {
+            return errorResponse(res, 400, error.details[0].message)
+        }
+        next();
+    }
+    catch (error) {
+        errorResponse(res, 500)
+    }
+}
+const validateAndSearchticker = async (req, res, next) => {
+    try {
+        console.log("inside ValidateSt")
+        let input = querystring.unescape((req.query.ticker))
+        let pageNumber = req.query.pageNumber
+        let sector = req.query.sector
+        let country = req.query.country
+        let pageLimit = 50
+        let mySqlquery = { attributes: { exclude: ["ticker_security_name", "ticker_isin_no", "ticker_security_code", "ticker_status", "ticker_group", "ticker_face_value", "ticker_instrument", "ticker_industry", "ticker_industry_new_name", "ticker_igroup_name", "ltp_angle_one_present", "market_available_quantity", "ticker_isubgroup_name"] }, limit: pageLimit, offset: pageNumber * pageLimit, }
+
+        if (sector != "") {
+            mySqlquery.where = { ticker_sector_name: sector }
+        }
+        if (country != "") {
+            mySqlquery.where = { ticker_country: country }
+        }
+        let result = await dd_ticker_list.findAll(mySqlquery)
+        if ((input.trim()).length == " ") {
+            return successResponse(res, 200, "Success", result)
+        }
+        if ((input.trim()).length == 0) {
+            return successResponse(res, 200, "Success", [])
+        }
+        if ((input).length >= 51) {
+            return successResponse(res, 200, "Success", [])
+        }
+        if ((/\*/).test(req.query.ticker)) {
+            let afterRmvDot = req.query.ticker.replace(/\*[^*]*$/, "")
+            let beforeRmvDot = req.query.ticker.replace(/.*\*/, "")
+            let strendWith = afterRmvDot + "%" + beforeRmvDot + "%" + beforeRmvDot
+            let strtmidlWith = afterRmvDot + "%" + beforeRmvDot + "%"
+            let pageNumber = req.query.pageNumber
+            let pageLimit = 10
+            let result = await dd_ticker_list.findAll({
+                limit: pageLimit, offset: pageNumber * pageLimit,
+                where: {
+                    [Op.or]: [
+                        { ticker_issuer_name: { [Op.like]: `${strendWith}` } },
+                        { ticker: { [Op.like]: `${strendWith}` } },
+                        { ticker_issuer_name: { [Op.like]: `${strtmidlWith}` } },
+                        { ticker: { [Op.like]: `${strtmidlWith}` } },
+                    ]
+                }
+            })
+            return successResponse(res, 200, "Success", result)
+        }
+        if ((/\./).test(req.query.ticker)) {
+            let afterRmvDot = req.query.ticker.replace(/\.[^.]*$/, "")
+            let beforeRmvDot = req.query.ticker.replace(/.*\./, "")
+            let pageNumber = req.query.pageNumber
+            let pageLimit = 10
+            let result = await dd_ticker_list.findAll({
+                limit: pageLimit, offset: pageNumber * pageLimit,
+                where: {
+                    [Op.or]:
+                        [
+                            { ticker: { [Op.like]: `${afterRmvDot + "_" + beforeRmvDot}%` }, },
+                            { ticker_issuer_name: { [Op.like]: `${afterRmvDot + "_" + beforeRmvDot}%` }, },
+                        ],
+                    order: []
+                },
+            })
+            return successResponse(res, 200, "Success", result)
+        }
+        if ((/^[^A-Za-z0-9]*$/).test(input)) {
+            return successResponse(res, 200, "Success", result)
+        }
+        if (!req.query.pageNumber) {
+            return errorResponse(res, 400, "pageNumber is required in query params")
+        }
+        next()
+    }
+    catch (error) {
+        console.log(error)
+        errorResponse(res, 500)
+    }
+}
+const validateCountry = (req, res, next) => {
+    const schema = Joi.object({
+        country: Joi.string().valid('INDIA', 'USA').required()
+    });
+
+    const { error } = schema.validate(req.body);
+
+    if (error) {
+        // return res.status(400).json({ message: error.details[0].message });
+        return errorResponse(res, 400, error.details[0].message)
+    }
+
+    next(); // Proceed to the next middleware or route handler if validation is successful
+}
+const validateAddStockInSstbl = (req, res, next) => {
+    const schema = Joi.object({
+        userId: Joi.required(),
+        tickerId: Joi.number().integer().required()
+    });
+
+    const { error } = schema.validate({
+        userId: Number(req.params.id),
+        tickerId: req.body.tickerId
+    });
+
+    if (error) {
+        return errorResponse(res, 400, error.details[0].message)
+    }
+
+    next();
+};
+const validateMaxStockLimit = async (req, res, next) => {
+
+    const userId = convertToUnits(req.params.id)
+    const selectedStockCount = await dd_selected_stocks.count({ where: { ss_reg_id: userId, ss_removed: 0 } })
+    console.log("selectedStockCount", selectedStockCount)
+    if (selectedStockCount >= 12) {
+        errorResponse(res, 400, "Limit error", {
+            description: "User cannot add more than the allowed limit i.e(12).",
+            suggestion: "Please try again later or contact support if the issue persists.",
+            code: "CLIENT_ERROR"
+        })
+    }
+    else {
+        next();
+    }
+
+};
+
+const validateTradingIsEnable = async (req, res, next) => {
+    try {
+
+        const userId = convertToUnits(req.params.id)
+        console.log("userId", userId)
+        const userDetails = await dd_registrations.findByPk(userId, { raw: true })
+
+        // console.log("userDetails", userDetails)
+        if (userDetails.reg_enable_trading == 0) {
+            return res.status(403).send({ message: "Your trading account has been blocked by the admin. Please contact support for further assistance.", status: false })
+        }
+        else {
+            next()
+        }
+    } catch (error) {
+        console.log("error", error)
+        return errorResponse(res, 500)
+    }
+}
+
+
+
+module.exports = { validateCountry, validateCreateLadderdata, validateMaxStockLimit, isUserStockInSelectedStockList, validateAddFunds, isDuplicateLadder, validateAndSearchticker, validateUpdateLadStatus, validateUpdateLadder, validateUpdateAllLadderStatus, validateAddStockInSstbl, validateTradingIsEnable }

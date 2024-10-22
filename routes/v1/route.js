@@ -1,0 +1,44 @@
+// /src/routes/v1/index.js
+const express = require("express");
+const positionRoutes = require("./positionRoutes");
+const selectedStockRouter = require("./selectedStocksRouter");
+const ladderRouter = require("./ladderRoutes");
+const orderRouter = require("./orderRoutes");
+const orderTradeRouter = require("./orderTradeRoutes");
+const accountRouter = require("./accountRoutes");
+const searchRouter = require("./searchRoutes");
+const userRouter = require("./userRoutes.js");
+const tradeRouter = require("./tradeRoutes.js");
+const positionRouter = require("./positionRoutes.js");
+const simulationRouter = require("./simulationRoutes.js");
+const activityRouter = require("./activityRoutes.js");
+const whatsAppRouter = require("./whatsAppRoutes.js");
+const contanctSupportRouter = require("./contactSupportRoutes.js");
+const { dd_registrations } = require("../../util/associations.js");
+
+const router = express.Router();
+
+router.use("/", userRouter);
+router.use("/", searchRouter);
+router.use("/", selectedStockRouter);
+router.use("/", accountRouter);
+//midleware
+
+router.use("/", ladderRouter);
+router.use("/", orderRouter);
+router.use("/", orderTradeRouter);
+router.use("/", tradeRouter);
+router.use("/", positionRouter);
+router.use("/", simulationRouter);
+router.use("/", activityRouter);
+router.use("/", whatsAppRouter);
+
+//
+router.use("/", contanctSupportRouter);
+
+// router.use('/users', userRoutes);
+// router.use('/positions', positionRoutes);
+
+
+
+module.exports = { router };

@@ -1,0 +1,10 @@
+{
+    "host": "localhost",
+    "user":"root",
+    "database":"dozen_diamonds",
+    "password":"",
+    "useUTC": false,
+    "timezone": "-05:30"
+
+   
+}

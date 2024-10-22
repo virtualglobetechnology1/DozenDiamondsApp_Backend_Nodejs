@@ -1,0 +1,49 @@
+<section style="">
+    <section
+        style="background-color: #fff; width: 70%; padding:0px 50px 80px; border: 1px solid grey; margin:auto; border-radius:3px;">
+        <div {{!--
+            style="text-align: center; background-color: rgb(235, 235, 235); border-radius: 10px; padding: 10px; width: 100px; margin:20px 10px 50px;">
+            --}}
+            style="text-align: center; border-radius: 10px; padding: 10px; width: 100px; margin:20px 10px 50px;">
+            <img src="cid:appBarLogo@1234" width="100px" alt="Dozen Diamonds logo">
+        </div>
+        {{!-- <div style="text-align: center; padding: 10px; width: 100px; margin: 10px auto;"><img
+                src="cid:envelopeLogo@123" width="100px" alt="Envelope logo"></div>
+        <div> --}}
+            <p style="font-family: Arial, Helvetica, sans-serif; font-size:1.8rem; font-weight:600"></p>
+        </div>
+        <div>
+            <p style="font-family: Arial, Helvetica, sans-serif; font-size:1rem;">Dear {{user}},</p>
+        </div>
+        <div>
+            <p
+                style="font-family: Arial, Helvetica, sans-serif; color: rgb(77, 77, 77) ;margin: 25px 0; font-size: 1rem">
+                {{message}}
+                {{!-- We received a request to delete your Dozen Diamonds account.If you did not make this request.Please note that your account deletion will be processed within the next 24 hours. If you did not initiate this request,
+                kindly contact our support team immediately.  --}}
+                <br>
+            </p>
+            <p
+                style="font-family: Arial, Helvetica, sans-serif; color: rgb(77, 77, 77) ;margin: 25px 0; font-size: 1rem">
+                {{reason}}
+            </p>
+
+            </p>
+
+
+        </div>
+        {{!-- <div style="text-align: center;">
+            <p>LINK <br><span style="font-size:2rem;font-weight:600;font-color:rgb(0,0,0);">{{resetLink}}</span>
+                <br>This Link
+                is valid only for 5 minutes.</p>
+        </div> --}}
+        <div>
+            <p style="font-family: Arial, Helvetica, sans-serif; margin:25px 10px">- The Dozen Diamonds team</p>
+        </div>
+    </section>
+    {{!-- <div>
+        <p style="font-family: Arial, Helvetica, sans-serif; color: gray;">Did you receive this email without signing
+            up? <a href="http://" target="_blank" rel="noopener noreferrer" style="color: rgb(68, 48, 202);"> Click
+                here</a> This verification link will expire in 24 hours.</p>
+    </div> --}}
+</section>

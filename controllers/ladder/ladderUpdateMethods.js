@@ -1,0 +1,107 @@
+
+const { errorResponse, successResponse } = require("../errorhandler/responseHandler")
+const { dd_ladders_implementation } = require("../../models/ladder/ladderModels")
+
+
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion")
+const { calculateLadderNumberOfStepsBelow } = require("../calculations/calculations")
+const updateLadderStatusParameters = async (ladderId, ladderCashGain, ladderLastTradePrice, ladderCurrentQty, ladderInitialBuyExecuted, ladderLastTradeOrderPrice, ladderCashNeeded,res) => {
+    try {
+        // console.log(ladderId, ladderCashGain, ladderLastTradePrice, ladderCurrentQty, ladderInitialBuyExecuted, ladderLastTradeOrderPrice)
+        const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, { raw: true })
+        const updateData = {};
+
+        if (ladderCashGain !== null && ladderCashGain !== undefined) {
+            const newLadderCashGain = convertToCurrency(ladderDetails.lad_cash_gain) + convertToCurrency(ladderCashGain)
+            updateData.lad_cash_gain = newLadderCashGain;
+        }
+        if (ladderLastTradePrice !== null && ladderLastTradePrice !== undefined) {
+            const numberOfStepsBelow = await calculateLadderNumberOfStepsBelow(convertToCurrency(ladderLastTradePrice), convertToCurrency(ladderDetails.lad_step_size))
+            updateData.lad_num_of_steps_below = numberOfStepsBelow;
+            updateData.lad_last_trade_price = ladderLastTradePrice;
+        }
+        if (ladderCurrentQty !== null && ladderCurrentQty !== undefined) {
+            const newLadderCurrentQty = convertToUnits(ladderDetails.lad_current_quantity) + convertToUnits(ladderCurrentQty)
+            updateData.lad_current_quantity = newLadderCurrentQty;
+        }
+        if (ladderInitialBuyExecuted !== null && ladderInitialBuyExecuted !== undefined) {
+            updateData.lad_initial_buy_executed = ladderInitialBuyExecuted;
+        }
+        if (ladderLastTradeOrderPrice !== null && ladderLastTradeOrderPrice !== undefined) {
+            updateData.lad_last_trade_order_price = ladderLastTradeOrderPrice;
+        }
+        if (ladderCashNeeded !== null && ladderCashNeeded !== undefined) {
+            updateData.lad_cash_needed = ladderCashNeeded;
+        }
+        console.log("ladder details", updateData);
+        
+        const isLadderStatusParameters = await dd_ladders_implementation.update(updateData, { where: { lad_id: ladderId } })
+
+        // console.log("numberOfStepsBelow", numberOfStepsBelow)
+        // console.log("isLadderStatusParameters", isLadderStatusParameters)
+    } catch (error) {
+        console.log("error", error)
+        return errorResponse(res, 500)
+    }
+}
+const updateLadderRelationParameters = async (ladderId, tradeId, positionId, res) => {
+    try {
+        // console.log(ladderId, tradeId)
+        const updateData = {};
+
+        if (tradeId !== null && tradeId !== undefined) {
+            updateData.lad_recent_trade_id = tradeId;
+        }
+        if (positionId !== null && positionId !== undefined) {
+            updateData.lad_position_id = positionId;
+        }
+        const isLadderDefinitionParameterUpdated = await dd_ladders_implementation.update(updateData, { where: { lad_id: ladderId } })
+        // console.log("isLadderDefinitionParameterUpdated", isLadderDefinitionParameterUpdated)
+    } catch (error) {
+
+        return errorResponse(res, 500)
+    }
+}
+const updateLadderPerformanceParameters = async (ladderId, extraCashGenerated, realizedProfit, res) => {
+    try {
+        ladderDetails = await dd_ladders_implementation.findByPk(ladderId);
+        if(ladderDetails != null){
+        const updateData = {};
+
+        if (extraCashGenerated !== null && extraCashGenerated !== undefined) {
+            updateData.lad_extra_cash_generated = convertToCurrency(ladderDetails.lad_extra_cash_generated) + extraCashGenerated;
+        }
+        if (realizedProfit !== null && realizedProfit !== undefined) {
+            updateData.lad_realized_profit =convertToCurrency(ladderDetails.lad_realized_profit) + realizedProfit;
+        }
+        const isladderPerfomanceParametersUpdated = await dd_ladders_implementation.update(updateData, { where: { lad_id: ladderId } })
+        // console.log("isladderPerfomanceParametersUpdated", isladderPerfomanceParametersUpdated)
+    }else{
+        // Ladder not found
+    }
+    } catch (error) {
+
+        return errorResponse(res, 500)
+    }
+}
+const updateLadderCalculatedParameters = async (ladderId, unsoldStockCashGain, res) => {
+    try {
+        ladderDetails = await dd_ladders_implementation.findByPk(ladderId);
+        if(ladderDetails != null){
+        const updateData = {};
+
+        if (unsoldStockCashGain !== null && unsoldStockCashGain !== undefined) {
+            updateData.lad_unsold_stock_cash_gain = convertToCurrency(ladderDetails.lad_unsold_stock_cash_gain) + unsoldStockCashGain;
+        }
+       
+        const isladderCalculatedParametersUpdated = await dd_ladders_implementation.update(updateData, { where: { lad_id: ladderId } })
+        // console.log("isladderPerfomanceParametersUpdated", isladderPerfomanceParametersUpdated)
+    }else{
+        // Ladder not found
+    }
+    } catch (error) {
+
+        return errorResponse(res, 500)
+    }
+}
+module.exports = { updateLadderStatusParameters, updateLadderRelationParameters,updateLadderPerformanceParameters,updateLadderCalculatedParameters }

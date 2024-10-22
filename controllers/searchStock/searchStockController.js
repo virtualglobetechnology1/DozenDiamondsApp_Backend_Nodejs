@@ -1,0 +1,185 @@
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
+const { errorResponse, successResponse } = require("../errorhandler/responseHandler");
+const querystring = require("querystring")
+const { fn, col, Op, Sequelize } = require("sequelize");
+const numberToWords = require("number-to-words");
+const { dd_sector_list } = require("../../models/stock/sectorListModel");
+const searchStockSymbol = async (req, res) => {
+    try {
+        let data = {};
+        let input = querystring.unescape(req.query.ticker);
+        console.log("input", input)
+        let ingSpChar = input.replace(/[^a-zA-Z0-9 ]/g, "");
+        let ingMltiplSpace = ingSpChar.replace(/[^\S+]+/g, " ");
+        ingMltiplSpace = ingMltiplSpace.trim();
+        let ingSpace = ingSpChar.replace(/[^\S+]+/g, "");
+        let onlyChar = ingSpace.replace(/[^a-zA-Z]/g, "");
+        let onlyNum = ingSpace.replace(/[^0-9]/g, "");
+        console.log("num--.", onlyNum.length);
+        if (onlyNum.length > 0) {
+            let numInWords = numberToWords.toWords(onlyNum);
+            numInWords = numInWords.replace(/[^a-zA-Z0-9 ]/g, "");
+            data.numInWords = numInWords;
+            let concateNumChar = (onlyChar + " " + numInWords).trim();
+            data.concateNumChar = concateNumChar;
+        }
+
+        data.ingSpChar = ingSpChar;
+        data.onlyChar = onlyChar;
+        data.onlyNum = onlyNum;
+        data.ingMltiplSpace = ingMltiplSpace;
+        data.ingSpace = ingSpace;
+
+        let pageNumber = req.query.pageNumber;
+        let sector = req.query.sector;
+        let country = req.query.country;
+        let pageLimit = 50;
+        let mySqlquery = {
+            attributes: { exclude: ["ticker_security_name", "ticker_isin_no", "ticker_isubgroup_name", "ticker_security_code", "ticker_status", "ticker_group", "ticker_face_value", "ticker_instrument", "ticker_industry", "ticker_industry_new_name", "ticker_igroup_name", "ltp_angle_one_present", "market_available_quantity"] },
+            limit: pageLimit,
+            offset: pageNumber * pageLimit,
+
+            where: {
+                [Op.or]: [
+                    {
+                        ticker: {
+                            [Op.or]: {
+                                [Op.startsWith]: `${data.numInWords ||
+                                    data.onlyChar ||
+                                    data.onlyNum ||
+                                    data.ingSpace
+                                    }%`,
+                                [Op.like]: `%${data.numInWords ||
+                                    data.onlyChar ||
+                                    data.onlyNum ||
+                                    data.ingSpace
+                                    }%`,
+                            },
+                            [Op.endsWith]: `%${data.numInWords ||
+                                data.onlyChar ||
+                                data.onlyNum ||
+                                data.ingSpace
+                                }`,
+                        },
+                    },
+                    {
+                        ticker_issuer_name: {
+                            [Op.or]: {
+                                [Op.startsWith]: `${data.numInWords ||
+                                    data.onlyChar ||
+                                    data.onlyNum ||
+                                    data.ingSpace
+                                    }%`,
+                                [Op.like]: `%${data.numInWords ||
+                                    data.onlyChar ||
+                                    data.onlyNum ||
+                                    data.ingSpace
+                                    }%`,
+                            },
+                            [Op.endsWith]: `%${data.numInWords ||
+                                data.onlyChar ||
+                                data.onlyNum ||
+                                data.ingSpace
+                                }`,
+                        },
+                    },
+
+                    {
+                        ticker: {
+                            [Op.or]: {
+                                [Op.startsWith]: `${data.onlyChar || data.onlyNum || data.ingSpace
+                                    }%`,
+                                [Op.like]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                                    }%`,
+                            },
+                            [Op.endsWith]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                                }`,
+                        },
+                    },
+                    {
+                        ticker_issuer_name: {
+                            [Op.or]: {
+                                [Op.startsWith]: `${data.onlyChar || data.onlyNum || data.ingSpace
+                                    }%`,
+                                [Op.like]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                                    }%`,
+                            },
+                            [Op.endsWith]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                                }`,
+                        },
+                    },
+
+                    {
+                        ticker: {
+                            [Op.or]: {
+                                [Op.startsWith]: `${data.onlyNum || data.ingSpace}%`,
+                                [Op.like]: `%${data.onlyNum || data.ingSpace}%`,
+                            },
+                            [Op.endsWith]: `%${data.onlyNum || data.ingSpace}`,
+                        },
+                    },
+                    {
+                        ticker_issuer_name: {
+                            [Op.or]: {
+                                [Op.startsWith]: `${data.onlyNum || data.ingSpace}%`,
+                                [Op.like]: `%${data.onlyNum || data.ingSpace}%`,
+                            },
+                            [Op.endsWith]: `%${data.onlyNum || data.ingSpace}`,
+                        },
+                    },
+                ],
+            },
+            order: [
+                [
+                    Sequelize.literal(
+                        `CASE WHEN ticker LIKE '${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+                        }%' THEN 1  WHEN ticker LIKE '%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+                        }%' THEN 2 WHEN ticker LIKE '%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+                        }' THEN 3  ELSE 0 END`
+                    ),
+                    "ASC",
+                ],
+                [
+                    Sequelize.literal(
+                        `CASE WHEN ticker_issuer_name LIKE '${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+                        }%' THEN 1  WHEN ticker_issuer_name LIKE '%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+                        }%' THEN 2 WHEN ticker_issuer_name LIKE '%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+                        }' THEN 3  ELSE 0 END`
+                    ),
+                    "ASC",
+                ],
+            ],
+        }
+        if (sector != "") {
+            mySqlquery.where.ticker_sector_name = sector
+        }
+        if (country != "") {
+            mySqlquery.where.ticker_country = country
+        }
+        let symbolList = await dd_ticker_list.findAll(
+            mySqlquery
+        );
+
+        return successResponse(res, 200, "Success", symbolList)
+    } catch (err) {
+        console.log("err", err)
+        errorResponse(res, 500)
+    }
+};
+
+const searchSectorSymbolList = async (req, res) => {
+    try {
+        const sectorList = await dd_sector_list.findAll();
+
+        return successResponse(res, 200, "Success", sectorList)
+    }
+    catch (error) {
+        return errorResponse(res, 500)
+    }
+
+}
+
+
+
+
+module.exports = { searchStockSymbol, searchSectorSymbolList }
