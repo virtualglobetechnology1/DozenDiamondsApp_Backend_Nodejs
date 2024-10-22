@@ -60,7 +60,7 @@ const implementTheLadder = async (req, res, next) => {
     const userId = parseInt(req.params.id);
     const tradingMode = req.current_trading_mode;
     const ladderDefinitionId = req.lad_definition_id;
-    //requested paramters
+    // console.log("there is the req", req.body);
     const {
       lad_ticker_id,
       lad_cash_allocated,
@@ -74,15 +74,16 @@ const implementTheLadder = async (req, res, next) => {
       lad_initial_buy_price,
       lad_step_size,
       target_price_multiplier,
+      continue_trading_after_hitting_target_price,  
     } = req.body;
-    console.log("lad_initial_buy_price", lad_initial_buy_price);
-    //create ladder name
+
+    
     const newLadderName = await createLadderName(userId, lad_ticker_id);
-    //find Name and exchange by ticker id
+
     const stockDetails = await findNameAndExchange(lad_ticker_id);
     const ticker = stockDetails.ticker;
     const stockExchange = stockDetails.ticker_exchange;
-    //create ladder implementation
+
     const ladderImplementationDetails = await dd_ladders_implementation.create({
       lad_definition_id: ladderDefinitionId,
       lad_user_id: userId,
@@ -108,28 +109,32 @@ const implementTheLadder = async (req, res, next) => {
       lad_current_quantity: 0,
       lad_step_size: lad_step_size,
       target_price_multiplier: target_price_multiplier,
+      continue_trading_after_hitting_target_price: continue_trading_after_hitting_target_price,  
     });
-    //update count in account
+
+    
     await updateCountFieldsInAccountTbl(userId, tradingMode);
 
-    //create ladder activity
+    
     let type = "Create Ladder";
-    let jsonData = {};
-    jsonData.target_price = convertToCurrency(
-      ladderImplementationDetails.dataValues.lad_target_price
-    );
-    jsonData.initial_purchase_price = convertToCurrency(
-      ladderImplementationDetails.dataValues.lad_initial_buy_price
-    );
-    jsonData.minimum_price = convertToCurrency(
-      ladderImplementationDetails.dataValues.lad_minimum_price
-    );
-    jsonData.step_size = convertToCurrency(
-      ladderImplementationDetails.dataValues.lad_step_size
-    );
-    jsonData.lad_amount = convertToCurrency(
-      ladderImplementationDetails.dataValues.lad_cash_left
-    );
+    let jsonData = {
+      target_price: convertToCurrency(
+        ladderImplementationDetails.dataValues.lad_target_price
+      ),
+      initial_purchase_price: convertToCurrency(
+        ladderImplementationDetails.dataValues.lad_initial_buy_price
+      ),
+      minimum_price: convertToCurrency(
+        ladderImplementationDetails.dataValues.lad_minimum_price
+      ),
+      step_size: convertToCurrency(
+        ladderImplementationDetails.dataValues.lad_step_size
+      ),
+      lad_amount: convertToCurrency(
+        ladderImplementationDetails.dataValues.lad_cash_left
+      ),
+    };
+
     await create_user_activity(
       `${ladderImplementationDetails.dataValues.lad_ticker} ${ladderImplementationDetails.dataValues.lad_name} Created.`,
       ladderImplementationDetails.dataValues.lad_user_id,
@@ -145,6 +150,8 @@ const implementTheLadder = async (req, res, next) => {
     await errorResponse(res, 500);
   }
 };
+
+
 const saveLadderDefinition = async (req, res, next) => {
   try {
     const userId = parseInt(req.params.id);
