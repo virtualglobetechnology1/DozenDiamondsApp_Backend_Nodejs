@@ -17,7 +17,6 @@ const {
   validateMpin,
 } = require("../../controllers/user/loginController");
 const {
-  
   getAmountAllocationStock,
   getUserRemainingAmount,
   reviewPurchaseStock,
@@ -31,7 +30,10 @@ const {
 } = require("../../controllers/user/forgotPassword");
 
 const { generateToken } = require("../../auth/jwtJweEncryption");
-const { validateTradingIsEnable } = require("../../middleware/validate");
+
+const {
+  getComponentStatus,
+} = require("../../controllers/Component-status/Component");
 
 const logInLimiter = rateLimit({
   windowMs: 2 * 60 * 1000,
@@ -174,7 +176,7 @@ userRoute.post("/resendotp", emailLimiter, auth, forgetPassword);
  *               status: true
  */
 
-
 userRoute.get("/jwt-test", generateToken);
+userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 module.exports = { userRoute };
 //Gajbhiye
