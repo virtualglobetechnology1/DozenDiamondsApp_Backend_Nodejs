@@ -640,7 +640,6 @@ const softDeleteLadderApi = async (req, res) => {
         },
       });
       if(!unsettledTrades.length === 0){
-        console.log("here are is the if statement");
       let totalUnsettledUnits = 0;
 
       await Promise.all(
