@@ -14,7 +14,7 @@ const simulationRouter = require("./simulationRoutes.js");
 const activityRouter = require("./activityRoutes.js");
 const whatsAppRouter = require("./whatsAppRoutes.js");
 const contanctSupportRouter = require("./contactSupportRoutes.js");
-const { dd_registrations } = require("../../util/associations.js");
+const upstocksRouter = require("./upstocksRoutes.js");
 
 const router = express.Router();
 
@@ -35,6 +35,9 @@ router.use("/", whatsAppRouter);
 
 //
 router.use("/", contanctSupportRouter);
+
+//broker apis
+router.use("/", upstocksRouter)
 
 // router.use('/users', userRoutes);
 // router.use('/positions', positionRoutes);
