@@ -639,7 +639,8 @@ const softDeleteLadderApi = async (req, res) => {
           trade_status: "UNSETTLED",
         },
       });
-
+      if(!unsettledTrades.length === 0){
+        console.log("here are is the if statement");
       let totalUnsettledUnits = 0;
 
       await Promise.all(
@@ -678,7 +679,7 @@ const softDeleteLadderApi = async (req, res) => {
 
         await position.save();
       }
-
+    }
       //update ladder status
       await dd_ladders_implementation.update(
         { lad_status: "INACTIVE", lad_deleted: 1 },
