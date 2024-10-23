@@ -36,7 +36,7 @@ const upstoxLogin = async (req, res) => {
         const data = await response.json();
 
         if (response.ok) {
-            const isBrokerIdPresent = await dd_brokers.findOne({ where: { broker_reg_id: userId }, raw: true })
+            const isBrokerIdPresent = await dd_brokers.findOne({ where: { broker_reg_id: userId, broker_assigned_user_id: data.user_id }, raw: true })
             // console.log("isBrokerIdPresent", isBrokerIdPresent)
             if (isBrokerIdPresent == null) {
                 const brokerDetails = await dd_brokers.create({
@@ -56,7 +56,7 @@ const upstoxLogin = async (req, res) => {
             }
             else {
                 await dd_brokers.update({ broker_access_token: data.access_token, broker_code: code }, { where: { broker_reg_id: userId } })
-                return successResponse(res, 200, "Success-update", { broker_name: data.broker, })
+                return successResponse(res, 200, "Success", { broker_name: data.broker })
             }
 
         } else {
