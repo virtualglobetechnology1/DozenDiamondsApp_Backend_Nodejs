@@ -37,7 +37,7 @@ const upstoxLogin = async (req, res) => {
 
         if (response.ok) {
             const isBrokerIdPresent = await dd_brokers.findOne({ where: { broker_reg_id: userId }, raw: true })
-            console.log("isBrokerIdPresent", isBrokerIdPresent)
+            // console.log("isBrokerIdPresent", isBrokerIdPresent)
             if (isBrokerIdPresent == null) {
                 const brokerDetails = await dd_brokers.create({
                     broker_assigned_user_name: data.user_name,
@@ -61,11 +61,14 @@ const upstoxLogin = async (req, res) => {
 
         } else {
             // console.log("upstocks login error", data)
-            return errorResponse(res, 400, `${data.errors[0].message}`)
-
+            return errorResponse(res, 400, `${data.errors[0].message}`, {
+                description: `${data.errors[0].message}`,
+                suggestion: "Please try again later or contact support if the issue persists.",
+                code: `${data.errors[0].errorCode}`
+            })
         }
     } catch (error) {
-        console.log("error from upstocksLogin", error)
+        // console.log("error from upstocksLogin", error)
         return errorResponse(res, 500, error)
     }
 }
