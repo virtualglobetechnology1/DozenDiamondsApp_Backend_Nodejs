@@ -167,32 +167,76 @@ const downloadActivityCsv= async (req, res) => {
 };
 
 const fetchAllActivityList = async (req, res) => {
+  try {
+      const userID = parseInt(req.params.id, 10); 
+      const sortType = req.query.sortType || 'Date';
+      const sortAs = req.query.sortAs || 'ASC';
 
-    try {
-        let userID = convertToUnits(req.params.id);
-        let allUserActivity = await dd_user_activity.findAll({ where: { act_user_id: userID } })
+      
+      // Fetch all user activities
+      const allUserActivity = await dd_user_activity.findAll({
+          where: { act_user_id: userID }
+      });
 
-        let result = allUserActivity.map((ele, index) => {
-            //console.log(ele.dataValues)
-            //manupilacting utc time as per indian region
-            ele.dataValues.act_message_subtitle = JSON.parse(
-                ele.dataValues.act_message_subtitle
-            );
-            if (ele.dataValues.act_message_subtitle.step_size) {
-                ele.dataValues.act_message_subtitle.step_size = parseFloat(
-                    ele.dataValues.act_message_subtitle.step_size
-                ).toFixed(2);
-            }
-            // ele.dataValues.createdAt= addTimeInUtc(ele.dataValues.createdAt)
-            // ele.dataValues.updatedAt= addTimeInUtc(ele.dataValues.updatedAt)
-            return ele.dataValues;
-        });
+     
 
-        return successResponse(res, 200, "Success", allUserActivity)
-    } catch (error) {
+      
+      // Process results to parse subtitles and convert to plain objects
+      const result = allUserActivity.map((ele) => {
+          ele.dataValues.act_message_subtitle = JSON.parse(ele.dataValues.act_message_subtitle);
+          return ele.dataValues;
+      });
 
-        return errorResponse(res, 500, error)
-    }
-}
+      // Sorting logic
+      const sortMapping = {
+        'Date': (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
+        'Stocks': (a, b) => a.act_message_title.localeCompare(b.act_message_title),
+        'Activity': (a, b) => a.act_type.localeCompare(b.act_type),
+        'Unit': (a, b) => {
+            
+            const buyQuantityA = a.act_message_subtitle.buyQuantity || 0;
+            const sellQuantityA = a.act_message_subtitle.sellQuantity || 0;
+            const totalQuantityA = Math.abs(buyQuantityA + -sellQuantityA);
+
+            const buyQuantityB = b.act_message_subtitle.buyQuantity || 0;
+            const sellQuantityB = b.act_message_subtitle.sellQuantity || 0;
+            const totalQuantityB = Math.abs(buyQuantityB + -sellQuantityB);
+
+            return totalQuantityA - totalQuantityB;
+        },
+        'Price': (a, b) => {
+            const priceA = Number(a.act_message_subtitle.initial_purchase_price) || 0;
+            const priceB = Number(b.act_message_subtitle.initial_purchase_price) || 0;
+            return priceA - priceB;
+        },
+        'NAT P/L': (a, b) => {
+            const profitA = Number(a.act_message_subtitle.lad_amount) || 0;
+            const profitB = Number(b.act_message_subtitle.lad_amount) || 0;
+            return profitA - profitB;
+        }
+    };
+
+      console.log("here is the console.log", sortMapping[sortType], sortAs)
+      // Sort the result based on sortType
+      result.sort(sortMapping[sortType] || sortMapping['Date']);
+
+      // Reverse the result if sortAs is DESC
+      if (sortAs.toUpperCase() === 'DESC') {
+          result.reverse();
+      }
+
+      // Send success response
+      return successResponse(res, 200, "Success", result);
+
+  } catch (error) {
+      console.error(error);
+      // Ensure that response is sent only once
+      if (!res.headersSent) {
+          return errorResponse(res, 500, { message: "An unexpected error occurred." });
+      }
+  }
+};
+
+module.exports = { fetchAllActivityList };
 
 module.exports = { fetchAllActivityList,downloadActivityCsv }
