@@ -38,7 +38,7 @@ const dd_orders = sequelizeInstance.define('dd_orders', {
     },
     order_ladder_id: {
         type: DataTypes.INTEGER,
-        allowNull: false,
+        allowNull: true,
         references: {
             model: 'dd_ladders_implementation',
             key: 'lad_id'
