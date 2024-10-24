@@ -29,21 +29,21 @@ const dd_user_activity = sequelizeInstance.define(
             type: DataTypes.INTEGER,
             defaultValue: null,
         },
-        //     act_timestamp: {
-        //     type: 'TIMESTAMP',
-        //     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
-        //     allowNull: false
-        //   },
-        //     createdAt: {
-        //     type: 'TIMESTAMP',
-        //     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
-        //     allowNull: false
-        //   },
-        //   updatedAt: {
-        //     type: 'TIMESTAMP',
-        //     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
-        //     allowNull: false
-        //   }
+            act_timestamp: {
+            type: 'TIMESTAMP',
+            defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
+            allowNull: false
+          },
+            createdAt: {
+            type: 'TIMESTAMP',
+            defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
+            allowNull: false
+          },
+          updatedAt: {
+            type: 'TIMESTAMP',
+            defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
+            allowNull: false
+          }
     },
     {
         timestamps: true,
