@@ -227,6 +227,9 @@ const getImplementedLadders = async (req, res) => {
         });
       }
       let isNoFollowUp = true;
+      if(orderList.length === 0){
+        isNoFollowUp = false;
+      }
       for (let order of orderList) {
         if (order.order_follow_up == "Buy & Sell") {
           isNoFollowUp = false;
@@ -744,259 +747,229 @@ const softDeleteLadderApi = async (req, res) => {
     errorResponse(res, 500);
   }
 };
-// const checkSellOrderForLadderReachedToSimulatedPrice = async (
-//   orderList,
-//   userId,
-//   res
-// ) => {
-//   let isSellOrderForLadderExecuted = false;
-//   try {
-//     // access ladders using userId
-//     const ladders = await dd_ladders_implementation.findAll({
-//       where: { lad_user_id: userId },
-//       raw: true,
-//     });
 
-//     for (const ladder of ladders) {
-//       const userId = userId;
-//       const tradingMode = ladder.lad_trading_mode;
-//       const ladderId = ladder.lad_id;
-
-//       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
-//         raw: true,
-//       });
-
-//       // Access NO_FOLLOW_UP sell orders using ladder
-
-//       const sellOrder = await dd_orders.findOne({
-//         where: {
-//           order_user_id: userId,
-//           order_ladder_id: ladderId,
-//           order_follow_up: "NO_FOLLOW_UP",
-//         },
-//         raw: true,
-//       });
-
-//       if (sellOrder) {
-//         console.log("sellOrder----", sellOrder);
-//         console.log(
-//           "sellOrder.order_open_price----",
-//           sellOrder.order_open_price
-//         );
-
-//         return;
-//       }
-//       return;
-
-//       //first soft delete orders of that ladder
-//       await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
-//       //add cash needed of that ladder in account_unallocated_cash
-//       await addLadderCashNeededInAccountUnallocatedCash(
-//         ladderDetails.lad_cash_needed,
-//         userId,
-//         tradingMode,
-//         res
-//       );
-
-//       //sell stocks at market price , after sell add stockQty*marketPrice in account_unallocated_cash
-
-//       //fetch market price
-//       const simulatedPriceData = await dd_selected_stocks.findOne({
-//         attributes: ["ss_simulated_price"],
-//         where: { ss_ticker_id: ladderDetails.lad_ticker_id, ss_reg_id: userId },
-//         raw: true,
-//       });
-
-//       const simulatedPrice = simulatedPriceData
-//         ? convertToCurrency(simulatedPriceData.ss_simulated_price)
-//         : null;
-
-//       console.log("simulatedPrice", simulatedPrice);
-//       //create order
-//       let sellOrderObject = {
-//         order_type: "SELL",
-//         order_status: "OPEN",
-//         order_ladder_name: ladderDetails.lad_name,
-//         order_user_id: userId,
-//         order_position_id: ladderDetails.lad_position_id,
-//         order_ladder_id: ladderDetails.lad_id,
-//         order_automated: 1,
-//         order_open_price: productType == "LIMIT" ? limitPrice : simulatedPrice,
-//         order_trading_mode: ladderDetails.lad_trading_mode,
-//         order_units: -ladderDetails.lad_current_quantity,
-//         order_closed_units: 0,
-//         order_cash_gain: 0,
-//         order_realized_profit: 0,
-//         order_exchange: ladderDetails.lad_exchange,
-//         order_ticker_id: ladderDetails.lad_ticker_id,
-//         order_stock_name: ladderDetails.lad_ticker,
-//       };
-
-//       if (productType == "LIMIT") {
-//         sellOrderObject.order_follow_up = "NO_FOLLOW_UP";
-//       }
-
-//       // console.log("sellOrderObject", sellOrderObject);
-//       //create sell order
-//       const sellOrderDetails = await createOrder(
-//         sellOrderObject,
-//         ladderDetails.lad_trading_mode,
-//         res
-//       );
-
-//       // console.log("sellOrderDetails", sellOrderDetails);
-
-//       const order = {
-//         units: sellOrderDetails.createOrderList[0].order_units,
-//         price: null,
-//         productType: productType == "LIMIT" ? "LIMIT" : "MARKET",
-//         orderType: "SELL",
-//         tickerId: ladderDetails.lad_ticker_id,
-//         userId: userId,
-//       };
-//       // // console.log("order", order);
-
-//       if (simulatedPrice < limitPrice) {
-//         console.log("Sell order for ladder created successfully.");
-//         return successResponse(
-//           res,
-//           200,
-//           "Sell order for ladder created successfully."
-//         );
-//       }
-
-//       // execute sell order
-//       const brokerOrderDetails = await simulatedBroker(order);
-//       console.log("brokerOrderDetails", brokerOrderDetails);
-
-//       if (
-//         brokerOrderDetails.status == "Executed" &&
-//         brokerOrderDetails.orderType == "SELL"
-//       ) {
-//         let type = `SELL Trade Execute`;
-//         let jsonData = {};
-
-//         jsonData.trade_exe_price = convertToCurrency(
-//           brokerOrderDetails.executedPrice
-//         );
-//         jsonData.ticketNumber = ladderDetails.lad_ticker_id;
-//         jsonData.buyQuantity = brokerOrderDetails.executedUnits;
-//         // console.log("result from activity", jsonData);
-//         // const orderDetails = await dd_orders.findByPk(sellOrderDetails.createOrderList[0].order_id, {
-//         //     raw: true,
-//         // });
-//         // console.log("order details ", orderDetails);
-//         await create_user_activity(
-//           `${sellOrderDetails.createOrderList[0].order_stock_name} Sell Order Executed.`,
-//           order.userId,
-//           sellOrderDetails.createOrderList[0].order_ladder_id,
-//           jsonData,
-//           type,
-//           res
-//         );
-//         // type = `buyOrderClosed`;
-//         //add in unallocated cash
-//         //calculate cash gain
-//         const cashGain = await calculateCashGain(
-//           brokerOrderDetails.executedUnits,
-//           brokerOrderDetails.executedPrice
-//         );
-//         const extraCashGenerated = await calculateExtraCashGenerated(
-//           cashGain,
-//           sellOrderDetails.createOrderList[0].order_id,
-//           sellOrderDetails.createOrderList[0].order_ladder_id
-//         );
-
-//         console.log("extraCashGenerated", extraCashGenerated);
-//         const { totalRealizedProfit, totalUnsoldStockCashGain } =
-//           await calculateRealizedProfitAndUnsoldStocksCashGain(
-//             brokerOrderDetails.executedUnits,
-//             brokerOrderDetails.executedPrice,
-//             sellOrderDetails.createOrderList[0].order_ladder_id,
-//             extraCashGenerated,
-//             res
-//           );
-
-//         //update in order table
-//         await updateOrderStatusParameters(
-//           sellOrderDetails.createOrderList[0].order_id,
-//           "CLOSED",
-//           brokerOrderDetails.executedUnits,
-//           cashGain,
-//           brokerOrderDetails.executedPrice,
-//           res
-//         );
-//         //add cash needed of that ladder in account_unallocated_cash
-//         await addLadderCashNeededInAccountUnallocatedCash(
-//           cashGain,
-//           userId,
-//           tradingMode,
-//           res
-//         );
-
-//         //find out all unsettled trades
-//         const unsettledTrades = await dd_trades.findAll({
-//           where: {
-//             trade_ladder_id: ladderId, // replace `ladderId` with the actual ladder ID
-//             trade_status: "UNSETTLED",
-//           },
-//         });
-//         if (!unsettledTrades.length === 0) {
-//           let totalUnsettledUnits = 0;
-
-//           await Promise.all(
-//             unsettledTrades.map(async (trade) => {
-//               // Add the trade's unsettled units to the total
-//               totalUnsettledUnits += trade.trade_unsettled_trade_units;
-
-//               // Update the trade's status to 'SETTLED' and unsettle the units
-//               trade.trade_status = "SETTLED";
-//               trade.trade_unsettled_trade_units = 0;
-
-//               // Save the updated trade record
-//               await trade.save();
-//             })
-//           );
-
-//           // Find the position for the ladder
-//           const position = await dd_positions.findOne({
-//             where: {
-//               postn_user_id: userId, // Assuming you have userId from context
-//               postn_ticker_id: unsettledTrades[0].trade_ticker_id, // Assuming all trades are for the same ticker
-//               postn_position_status: "OPEN",
-//             },
-//           });
-
-//           // Update position's total quantity
-//           if (position) {
-//             position.postn_total_quantity -= totalUnsettledUnits;
-//             position.postn_realized_profit += totalRealizedProfit;
-//             // If total quantity becomes zero, close the position
-//             if (position.postn_total_quantity <= 0) {
-//               position.postn_position_status = "CLOSED";
-//               position.postn_total_quantity = 0;
-//             }
-
-//             await position.save();
-//           }
-//         }
-//         //update ladder status
-//         await dd_ladders_implementation.update(
-//           { lad_status: "INACTIVE", lad_deleted: 1 },
-//           { where: { lad_id: ladderId } }
-//         );
-//         //
-//       }
-//       return successResponse(res, 200, "ladder deleted successfully.");
-//       //after all selling reconsulate position values like qty and realized profit.
-//       // await dd_ladders_implementation.update({ lad_status: "INACTIVE", lad_deleted: 1 }, { where: { lad_id: ladderId, lad_user_id: userId } })
-//     }
-//   } catch (error) {
-//     console.log("error", error);
-//     errorResponse(res, 500);
-//   }
-//   return isSellOrderForLadderExecuted;
-// };
+const checkLadderSellOrder = async (userId) => {
+  console.log("checkLadderSellOrder--------------------");
+  // let isSellOrderForLadderExecuted = false;
+  // try {
+  //   // access ladders using userId
+  //   const ladders = await dd_ladders_implementation.findAll({
+  //     where: { lad_user_id: userId },
+  //     raw: true,
+  //   });
+  //   for (const ladder of ladders) {
+  //     const userId = userId;
+  //     const tradingMode = ladder.lad_trading_mode;
+  //     const ladderId = ladder.lad_id;
+  //     const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
+  //       raw: true,
+  //     });
+  //     // Access NO_FOLLOW_UP sell orders using ladder
+  //     const sellOrder = await dd_orders.findOne({
+  //       where: {
+  //         order_user_id: userId,
+  //         order_ladder_id: ladderId,
+  //         order_follow_up: "NO_FOLLOW_UP",
+  //       },
+  //       raw: true,
+  //     });
+  //     if (sellOrder) {
+  //       console.log("sellOrder----", sellOrder);
+  //       console.log(
+  //         "sellOrder.order_open_price----",
+  //         sellOrder.order_open_price
+  //       );
+  //       return;
+  //     }
+  //     return;
+  //     //first soft delete orders of that ladder
+  //     await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
+  //     //add cash needed of that ladder in account_unallocated_cash
+  //     await addLadderCashNeededInAccountUnallocatedCash(
+  //       ladderDetails.lad_cash_needed,
+  //       userId,
+  //       tradingMode,
+  //       res
+  //     );
+  //     //sell stocks at market price , after sell add stockQty*marketPrice in account_unallocated_cash
+  //     //fetch market price
+  //     const simulatedPriceData = await dd_selected_stocks.findOne({
+  //       attributes: ["ss_simulated_price"],
+  //       where: { ss_ticker_id: ladderDetails.lad_ticker_id, ss_reg_id: userId },
+  //       raw: true,
+  //     });
+  //     const simulatedPrice = simulatedPriceData
+  //       ? convertToCurrency(simulatedPriceData.ss_simulated_price)
+  //       : null;
+  //     console.log("simulatedPrice", simulatedPrice);
+  //     //create order
+  //     let sellOrderObject = {
+  //       order_type: "SELL",
+  //       order_status: "OPEN",
+  //       order_ladder_name: ladderDetails.lad_name,
+  //       order_user_id: userId,
+  //       order_position_id: ladderDetails.lad_position_id,
+  //       order_ladder_id: ladderDetails.lad_id,
+  //       order_automated: 1,
+  //       order_open_price: productType == "LIMIT" ? limitPrice : simulatedPrice,
+  //       order_trading_mode: ladderDetails.lad_trading_mode,
+  //       order_units: -ladderDetails.lad_current_quantity,
+  //       order_closed_units: 0,
+  //       order_cash_gain: 0,
+  //       order_realized_profit: 0,
+  //       order_exchange: ladderDetails.lad_exchange,
+  //       order_ticker_id: ladderDetails.lad_ticker_id,
+  //       order_stock_name: ladderDetails.lad_ticker,
+  //     };
+  //     if (productType == "LIMIT") {
+  //       sellOrderObject.order_follow_up = "NO_FOLLOW_UP";
+  //     }
+  //     // console.log("sellOrderObject", sellOrderObject);
+  //     //create sell order
+  //     const sellOrderDetails = await createOrder(
+  //       sellOrderObject,
+  //       ladderDetails.lad_trading_mode,
+  //       res
+  //     );
+  //     // console.log("sellOrderDetails", sellOrderDetails);
+  //     const order = {
+  //       units: sellOrderDetails.createOrderList[0].order_units,
+  //       price: null,
+  //       productType: productType == "LIMIT" ? "LIMIT" : "MARKET",
+  //       orderType: "SELL",
+  //       tickerId: ladderDetails.lad_ticker_id,
+  //       userId: userId,
+  //     };
+  //     // // console.log("order", order);
+  //     if (simulatedPrice < limitPrice) {
+  //       console.log("Sell order for ladder created successfully.");
+  //       return successResponse(
+  //         res,
+  //         200,
+  //         "Sell order for ladder created successfully."
+  //       );
+  //     }
+  //     // execute sell order
+  //     const brokerOrderDetails = await simulatedBroker(order);
+  //     console.log("brokerOrderDetails", brokerOrderDetails);
+  //     if (
+  //       brokerOrderDetails.status == "Executed" &&
+  //       brokerOrderDetails.orderType == "SELL"
+  //     ) {
+  //       let type = `SELL Trade Execute`;
+  //       let jsonData = {};
+  //       jsonData.trade_exe_price = convertToCurrency(
+  //         brokerOrderDetails.executedPrice
+  //       );
+  //       jsonData.ticketNumber = ladderDetails.lad_ticker_id;
+  //       jsonData.buyQuantity = brokerOrderDetails.executedUnits;
+  //       // console.log("result from activity", jsonData);
+  //       // const orderDetails = await dd_orders.findByPk(sellOrderDetails.createOrderList[0].order_id, {
+  //       //     raw: true,
+  //       // });
+  //       // console.log("order details ", orderDetails);
+  //       await create_user_activity(
+  //         `${sellOrderDetails.createOrderList[0].order_stock_name} Sell Order Executed.`,
+  //         order.userId,
+  //         sellOrderDetails.createOrderList[0].order_ladder_id,
+  //         jsonData,
+  //         type,
+  //         res
+  //       );
+  //       // type = `buyOrderClosed`;
+  //       //add in unallocated cash
+  //       //calculate cash gain
+  //       const cashGain = await calculateCashGain(
+  //         brokerOrderDetails.executedUnits,
+  //         brokerOrderDetails.executedPrice
+  //       );
+  //       const extraCashGenerated = await calculateExtraCashGenerated(
+  //         cashGain,
+  //         sellOrderDetails.createOrderList[0].order_id,
+  //         sellOrderDetails.createOrderList[0].order_ladder_id
+  //       );
+  //       console.log("extraCashGenerated", extraCashGenerated);
+  //       const { totalRealizedProfit, totalUnsoldStockCashGain } =
+  //         await calculateRealizedProfitAndUnsoldStocksCashGain(
+  //           brokerOrderDetails.executedUnits,
+  //           brokerOrderDetails.executedPrice,
+  //           sellOrderDetails.createOrderList[0].order_ladder_id,
+  //           extraCashGenerated,
+  //           res
+  //         );
+  //       //update in order table
+  //       await updateOrderStatusParameters(
+  //         sellOrderDetails.createOrderList[0].order_id,
+  //         "CLOSED",
+  //         brokerOrderDetails.executedUnits,
+  //         cashGain,
+  //         brokerOrderDetails.executedPrice,
+  //         res
+  //       );
+  //       //add cash needed of that ladder in account_unallocated_cash
+  //       await addLadderCashNeededInAccountUnallocatedCash(
+  //         cashGain,
+  //         userId,
+  //         tradingMode,
+  //         res
+  //       );
+  //       //find out all unsettled trades
+  //       const unsettledTrades = await dd_trades.findAll({
+  //         where: {
+  //           trade_ladder_id: ladderId, // replace `ladderId` with the actual ladder ID
+  //           trade_status: "UNSETTLED",
+  //         },
+  //       });
+  //       if (!unsettledTrades.length === 0) {
+  //         let totalUnsettledUnits = 0;
+  //         await Promise.all(
+  //           unsettledTrades.map(async (trade) => {
+  //             // Add the trade's unsettled units to the total
+  //             totalUnsettledUnits += trade.trade_unsettled_trade_units;
+  //             // Update the trade's status to 'SETTLED' and unsettle the units
+  //             trade.trade_status = "SETTLED";
+  //             trade.trade_unsettled_trade_units = 0;
+  //             // Save the updated trade record
+  //             await trade.save();
+  //           })
+  //         );
+  //         // Find the position for the ladder
+  //         const position = await dd_positions.findOne({
+  //           where: {
+  //             postn_user_id: userId, // Assuming you have userId from context
+  //             postn_ticker_id: unsettledTrades[0].trade_ticker_id, // Assuming all trades are for the same ticker
+  //             postn_position_status: "OPEN",
+  //           },
+  //         });
+  //         // Update position's total quantity
+  //         if (position) {
+  //           position.postn_total_quantity -= totalUnsettledUnits;
+  //           position.postn_realized_profit += totalRealizedProfit;
+  //           // If total quantity becomes zero, close the position
+  //           if (position.postn_total_quantity <= 0) {
+  //             position.postn_position_status = "CLOSED";
+  //             position.postn_total_quantity = 0;
+  //           }
+  //           await position.save();
+  //         }
+  //       }
+  //       //update ladder status
+  //       await dd_ladders_implementation.update(
+  //         { lad_status: "INACTIVE", lad_deleted: 1 },
+  //         { where: { lad_id: ladderId } }
+  //       );
+  //       //
+  //     }
+  //     return successResponse(res, 200, "ladder deleted successfully.");
+  //     //after all selling reconsulate position values like qty and realized profit.
+  //     // await dd_ladders_implementation.update({ lad_status: "INACTIVE", lad_deleted: 1 }, { where: { lad_id: ladderId, lad_user_id: userId } })
+  //   }
+  // } catch (error) {
+  //   console.log("error", error);
+  //   errorResponse(res, 500);
+  // }
+  // return isSellOrderForLadderExecuted;
+};
 
 const handleLadderStartStopStatus = async (req, res) => {
   try {
@@ -1199,5 +1172,5 @@ module.exports = {
   updateAccountAndLadderCash,
   fetchAllActiveSimulationTickers,
   updateLadderImplementationAllLadderStatus,
-  // checkSellOrderForLadderReachedToSimulatedPrice,
+  checkLadderSellOrder,
 };
