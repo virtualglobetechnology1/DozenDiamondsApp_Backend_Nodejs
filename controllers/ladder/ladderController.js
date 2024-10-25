@@ -227,7 +227,7 @@ const getImplementedLadders = async (req, res) => {
         });
       }
       let isNoFollowUp = true;
-      if(orderList.length === 0){
+      if (orderList.length === 0) {
         isNoFollowUp = false;
       }
       for (let order of orderList) {
@@ -748,8 +748,8 @@ const softDeleteLadderApi = async (req, res) => {
   }
 };
 
-const checkLadderSellOrder = async (userId) => {
-  console.log("checkLadderSellOrder--------------------");
+const checkSellOrderForLadder = async (userId) => {
+  console.log("checkSellOrderForLadder--------------------");
   // let isSellOrderForLadderExecuted = false;
   // try {
   //   // access ladders using userId
@@ -1172,5 +1172,5 @@ module.exports = {
   updateAccountAndLadderCash,
   fetchAllActiveSimulationTickers,
   updateLadderImplementationAllLadderStatus,
-  checkLadderSellOrder,
+  checkSellOrderForLadder,
 };
