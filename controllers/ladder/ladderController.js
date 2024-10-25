@@ -231,14 +231,14 @@ const getImplementedLadders = async (req, res) => {
         isNoFollowUp = false;
       }
       for (let order of orderList) {
-        if (order.order_follow_up == "Buy & Sell") {
+        if (order.order_follow_up == "Buy&Sell") {
           isNoFollowUp = false;
         }
       }
       if (isNoFollowUp) {
         ladder.order_follow_up = "NO_FOLLOW_UP";
       } else {
-        ladder.order_follow_up = "Buy & Sell";
+        ladder.order_follow_up = "Buy&Sell";
       }
     }
     const transformedData = await transformedLadderData(ladderDetails);

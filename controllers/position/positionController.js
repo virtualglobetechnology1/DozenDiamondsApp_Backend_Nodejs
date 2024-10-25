@@ -37,17 +37,25 @@ const fetchAllOpenPositions = async (req, res) => {
 
     for (let position of positionDetails) {
       //find current price and store in order object
-      const orderList = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode, order_position_id: position.postn_id }, raw:true});
+      const orderList = await dd_orders.findAll({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          order_position_id: position.postn_id,
+        },
+        raw: true,
+      });
       let isNoFollowUp = true;
-      for (let order of orderList){
-        if(order.order_follow_up == "Buy & Sell"){
+      for (let order of orderList) {
+        if (order.order_follow_up == "Buy&Sell") {
           isNoFollowUp = false;
         }
       }
-      if(isNoFollowUp){
+      if (isNoFollowUp) {
         position.order_follow_up = "NO_FOLLOW_UP";
-      }else{
-        position.order_follow_up = "Buy & Sell";
+      } else {
+        position.order_follow_up = "Buy&Sell";
       }
       position.current_price = await getCurrentPrice(
         position.postn_ticker_id,

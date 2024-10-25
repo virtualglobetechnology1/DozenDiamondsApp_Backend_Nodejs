@@ -105,9 +105,9 @@ const dd_orders = sequelizeInstance.define(
       defaultValue: "001",
     },
     order_follow_up: {
-      type: DataTypes.ENUM("BUYANDSELL", "NO_FOLLOW_UP"),
+      type: DataTypes.ENUM("Buy&Sell", "NO_FOLLOW_UP"),
       allowNull: false,
-      defaultValue: "BUYANDSELL",
+      defaultValue: "Buy&Sell",
     },
     createdAt: {
       type: DataTypes.DATE,
