@@ -1,310 +1,395 @@
-const { errorResponse, successResponse } = require("../errorhandler/responseHandler")
-const { dd_ladders_implementation } = require("../../models/ladder/ladderModels")
+const {
+  errorResponse,
+  successResponse,
+} = require("../errorhandler/responseHandler");
+const {
+  dd_ladders_implementation,
+} = require("../../models/ladder/ladderModels");
 
-const { handleInitialOrder, createOrder, updateOrderStatusParameters, updateOrderPerformanceParameters, executeOrderForSimulation, fetchAllOpenOrder } = require("../order/orderMethods")
-const { dd_registrations, dd_selected_stocks } = require("../../util/associations")
-const { dd_ticker_list } = require("../../models/symbolModels/symbolModel")
-const { updateOrdersTradeStatusParameters, updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParameters, createOrderTrades } = require("../orderTrade/orderTradeMethods")
-const { createTrade } = require("../trade/tradeMethods")
-const { convertToCurrency, convertToUnits } = require("../reuse/conversion")
+const {
+  handleInitialOrder,
+  createOrder,
+  updateOrderStatusParameters,
+  updateOrderPerformanceParameters,
+  executeOrderForSimulation,
+  fetchAllOpenOrder,
+} = require("../order/orderMethods");
+const {
+  dd_registrations,
+  dd_selected_stocks,
+} = require("../../util/associations");
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
+const {
+  updateOrdersTradeStatusParameters,
+  updateOrdersTradePerformanceParameters,
+  updateOrdersTradeRelationParameters,
+  createOrderTrades,
+} = require("../orderTrade/orderTradeMethods");
+const { createTrade } = require("../trade/tradeMethods");
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 
-const updateLadderParameters = async (ladId, userId, requestParameterToUpdate) => {
-
-    try {
-        const isRequestedParametersUpdated = await dd_ladders_implementation.update(requestParameterToUpdate, { where: { lad_id: ladId, lad_user_id: userId } })
-        if (isRequestedParametersUpdated == null) {
-            return { status: false, message: "No ladder found", statusCode: 400 }
-        }
-        if (isRequestedParametersUpdated[0] == 0) {
-            return { status: false, message: "Already Updated", statusCode: 400 }
-        }
-        return { status: true, message: "Requested parameters updated succesfully", statusCode: 200 }
+const updateLadderParameters = async (
+  ladId,
+  userId,
+  requestParameterToUpdate
+) => {
+  try {
+    const isRequestedParametersUpdated = await dd_ladders_implementation.update(
+      requestParameterToUpdate,
+      { where: { lad_id: ladId, lad_user_id: userId } }
+    );
+    if (isRequestedParametersUpdated == null) {
+      return { status: false, message: "No ladder found", statusCode: 400 };
     }
-    catch (error) {
-
-        return error
+    if (isRequestedParametersUpdated[0] == 0) {
+      return { status: false, message: "Already Updated", statusCode: 400 };
     }
-}
+    return {
+      status: true,
+      message: "Requested parameters updated succesfully",
+      statusCode: 200,
+    };
+  } catch (error) {
+    return error;
+  }
+};
 const fetchLadderDetailsByLadderId = async (ladderId) => {
-    try {
-        const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
-            raw: true
-        });
-        return ladderDetails;
-    } catch (error) {
-        return error;
-    }
-}
+  try {
+    const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
+      raw: true,
+    });
+    return ladderDetails;
+  } catch (error) {
+    return error;
+  }
+};
 const createLadderName = async (userId, tickerId) => {
-
-    try {
-        let count = await dd_ladders_implementation.count({ where: { lad_user_id: userId, lad_ticker_id: tickerId, lad_deleted: 0 } })
-        count += 1
-        const laddername = String(count).padStart(3, '0')
-        return laddername
-    }
-    catch (error) {
-        return error
-    }
-}
+  try {
+    let count = await dd_ladders_implementation.count({
+      where: { lad_user_id: userId, lad_ticker_id: tickerId, lad_deleted: 0 },
+    });
+    count += 1;
+    const laddername = String(count).padStart(3, "0");
+    return laddername;
+  } catch (error) {
+    return error;
+  }
+};
 
 const findCurrentPrice = async (tickerId, userId, tradingMode) => {
+  try {
+    if (tradingMode == "SIMULATION") {
+      const tickerCurrentPrice = await dd_selected_stocks.findOne({
+        attributes: ["ss_simulated_price"],
+        where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+      });
 
-    try {
-        if (tradingMode == "SIMULATION") {
-            const tickerCurrentPrice = await dd_selected_stocks.findOne({ attributes: ["ss_simulated_price"], where: { ss_ticker_id: tickerId, ss_reg_id: userId } })
+      return tickerCurrentPrice.ss_simulated_price;
+    } else {
+      //for angle one
+      // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })
+      // const tickerCurrentPrice = await getLtpStockListByTokenSymbols([tickerDetails.ticker_security_code])
+      // return tickerCurrentPrice.fetched[0].ltp
 
-            return tickerCurrentPrice.ss_simulated_price
-        }
-        else {
-            //for angle one
-            // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })
-            // const tickerCurrentPrice = await getLtpStockListByTokenSymbols([tickerDetails.ticker_security_code])
-            // return tickerCurrentPrice.fetched[0].ltp
+      const tickerCurrentPrice = await dd_selected_stocks.findOne({
+        attributes: ["ss_ltp_provided_by_broker"],
+        where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+      });
 
-            const tickerCurrentPrice = await dd_selected_stocks.findOne({ attributes: ["ss_ltp_provided_by_broker"], where: { ss_ticker_id: tickerId, ss_reg_id: userId } })
-
-            return tickerCurrentPrice.ss_ltp_provided_by_broker
-        }
-    } catch (error) {
-        return { status: false, error: error }
+      return tickerCurrentPrice.ss_ltp_provided_by_broker;
     }
-}
+  } catch (error) {
+    return { status: false, error: error };
+  }
+};
 const transformedLadderData = async (ladderDetails) => {
-    try {
-        const transformedData = {};
+  try {
+    const transformedData = {};
 
-        // Use for...of loop to handle async operations correctly
-        for (const ladder of ladderDetails) {
-            if (transformedData[ladder.lad_ticker]) {
-                transformedData[ladder.lad_ticker].ladder_data.push(ladder);
-            } else {
-                let currentPrice = await findCurrentPrice(ladder.lad_ticker_id, ladder.lad_user_id, ladder.lad_trading_mode);
-                transformedData[ladder.lad_ticker] = {
-                    stock_name: ladder.lad_ticker,
-                    current_price: currentPrice,
-                    ladder_data: [ladder]
-                };
-            }
-        }
-
-        return transformedData;
-    } catch (error) {
-        return error;
+    // Use for...of loop to handle async operations correctly
+    for (const ladder of ladderDetails) {
+      if (transformedData[ladder.lad_ticker]) {
+        transformedData[ladder.lad_ticker].ladder_data.push(ladder);
+      } else {
+        let currentPrice = await findCurrentPrice(
+          ladder.lad_ticker_id,
+          ladder.lad_user_id,
+          ladder.lad_trading_mode
+        );
+        transformedData[ladder.lad_ticker] = {
+          stock_name: ladder.lad_ticker,
+          current_price: currentPrice,
+          ladder_data: [ladder],
+        };
+      }
     }
+
+    return transformedData;
+  } catch (error) {
+    return error;
+  }
 };
 const fetchAllActiveLadder = async (userId, tradingMode) => {
-    try {
-
-
-        const allActiveladderList = await dd_ladders_implementation.findAll({ where: { lad_user_id: userId, lad_status: "ACTIVE", lad_trading_mode: tradingMode, lad_initial_buy_executed: 0, lad_deleted: 0 }, raw: true })
-        console.log("allActiveladderList", allActiveladderList)
-        return allActiveladderList
-    }
-    catch (error) {
-        return error
-    }
-}
+  try {
+    const allActiveladderList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_status: "ACTIVE",
+        lad_trading_mode: tradingMode,
+        lad_initial_buy_executed: 0,
+        lad_deleted: 0,
+      },
+      raw: true,
+    });
+    console.log("allActiveladderList", allActiveladderList);
+    return allActiveladderList;
+  } catch (error) {
+    return error;
+  }
+};
 const fetchOnlyAllActiveLadder = async (userId, tradingMode) => {
-    try {
-        const allActiveladderList = await dd_ladders_implementation.findAll({ where: { lad_user_id: userId, lad_status: "ACTIVE", lad_trading_mode: tradingMode, lad_deleted: 0 }, raw: true })
-        // console.log("allActiveladderList", allActiveladderList)
-        return allActiveladderList
-    }
-    catch (error) {
-        return error
-    }
-}
-const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (userId, tradingMode) => {
-    try {
+  try {
+    const allActiveladderList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_status: "ACTIVE",
+        lad_trading_mode: tradingMode,
+        lad_deleted: 0,
+      },
+      raw: true,
+    });
+    // console.log("allActiveladderList", allActiveladderList)
+    return allActiveladderList;
+  } catch (error) {
+    return error;
+  }
+};
+const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
+  userId,
+  tradingMode
+) => {
+  try {
+    const allActiveladderList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_status: "ACTIVE",
+        lad_trading_mode: tradingMode,
+        lad_initial_buy_executed: 1,
+        lad_deleted: 0,
+      },
+      raw: true,
+    });
+    return allActiveladderList;
+  } catch (error) {
+    return error;
+  }
+};
 
-        const allActiveladderList = await dd_ladders_implementation.findAll({ where: { lad_user_id: userId, lad_status: "ACTIVE", lad_trading_mode: tradingMode, lad_initial_buy_executed: 1, lad_deleted: 0 }, raw: true })
-        return allActiveladderList
-    }
-    catch (error) {
-        return error
-    }
-}
-
-
-const handleStartTradingMode = async (ladderStartTradingStatus, userId, tradingMode, res, req) => {
-    // performance.mark("start");
-    try {
-        //update
-        await dd_registrations.update(
-            { reg_trading_status: ladderStartTradingStatus },
-            { where: { reg_id: userId }, raw: true }
+const handleStartTradingMode = async (
+  ladderStartTradingStatus,
+  userId,
+  tradingMode,
+  res,
+  req
+) => {
+  // performance.mark("start");
+  try {
+    //update
+    await dd_registrations.update(
+      { reg_trading_status: ladderStartTradingStatus },
+      { where: { reg_id: userId }, raw: true }
+    );
+    const userDetails = await dd_registrations.findOne({
+      where: { reg_id: userId },
+      raw: true,
+    });
+    // fetching all active ladders where initial buy executed is false
+    const allActiveLadderList = await fetchAllActiveLadder(userId, tradingMode);
+    if (
+      allActiveLadderList.length === 0 &&
+      userDetails.reg_trading_status == true
+    ) {
+      // only active ladders are there no initial buy return trading start true
+      if (allActiveLadderList.length === 0) {
+        const activeLadderList = await fetchOnlyAllActiveLadder(
+          userId,
+          tradingMode
         );
-        const userDetails = await dd_registrations.findOne(
-            { where: { reg_id: userId }, raw: true }
-        );
-        // fetching all active ladders where initial buy executed is false
-        const allActiveLadderList = await fetchAllActiveLadder(userId, tradingMode)
-        if (
-            allActiveLadderList.length === 0 &&
-            userDetails.reg_trading_status == true
-        ) {
-            // only active ladders are there no initial buy return trading start true
-            if (allActiveLadderList.length === 0) {
-
-                const activeLadderList = await fetchOnlyAllActiveLadder(userId, tradingMode)
-                if (activeLadderList.length != 0) {
-                    return successResponse(res, 200, "Trading status updated successfully",)
-                }
-
-            }
-            return res.status(400).send({
-                status: false,
-                message: "Bad Request",
-                error: {
-                    description:
-                        "The server could not understand the request because no active ladders were found.",
-                    suggestion:
-                        "Please ensure that at least one ladder is active before making this request.",
-                },
-            });
+        if (activeLadderList.length != 0) {
+          return successResponse(
+            res,
+            200,
+            "Trading status updated successfully"
+          );
         }
-
-        for (const ladder of allActiveLadderList) {
-
-            let orderObject = {
-                order_type: "BUY",
-                order_status: 'OPEN',
-                order_ladder_name: ladder.lad_name,
-                order_user_id: userId,
-                order_position_id: null,
-                order_ladder_id: ladder.lad_id,
-                order_automated: 1,
-                order_open_price: ladder.lad_initial_buy_price,
-                order_trading_mode: tradingMode,
-                order_units: ladder.lad_initial_buy_quantity,
-                order_closed_units: 0,
-                order_cash_gain: 0,
-                order_realized_profit: 0,
-                order_exchange: ladder.lad_exchange,
-                order_ticker_id: ladder.lad_ticker_id,
-                order_stock_name: ladder.lad_ticker,
-            };
-            //create order
-            const orderDetails = await createOrder(orderObject, tradingMode);
-            // console.log("paneer");
-            let orderTradeObject = {
-                ot_order_type: "BUY",
-                ot_order_status: 'OPEN',
-                ot_user_id: userId,
-                ot_position_id: null,
-                ot_ladder_id: ladder.lad_id,
-                ot_automated: 1,
-                ot_trade_execution_price: null,
-                ot_trading_mode: tradingMode,
-                ot_trade_units: 0,
-                ot_order_units: ladder.lad_initial_buy_quantity,
-                ot_trade_order_units: ladder.lad_initial_buy_quantity,
-                ot_trade_buy_price: ladder.lad_initial_buy_price,
-                ot_order_closed_units: 0,
-                ot_cash_gain: 0,
-                ot_realized_profit: 0,
-                ot_exchange: ladder.lad_exchange,
-            };
-
-            if (orderDetails.createOrderList.length != 0) {
-                //insert order_id in orderTradeObject
-                orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id
-                //create entry in orders-trades tabel
-                await createOrderTrades(orderTradeObject, tradingMode, res)
-            }
-
-            //find all open order and send it to handle executeOrderForSimulation
-            const openOrderList = await fetchAllOpenOrder(userId, tradingMode)
-            const initialBuy = true
-            //send openOrder list to executeOrderForSimulation
-            // console.log("Logging order list",res);
-            await executeOrderForSimulation(openOrderList.orderList, initialBuy, res)
-
-
-        }
-        //send to a broker in our case i have created one simulated broker
-        // performance.mark("end");
-        // performance.measure("handleStartTradingMode", "start", "end");
-        // const duration = performance.getEntriesByName("handleStartTradingMode")[0]
-        //     .duration;
-
-        // performanceLogger.info(`handleStartTradingMode took ${duration}ms`);
-        successResponse(res, 200, "Trading status updated successfully",)
-
-    } catch (error) {
-        console.log(error);
-
-        return errorResponse(res, 500, error)
-
+      }
+      return res.status(400).send({
+        status: false,
+        message: "Bad Request",
+        error: {
+          description:
+            "The server could not understand the request because no active ladders were found.",
+          suggestion:
+            "Please ensure that at least one ladder is active before making this request.",
+        },
+      });
     }
-}
-const handleStopTradingMode = async (ladderStartTradingStatus, userId, userCurrentTradingMode, res) => {
-    try {
 
-        //Close all automated trades
-        // await closeAllAutomatedTrades(userId);
-        //update
-        await dd_registrations.update(
-            { reg_trading_status: ladderStartTradingStatus },
-            { where: { reg_id: userId }, raw: true }
-        );
-        return successResponse(res, 200, "ladder-trading-status updated to false")
+    for (const ladder of allActiveLadderList) {
+      let orderObject = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_ladder_name: ladder.lad_name,
+        order_user_id: userId,
+        order_position_id: null,
+        order_ladder_id: ladder.lad_id,
+        order_automated: 1,
+        order_open_price: ladder.lad_initial_buy_price,
+        order_trading_mode: tradingMode,
+        order_units: ladder.lad_initial_buy_quantity,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: ladder.lad_exchange,
+        order_ticker_id: ladder.lad_ticker_id,
+        order_stock_name: ladder.lad_ticker,
+      };
+      //create order
+      const orderDetails = await createOrder(orderObject, tradingMode);
+      // console.log("paneer");
+      let orderTradeObject = {
+        ot_order_type: "BUY",
+        ot_order_status: "OPEN",
+        ot_user_id: userId,
+        ot_position_id: null,
+        ot_ladder_id: ladder.lad_id,
+        ot_automated: 1,
+        ot_trade_execution_price: null,
+        ot_trading_mode: tradingMode,
+        ot_trade_units: 0,
+        ot_order_units: ladder.lad_initial_buy_quantity,
+        ot_trade_order_units: ladder.lad_initial_buy_quantity,
+        ot_trade_buy_price: ladder.lad_initial_buy_price,
+        ot_order_closed_units: 0,
+        ot_cash_gain: 0,
+        ot_realized_profit: 0,
+        ot_exchange: ladder.lad_exchange,
+      };
+
+      if (orderDetails.createOrderList.length != 0) {
+        //insert order_id in orderTradeObject
+        orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
+        //create entry in orders-trades tabel
+        await createOrderTrades(orderTradeObject, tradingMode, res);
+      }
+
+      //find all open order and send it to handle executeOrderForSimulation
+      const openOrderList = await fetchAllOpenOrder(userId, tradingMode);
+      const initialBuy = true;
+      //send openOrder list to executeOrderForSimulation
+      // console.log("Logging order list",res);
+      await executeOrderForSimulation(
+        openOrderList.orderList,
+        initialBuy,
+        res,
+        userId
+      );
     }
-    catch (error) {
-        return errorResponse(res, 500)
-    }
-}
+    //send to a broker in our case i have created one simulated broker
+    // performance.mark("end");
+    // performance.measure("handleStartTradingMode", "start", "end");
+    // const duration = performance.getEntriesByName("handleStartTradingMode")[0]
+    //     .duration;
+
+    // performanceLogger.info(`handleStartTradingMode took ${duration}ms`);
+    successResponse(res, 200, "Trading status updated successfully");
+  } catch (error) {
+    console.log(error);
+
+    return errorResponse(res, 500, error);
+  }
+};
+const handleStopTradingMode = async (
+  ladderStartTradingStatus,
+  userId,
+  userCurrentTradingMode,
+  res
+) => {
+  try {
+    //Close all automated trades
+    // await closeAllAutomatedTrades(userId);
+    //update
+    await dd_registrations.update(
+      { reg_trading_status: ladderStartTradingStatus },
+      { where: { reg_id: userId }, raw: true }
+    );
+    return successResponse(res, 200, "ladder-trading-status updated to false");
+  } catch (error) {
+    return errorResponse(res, 500);
+  }
+};
 const findNameAndExchange = async (tickerId) => {
-    try {
-        const symbolDetails = await dd_ticker_list.findByPk(tickerId, { raw: true })
-        return symbolDetails
-    } catch (error) {
-        return { status: false, error: error, statuCode: 500 }
-    }
-}
+  try {
+    const symbolDetails = await dd_ticker_list.findByPk(tickerId, {
+      raw: true,
+    });
+    return symbolDetails;
+  } catch (error) {
+    return { status: false, error: error, statuCode: 500 };
+  }
+};
 
 const updateExtraCashLeftFromLadders = async () => {
-    try {
-        let laddersToUpdate = []; // Array to hold ladder IDs and their new extra cash values
-        let totalLadderExtraCashLeft = 0; // Variable to track the total extra cash processed
-        let remainingCash = extraCashLeftToBeUtilized; // Cash that needs to be subtracted from the ladders
+  try {
+    let laddersToUpdate = []; // Array to hold ladder IDs and their new extra cash values
+    let totalLadderExtraCashLeft = 0; // Variable to track the total extra cash processed
+    let remainingCash = extraCashLeftToBeUtilized; // Cash that needs to be subtracted from the ladders
 
-        // Iterate through each user's ladder to update the extra cash
-        for (const ele of allUserLadder) {
-            const ladderExtraCash = convertToCurrency(ele.lad_extra_cash_left); // Convert the ladder's extra cash to the correct format
+    // Iterate through each user's ladder to update the extra cash
+    for (const ele of allUserLadder) {
+      const ladderExtraCash = convertToCurrency(ele.lad_extra_cash_left); // Convert the ladder's extra cash to the correct format
 
-            // If no remaining cash needs to be subtracted, exit the loop
-            if (remainingCash <= 0) {
-                break;
-            }
+      // If no remaining cash needs to be subtracted, exit the loop
+      if (remainingCash <= 0) {
+        break;
+      }
 
-            // If remaining cash is greater than or equal to the ladder's extra cash
-            if (remainingCash >= ladderExtraCash) {
-                totalLadderExtraCashLeft += ladderExtraCash; // Add the ladder's extra cash to the total
-                laddersToUpdate.push({ lad_id: ele.lad_id, newExtraCash: 0 }); // Set the ladder's extra cash to 0 and store the update
-                remainingCash -= ladderExtraCash; // Subtract the ladder's extra cash from the remaining cash
-            } else {
-                // If remaining cash is less than the ladder's extra cash
-                totalLadderExtraCashLeft += remainingCash; // Add the remaining cash to the total
-                laddersToUpdate.push({ lad_id: ele.lad_id, newExtraCash: ladderExtraCash - remainingCash }); // Update the ladder's extra cash by subtracting the remaining cash
-                remainingCash = 0; // Set remaining cash to 0 since it's fully utilized
-            }
-        }
-
-        // Update each ladder's extra cash in the database
-        for (const ladder of laddersToUpdate) {
-            await dd_ladders_implementation.update(
-                { lad_extra_cash_left: ladder.newExtraCash }, // Update with the new extra cash value
-                { where: { lad_id: ladder.lad_id } } // Specify the ladder ID to update
-            );
-        }
-    } catch (error) {
-        console.log(error)
-        return { status: false, error: error }
+      // If remaining cash is greater than or equal to the ladder's extra cash
+      if (remainingCash >= ladderExtraCash) {
+        totalLadderExtraCashLeft += ladderExtraCash; // Add the ladder's extra cash to the total
+        laddersToUpdate.push({ lad_id: ele.lad_id, newExtraCash: 0 }); // Set the ladder's extra cash to 0 and store the update
+        remainingCash -= ladderExtraCash; // Subtract the ladder's extra cash from the remaining cash
+      } else {
+        // If remaining cash is less than the ladder's extra cash
+        totalLadderExtraCashLeft += remainingCash; // Add the remaining cash to the total
+        laddersToUpdate.push({
+          lad_id: ele.lad_id,
+          newExtraCash: ladderExtraCash - remainingCash,
+        }); // Update the ladder's extra cash by subtracting the remaining cash
+        remainingCash = 0; // Set remaining cash to 0 since it's fully utilized
+      }
     }
-}
 
+    // Update each ladder's extra cash in the database
+    for (const ladder of laddersToUpdate) {
+      await dd_ladders_implementation.update(
+        { lad_extra_cash_left: ladder.newExtraCash }, // Update with the new extra cash value
+        { where: { lad_id: ladder.lad_id } } // Specify the ladder ID to update
+      );
+    }
+  } catch (error) {
+    console.log(error);
+    return { status: false, error: error };
+  }
+};
 
-
-module.exports = { findNameAndExchange, updateLadderParameters, createLadderName, fetchLadderDetailsByLadderId, transformedLadderData, handleStopTradingMode, handleStartTradingMode, fetchAllActiveLaddersWhoseInitialBuyisExecyted }
+module.exports = {
+  findNameAndExchange,
+  updateLadderParameters,
+  createLadderName,
+  fetchLadderDetailsByLadderId,
+  transformedLadderData,
+  handleStopTradingMode,
+  handleStartTradingMode,
+  fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+};

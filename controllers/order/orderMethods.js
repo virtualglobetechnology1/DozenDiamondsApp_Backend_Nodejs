@@ -68,8 +68,11 @@ const { checkWithPrice } = require("./orderGenerationMethods");
 const { handleLimitOrdersValidations } = require("./orderValidationMethods");
 const { dd_selected_stocks } = require("../../util/associations.js");
 const {
-  checkSellOrderReachedToSimulatedPrice,
+  checkSellOrderForPositionReachedToSimulatedPrice,
 } = require("../position/positionController.js");
+// const {
+//   checkSellOrderForLadderReachedToSimulatedPrice,
+// } = require("../ladder/ladderController.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -392,12 +395,47 @@ const updateOrderPerformanceParameters = async (
   }
 };
 
-const executeOrderForSimulation = async (orderList, initialBuy, res) => {
+const executeOrderForSimulation = async (
+  orderList,
+  initialBuy,
+  res,
+  userId
+) => {
   //reject ordder array always be max 2
   //  console.log("Logging order list",res);
 
   // function to check & execute sell order if it's reached to market price
-  // checkSellOrderReachedToSimulatedPrice(orderList);
+  const isSellOrderForPositionExecuted =
+    await checkSellOrderForPositionReachedToSimulatedPrice(
+      orderList,
+      userId,
+      res
+    );
+
+  // const isSellOrderForLadderExecuted =
+  //   await checkSellOrderForLadderReachedToSimulatedPrice(
+  //     orderList,
+  //     userId,
+  //     res
+  //   );
+
+  // console.log(
+  //   "isSellOrderForPositionExecuted--------------",
+  //   isSellOrderForPositionExecuted
+  // );
+  // console.log(
+  //   "isSellOrderForLadderExecuted--------------",
+  //   isSellOrderForLadderExecuted
+  // );
+
+  // if (isSellOrderForPositionExecuted || isSellOrderForLadderExecuted) {
+  //   let rejectedOrders = [];
+  //   return { rejectedOrdersList: rejectedOrders };
+  // }
+  if (isSellOrderForPositionExecuted) {
+    let rejectedOrders = [];
+    return { rejectedOrdersList: rejectedOrders };
+  }
 
   let rejectedOrders = [];
   for (const orderObject of orderList) {
@@ -428,11 +466,11 @@ const executeOrderForSimulation = async (orderList, initialBuy, res) => {
       }
     );
 
-    console.log(
-      "ss_simulated_price ladderDetails.lad_target_price ---",
-      parseInt(ss_simulated_price),
-      parseInt(ladderDetails.lad_target_price)
-    );
+    // console.log(
+    //   "ss_simulated_price ladderDetails.lad_target_price ---",
+    //   parseInt(ss_simulated_price),
+    //   parseInt(ladderDetails.lad_target_price)
+    // );
 
     if (
       parseInt(ss_simulated_price) < parseInt(ladderDetails.lad_target_price)
@@ -1322,7 +1360,6 @@ const executeOrderForSimulation = async (orderList, initialBuy, res) => {
       // cancel both the order
       if (sellOrder && buyOrder) {
         // Execute sell order
-
         const createSellOrder = {
           units: sellOrder.order_units,
           price: sellOrder.order_open_price,
