@@ -1,0 +1,92 @@
+const Razorpay = require('razorpay');
+
+const { errorResponse, successResponse } = require('../errorhandler/responseHandler');
+const { getPlanDetails, createOrder, createRazorpayOrder, verifyRazorpayPayment } = require('./razorpayMethods');
+const { dd_subscription_plans } = require('../../models/subscriptionPlan/ddSubscriptionPlanModels');
+// const Subscription = require('../models/Subscription');
+
+const razorpay = new Razorpay({
+    key_id: 'rzp_test_lfbxeiYjYCZ1E6',
+    key_secret: 'jNccURZE6Naxpx0WmfEm3p2U',
+});
+
+const createSubscription = async (userId, planId) => {
+    try {
+        const subscription = await razorpay.subscriptions.create({
+            plan_id: planId,
+            customer_notify: 1,
+            total_count: 12,
+            start_at: Math.floor(Date.now() / 1000) + 60, // Schedule to start 1 minute in the future
+
+        });
+
+        // Store subscription in database
+        // await Subscription.create({
+        //     userId,
+        //     planId,
+        //     subscriptionId: subscription.id,
+        //     status: subscription.status,
+        //     startDate: subscription.current_start,
+        //     endDate: subscription.current_end,
+        // });
+
+        return subscription;
+    } catch (error) {
+        console.error('Error creating subscription:', error);
+        throw error;
+    }
+};
+
+const initiatRazorpayOrder = async (req, res) => {
+    const { planId } = req.body; // Get plan ID from the request
+
+    try {
+        // Find the plan by ID
+        const plan = await dd_subscription_plans.findByPk(planId);
+        if (!plan) {
+            return res.status(404).json({ error: 'Plan not found' });
+        }
+
+        // Create order using the plan amount
+        const order = await createRazorpayOrder(plan.subscription_plan_amount, 'INR'); // Amount should be in paise
+        res.json(order);
+    } catch (error) {
+        console.error('Error creating order:', error);
+        res.status(500).json({ error: 'Failed to create order' });
+    }
+}
+
+const getRazorPayPlaneDetails = async (req, res) => {
+    try {
+
+        const planeId = "plan_PDctIf0b5dk4BA"
+        const planeDetails = await getPlanDetails(planeId)
+        return successResponse(res, 200, "Success", planeDetails)
+    } catch (error) {
+
+        return errorResponse(res, 500, error)
+    }
+}
+
+const razorpayVerifyOrder = async (req, res) => {
+
+    try {
+        const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+        console.log("req.body", req.body)
+        const isValid = await verifyRazorpayPayment(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+
+        if (isValid) {
+            // Mark the order as paid in your database
+            res.json({ success: true });
+        } else {
+            res.json({ success: false, message: 'Payment verification failed.' });
+        }
+
+    } catch (error) {
+
+        console.log("error", error)
+        return errorResponse(res, 500, error)
+    }
+}
+
+module.exports = { createSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder }

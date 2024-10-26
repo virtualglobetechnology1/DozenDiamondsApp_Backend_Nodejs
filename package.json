@@ -52,6 +52,7 @@
     "number-to-words": "^1.2.4",
     "otp-generator": "^4.0.1",
     "pg": "^8.11.3",
+    "razorpay": "^2.9.5",
     "response-time": "^2.3.2",
     "sequelize": "^6.37.3",
     "smartapi-javascript": "^1.0.18",

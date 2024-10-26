@@ -3,6 +3,7 @@ const { dd_brokers } = require("../../../models/broker/brokerModel");
 const { errorResponse, successResponse } = require("../../errorhandler/responseHandler")
 const fetch = require('node-fetch');
 const { convertToUnits } = require("../../reuse/conversion");
+const { fetchMarketQuote } = require("./upstocksApiMethods");
 const upstoxLogin = async (req, res) => {
 
     try {
@@ -34,7 +35,7 @@ const upstoxLogin = async (req, res) => {
 
         const response = await fetch(UPSTOX_URL, options)
         const data = await response.json();
-
+        console.log("data-broker", data)
         if (response.ok) {
             const isBrokerIdPresent = await dd_brokers.findOne({ where: { broker_reg_id: userId, broker_assigned_user_id: data.user_id }, raw: true })
             // console.log("isBrokerIdPresent", isBrokerIdPresent)
@@ -72,5 +73,18 @@ const upstoxLogin = async (req, res) => {
         return errorResponse(res, 500, error)
     }
 }
-// const ups
-module.exports = { upstoxLogin }
+const upstoxFetchMarket = async (req, res) => {
+    try {
+
+        const regId = convertToUnits(req.params.id)
+        const instrument_key = req.body.instrument_key
+        const responseData = await fetchMarketQuote(`${instrument_key}`, regId)
+
+        return res.status(200).json(responseData)
+
+    } catch (error) {
+        console.log("error", error)
+        return errorResponse(res, 500, error)
+    }
+}
+module.exports = { upstoxLogin, upstoxFetchMarket }

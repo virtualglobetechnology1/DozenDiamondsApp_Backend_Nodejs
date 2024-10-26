@@ -1,0 +1,33 @@
+<!-- views/subscribe.ejs -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Subscribe to Plan</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+  <h1>Subscribe to Premium Plan</h1>
+  <button id="subscribeButton">Subscribe Now</button>
+
+  <script>
+    document.getElementById('subscribeButton').onclick = function () {
+      var options = {
+        key: '<%= key_id %>',
+        subscription_id: '<%= subscriptionId %>',
+        name: 'Starter Investor',
+        description: 'Ideal for short-term investors looking for quick returns',
+        handler: function (response) {
+          console.log(response);
+          // Use AJAX to send response details to your backend for further processing
+          // e.g., updating subscription status in the database
+        },
+        theme: {
+          color: '#3399cc'
+        }
+      };
+      var rzp = new Razorpay(options);
+      rzp.open();
+    };
+  </script>
+</body>
+</html>
