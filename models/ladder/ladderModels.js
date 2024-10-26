@@ -128,7 +128,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: false,
     },
     lad_num_of_steps_above: {
-      type: DataTypes.INTEGER, //request
+      type: DataTypes.DOUBLE, //request
       allowNull: false,
     },
     lad_num_of_steps_below: {

@@ -7,7 +7,7 @@ const ladderSchema = Joi.object({
   lad_initial_buy_quantity: Joi.number().integer().positive().required(),
   lad_default_buy_sell_quantity: Joi.number().integer().positive().required(),
   lad_target_price: Joi.number().precision(2).positive().required(),
-  lad_num_of_steps_above: Joi.number().integer().positive().required(),
+  lad_num_of_steps_above: Joi.number().precision(2).positive().required(),
   lad_num_of_steps_below: Joi.number().integer().positive().required(),
   lad_cash_needed: Joi.number().precision(2).positive().required(),
   lad_initial_buy_price: Joi.number().precision(2).positive().required(),
