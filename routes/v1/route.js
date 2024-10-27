@@ -16,6 +16,7 @@ const whatsAppRouter = require("./whatsAppRoutes.js");
 const contanctSupportRouter = require("./contactSupportRoutes.js");
 const upstocksRouter = require("./upstocksRoutes.js");
 const subscriptionRouter = require("./subscriptionRoutes.js");
+const historicalDataRoutes = require("./historicalDataRoutes.js");
 
 const router = express.Router();
 
@@ -44,6 +45,7 @@ router.use("/", upstocksRouter)
 
 router.use("/", subscriptionRouter)
 
+router.use("/", historicalDataRoutes);
 // router.use('/users', userRoutes);
 // router.use('/positions', positionRoutes);
 
