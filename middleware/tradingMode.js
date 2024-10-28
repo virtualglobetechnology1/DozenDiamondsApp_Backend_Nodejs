@@ -2,6 +2,7 @@ const {
   errorResponse,
 } = require("../controllers/errorhandler/responseHandler");
 const { convertToUnits } = require("../controllers/reuse/conversion");
+const { dd_broker } = require("../models/broker/brokerModel");
 const { dd_user_configurations } = require("../util/associations");
 
 const checkCurrentTradingMode = async (req, res, next) => {
@@ -19,5 +20,23 @@ const checkCurrentTradingMode = async (req, res, next) => {
     errorResponse(res, 500);
   }
 };
+const checkCurrentSelectedBroker = async (req, res, next) => {
+  try {
+    const userId = convertToUnits(req.params.id);
+    const currentSelectedBroker = await dd_user_configurations.findOne({
+      attributes: ["broker_id"],
+      where: { reg_id: userId },
+      raw: true,
+    });
 
-module.exports = { checkCurrentTradingMode };
+    const brokerDetails = await dd_broker.findByPk(currentSelectedBroker.broker_id, { raw: true })
+
+    req.current_selected_broker = brokerDetails.broker_name;
+    req.current_selected_broker_id = currentSelectedBroker.broker_id
+    next();
+  } catch (error) {
+    errorResponse(res, 500);
+  }
+};
+
+module.exports = { checkCurrentTradingMode, checkCurrentSelectedBroker };
