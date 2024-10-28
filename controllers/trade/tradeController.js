@@ -14,10 +14,10 @@ const fetchAllUnsettledTrades = async (req, res) => {
         // console.log("trade", tradeDetails)
 
         for (let trade of tradeDetails) {
-            let orderList = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode, order_ladder_id: trade.trade_ladder_id}, logging: console.log});
+            let orderList = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode, order_ladder_id: trade.trade_ladder_id}});
             //find current price and store in order object
             if(orderList.length === 0){
-                 orderList = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode, order_position_id: trade.trade_position_id }, logging: console.log});
+                 orderList = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode, order_position_id: trade.trade_position_id }});
             }
             console.log("orderList -- ", orderList);
             for (let order of orderList){
