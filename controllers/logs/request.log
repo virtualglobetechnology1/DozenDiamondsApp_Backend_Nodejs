@@ -253,3 +253,7 @@
 2024-10-26 17:45:04 [INFO]: Incoming request: POST /api/v1/user/717/verify-payment
 2024-10-26 17:52:54 [INFO]: Incoming request: GET /api/v1/user/28/subscribe
 2024-10-26 17:52:54 [INFO]: Incoming request: GET /favicon.ico
+2024-10-28 18:46:14 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-10-28 18:46:24 [INFO]: Incoming request: GET /api/v1/user/717/selected-stock/fetch
+2024-10-28 18:46:33 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-10-28 18:46:35 [INFO]: Incoming request: GET /api/v1/user/717/selected-stock/fetch
