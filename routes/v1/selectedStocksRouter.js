@@ -9,6 +9,7 @@ const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { addStockInSstbl, fetchStocksInSstbl, updateCashAllocate, fetchSsListWithLadderNames, removeStockInSstbl } = require("../../controllers/selectedStocks/selectedStocksController");
 const { validateAddStockInSstbl, validateMaxStockLimit } = require("../../middleware/validate");
+// const { checkCurrentSelectedBroker } = require("../../middleware/tradingMode");
 
 
 

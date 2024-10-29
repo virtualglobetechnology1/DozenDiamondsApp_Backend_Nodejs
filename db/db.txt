@@ -177,3 +177,41 @@ CREATE TABLE `dd_user_activity` (
   `act_lad_id` int DEFAULT NULL,
   PRIMARY KEY (`act_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=25425 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+
+
+CREATE TABLE `dd_payments` (
+  `dpay_id` INT NOT NULL AUTO_INCREMENT,               -- Primary key for payment entry
+  `dpay_user_id` INT NOT NULL,                         -- User ID for tracking who made the payment
+  `dpay_plan_id` INT NOT NULL,                         -- Foreign key linking to dd_subscription_plans
+  `dpay_order_id` VARCHAR(255) NOT NULL,               -- Razorpay Order ID
+  `dpay_payment_id` VARCHAR(255) DEFAULT NULL,         -- Razorpay Payment ID post successful payment
+  `dpay_amount` DECIMAL(10, 2) NOT NULL,               -- Amount paid in rupees
+  `dpay_currency` VARCHAR(10) DEFAULT 'INR',           -- Currency, default INR
+  `dpay_status` ENUM('created', 'successful', 'failed') NOT NULL, -- Payment status
+  `dpay_payment_mode` VARCHAR(50) DEFAULT NULL,        -- Payment method (e.g., card, UPI)
+  `dpay_payment_date` DATETIME DEFAULT CURRENT_TIMESTAMP, -- Timestamp for payment creation
+  `dpay_ip_address` VARCHAR(45) DEFAULT NULL,          -- IP address of the user during transaction
+  `dpay_user_agent` VARCHAR(255) DEFAULT NULL,         -- User agent information (browser/device)
+  `dpay_metadata` JSON DEFAULT NULL,                   -- Additional metadata (JSON format for flexibility)
+  PRIMARY KEY (`dpay_id`),
+  UNIQUE KEY `dpay_order_id` (`dpay_order_id`),        -- Ensures unique order IDs per transaction
+  FOREIGN KEY (`dpay_plan_id`) REFERENCES `dd_subscription_plans`(`subscription_plan_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE `dd_settlements` (
+  `dset_id` INT NOT NULL AUTO_INCREMENT,               -- Primary key for settlement entry
+  `dset_payment_id` INT NOT NULL,                      -- Foreign key linking to dd_payment
+  `dset_user_id` INT NOT NULL,                         -- User ID associated with the settlement
+  `dset_plan_id` INT NOT NULL,                         -- Foreign key linking to dd_subscription_plans
+  `dset_amount` DECIMAL(10, 2) NOT NULL,               -- Settled amount in rupees
+  `dset_status` ENUM('pending', 'completed', 'failed') NOT NULL, -- Settlement status
+  `dset_trans_id` VARCHAR(255) DEFAULT NULL,           -- Razorpay Transaction ID for reference
+  `dset_settlement_date` DATETIME DEFAULT CURRENT_TIMESTAMP, -- Timestamp for settlement completion
+  `dset_request_data` JSON DEFAULT NULL,               -- Raw request data for verification/audit
+  `dset_response_data` JSON DEFAULT NULL,              -- Raw response data for audit
+  PRIMARY KEY (`dset_id`),
+  FOREIGN KEY (`dset_payment_id`) REFERENCES `dd_payments`(`dpay_id`) ON DELETE CASCADE,
+  FOREIGN KEY (`dset_plan_id`) REFERENCES `dd_subscription_plans`(`subscription_plan_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

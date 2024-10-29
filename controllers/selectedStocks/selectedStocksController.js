@@ -24,7 +24,12 @@ const addStockInSstbl = async (req, res) => {
     const requestData = req.body;
     const userId = Number(req.params.id);
     const tickerId = requestData.tickerId;
+    const selectedBroker = req.current_selected_broker;
+    const selectedBrokerId = req.current_selected_broker_id;
     const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
+
+    console.log("selectedBroker", selectedBroker)
+    console.log("selectedBrokerId", selectedBrokerId)
 
     if (stockDetails == null) {
       errorResponse(res, 404, "Stock not found.");

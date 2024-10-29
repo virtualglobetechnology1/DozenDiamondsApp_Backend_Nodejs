@@ -108,4 +108,44 @@ const dd_brokers = sequelizeInstance.define('dd_brokers', {
     timestamps: true,  // Automatically handles created_at and updated_at
     underscored: true, // Converts camelCase to snake_case (e.g., createdAt -> created_at)
 });
-module.exports = { dd_broker_tokens, dd_brokers };
+const dd_broker = sequelizeInstance.define('dd_broker',
+    {
+        broker_id: {
+            type: DataTypes.INTEGER,
+            primaryKey: true,
+            autoIncrement: true,
+        },
+        reg_id: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            references: {
+                model: 'dd_registrations',        // Name of the referenced table
+                key: 'reg_id',             // Primary key in the referenced table
+            },
+        },
+        broker_name: {
+            type: DataTypes.STRING(50),
+            allowNull: true,
+        },
+        broker_api_credentials: {
+            type: DataTypes.JSON,
+            allowNull: true,
+        },
+        broker_other_details: {
+            type: DataTypes.JSON,
+            allowNull: true,
+        },
+        created_at: {
+            type: DataTypes.DATE,
+            defaultValue: DataTypes.NOW,
+        },
+        updated_at: {
+            type: DataTypes.DATE,
+            defaultValue: DataTypes.NOW,
+        },
+    }, {
+    tableName: 'dd_broker',
+    timestamps: true,  // Automatically handles created_at and updated_at
+    underscored: true, // Converts camelCase to snake_case (e.g., createdAt -> created_at)
+});
+module.exports = { dd_broker_tokens, dd_brokers, dd_broker };

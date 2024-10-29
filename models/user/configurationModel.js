@@ -21,6 +21,10 @@ const dd_user_configurations = sequelizeInstance.define('dd_user_configurations'
         type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
         defaultValue: "SIMULATION"
     },
+    broker_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true
+    }
 }, {
     tableName: 'dd_user_configurations',
     timestamps: true,
