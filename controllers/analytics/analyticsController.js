@@ -49,11 +49,11 @@ const getProfitVsPriceOrders = async (req, res) => {
           [Op.lte]: end,
         },
         order_status: "closed",
-        order_closed_units: { [Op.gt]: 0 },
+        order_closed_units: { [Op.ne]: 0 }, // Ensure order_closed_units is not equal to 0
       },
       order: [["createdAt", "ASC"]],
     });
-
+    console.log(filteredOrders);
     if (!filteredOrders || filteredOrders.length === 0) {
       console.log("No orders found in the specified date range.");
     }
