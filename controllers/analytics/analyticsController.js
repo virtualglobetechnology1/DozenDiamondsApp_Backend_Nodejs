@@ -53,7 +53,6 @@ const getProfitVsPriceOrders = async (req, res) => {
       },
       order: [["createdAt", "ASC"]],
     });
-    console.log(filteredOrders);
     if (!filteredOrders || filteredOrders.length === 0) {
       console.log("No orders found in the specified date range.");
     }
