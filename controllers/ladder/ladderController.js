@@ -564,7 +564,7 @@ const softDeleteLadderApi = async (req, res) => {
       ? convertToCurrency(simulatedPriceData.ss_simulated_price)
       : null;
 
-    console.log("simulatedPrice", simulatedPrice);
+    // console.log("simulatedPrice", simulatedPrice);
     //create order
     let sellOrderObject = {
       order_type: "SELL",
@@ -601,16 +601,20 @@ const softDeleteLadderApi = async (req, res) => {
 
     const order = {
       units: sellOrderDetails.createOrderList[0].order_units,
-      price: null,
+      price: simulatedPrice,
       productType: productType == "LIMIT" ? "LIMIT" : "MARKET",
       orderType: "SELL",
       tickerId: ladderDetails.lad_ticker_id,
       userId: userId,
     };
     // // console.log("order", order);
-
+    // console.log(
+    //   "simulatedPrice limitPrice----------------",
+    //   simulatedPrice,
+    //   limitPrice
+    // );
     if (simulatedPrice < limitPrice) {
-      console.log("Sell order for ladder created successfully.");
+      // console.log("Sell order for ladder created successfully.");
       return successResponse(
         res,
         200,
@@ -620,7 +624,7 @@ const softDeleteLadderApi = async (req, res) => {
 
     // execute sell order
     const brokerOrderDetails = await simulatedBroker(order);
-    console.log("brokerOrderDetails", brokerOrderDetails);
+    // console.log("brokerOrderDetails", brokerOrderDetails);
 
     if (
       brokerOrderDetails.status == "Executed" &&
@@ -660,7 +664,7 @@ const softDeleteLadderApi = async (req, res) => {
         sellOrderDetails.createOrderList[0].order_ladder_id
       );
 
-      console.log("extraCashGenerated", extraCashGenerated);
+      // console.log("extraCashGenerated", extraCashGenerated);
       const { totalRealizedProfit, totalUnsoldStockCashGain } =
         await calculateRealizedProfitAndUnsoldStocksCashGain(
           brokerOrderDetails.executedUnits,
@@ -693,9 +697,12 @@ const softDeleteLadderApi = async (req, res) => {
           trade_ladder_id: ladderId, // replace `ladderId` with the actual ladder ID
           trade_status: "UNSETTLED",
         },
+        raw: true,
       });
-      if (!unsettledTrades.length === 0) {
+
+      if (unsettledTrades.length > 0) {
         let totalUnsettledUnits = 0;
+        // console.log("unsettledTrades====", unsettledTrades);
 
         await Promise.all(
           unsettledTrades.map(async (trade) => {
@@ -706,10 +713,23 @@ const softDeleteLadderApi = async (req, res) => {
             trade.trade_status = "SETTLED";
             trade.trade_unsettled_trade_units = 0;
 
+            await dd_trades.update(
+              { trade_status: "SETTLED", trade_unsettled_trade_units: 0 },
+              {
+                where: {
+                  trade_ladder_id: ladderId, // replace `ladderId` with the actual ladder ID
+                  trade_status: "UNSETTLED",
+                },
+                raw: true,
+              }
+            );
+
             // Save the updated trade record
-            await trade.save();
+            // await trade.save();
           })
         );
+
+        // console.log("unsettledTrades====", unsettledTrades);
 
         // Find the position for the ladder
         const position = await dd_positions.findOne({
@@ -756,7 +776,7 @@ const handleLadderStartStopStatus = async (req, res) => {
     let ladderStartTradingMode = requestedData.reg_trading_status;
     let tradingMode = req.current_trading_mode;
 
-    console.log("UserCurrentTradingMode", tradingMode);
+    // console.log("UserCurrentTradingMode", tradingMode);
     if (ladderStartTradingMode) {
       await handleStartTradingMode(true, userId, tradingMode, res, req);
     } else {
@@ -808,7 +828,7 @@ const updateAccountAndLadderCash = async (req, res) => {
     where: { account_user_id: userId, account_trading_mode: tradingMode },
     raw: true,
   });
-  console.log("accountDetails---------")
+  console.log("accountDetails---------");
   if (
     convertToCurrency(accountDetails.account_unallocated_cash) >=
     requestedCashAllocation
@@ -824,7 +844,9 @@ const updateAccountAndLadderCash = async (req, res) => {
       requestedCashAllocation;
     // const accountExtraCashLeft = convertToCurrency(accountDetails.account_extra_cash_left)
     // const newAccountExtraCashLeft = accountExtraCashLeft - extraCashLeftToBeUtilized
-    const accountCashNeededForActiveLadders = convertToCurrency(accountDetails.account_cash_needed_for_active_ladders) + requestedCashAllocation;
+    const accountCashNeededForActiveLadders =
+      convertToCurrency(accountDetails.account_cash_needed_for_active_ladders) +
+      requestedCashAllocation;
     //and or update  in account table add cash-needed
     const accountCashNeededForInactiveLadder = convertToCurrency(
       accountDetails.account_cash_needed_for_inactive_ladders
@@ -839,7 +861,8 @@ const updateAccountAndLadderCash = async (req, res) => {
 
     const isUpdated = await dd_user_account_details.update(
       {
-        account_cash_needed_for_active_ladders: accountCashNeededForActiveLadders,
+        account_cash_needed_for_active_ladders:
+          accountCashNeededForActiveLadders,
         account_cash_left_in_ladders: newAccountCashLeftInLadder,
         account_unallocated_cash: newUnAllocatedCash,
         account_cash_needed_for_inactive_ladders:

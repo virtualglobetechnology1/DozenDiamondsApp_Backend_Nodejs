@@ -17,6 +17,7 @@ const contanctSupportRouter = require("./contactSupportRoutes.js");
 const upstocksRouter = require("./upstocksRoutes.js");
 const subscriptionRouter = require("./subscriptionRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
+const analyticsRoutes = require("./analyticsRoutes.js");
 
 const router = express.Router();
 
@@ -39,16 +40,15 @@ router.use("/", whatsAppRouter);
 router.use("/", contanctSupportRouter);
 
 //broker apis
-router.use("/", upstocksRouter)
+router.use("/", upstocksRouter);
 
 //payment gateway for subscription
 
-router.use("/", subscriptionRouter)
+router.use("/", subscriptionRouter);
 
 router.use("/", historicalDataRoutes);
 // router.use('/users', userRoutes);
 // router.use('/positions', positionRoutes);
-
-
+router.use("/", analyticsRoutes);
 
 module.exports = { router };
