@@ -16,6 +16,8 @@ const whatsAppRouter = require("./whatsAppRoutes.js");
 const contanctSupportRouter = require("./contactSupportRoutes.js");
 const upstocksRouter = require("./upstocksRoutes.js");
 const iiflRouter = require("./iiflRoutes.js");
+const kotakNeoRouter = require("./kotakNeoRoutes.js");
+const iciciBreezeRouter = require("./iciciRoutes.js");
 const subscriptionRouter = require("./subscriptionRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
 const analyticsRoutes = require("./analyticsRoutes.js");
@@ -41,8 +43,10 @@ router.use("/", whatsAppRouter);
 router.use("/", contanctSupportRouter);
 
 //broker apis
-router.use("/", upstocksRouter);
-router.use("/", iiflRouter);
+router.use("/", upstocksRouter)
+router.use("/", iiflRouter)
+router.use("/", kotakNeoRouter)
+router.use("/", iciciBreezeRouter)
 
 //payment gateway for subscription
 

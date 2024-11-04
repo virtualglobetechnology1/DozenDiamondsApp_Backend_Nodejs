@@ -33,7 +33,7 @@
 
       try {
         // Fetch order details from your server
-        const response = await fetch('https://api-app.dozendiamonds.com/api/v1/user/717/create-order', {
+        const response = await fetch('https://api-app.dozendiamonds.com//api/v1/user/717/create-order', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -49,7 +49,7 @@
 
         // Razorpay payment options
         const options = {
-          key: 'rzp_test_lfbxeiYjYCZ1E6', // Replace with your Razorpay Key ID
+          key: 'rzp_test_q7aB5O2oetukBz', // Replace with your Razorpay Key ID
           amount: orderData.amount, // Amount in paise
           currency: orderData.currency,
           name: 'DozenDiamonds Trading Platform',
@@ -82,7 +82,7 @@
     // Function to verify payment on the server
     async function verifyPayment(paymentResponse) {
       try {
-        const verificationResponse = await fetch('https://api-app.dozendiamonds.com/api/v1/user/717/verify-payment', {
+        const verificationResponse = await fetch('https://api-app.dozendiamonds.com//api/v1/user/717/verify-payment', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

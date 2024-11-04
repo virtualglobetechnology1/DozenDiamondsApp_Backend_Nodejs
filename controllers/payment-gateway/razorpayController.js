@@ -6,8 +6,8 @@ const { dd_subscription_plans } = require('../../models/subscriptionPlan/ddSubsc
 // const Subscription = require('../models/Subscription');
 
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_lfbxeiYjYCZ1E6',
-    key_secret: 'jNccURZE6Naxpx0WmfEm3p2U',
+    key_id: 'rzp_test_q7aB5O2oetukBz',
+    key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
 });
 
 const createSubscription = async (userId, planId) => {
