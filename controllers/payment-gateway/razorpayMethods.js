@@ -2,8 +2,8 @@ const Razorpay = require('razorpay');
 const { errorResponse, successResponse } = require('../errorhandler/responseHandler');
 const crypto = require('crypto')
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_lfbxeiYjYCZ1E6',
-    key_secret: 'jNccURZE6Naxpx0WmfEm3p2U',
+    key_id: 'rzp_test_q7aB5O2oetukBz',
+    key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
 });
 
 const getPlanDetails = async (planId) => {
