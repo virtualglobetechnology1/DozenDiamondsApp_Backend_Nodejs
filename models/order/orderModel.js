@@ -109,6 +109,16 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: "Buy&Sell",
     },
+    next_ladder_order_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+    },
+    previous_ladder_order_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: DataTypes.NOW,

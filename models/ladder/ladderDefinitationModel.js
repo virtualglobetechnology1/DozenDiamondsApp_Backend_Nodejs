@@ -54,7 +54,7 @@ const dd_ladders_definition = sequelizeInstance.define('dd_ladders_definition', 
         allowNull: false,
     },
     lad_definition_num_of_steps_above: {
-        type: DataTypes.INTEGER,
+        type: DataTypes.DOUBLE,
         allowNull: false,
     },
     lad_definition_initial_buy_price: {
@@ -133,7 +133,7 @@ const dd_ladders_definition_auxiliary = sequelizeInstance.define('dd_ladders_def
         allowNull: false,
     },
     lad_definition_num_of_steps_above: {
-        type: DataTypes.INTEGER,
+        type: DataTypes.DOUBLE,
         allowNull: false,
     },
     lad_definition_initial_buy_price: {

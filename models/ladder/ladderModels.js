@@ -208,6 +208,14 @@ const dd_ladders_implementation = sequelizeInstance.define(
       type: DataTypes.BOOLEAN,
       defaultValue: 0,
     },
+    lad_recent_order_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    merged_with_lad_ids: {
+      type: Sequelize.JSON,
+      allowNull: true,
+    },
     createdAt: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
