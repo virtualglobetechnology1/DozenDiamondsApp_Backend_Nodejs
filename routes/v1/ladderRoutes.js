@@ -3,13 +3,14 @@ const ladderRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { validateCreateLadderdata, isUserStockInSelectedStockList, isDuplicateLadder, validateUpdateLadder, validateUpdateAllLadderStatus, validateUpdateLadStatus, validateTradingIsEnable } = require("../../middleware/validate");
-const { createLadder, getLadderdefinition, getImplementedLadders, updateLadder, updateLadderImplementationStatus, updateLadderImplementationAllLadderStatus, softDeleteLadderApi, handleLadderStartStopStatus, fetchLadderCreationTickers, saveLadderDefinition, implementTheLadder, validateCash, updateAccountAndLadderCash } = require("../../controllers/ladder/ladderController");
+const { createLadder, getLadderdefinition, getImplementedLadders, updateLadder, updateLadderImplementationStatus, updateLadderImplementationAllLadderStatus, softDeleteLadderApi, handleLadderStartStopStatus, fetchLadderCreationTickers, saveLadderDefinition, implementTheLadder, validateCash, updateAccountAndLadderCash, mergeLadders } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
 
 
 ladderRouter.post("/user/:id/ladder/create", auth, isAuthenticated, validateTradingIsEnable, validateCreateLadderdata, checkCurrentTradingMode, isUserStockInSelectedStockList, isDuplicateLadder, saveLadderDefinition, validateCash, implementTheLadder, updateAccountAndLadderCash)
+ladderRouter.post("/user/:id/ladder/merge", auth, isAuthenticated, mergeLadders)
 ladderRouter.get("/user/:id/ladder-implementation/fetch", auth, isAuthenticated, validateTradingIsEnable, checkCurrentTradingMode, getImplementedLadders)
 ladderRouter.get("/user/:id/ladder-definition/fetch", auth, isAuthenticated, validateTradingIsEnable, getLadderdefinition)
 ladderRouter.get("/user/:id/ladder-creation-ticker/fetch", auth, isAuthenticated, validateTradingIsEnable, checkCurrentTradingMode, fetchLadderCreationTickers);
