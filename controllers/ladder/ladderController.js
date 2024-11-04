@@ -1,6 +1,7 @@
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
+const readline = require("readline");
 const {
   createLadderName,
   transformedLadderData,
@@ -55,6 +56,7 @@ const {
   successResponse,
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
+const ladder = require("../../validation/ladder");
 
 const implementTheLadder = async (req, res, next) => {
   try {
@@ -960,6 +962,62 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
   }
 };
 
+const mergeLadders = async (req, res) => {
+  try {
+    const user_id = req.params.id;
+    const { ladder_ids, merge_ladder_data } = req.body;
+    if (!ladder_ids || ladder_ids.length < 2) {
+      return res
+        .status(400)
+        .json({ message: "At least two ladder IDs are required to merge." });
+    }
+
+    // await dd_ladders_implementation.update(
+    //   { lad_deleted: true },
+    //   { where: { lad_id: ladder_ids, lad_user_id: user_id } }
+    // );
+
+    const fetchLadders = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: user_id,
+        lad_id: ladder_ids,
+      },
+      order: [[Sequelize.cast(Sequelize.col("lad_name"), "UNSIGNED"), "DESC"]], // Use Sequelize to cast
+    });
+    const ladName = fetchLadders[0].lad_name;
+    const incrementedLadName = String(parseInt(ladName, 10) + 1).padStart(
+      3,
+      "0"
+    );
+
+    await dd_trades.update(
+      { trade_ladder_name: incrementedLadName },
+      { where: { trade_ladder_id: ladder_ids, trade_user_id: user_id } }
+    );
+
+    await dd_orders.update(
+      { order_status: "CANCELED" },
+      { where: { order_ladder_id: ladder_ids, order_user_id: user_id } }
+    );
+
+    await dd_ladders_implementation.update(
+      { lad_deleted: true },
+      { where: { lad_id: ladder_ids, lad_user_id: user_id } }
+    );
+
+    merge_ladder_data.lad_user_id = user_id;
+    merge_ladder_data.merged_with_lad_ids = ladder_ids;
+    merge_ladder_data.lad_name = incrementedLadName;
+
+    await dd_ladders_implementation.create(merge_ladder_data);
+
+    await successResponse(res, 201, "Ladder successfully merged");
+  } catch (error) {
+    console.log("merge ladder error-", error);
+    return errorResponse(res, 500, error.message);
+  }
+};
+
 module.exports = {
   getLadderdefinition,
   saveLadderDefinition,
@@ -974,4 +1032,5 @@ module.exports = {
   updateAccountAndLadderCash,
   fetchAllActiveSimulationTickers,
   updateLadderImplementationAllLadderStatus,
+  mergeLadders,
 };
