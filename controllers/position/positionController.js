@@ -50,6 +50,8 @@ const fetchAllOpenPositions = async (req, res) => {
       for (let order of orderList) {
         if (order.order_follow_up == "Buy&Sell") {
           isNoFollowUp = false;
+        } else if (order.order_ladder_id) {
+          isNoFollowUp = false;
         }
       }
       if (isNoFollowUp) {
@@ -292,7 +294,7 @@ const closePosition = async (req, res) => {
           const { executedUnits, stockSellingPrice } =
             dataForAccountCalculation;
 
-          console.log("stockSellingPrice---", stockSellingPrice);
+          // console.log("stockSellingPrice---", stockSellingPrice);
 
           // // Calculation for Account
           const currStockHold = stockSellingPrice + totalStockHold;
@@ -356,7 +358,7 @@ const closePosition = async (req, res) => {
             { where: { account_user_id: userId }, raw: true }
           );
 
-          console.log(updatedAcc);
+          // console.log(updatedAcc);
 
           // close position
           await dd_positions.update(
@@ -388,6 +390,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
     where: {
       order_status: "OPEN",
       order_user_id: userId,
+      order_ladder_id: { [Op.eq]: null },
     },
     raw: true,
   });

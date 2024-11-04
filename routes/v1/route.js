@@ -20,6 +20,7 @@ const kotakNeoRouter = require("./kotakNeoRoutes.js");
 const iciciBreezeRouter = require("./iciciRoutes.js");
 const subscriptionRouter = require("./subscriptionRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
+const analyticsRoutes = require("./analyticsRoutes.js");
 
 const router = express.Router();
 
@@ -49,12 +50,11 @@ router.use("/", iciciBreezeRouter)
 
 //payment gateway for subscription
 
-router.use("/", subscriptionRouter)
+router.use("/", subscriptionRouter);
 
 router.use("/", historicalDataRoutes);
 // router.use('/users', userRoutes);
 // router.use('/positions', positionRoutes);
-
-
+router.use("/", analyticsRoutes);
 
 module.exports = { router };
