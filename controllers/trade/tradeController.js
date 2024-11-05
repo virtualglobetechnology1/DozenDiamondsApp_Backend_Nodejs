@@ -11,7 +11,6 @@ const fetchAllUnsettledTrades = async (req, res) => {
         const userId = convertToUnits(req.params.id)
         const tradingMode = req.current_trading_mode
         const tradeDetails = await dd_trades.findAll({ where: { trade_user_id: userId, trade_status: "UNSETTLED", trade_trading_mode: tradingMode }, raw: true })
-        // console.log("trade", tradeDetails)
 
         for (let trade of tradeDetails) {
             let orderList = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode, order_ladder_id: trade.trade_ladder_id } });
