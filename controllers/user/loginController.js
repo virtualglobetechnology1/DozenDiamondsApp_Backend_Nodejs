@@ -1,6 +1,9 @@
 const bcrypt = require("bcrypt");
 
-const { dd_registrations, dd_user_configurations } = require("../../util/associations.js");
+const {
+  dd_registrations,
+  dd_user_configurations,
+} = require("../../util/associations.js");
 
 const { Op } = require("sequelize");
 const { dd_user_investment } = require("../../models/dd_user_investment.js");
@@ -18,13 +21,20 @@ const phoneUtil =
   require("google-libphonenumber").PhoneNumberUtil.getInstance();
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const emailRxforlst2Char = /\@[^.]{2,}\./;
-const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[A-Z])(?=.*[!@#$%^&*()\-_=+{};:,<.>]).{8,}$/;
+const passRegex =
+  /^(?=.*[A-Za-z])(?=.*\d)(?=.*[A-Z])(?=.*[!@#$%^&*()\-_=+{};:,<.>]).{8,}$/;
 const passRegexLwChar = /^(?=.*[a-z])/;
 const passRegexUpChar = /^(?=.*[A-Z])/;
 const passRegexDiChar = /^(?=.*\d)/;
 const passRegexSpChar = /^(?=.*[!@#$%^&*()\-_=+{};:,<.>])/;
 const passRegexLgChar = /^[A-Za-z\d@$!%*?&].{7,}/;
-const { validateFields, validatePassword, validateEmail, validatePhoneNumber, checkEmailAndPhoneExistence } = require('../../helpers/validators.js');
+const {
+  validateFields,
+  validatePassword,
+  validateEmail,
+  validatePhoneNumber,
+  checkEmailAndPhoneExistence,
+} = require("../../helpers/validators.js");
 const { performance } = require("perf_hooks");
 const {
   performanceLogger,
@@ -51,15 +61,15 @@ const registerUser = async (req, res) => {
 
     const emailError = validateEmail(emailId);
     if (emailError) {
-
       return res.status(400).send({
         status: false,
         message: emailError.message,
         error: {
           description: emailError.message,
-          suggestion: "Ensure the email address follows the standard format (e.g., user@example.com).",
+          suggestion:
+            "Ensure the email address follows the standard format (e.g., user@example.com).",
         },
-      })
+      });
     }
 
     const phoneError = validatePhoneNumber(mobileNo);
@@ -69,32 +79,44 @@ const registerUser = async (req, res) => {
         message: phoneError.message,
         error: {
           description: phoneError.message,
-          suggestion: "Please use a different phone number or log in if this phone number is already associated with an existing account.",
+          suggestion:
+            "Please use a different phone number or log in if this phone number is already associated with an existing account.",
         },
-      })
-      return res.status(400).send({ status: false, message: phoneError.message });
+      });
+      return res
+        .status(400)
+        .send({ status: false, message: phoneError.message });
     }
 
     const userName = `${firstName.trim()} ${lastName.trim()}`;
     const encryptPassword = await bcrypt.hash(password, 10);
-    const checkEmailExistence = await dd_registrations.findOne({ attributes: ["reg_id"], where: { reg_email: emailId, reg_status: "INACTIVE" }, raw: true })
+    const checkEmailExistence = await dd_registrations.findOne({
+      attributes: ["reg_id"],
+      where: { reg_email: emailId, reg_status: "INACTIVE" },
+      raw: true,
+    });
     if (checkEmailExistence) {
+      console.log("checkEmailExistence", checkEmailExistence);
+      console.log("inside check-email existence");
 
-      console.log("checkEmailExistence", checkEmailExistence)
-      console.log("inside check-email existence")
-      
-      await dd_registrations.update({
-        reg_status: "ACTIVE", reg_username: userName, reg_password: encryptPassword,
-        reg_mobile: mobileNo
-      }, { where: { reg_id: checkEmailExistence.reg_id } }, { transaction })
+      await dd_registrations.update(
+        {
+          reg_status: "ACTIVE",
+          reg_username: userName,
+          reg_password: encryptPassword,
+          reg_mobile: mobileNo,
+        },
+        { where: { reg_id: checkEmailExistence.reg_id } },
+        { transaction }
+      );
       await transaction.commit();
       return res.status(201).send({
         status: true,
         message: "User has been successfully registered.",
         success: {
           description: "User has been successfully registered.",
-          suggestion: "You can now log in to your account."
-        }
+          suggestion: "You can now log in to your account.",
+        },
       });
     }
     const existenceError = await checkEmailAndPhoneExistence(emailId, mobileNo);
@@ -106,35 +128,52 @@ const registerUser = async (req, res) => {
           description: existenceError.message,
           suggestion: existenceError.suggestion,
         },
-      })
-      
+      });
     }
 
-    const userRegistered = await dd_registrations.create({
-      reg_username: userName,
-      reg_email: emailId,
-      reg_password: encryptPassword,
-      reg_mobile: mobileNo
-    }, { transaction });
-    
-    await dd_user_account_details.create({ account_user_id: userRegistered.reg_id, account_funds_in_play: 1000000, account_cash_left: 1000000, account_cash_deposit: 1000000, account_unallocated_cash: 1000000 }, { transaction });
-    await dd_user_configurations.create({ reg_id: userRegistered.reg_id }, { transaction });
+    const userRegistered = await dd_registrations.create(
+      {
+        reg_username: userName,
+        reg_email: emailId,
+        reg_password: encryptPassword,
+        reg_mobile: mobileNo,
+      },
+      { transaction }
+    );
+
+    await dd_user_account_details.create(
+      {
+        account_user_id: userRegistered.reg_id,
+        account_funds_in_play: 1000000,
+        account_cash_left: 1000000,
+        account_cash_deposit: 1000000,
+        account_unallocated_cash: 1000000,
+      },
+      { transaction }
+    );
+    await dd_user_configurations.create(
+      { reg_id: userRegistered.reg_id },
+      { transaction }
+    );
     await transaction.commit();
     const registerUserDetails = {
       user: userRegistered.reg_username,
       email: userRegistered.reg_email,
       mobile_number: userRegistered.reg_mobile,
       registration_source: userRegistered.created_from,
-      registration_time: moment().format()
+      registration_time: moment().format(),
     };
     const emailSubject = "New User Registration Notification";
     const selectedTemplate = "ruserTemplate";
-    nodemailer.sendRUserDetailsViaEmail(registerUserDetails, emailSubject, selectedTemplate);
+    nodemailer.sendRUserDetailsViaEmail(
+      registerUserDetails,
+      emailSubject,
+      selectedTemplate
+    );
 
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
-    const duration = performance.getEntriesByName("registerUser")[0]
-      .duration;
+    const duration = performance.getEntriesByName("registerUser")[0].duration;
 
     performanceLogger.info(`registerUser took ${duration}ms`);
 
@@ -143,8 +182,8 @@ const registerUser = async (req, res) => {
       message: "User has been successfully registered.",
       success: {
         description: "User has been successfully registered.",
-        suggestion: "You can now log in to your account."
-      }
+        suggestion: "You can now log in to your account.",
+      },
     });
   } catch (err) {
     await transaction.rollback();
@@ -154,8 +193,8 @@ const registerUser = async (req, res) => {
       message: "Server error.",
       error: {
         description: "An error occurred on the server.",
-        suggestion: "Please try again later or contact support for assistance."
-      }
+        suggestion: "Please try again later or contact support for assistance.",
+      },
     });
   }
 };
@@ -182,6 +221,7 @@ const userLogin = async (req, res) => {
         "reg_password",
         "reg_mpin",
         "reg_email_verify",
+        "reg_email",
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE" },
       raw: true,
@@ -194,7 +234,8 @@ const userLogin = async (req, res) => {
           description: "The provided email or password is incorrect.",
           suggestion: "Please double-check your credentials and try again.",
         },
-        message: "Invalid credentials, please provide correct email and password.",
+        message:
+          "Invalid credentials, please provide correct email and password.",
       });
     }
     if (!user.reg_create_app_account == 0) {
@@ -204,7 +245,8 @@ const userLogin = async (req, res) => {
           description: "The provided email or password is incorrect.",
           suggestion: "Please double-check your credentials and try again.",
         },
-        message: "Invalid credentials, please provide correct email and password.",
+        message:
+          "Invalid credentials, please provide correct email and password.",
       });
     }
     if (!user.reg_email_verify) {
@@ -226,7 +268,8 @@ const userLogin = async (req, res) => {
           description: "The provided email or password is incorrect.",
           suggestion: "Please double-check your credentials and try again.",
         },
-        message: "Invalid credentials, please provide correct email and password.",
+        message:
+          "Invalid credentials, please provide correct email and password.",
       });
     }
 
@@ -235,18 +278,19 @@ const userLogin = async (req, res) => {
       data: {
         reg_id: user.reg_id,
         reg_username: user.reg_username,
+        reg_email: user.reg_email,
         reg_mpin_exist: !!user.reg_mpin,
       },
       message: "User has been logged in successfully.",
     });
-
   } catch (error) {
     console.error("Login error:", error);
     res.status(500).json({
       status: false,
       error: {
         description: "An unexpected error occurred on the server.",
-        suggestion: "Please try again later or contact support if the issue persists.",
+        suggestion:
+          "Please try again later or contact support if the issue persists.",
       },
       message: "Server error",
     });
@@ -317,7 +361,8 @@ const generateMpin = async (req, res) => {
       if (mpinExist) {
         return res.status(400).send({
           status: false,
-          message: "Your new M-PIN must be different from your previously used M-PIN.",
+          message:
+            "Your new M-PIN must be different from your previously used M-PIN.",
           error: {
             description: "Duplicate M-PIN",
             suggestion: "Please choose a different M-PIN.",
@@ -362,7 +407,6 @@ const generateMpin = async (req, res) => {
     });
   }
 };
-
 
 const validateMpin = async (req, res) => {
   try {
@@ -439,6 +483,5 @@ const validateMpin = async (req, res) => {
     });
   }
 };
-
 
 module.exports = { userLogin, registerUser, generateMpin, validateMpin };

@@ -1,7 +1,6 @@
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
-const readline = require("readline");
 const {
   createLadderName,
   transformedLadderData,
@@ -966,16 +965,24 @@ const mergeLadders = async (req, res) => {
   try {
     const user_id = req.params.id;
     const { ladder_ids, merge_ladder_data } = req.body;
+    console.log("here is the ladder_ids", ladder_ids, merge_ladder_data);
     if (!ladder_ids || ladder_ids.length < 2) {
       return res
         .status(400)
         .json({ message: "At least two ladder IDs are required to merge." });
     }
 
-    // await dd_ladders_implementation.update(
-    //   { lad_deleted: true },
-    //   { where: { lad_id: ladder_ids, lad_user_id: user_id } }
-    // );
+    const selectedTickerDetails = await dd_selected_stocks.findOne({
+      where: {
+        ss_ticker_id: merge_ladder_data.lad_ticker_id,
+        ss_reg_id: user_id,
+      },
+      raw: true,
+    });
+
+    const currentPrice = convertToCurrency(
+      selectedTickerDetails.ss_simulated_price
+    );
 
     const fetchLadders = await dd_ladders_implementation.findAll({
       where: {
@@ -1009,8 +1016,59 @@ const mergeLadders = async (req, res) => {
     merge_ladder_data.merged_with_lad_ids = ladder_ids;
     merge_ladder_data.lad_name = incrementedLadName;
 
-    await dd_ladders_implementation.create(merge_ladder_data);
+    const mergedLadder = await dd_ladders_implementation.create(
+      merge_ladder_data
+    );
 
+    let mergedLadderId = mergedLadder.dataValues.ladId;
+
+    let orderData = {
+      order_type: "SELL",
+      order_status: "OPEN",
+      order_user_id: user_id,
+      order_position_id: merge_ladder_data.lad_position_id,
+      order_automated: true,
+      order_open_price: currentPrice + merge_ladder_data.lad_step_size,
+      order_trading_mode: merge_ladder_data.lad_trading_mode,
+      order_units: -merge_ladder_data.lad_default_buy_sell_quantity,
+      order_closed_units: 0,
+      order_cash_gain: 0,
+      order_realized_profit: 0,
+      order_exchange: merge_ladder_data.lad_exchange,
+      order_ticker_id: merge_ladder_data.lad_ticker_id,
+      order_stock_name: merge_ladder_data.lad_ticker,
+      order_follow_up: "'Buy&Sell'",
+    };
+    await dd_orders.create(orderData);
+
+    orderData = {
+      order_type: "BUY",
+      order_status: "OPEN",
+      order_user_id: user_id,
+      order_position_id: merge_ladder_data.lad_position_id,
+      order_automated: true,
+      order_open_price: currentPrice - merge_ladder_data.lad_step_size,
+      order_trading_mode: merge_ladder_data.lad_trading_mode,
+      order_units: merge_ladder_data.lad_default_buy_sell_quantity,
+      order_closed_units: 0,
+      order_cash_gain: 0,
+      order_realized_profit: 0,
+      order_exchange: merge_ladder_data.lad_exchange,
+      order_ticker_id: merge_ladder_data.lad_ticker_id,
+      order_stock_name: merge_ladder_data.lad_ticker,
+      order_follow_up: "'Buy&Sell'",
+    };
+    await dd_orders.create(orderData);
+
+    create_user_activity(
+      "Created a merged ladder:",
+      incrementedLadName,
+      "from 2 ladders",
+      user_id,
+      mergedLadderId,
+      "MergedLadder",
+      res
+    );
     await successResponse(res, 201, "Ladder successfully merged");
   } catch (error) {
     console.log("merge ladder error-", error);
