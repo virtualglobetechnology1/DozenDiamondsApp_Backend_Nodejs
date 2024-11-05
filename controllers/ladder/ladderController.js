@@ -57,7 +57,7 @@ const {
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const ladder = require("../../validation/ladder");
-
+const nodemailer = require("../nodemailer")
 const implementTheLadder = async (req, res, next) => {
   try {
     const userId = parseInt(req.params.id);
@@ -1018,6 +1018,146 @@ const mergeLadders = async (req, res) => {
   }
 };
 
+const downloadLadderCsv = async (req, res) => {
+  // let data= req.params
+  try {
+    //attributes:["lad_ticker","lad_status","lad_initial_purchase_price","lad_initial_buy_quantity","lad_target_price","lad_minimum_price","lad_step_size","lad_default_buy_sell_quantity"]
+    let laddder_data = await dd_ladders_implementation.findAll({
+      attributes: [
+        "lad_ticker",
+        "lad_name",
+        "lad_status",
+        "lad_initial_buy_price",
+        "lad_initial_buy_quantity",
+        "lad_target_price",
+        "lad_minimum_price",
+        "lad_step_size",
+        "lad_default_buy_sell_quantity",
+        "lad_cash_gain",
+        "lad_cash_left",
+        "lad_trading_mode",
+        "lad_exchange",
+      ],
+      where: { lad_user_id: req.params.id },
+      raw: true,
+    });
+    // // let output=   laddder_data.map((ele, index) => {
+    // //     return ele.dataValues
+
+    // //  });
+    if (laddder_data.length == 0) {
+      return res.status(404).send({
+        status: false,
+        message: "Not Found",
+        error: {
+          description: "No ladder data available to generate a CSV file.",
+          suggestion:
+            "Please ensure that your search criteria are correct or that the ladder data exists. If you need assistance with creating ladder data or have any queries, please contact support.",
+        },
+      });
+    }
+    let filteredCsvLadData = [];
+
+    let i = 0;
+    while (i < laddder_data.length) {
+      let tempObj = {};
+      // tempObj.
+      // console.log(data[i])
+      //changes 29-09-23 As per prateek sir
+      //data[0].ladder_data[0].cash_status= `${data[0].ladder_data[0].lad_cash_gain_for_initial_purchase} spent from ${data[0].ladder_data[0].lad_cash_left}`
+      tempObj.No = i + 1;
+      tempObj.ladder_name = `${laddder_data[i].lad_ticker} ${laddder_data[i].lad_ladder_name}`;
+      tempObj.ladder_status = laddder_data[i].lad_status;
+      tempObj.Initial_purchase_price =
+        laddder_data[i].lad_initial_purchase_price;
+      tempObj.Initial_purchase_quantity =
+        laddder_data[i].lad_initial_buy_quantity;
+      tempObj.Target_price = laddder_data[i].lad_target_price;
+      tempObj.Minimum_price = laddder_data[i].lad_minimum_price;
+      tempObj.Step_size = laddder_data[i].lad_step_size;
+      tempObj.Default_Buy_Sell_quantity =
+        laddder_data[i].lad_default_buy_sell_quantity;
+      // tempObj.Default_Buy_Sell_quantity = laddder_data[i].lad_default_buy_sell_quantit
+
+      tempObj.Cash_spent =
+        laddder_data[i].lad_trading_status == true
+          ? (
+            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+          ).toFixed(2)
+          : (0).toFixed(2);
+      tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
+      // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
+      // delete data[i].ladder_data[0].lad_cash
+      // delete data[i].ladder_data[0].lad_cash_left
+
+      filteredCsvLadData.push(tempObj);
+      i++;
+    }
+    //  console.log("ladder--data-->", laddder_data)
+    console.log("filtered ladder--data-->", filteredCsvLadData);
+    // const userData = await dd_registrations.findOne({ where: { reg_id: parseInt(req.params.id) } ,raw:true})
+    // let userEmail = userDetails.reg_email
+    // // console.log(userEmail)
+    // let emailSubject = "user ladder Details"
+
+    const userDetails = await dd_registrations.findOne({
+      where: { reg_id: parseInt(req.params.id) },
+      raw: true,
+    });
+    let userData = {};
+    userData.email = userDetails.reg_email;
+    userData.name = userDetails.reg_username;
+    userData.message = `A CSV document is attached containing user Ladder records.
+                Thank you for choosing our services. If you have any questions or require further assistance, please do
+                not hesitate to contact us`;
+    // console.log(userEmail)
+    // console.log(userData)
+    const otherAttachments = [
+      {
+        filename: "csvLogo.png",
+        path: global.__basedir + "/assets/csvLogo.png",
+        cid: "csvLogo@123",
+      },
+    ];
+    let emailSubject = "User-Ladder-CSV";
+    let fileName = `${userDetails.reg_username}-Ladder`;
+    let selectedTemplate = "analytics";
+
+    // nodemailer.nodemailer(output, emailSubject, userEmail)
+    nodemailer.nodemailer(
+      filteredCsvLadData,
+      emailSubject,
+      userData,
+      fileName,
+      selectedTemplate,
+      otherAttachments
+    );
+    return res.status(200).send({
+      status: true,
+      message: "Success",
+      success: {
+        description:
+          "Email successfully sent to your registered email address.",
+        suggestion:
+          "Please check your email inbox to ensure you received the email. If you do not see the email, check your spam folder or contact support if further assistance is needed.",
+      },
+    });
+  } catch (err) {
+    res.status(500).send({
+      status: false,
+      message: "Internal Server Error",
+      error: {
+        code: "SERVER_ERROR",
+        description: "An unexpected error occurred on the server.",
+        suggestion:
+          "Please try again later or contact support if the issue persists.",
+      },
+      err: err.message,
+    });
+  }
+}
+
 module.exports = {
   getLadderdefinition,
   saveLadderDefinition,
@@ -1033,4 +1173,5 @@ module.exports = {
   fetchAllActiveSimulationTickers,
   updateLadderImplementationAllLadderStatus,
   mergeLadders,
+  downloadLadderCsv
 };

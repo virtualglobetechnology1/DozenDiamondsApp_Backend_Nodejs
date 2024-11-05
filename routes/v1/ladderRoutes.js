@@ -3,7 +3,7 @@ const ladderRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { validateCreateLadderdata, isUserStockInSelectedStockList, isDuplicateLadder, validateUpdateLadder, validateUpdateAllLadderStatus, validateUpdateLadStatus, validateTradingIsEnable } = require("../../middleware/validate");
-const { createLadder, getLadderdefinition, getImplementedLadders, updateLadder, updateLadderImplementationStatus, updateLadderImplementationAllLadderStatus, softDeleteLadderApi, handleLadderStartStopStatus, fetchLadderCreationTickers, saveLadderDefinition, implementTheLadder, validateCash, updateAccountAndLadderCash, mergeLadders } = require("../../controllers/ladder/ladderController");
+const { createLadder, getLadderdefinition, getImplementedLadders, updateLadder, updateLadderImplementationStatus, updateLadderImplementationAllLadderStatus, softDeleteLadderApi, handleLadderStartStopStatus, fetchLadderCreationTickers, saveLadderDefinition, implementTheLadder, validateCash, updateAccountAndLadderCash, mergeLadders, downloadLadderCsv } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
@@ -22,6 +22,9 @@ ladderRouter.delete("/user/:id/ladder/delete", auth, isAuthenticated, validateTr
 //start all active ladders
 
 ladderRouter.patch("/user/:id/ladder/start-stop-trading", auth, isAuthenticated, validateTradingIsEnable, checkCurrentTradingMode, handleLadderStartStopStatus)
+
+//download ladder csv
+ladderRouter.get("/user/:id/ladder/downloadCsv", auth, isAuthenticated, downloadLadderCsv);
 module.exports = ladderRouter
 
 
