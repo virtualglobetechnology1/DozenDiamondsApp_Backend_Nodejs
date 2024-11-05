@@ -25,6 +25,7 @@ module.exports.nodemailer = async (
 ) => {
   // console.log(otherAttachments)
   // console.log(userDetails)
+  console.log("req[0]", req[0])
   let dataKeys = Object.keys(req[0]);
   // console.log(dataKeys)
   let csvheaderData = dataKeys.map((ele, index) => {
