@@ -138,6 +138,13 @@ const downloadOrdersCsv = async (req, res) => {
         let fileName = `${userDetails.reg_username}-Open-Order`;
         let selectedTemplate = "analytics";
 
+        if (filterOpenOrders.length == 0) {
+            return errorResponse(res, 400, "No order data found", {
+                code: "NO_DATA_FOUND",
+                description: "We could not find any order data matching your request.",
+                suggestion: "Please contact support for further assistance."
+            });
+        }
         nodemailer.nodemailer(
             filterOpenOrders,
             emailSubject,

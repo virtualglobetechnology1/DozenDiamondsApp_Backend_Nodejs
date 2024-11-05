@@ -1182,6 +1182,13 @@ const downloadLadderCsv = async (req, res) => {
     let fileName = `${userDetails.reg_username}-Ladder`;
     let selectedTemplate = "analytics";
 
+    if (filteredCsvLadData.length == 0) {
+      return errorResponse(res, 400, "No ladder data found", {
+        code: "NO_DATA_FOUND",
+        description: "We could not find any ladder data matching your request.",
+        suggestion: "Please contact support for further assistance."
+      });
+    }
     // nodemailer.nodemailer(output, emailSubject, userEmail)
     nodemailer.nodemailer(
       filteredCsvLadData,
