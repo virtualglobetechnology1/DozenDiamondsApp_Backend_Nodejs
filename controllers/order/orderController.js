@@ -1,19 +1,21 @@
 
 const { dd_orders } = require("../../models/order/orderModel")
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel")
+const { dd_selected_stocks, dd_registrations } = require("../../util/associations")
 const { errorResponse, successResponse } = require("../errorhandler/responseHandler")
 const { convertToUnits } = require("../reuse/conversion")
 const { getCurrentPrice } = require("../reuse/reusableMethods")
-
+const nodemailer = require("../nodemailer")
 const fetchAllOpenOrder = async (req, res) => {
     try {
         const userId = convertToUnits(req.params.id)
         const tradingMode = req.current_trading_mode
         const orderList = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode }, raw: true });
         // const orderFollowUp = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode, order_type: "SELL", order_follow_up: "" }})
-        
+
         for (let order of orderList) {
             //find current price and store in order object
-            
+
             order.current_price = await getCurrentPrice(order.order_ticker_id, userId, tradingMode)
         }
         console.log()
@@ -54,5 +56,125 @@ const fetchAllCanceledOrder = async (req, res) => {
         errorResponse(res, 500)
     }
 }
+const downloadOrdersCsv = async (req, res) => {
+    try {
+        let result = [];
+        let openOrders = await dd_orders.findAll({
+            where: { order_user_id: req.params.id, order_status: 'OPEN' },
+            raw: true,
+        });
 
-module.exports = { fetchAllClosedOrder, fetchAllOpenOrder, fetchAllCanceledOrder }
+        openOrders.map((order) => {
+            order.time =
+                order.createdAt.getUTCHours() * 3600 +
+                order.createdAt.getUTCMinutes() * 60 +
+                order.createdAt.getUTCSeconds();
+            result.push(order);
+        });
+
+        result.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+        if (result.length === 0) {
+            return res.status(400).send({
+                status: false,
+                message: "Bad Request",
+                error: {
+                    description: "No open orders found.",
+                    suggestion: "Please ensure that you have open orders before making this request.",
+                },
+            });
+        }
+
+        let filterOpenOrders = [];
+        for (let order of result) {
+            let tempObj = {};
+
+            // Find current price based on ticker ID
+            let currentPriceData = await dd_selected_stocks.findOne({
+                where: { ss_ticker_id: order.order_ticker_id, ss_reg_id: parseInt(order.order_user_id) },
+                raw: true,
+            });
+
+            tempObj.ticket_number = order.order_id;
+            tempObj.stock_name = order.order_stock_name;
+            tempObj.ladder_name = order.order_ladder_name;
+            tempObj.order_type = order.order_type;
+            tempObj.order_Execution_price = order.order_open_price;
+            tempObj.current_price = currentPriceData ? currentPriceData.ss_simulated_price : "N/A";
+            tempObj.order_cost_return = order.order_type === "BUY"
+                ? `-${order.order_cash_gain}`
+                : order.order_cash_gain;
+            tempObj.cash_after_order = order.order_type === "BUY"
+                ? order.order_units
+                : order.order_closed_units;
+
+            filterOpenOrders.push(tempObj);
+        }
+
+        console.log(filterOpenOrders);
+
+        const userDetails = await dd_registrations.findOne({
+            where: { reg_id: parseInt(req.params.id) },
+            raw: true,
+        });
+
+        let userData = {
+            email: userDetails.reg_email,
+            name: userDetails.reg_username,
+            message: `A CSV document is attached containing user open order records.
+                Thank you for choosing our services. If you have any questions or require further assistance, please do
+                not hesitate to contact us.`,
+        };
+
+        const otherAttachments = [
+            {
+                filename: "csvLogo.png",
+                path: global.__basedir + "/assets/csvLogo.png",
+                cid: "csvLogo@123",
+            },
+        ];
+
+        let emailSubject = "User-Open-Order-CSV";
+        let fileName = `${userDetails.reg_username}-Open-Order`;
+        let selectedTemplate = "analytics";
+
+        if (filterOpenOrders.length == 0) {
+            return errorResponse(res, 400, "No order data found", {
+                code: "NO_DATA_FOUND",
+                description: "We could not find any order data matching your request.",
+                suggestion: "Please contact support for further assistance."
+            });
+        }
+        nodemailer.nodemailer(
+            filterOpenOrders,
+            emailSubject,
+            userData,
+            fileName,
+            selectedTemplate,
+            otherAttachments
+        );
+
+        return res.status(200).send({
+            message: "The open-order CSV file has been generated and sent to your email.",
+            success: {
+                description: "The CSV file containing your requested open-order data has been successfully created and emailed to you.",
+                suggestion: "Please check your email to download and review the CSV file.",
+            },
+            status: true,
+        });
+    } catch (err) {
+        res.status(500).send({
+            status: false,
+            message: "Internal Server Error",
+            error: {
+                code: "SERVER_ERROR",
+                description: "An unexpected error occurred on the server.",
+                suggestion: "Please try again later or contact support if the issue persists.",
+            },
+            err: err.message,
+        });
+    }
+};
+
+
+module.exports = { fetchAllClosedOrder, fetchAllOpenOrder, fetchAllCanceledOrder, downloadOrdersCsv }

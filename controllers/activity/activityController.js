@@ -57,7 +57,7 @@ const downloadActivityCsv = async (req, res) => {
           account_value: parseFloat(
             parseInt(
               parseFloat(parseData.trade_execution_price) *
-                parseInt(parseData.buyQuantity)
+              parseInt(parseData.buyQuantity)
             ) + parseInt(parseData.lad_remaining_cash)
           ).toFixed(2),
           remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
@@ -77,7 +77,7 @@ const downloadActivityCsv = async (req, res) => {
           account_value: parseFloat(
             parseInt(
               parseFloat(parseData.trade_execution_price) *
-                parseInt(parseData.current_position_qty)
+              parseInt(parseData.current_position_qty)
             ) + parseInt(parseData.lad_remaining_cash)
           ).toFixed(2),
           remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
@@ -97,7 +97,7 @@ const downloadActivityCsv = async (req, res) => {
           account_value: parseFloat(
             parseInt(
               parseFloat(parseData.trade_execution_price) *
-                parseInt(parseData.current_position_qty)
+              parseInt(parseData.current_position_qty)
             ) + parseInt(parseData.lad_remaining_cash)
           ).toFixed(2),
           remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
@@ -136,6 +136,14 @@ const downloadActivityCsv = async (req, res) => {
     // console.log(fileName ,selectedTemplate)
     console.log("finalResult", finalResult);
 
+    if (finalResult.length == 0) {
+      return errorResponse(res, 400, "No activity data found", {
+        code: "NO_DATA_FOUND",
+        description: "We could not find any activity data matching your request.",
+        suggestion: "Please contact support for further assistance."
+      });
+
+    }
     nodemailer.nodemailer(
       finalResult,
       emailSubject,
@@ -217,8 +225,6 @@ const fetchAllActivityList = async (req, res) => {
       },
     };
 
-    console.log("here is the console.log", sortMapping[sortType], sortAs);
-    // Sort the result based on sortType
     result.sort(sortMapping[sortType] || sortMapping["Date"]);
 
     // Reverse the result if sortAs is DESC

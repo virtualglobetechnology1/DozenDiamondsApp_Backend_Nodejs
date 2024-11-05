@@ -43,10 +43,10 @@ router.use("/", whatsAppRouter);
 router.use("/", contanctSupportRouter);
 
 //broker apis
-router.use("/", upstocksRouter)
-router.use("/", iiflRouter)
-router.use("/", kotakNeoRouter)
-router.use("/", iciciBreezeRouter)
+router.use("/", upstocksRouter);
+router.use("/", iiflRouter);
+router.use("/", kotakNeoRouter);
+router.use("/", iciciBreezeRouter);
 
 //payment gateway for subscription
 
