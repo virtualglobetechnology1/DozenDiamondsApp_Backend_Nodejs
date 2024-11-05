@@ -445,3 +445,10 @@
 2024-11-05 14:29:11 [INFO]: Incoming request: GET /api/v1/user/717/position/downloadCsv
 2024-11-05 14:53:59 [INFO]: Incoming request: GET /api/v1/user/717/position/downloadCsv
 2024-11-05 14:54:57 [INFO]: Incoming request: GET /api/v1/user/717/position/downloadCsv
+2024-11-05 15:10:30 [INFO]: Incoming request: GET /api/v1/user/717/activity/downloadActivityCsv
+2024-11-05 15:10:48 [INFO]: Incoming request: GET /api/v1/user/717/activity/downloadActivityCsv
+2024-11-05 15:12:37 [INFO]: Incoming request: GET /api/v1/user/890/activity/downloadActivityCsv
+2024-11-05 15:14:07 [INFO]: Incoming request: GET /api/v1/user/890/activity/downloadActivityCsv
+2024-11-05 15:17:06 [INFO]: Incoming request: GET /api/v1/user/890/activity/downloadActivityCsv
+2024-11-05 15:17:18 [INFO]: Incoming request: GET /api/v1/user/890/activity/fetch-all
+2024-11-05 15:18:10 [INFO]: Incoming request: GET /api/v1/user/890/activity/fetch-all
