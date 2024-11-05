@@ -76,8 +76,6 @@ const getMarketPrice = async (sessionKey, stockCode, exchange, appKey) => {
     }
 }
 
-
-
 const getMarketQuotes = async (sessionToken, stockCode, exchange, appKey, appSecret) => {
     try {
 
