@@ -216,7 +216,6 @@ const getImplementedLadders = async (req, res) => {
         },
         raw: true,
       });
-
       if (orderList.length === 0) {
         orderList = await dd_orders.findAll({
           where: {
@@ -1038,7 +1037,7 @@ const mergeLadders = async (req, res) => {
       order_exchange: merge_ladder_data.lad_exchange,
       order_ticker_id: merge_ladder_data.lad_ticker_id,
       order_stock_name: merge_ladder_data.lad_ticker,
-      order_follow_up: "'Buy&Sell'",
+      order_follow_up: "Buy&Sell",
     };
     await dd_orders.create(orderData);
 
@@ -1057,7 +1056,7 @@ const mergeLadders = async (req, res) => {
       order_exchange: merge_ladder_data.lad_exchange,
       order_ticker_id: merge_ladder_data.lad_ticker_id,
       order_stock_name: merge_ladder_data.lad_ticker,
-      order_follow_up: "'Buy&Sell'",
+      order_follow_up: "Buy&Sell",
     };
     await dd_orders.create(orderData);
 
