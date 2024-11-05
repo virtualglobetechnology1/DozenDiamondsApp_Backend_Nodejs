@@ -35,7 +35,7 @@ const {
   updateLadderPerformanceParameters,
   updateLadderCalculatedParameters,
 } = require("../ladder/ladderUpdateMethods");
-const { fetchLadderDetailsByLadderId } = require("../ladder/ladderMethods.js");
+// const { fetchLadderDetailsByLadderId } = require("../ladder/ladderMethods.js");
 
 const {
   updateAccountStatusParameters,
@@ -162,6 +162,8 @@ const handleLimitOrders = async (
       res
     );
 
+    console.log("sellOrderDetails--------------------------", sellOrderDetails);
+
     let sellOrderTradeObject = {
       ot_order_type: "SELL",
       ot_order_status: "OPEN",
@@ -222,6 +224,8 @@ const handleLimitOrders = async (
       orderDetails.order_trading_mode,
       res
     );
+
+    console.log("buyorderDetails--------------------------", buyorderDetails);
 
     let buyOrderTradeObject = {
       ot_order_type: "BUY",
@@ -2557,6 +2561,7 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
     return errorResponse(res, 500, error);
   }
 };
+
 module.exports = {
   executeOrderForSimulation,
   fetchAllOpenOrder,
