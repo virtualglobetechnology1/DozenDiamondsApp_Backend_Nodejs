@@ -14,7 +14,7 @@ const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { dd_selected_stocks } = require("../../util/associations");
+const { dd_selected_stocks, dd_registrations } = require("../../util/associations");
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
 const {
   getUnrealizedProfitRequiredParameterList,
@@ -24,6 +24,7 @@ const {
 } = require("../order/orderMethods");
 
 const { getPositionValueRequiredParameterList } = require("./positionMethods");
+const nodemailer = require("../nodemailer")
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -389,7 +390,138 @@ const closePosition = async (req, res) => {
   }
 };
 
+const downloadPositionCsv = async (req, res) => {
+  try {
+    let userAllPositions = await dd_positions.findAll({
+      where: {
+        postn_user_id: parseInt(req.params.id),
+        postn_position_status: "OPEN",
+      },
+      raw: true,
+    });
+    console.log("userAllPositions", userAllPositions)
+    if (userAllPositions.length === 0) {
+      return res.status(404).send({
+        status: false,
+        message: "Not Found",
+        error: {
+          description: "No position found.",
+          suggestion: "Please check your search criteria and try again.",
+        },
+      });
+    }
+
+    let filteredPositions = [];
+    for (let position of userAllPositions) {
+      let tempObj = {};
+
+      // Fetch current price using ticker_id directly
+      let currentPrice = await dd_selected_stocks.findOne({
+        where: {
+          ss_ticker_id: position.postn_ticker_id,
+          ss_reg_id: parseInt(req.params.id),
+        },
+        attributes: ['ss_simulated_price'],
+        raw: true,
+      });
+
+      console.log("currentPrice", currentPrice)
+
+      // Fetch ladder details
+      let ladderDetails = await dd_ladders_implementation.findOne({
+        where: {
+          lad_user_id: parseInt(req.params.id),
+          lad_ticker: position.postn_ticker,
+
+        },
+        raw: true,
+      });
+
+      // Calculate total profit/loss
+      let totalProfitLoss =
+        parseInt(position.pos_total_buy_qty) * parseFloat(currentPrice.ss_simulated_price) -
+        parseFloat(ladderDetails.lad_initial_purchase_price) *
+        parseInt(ladderDetails.lad_initial_buy_quantity);
+
+      // Fill tempObj with calculated details
+      tempObj.no = filteredPositions.length + 1;
+      tempObj.stock_name = position.pos_stock_name;
+      tempObj.quantity = position.pos_total_buy_qty;
+      tempObj.total_profit_and_loss = totalProfitLoss;
+      tempObj.average_purchase_price = (
+        -Number(position.cash_gain) / Number(position.pos_total_buy_qty)
+      ).toFixed(2);
+      tempObj.current_price = parseFloat(currentPrice.ss_simulated_price);
+      filteredPositions.push(tempObj);
+    }
+
+    // Fetch user details for email
+    const userDetails = await dd_registrations.findOne({
+      where: { reg_id: parseInt(req.params.id) },
+      raw: true,
+    });
+
+    let userData = {
+      email: userDetails.reg_email,
+      name: userDetails.reg_username,
+      message: `A CSV document is attached containing user position records.`,
+    };
+
+    // Attachments and email details
+    const otherAttachments = [
+      {
+        filename: "csvLogo.png",
+        path: global.__basedir + "/assets/csvLogo.png",
+        cid: "csvLogo@123",
+      },
+    ];
+    let emailSubject = "User-Position-CSV";
+    let fileName = `${userDetails.reg_username}-Position`;
+    let selectedTemplate = "analytics";
+
+    console.log('filteredPositions', filteredPositions)
+
+    if (filteredPositions.length == 0) {
+      return errorResponse(res, 400, "No position data found", {
+        code: "SERVER_ERROR",
+        description: "An unexpected error occurred on the server.",
+        suggestion: "Please try again later or contact support.",
+      })
+    }
+    nodemailer.nodemailer(
+      filteredPositions,
+      emailSubject,
+      userData,
+      fileName,
+      selectedTemplate,
+      otherAttachments
+    );
+
+    return res.status(200).send({
+      status: true,
+      message: "The position CSV file has been generated and sent to your email.",
+      success: {
+        description: "CSV file created and emailed.",
+        suggestion: "Please check your email for the CSV file.",
+      },
+    });
+  } catch (err) {
+    res.status(500).send({
+      status: false,
+      message: "Internal Server Error",
+      error: {
+        code: "SERVER_ERROR",
+        description: "An unexpected error occurred on the server.",
+        suggestion: "Please try again later or contact support.",
+      },
+      err: err.message,
+    });
+  }
+};
+
+
 module.exports = {
   fetchAllOpenPositions,
   closePosition,
+  downloadPositionCsv
 };

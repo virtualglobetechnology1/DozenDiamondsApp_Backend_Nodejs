@@ -3,7 +3,7 @@ const orderRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { validateCreateLadderdata, isUserStockInSelectedStockList, isDublicateLadder, validateUpdateLadder, validateUpdateLadStatus, validateTradingIsEnable } = require("../../middleware/validate");
-const { fetchAllOpenOrder, fetchAllClosedOrder, fetchAllCanceledOrder } = require("../../controllers/order/orderController");
+const { fetchAllOpenOrder, fetchAllClosedOrder, fetchAllCanceledOrder, downloadOrdersCsv } = require("../../controllers/order/orderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
 
@@ -16,7 +16,8 @@ orderRouter.get("/user/:id/canceled-order/fetch-all", auth, isAuthenticated, val
 // orderRouter.patch("/user/:id/ladder/update-status", auth, isAuthenticated, validateUpdateLadStatus, updateLadderImplementationStatus)
 // orderRouter.delete("/user/:id/ladder/delete", auth, isAuthenticated, softDeleteLadderApi)
 
-//start all active ladders
+//download order csv
+orderRouter.get("/user/:id/order/downloadCsv", auth, isAuthenticated, downloadOrdersCsv)
 
 // orderRouter.patch("/user/:id/ladder/start-stop-trading", auth, isAuthenticated, handleLadderStartStopStatus)
 module.exports = orderRouter
