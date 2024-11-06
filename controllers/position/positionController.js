@@ -14,7 +14,10 @@ const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { dd_selected_stocks, dd_registrations } = require("../../util/associations");
+const {
+  dd_selected_stocks,
+  dd_registrations,
+} = require("../../util/associations");
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
 const {
   getUnrealizedProfitRequiredParameterList,
@@ -24,7 +27,7 @@ const {
 } = require("../order/orderMethods");
 
 const { getPositionValueRequiredParameterList } = require("./positionMethods");
-const nodemailer = require("../nodemailer")
+const nodemailer = require("../nodemailer");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -171,6 +174,7 @@ const closePosition = async (req, res) => {
         order_ticker_id: tickerId,
         order_stock_name: tickerName,
         order_follow_up: "NO_FOLLOW_UP",
+        order_ladder_id: laders[0].lad_id,
       };
 
       // Closed all the order
@@ -184,7 +188,7 @@ const closePosition = async (req, res) => {
       );
 
       // Create sell order
-      const createdOrder = await dd_orders.create(orderData);
+      const createdOrder = await dd_orders.create(orderData, { plain: true });
       // console.log("error was not above");
 
       if (createdOrder) {
@@ -399,7 +403,7 @@ const downloadPositionCsv = async (req, res) => {
       },
       raw: true,
     });
-    console.log("userAllPositions", userAllPositions)
+    console.log("userAllPositions", userAllPositions);
     if (userAllPositions.length === 0) {
       return res.status(404).send({
         status: false,
@@ -421,27 +425,27 @@ const downloadPositionCsv = async (req, res) => {
           ss_ticker_id: position.postn_ticker_id,
           ss_reg_id: parseInt(req.params.id),
         },
-        attributes: ['ss_simulated_price'],
+        attributes: ["ss_simulated_price"],
         raw: true,
       });
 
-      console.log("currentPrice", currentPrice)
+      console.log("currentPrice", currentPrice);
 
       // Fetch ladder details
       let ladderDetails = await dd_ladders_implementation.findOne({
         where: {
           lad_user_id: parseInt(req.params.id),
           lad_ticker: position.postn_ticker,
-
         },
         raw: true,
       });
 
       // Calculate total profit/loss
       let totalProfitLoss =
-        parseInt(position.pos_total_buy_qty) * parseFloat(currentPrice.ss_simulated_price) -
+        parseInt(position.pos_total_buy_qty) *
+          parseFloat(currentPrice.ss_simulated_price) -
         parseFloat(ladderDetails.lad_initial_purchase_price) *
-        parseInt(ladderDetails.lad_initial_buy_quantity);
+          parseInt(ladderDetails.lad_initial_buy_quantity);
 
       // Fill tempObj with calculated details
       tempObj.no = filteredPositions.length + 1;
@@ -479,14 +483,14 @@ const downloadPositionCsv = async (req, res) => {
     let fileName = `${userDetails.reg_username}-Position`;
     let selectedTemplate = "analytics";
 
-    console.log('filteredPositions', filteredPositions)
+    console.log("filteredPositions", filteredPositions);
 
     if (filteredPositions.length == 0) {
       return errorResponse(res, 400, "No position data found", {
         code: "SERVER_ERROR",
         description: "An unexpected error occurred on the server.",
         suggestion: "Please try again later or contact support.",
-      })
+      });
     }
     nodemailer.nodemailer(
       filteredPositions,
@@ -499,7 +503,8 @@ const downloadPositionCsv = async (req, res) => {
 
     return res.status(200).send({
       status: true,
-      message: "The position CSV file has been generated and sent to your email.",
+      message:
+        "The position CSV file has been generated and sent to your email.",
       success: {
         description: "CSV file created and emailed.",
         suggestion: "Please check your email for the CSV file.",
@@ -519,9 +524,8 @@ const downloadPositionCsv = async (req, res) => {
   }
 };
 
-
 module.exports = {
   fetchAllOpenPositions,
   closePosition,
-  downloadPositionCsv
+  downloadPositionCsv,
 };

@@ -767,6 +767,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
               order_exchange: exchange,
               order_ticker_id: tickerId,
               order_stock_name: tickerName,
+              order_ladder_id: laders[0].lad_id,
             };
 
             // Closed all the order
@@ -1017,6 +1018,10 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
       where: { order_id: orderId },
     });
 
+    // update ladder_recent_order_id of ladder
+    const updateData = {};
+    updateData.lad_recent_order_id = orderId;
+
     // update ladder query
     await dd_ladders_implementation.update(updateData, {
       where: { lad_id: ladderId },
@@ -1128,6 +1133,29 @@ const executeOrderForSimulation = async (
         brokerOrderDetails.status == "Executed" &&
         brokerOrderDetails.orderType == "BUY"
       ) {
+        // create user activity
+        let type = `BUY Trade Execute`;
+        let jsonData = {};
+
+        jsonData.trade_exe_price = convertToCurrency(
+          brokerOrderDetails.executedPrice
+        );
+        jsonData.ticketNumber = order.tickerId;
+        jsonData.buyQuantity = order.units;
+
+        const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
+          raw: true,
+        });
+
+        await create_user_activity(
+          `${orderDetails.order_stock_name} BUY Order Executed.`,
+          order.userId,
+          brokerOrderDetails.order_ladder_id,
+          jsonData,
+          type,
+          res
+        );
+
         // console.log("inside initial buy");
         //calculate cash gain
 
