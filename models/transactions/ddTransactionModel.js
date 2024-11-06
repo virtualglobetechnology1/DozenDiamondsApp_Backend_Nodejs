@@ -1,56 +1,58 @@
-// const { sequelizeInstance } = require("../../util/database");
-// const { Sequelize, DataTypes, Model, Op } = require("sequelize");
-// const { dd_registrations } = require("../user/userModel");
-// const { user_exe_trade } = require("../trad/exeTradeModel");
+const { sequelizeInstance } = require("../../util/database");
+const { Sequelize, DataTypes, Model, Op } = require("sequelize")
+const dd_transactions = sequelizeInstance.define('dd_transactions',
+    {
+        transaction_id: {
+            type: DataTypes.INTEGER,
+            autoIncrement: true,
+            primaryKey: true,
+            allowNull: false
+        },
+        subscription_id: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            references: {
+                model: "dd_subscriptions",
+                key: 'subscription_id'
+            },
+            onUpdate: 'CASCADE',
+            onDelete: 'CASCADE'
+        },
+        razorpay_payment_id: {
+            type: DataTypes.STRING,
+            allowNull: true,
+            comment: 'Razorpay payment ID'
+        },
+        amount: {
+            type: DataTypes.DECIMAL(10, 2),
+            allowNull: true,
+            comment: 'Amount paid'
+        },
+        currency: {
+            type: DataTypes.STRING(10),
+            allowNull: false,
+            defaultValue: 'INR',
+            comment: 'Transaction currency'
+        },
+        status: {
+            type: DataTypes.ENUM('captured', 'failed', 'pending'),
+            defaultValue: 'pending',
+            allowNull: false,
+            comment: 'Transaction status'
+        },
+        payment_method: {
+            type: DataTypes.STRING(50),
+            allowNull: true,
+            comment: 'e.g., card, netbanking'
+        },
+        created_at: {
+            type: DataTypes.DATE,
+            allowNull: false,
+            defaultValue: DataTypes.NOW
+        }
+    }, {
+    tableName: 'dd_transactions',
+    timestamps: false
+});
 
-// const dd_transactions = sequelizeInstance.define(
-//   "dd_transactions",
-//   {
-//     transaction_id: {
-//       type: DataTypes.INTEGER,
-//       primaryKey: true,
-//       autoIncrement: true,
-//     },
-//     user_id: {
-//       type: DataTypes.INTEGER,
-//       allowNull: false,
-//       references: {
-//         model: dd_registrations,
-//         key: "reg_id",
-//       },
-//     },
-//     timestamp: {
-//       type: "TIMESTAMP",
-//       defaultValue: Sequelize.literal("CURRENT_TIMESTAMP"),
-//       allowNull: false,
-//     },
-//     trade_id: {
-//       type: DataTypes.INTEGER,
-//       allowNull: false,
-//       references: {
-//         model: user_exe_trade,
-//         key: "trade_id",
-//       },
-//     },
-//     security_traded: {
-//       type: DataTypes.STRING,
-//       allowNull: false,
-//     },
-//     quantity: {
-//       type: DataTypes.DECIMAL(12, 2),
-//       allowNull: false,
-//     },
-//     price: {
-//       type: DataTypes.DECIMAL(12, 2),
-//       allowNull: false,
-//     },
-//   },
-//   {
-//     timestamps: true,
-//     tableName: "dd_transactions",
-//   }
-// );
-
-// module.exports = { dd_transactions };
-
-// //transaction_id	timestamp	buyer_id	seller_id	security_traded	quantity	price
+module.exports = { dd_transactions }
