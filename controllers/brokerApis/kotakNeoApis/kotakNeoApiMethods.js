@@ -1,16 +1,20 @@
 const fetch = require('node-fetch');
-
-const getKotakNeoAuthToken = async (username, password) => {
+const { errorResponse, successResponse } = require('../../errorhandler/responseHandler');
+const jwt = require('jsonwebtoken');
+const getKotakNeoAccessToken = async (username, password, cUrlAuth) => {
     try {
+        console.log(username, password, cUrlAuth, "a")
         const url = 'https://napi.kotaksecurities.com/oauth2/token';
         const headers = {
-            'Authorization': 'Basic eyJ4NXQiOiJNbUprWWpVMlpETmpNelpqTURBM05UZ3pObUUxTm1NNU1qTXpNR1kyWm1OaFpHUTFNakE1TmciLCJraWQiOiJaalJqTUdRek9URmhPV1EwTm1WallXWTNZemRtWkdOa1pUUmpaVEUxTlRnMFkyWTBZVEUyTlRCaVlURTRNak5tWkRVeE5qZ3pPVGM0TWpGbFkyWXpOUV9SUzI1NiIsImFsZyI6IlJTMjU2In0.eyJzdWIiOiJjbGllbnQ1MzAzMyIsImF1dCI6IkFQUExJQ0FUSU9OIiwiYXVkIjoiNXNyMUVhSVR5R2Z3czBUT3ZUZTZJY1B1WkZVYSIsIm5iZiI6MTczMDIwMTQyMSwiYXpwIjoiNXNyMUVhSVR5R2Z3czBUT3ZUZTZJY1B1WkZVYSIsInNjb3BlIjoiZGVmYXVsdCIsImlzcyI6Imh0dHBzOlwvXC9uYXBpLmtvdGFrc2VjdXJpdGllcy5jb206NDQzXC9vYXV0aDJcL3Rva2VuIiwiZXhwIjozNzczMDIwMTQyMSwiaWF0IjoxNzMwMjAxNDIxLCJqdGkiOiI4MDkyMmQ2Yy01OTk0LTQzODctYmJlNC1jNWI0MjQzNDA0YjMifQ.H8YcBTgjXRGhQR6tPD9ys00eA026QDyyeZ_Gyc3XmDRxY2Mnwuy2Q_Vt7FAebGxQ01VT74pCpoW-1xpVOzkbfMa0q4h-Q3_y9lzc4nnDUTCkmKlz-t4j5J83gDIve8eq8wzH2D6YwMy7fQ9ZYbphImYeYoph_pDFbmtxHnOZZCNiR_j1D7elVWYx5TmLdbv4I3jqbG9D5sMcuO-yYtzP6ylcdF2gbSsNSFFukQELNRE4q0x2fa1e_3YrDOI3K6D4pnY9H62x-_SDQCWS9LDRR1NHOVlhYKj4SCws7FWjap7Kutlt2IWez8S1yf9iBjs_BTfW2emfFtO3-Ew1nl9bjQs',
+            'Authorization': 'Basic OVpoQ1lKM2VzUE5OaXR1d2JqbkMzUWRGSXQwYTpQTl9Yal91U0tQdExZRkZFbFRmcTRRVUJXYjRh',
             'Content-Type': 'application/x-www-form-urlencoded',
         };
+
+        console.log("headers", headers)
         const body = new URLSearchParams({
             grant_type: 'password',
-            username: `client53033`,
-            password: `123#Aquib`
+            username: `${username}`,
+            password: `${password}`
             // username: `${username}`,
             // password: `${password}`
         });
@@ -27,7 +31,8 @@ const getKotakNeoAuthToken = async (username, password) => {
         }
 
         const data = await response.json();
-        console.log(JSON.stringify(data));
+        // console.log(JSON.stringify(data));
+        // console.log("data", data)
         return data;
     } catch (error) {
         console.error('Error fetching auth token:', error);
@@ -64,4 +69,152 @@ const validateLogin = async (mobileNumber, password) => {
         console.error('Error fetching login token:', error);
     }
 }
-module.exports = { getKotakNeoAuthToken, validateLogin }
+
+const kotakViewTokenStep1 = async (mobileNumber, password, authToken) => {
+
+
+    const url = 'https://gw-napi.kotaksecurities.com/login/1.0/login/v2/validate';
+
+    const headers = {
+        'accept': '*/*',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authToken}`  // Add the dynamic token here
+    };
+
+    const body = JSON.stringify({
+        mobileNumber: mobileNumber,  // Add the dynamic mobile number here
+        password: password           // Add the dynamic password here
+    });
+
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: body,
+            // Set a large body limit if necessary
+            size: Infinity
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! Status: ${response.status} `);
+        }
+
+        const data = await response.json();
+        // console.log('Response:', data);
+        return data
+    } catch (error) {
+        console.error('Error:', error);
+    }
+
+}
+
+const kotakGenerateOtpStep2 = async (viewToken, authToken) => {
+
+    try {
+
+        console.log("view", viewToken, authToken)
+        const decoded = jwt.decode(viewToken)
+
+        if (decoded) {
+            console.log("Sub value:", decoded.sub);
+
+            const url = 'https://gw-napi.kotaksecurities.com/login/1.0/login/otp/generate';
+
+            const headers = {
+                'accept': '*/*',
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`  // Add the dynamic token here
+            };
+
+            const body = JSON.stringify({
+                "userId": decoded.sub,
+                "sendEmail": true,
+                "isWhitelisted": true
+            });
+
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: headers,
+                body: body,
+                // Set a large body limit if necessary
+                size: Infinity
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! Status: ${response.status} `);
+            }
+
+            const data = await response.json();
+            data.sub_id = decoded.sub
+            console.log('Response:', data);
+            return data
+
+        } else {
+            console.log("Invalid token");
+            return { error: "Invalid token", statusCode: 400 }
+        }
+    } catch (error) {
+
+        return errorResponse(res, 500, "Server Error", error)
+    }
+}
+
+const KotakGenerateSessionTokenStep3 = async (req, res) => {
+
+    try {
+
+        const requestedData = req.body
+        const subId = requestedData.sub_id
+        const rid = requestedData.rid_id
+        const sid = requestedData.sid_id
+        const token = requestedData.token
+        const accessToken = requestedData.accessToken
+        const otp = requestedData.otp
+
+        console.log("otp", otp)
+        console.log("subId", subId)
+
+        const url = 'https://gw-napi.kotaksecurities.com/login/1.0/login/v2/validate';
+
+        const headers = {
+            'accept': '*/*',
+            'sid': sid,
+            'Auth': token,
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${accessToken}`  // Add the dynamic token here
+        };
+        // console.log('Headers:', headers);
+
+        const body = JSON.stringify({
+            "userId": subId,
+            "otp": otp
+        });
+
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: body,
+            // Set a large body limit if necessary
+            size: Infinity
+        });
+
+        if (!response.ok) {
+            // console.log("response", response)
+            return errorResponse(res, 400, `${response.status}`, response.error)
+            // throw new Error(`HTTP error! Status: ${response.status} `);
+        }
+
+        const result = await response.json();
+
+        return successResponse(res, 200, "Success", result.data)
+
+
+    } catch (error) {
+
+        console.log("error", error)
+        return errorResponse(res, 500, "Server Error", error)
+    }
+}
+module.exports = { getKotakNeoAccessToken, validateLogin, kotakViewTokenStep1, kotakGenerateOtpStep2, KotakGenerateSessionTokenStep3 }
