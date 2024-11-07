@@ -628,3 +628,11 @@
 2024-11-06 19:03:28 [INFO]: Incoming request: POST /webhook
 2024-11-06 19:03:28 [INFO]: Incoming request: POST /api/v1/webhook
 2024-11-06 19:03:28 [INFO]: Incoming request: POST /webhook
+2024-11-07 11:52:49 [INFO]: Incoming request: POST /api/v1/user/721/subscribe
+2024-11-07 11:53:13 [INFO]: Incoming request: POST /api/v1/user/721/subscribe
+2024-11-07 11:53:20 [INFO]: Incoming request: POST /api/v1/user/721/subscribe
+2024-11-07 11:53:38 [INFO]: Incoming request: POST /user/generateToken/
+2024-11-07 11:54:32 [INFO]: Incoming request: POST /user/generateToken/
+2024-11-07 11:54:50 [INFO]: Incoming request: POST /user/generateToken/
+2024-11-07 11:55:47 [INFO]: Incoming request: POST /user/generateToken/
+2024-11-07 11:55:58 [INFO]: Incoming request: POST /api/v1/user/721/subscribe

@@ -18,7 +18,7 @@ const { razorpayWebHook } = require("../../controllers/payment-gateway/razorpayW
 //     // });
 //     res.render('payment');
 // })
-subscriptionRoutes.post("/user/:id/subscribe", createSubscriptionPlan)
+subscriptionRoutes.post("/user/:id/subscribe", auth, isAuthenticated, createSubscriptionPlan)
 subscriptionRoutes.get("/user/:id/plane-details", getPlanDetails)
 subscriptionRoutes.post("/user/:id/create-order", initiatRazorpayOrder)
 subscriptionRoutes.post("/user/:id/verify-payment", razorpayVerifyOrder)
