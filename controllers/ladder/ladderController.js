@@ -56,7 +56,7 @@ const {
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const ladder = require("../../validation/ladder");
-const nodemailer = require("../nodemailer")
+const nodemailer = require("../nodemailer");
 const implementTheLadder = async (req, res, next) => {
   try {
     const userId = parseInt(req.params.id);
@@ -1020,7 +1020,7 @@ const mergeLadders = async (req, res) => {
       merge_ladder_data
     );
 
-    let mergedLadderId = mergedLadder.dataValues.ladId;
+    let mergedLadderId = mergedLadder.lad_id;
 
     let orderData = {
       order_type: "SELL",
@@ -1060,15 +1060,22 @@ const mergeLadders = async (req, res) => {
     };
     await dd_orders.create(orderData);
 
-    create_user_activity(
-      "Created a merged ladder:",
-      incrementedLadName,
-      "from 2 ladders",
+    let jsonData = {};
+
+    jsonData.ladder_01 = fetchLadders[1].lad_name;
+    jsonData.ladder_02 = fetchLadders[0].lad_name;
+
+    await create_user_activity(
+      "Created a merged ladder: " +
+        fetchLadders[0].lad_ticker +
+        incrementedLadName,
       user_id,
       mergedLadderId,
-      "MergedLadder",
+      jsonData,
+      "Merged Ladder",
       res
     );
+
     await successResponse(res, 201, "Ladder successfully merged");
   } catch (error) {
     console.log("merge ladder error-", error);
@@ -1140,9 +1147,9 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].lad_trading_status == true
           ? (
-            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
-            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-          ).toFixed(2)
+              parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+              parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+            ).toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
@@ -1186,7 +1193,7 @@ const downloadLadderCsv = async (req, res) => {
       return errorResponse(res, 400, "No ladder data found", {
         code: "NO_DATA_FOUND",
         description: "We could not find any ladder data matching your request.",
-        suggestion: "Please contact support for further assistance."
+        suggestion: "Please contact support for further assistance.",
       });
     }
     // nodemailer.nodemailer(output, emailSubject, userEmail)
@@ -1221,7 +1228,7 @@ const downloadLadderCsv = async (req, res) => {
       err: err.message,
     });
   }
-}
+};
 
 module.exports = {
   getLadderdefinition,
@@ -1238,5 +1245,5 @@ module.exports = {
   fetchAllActiveSimulationTickers,
   updateLadderImplementationAllLadderStatus,
   mergeLadders,
-  downloadLadderCsv
+  downloadLadderCsv,
 };
