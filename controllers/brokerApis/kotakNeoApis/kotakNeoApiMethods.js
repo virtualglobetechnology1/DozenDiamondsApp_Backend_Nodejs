@@ -114,7 +114,7 @@ const kotakGenerateOtpStep2 = async (viewToken, authToken) => {
 
     try {
 
-        console.log("view", viewToken, authToken)
+        // console.log("view", viewToken, authToken)
         const decoded = jwt.decode(viewToken)
 
         if (decoded) {
@@ -167,32 +167,32 @@ const KotakGenerateSessionTokenStep3 = async (req, res) => {
     try {
 
         const requestedData = req.body
-        const subId = requestedData.sub_id
+        // const subId = requestedData.sub_id
         const userId = convertToUnits(req.params.id)
-        const rid = requestedData.rid_id
-        const sid = requestedData.sid_id
-        const token = requestedData.token
-        const accessToken = requestedData.accessToken
+        // const rid = requestedData.rid_id
+        // const sid = requestedData.sid_id
+        // const token = requestedData.token
+        // const accessToken = requestedData.accessToken
         const otp = requestedData.otp
 
-        const brokerDetails = await dd_broker({ where: { reg_id: userId, broker_name: "KOTAK" }, raw: true })
+        const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "KOTAK" }, raw: true })
         console.log("brokerDetails", brokerDetails)
-        console.log("otp", otp)
-        console.log("subId", subId)
-        return successResponse(res, 200, "Success", brokerDetails)
+        // console.log("otp", otp)
+        // console.log("subId", subId)
+        // return successResponse(res, 200, "Success", requestedData)
         const url = 'https://gw-napi.kotaksecurities.com/login/1.0/login/v2/validate';
 
         const headers = {
             'accept': '*/*',
-            'sid': sid,
-            'Auth': token,
+            'sid': brokerDetails.broker_other_details.sid,
+            'Auth': brokerDetails.broker_other_details.token,
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${accessToken}`  // Add the dynamic token here
+            'Authorization': `Bearer ${brokerDetails.broker_other_details.accessToken}`  // Add the dynamic token here
         };
         // console.log('Headers:', headers);
 
         const body = JSON.stringify({
-            "userId": subId,
+            "userId": brokerDetails.broker_other_details.sub_id,
             "otp": otp
         });
 
