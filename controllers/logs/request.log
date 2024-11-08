@@ -740,3 +740,8 @@
 2024-11-08 13:40:15 [INFO]: Incoming request: POST /user/generateToken/
 2024-11-08 13:40:55 [INFO]: Incoming request: POST /user/generateToken/
 2024-11-08 13:41:01 [INFO]: Incoming request: POST /api/v1/user/717/past-data
+2024-11-08 17:13:42 [INFO]: Incoming request: POST /api/v1/user/717/kotak-neo/send-otp
+2024-11-08 17:16:10 [INFO]: Incoming request: POST /api/v1/user/717/kotak-neo/send-otp
+2024-11-08 17:21:14 [INFO]: Incoming request: POST /api/v1/user/717/kotak-neo/send-otp
+2024-11-08 17:24:13 [INFO]: Incoming request: POST /api/v1/user/717/kotak-neo/send-otp
+2024-11-08 17:29:56 [INFO]: Incoming request: POST /api/v1/user/717/kotak-neo/send-otp

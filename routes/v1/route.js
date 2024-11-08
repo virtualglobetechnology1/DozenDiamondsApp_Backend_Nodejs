@@ -17,6 +17,7 @@ const contanctSupportRouter = require("./contactSupportRoutes.js");
 const upstocksRouter = require("./upstocksRoutes.js");
 const iiflRouter = require("./iiflRoutes.js");
 const kotakNeoRouter = require("./kotakNeoRoutes.js");
+const dhanHqRouter = require("./dhanHqRoutes.js");
 const iciciBreezeRouter = require("./iciciRoutes.js");
 const subscriptionRouter = require("./subscriptionRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
@@ -46,6 +47,7 @@ router.use("/", contanctSupportRouter);
 router.use("/", upstocksRouter)
 router.use("/", iiflRouter)
 router.use("/", kotakNeoRouter)
+router.use("/", dhanHqRouter)
 router.use("/", iciciBreezeRouter)
 
 //payment gateway for subscription

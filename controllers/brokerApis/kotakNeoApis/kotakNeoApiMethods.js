@@ -1,6 +1,8 @@
 const fetch = require('node-fetch');
 const { errorResponse, successResponse } = require('../../errorhandler/responseHandler');
 const jwt = require('jsonwebtoken');
+const { dd_brokers, dd_broker } = require('../../../models/broker/brokerModel');
+const { convertToUnits } = require('../../reuse/conversion');
 const getKotakNeoAccessToken = async (username, password, cUrlAuth) => {
     try {
         console.log(username, password, cUrlAuth, "a")
@@ -156,7 +158,7 @@ const kotakGenerateOtpStep2 = async (viewToken, authToken) => {
         }
     } catch (error) {
 
-        return errorResponse(res, 500, "Server Error", error)
+        return { error: error, statusCode: 500 }
     }
 }
 
@@ -166,15 +168,18 @@ const KotakGenerateSessionTokenStep3 = async (req, res) => {
 
         const requestedData = req.body
         const subId = requestedData.sub_id
+        const userId = convertToUnits(req.params.id)
         const rid = requestedData.rid_id
         const sid = requestedData.sid_id
         const token = requestedData.token
         const accessToken = requestedData.accessToken
         const otp = requestedData.otp
 
+        const brokerDetails = await dd_broker({ where: { reg_id: userId, broker_name: "KOTAK" }, raw: true })
+        console.log("brokerDetails", brokerDetails)
         console.log("otp", otp)
         console.log("subId", subId)
-
+        return successResponse(res, 200, "Success", brokerDetails)
         const url = 'https://gw-napi.kotaksecurities.com/login/1.0/login/v2/validate';
 
         const headers = {
