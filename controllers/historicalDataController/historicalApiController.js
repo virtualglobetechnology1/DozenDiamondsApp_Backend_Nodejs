@@ -128,7 +128,8 @@ const getHistoricalDataByticker = async (req, res) => {
         symbolName.toUpperCase()
         // const downloadsFolderPath = path.join(os.homedir(), 'Downloads', 'EQ-2023', "T", `${symbolName}.csv`)
         // const downloadsFolderPath = '/home/ubuntu/Downloads/EQ-2023/T/' + symbolName + '.csv';
-        const downloadsFolderPath = path.join(os.homedir(), "HistoricalData", "EQ-2023", `${symbolName}.csv`)
+        const downloadsFolderPath = '/home/ubuntu/Downloads/EQ-2023/' + symbolName + '.csv';
+        // const downloadsFolderPath = path.join(os.homedir(), "HistoricalData", "EQ-2023", `${symbolName}.csv`)
         // console.log("downloadsFolderPath", downloadsFolderPath)
         let csvFilePath = downloadsFolderPath
         // const jsonString = await csvToJson(csvFilePath, data)
