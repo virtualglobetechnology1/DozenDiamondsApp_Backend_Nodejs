@@ -6,3 +6,9 @@
 2024-10-24 14:14:03 [ERROR]: Error: Unexpected number in JSON at position 62
 2024-10-24 14:14:28 [ERROR]: Error: Unexpected number in JSON at position 62
 >>>>>>> Stashed changes
+2024-11-07 15:03:48 [ERROR]: Error: Unexpected token 'c', ..." "c_URL": curl -k -X"... is not valid JSON
+2024-11-07 15:06:14 [ERROR]: Error: Expected ',' or '}' after property value in JSON at position 184
+2024-11-07 15:07:52 [ERROR]: Error: Unexpected token '`', ..." "c_URL": `curl -k -"... is not valid JSON
+2024-11-07 15:10:50 [ERROR]: Error: Unexpected token 'c', ...""c_URL": [curl -k -X"... is not valid JSON
+2024-11-07 15:11:20 [ERROR]: Error: Unexpected token 'c', ...""c_URL": [curl -k -X"... is not valid JSON
+2024-11-07 15:12:07 [ERROR]: Error: Expected ',' or ']' after array element in JSON at position 185
