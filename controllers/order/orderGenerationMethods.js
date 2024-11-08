@@ -102,14 +102,14 @@ async function checkWithExecutedOrder(
     if (numSteps > 0) {
       if (lctBuyOrSell === "Sell") {
         console.log(lctSellPrice, numSteps, ladderStepSize);
-        newSellPrice = lctSellPrice + numSteps * ladderStepSize;
+        newSellPrice = lctSellPrice + (numSteps + 1) * ladderStepSize;
         newBuyPrice = lctBuyPrice + ladderStepSize;
-        newSellQuantity = lctSellQuantity + (numSteps - 1) * ladderQuantity;
+        newSellQuantity = lctSellQuantity + numSteps * ladderQuantity;
         newBuyQuantity = lctBuyQuantity;
       } else {
-        newBuyPrice = lctBuyPrice - numSteps * ladderStepSize;
+        newBuyPrice = lctBuyPrice - (numSteps - 1) * ladderStepSize;
         newSellPrice = lctSellPrice - ladderStepSize;
-        newBuyQuantity = lctBuyQuantity + (numSteps - 1) * ladderQuantity;
+        newBuyQuantity = lctBuyQuantity + numSteps * ladderQuantity;
         newSellQuantity = lctSellQuantity;
       }
     } else {
