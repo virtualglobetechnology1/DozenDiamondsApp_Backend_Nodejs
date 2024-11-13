@@ -4,9 +4,13 @@ const crypto = require('crypto');
 const { dd_subscriptions } = require('../../models/transactions/ddSubscribtionModel');
 const { convertToUnits } = require('../reuse/conversion');
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_q7aB5O2oetukBz',
-    key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+    key_id: 'rzp_live_asEhMW1JKqF44m',
+    key_secret: 'SCinNcwo5AcRP3GhVBmHB3o1',
 });
+// const razorpay = new Razorpay({
+//     key_id: 'rzp_test_q7aB5O2oetukBz',
+//     key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+// });
 
 const getPlanDetails = async (planId) => {
     try {
@@ -53,7 +57,7 @@ const createSubscriptionPlan = async (req, res) => {
         // Create a Razorpay subscription
         const subscription = await razorpay.subscriptions.create({
             plan_id: planId,
-            total_count: 12,  // Monthly plan for 1 year
+            total_count: 2,  // Monthly plan for 1 year
             customer_notify: 1
         });
 

@@ -136,7 +136,6 @@ const getHistoricalDataByticker = async (req, res) => {
         const jsonString = await csvToJsonRev(csvFilePath, data)
 
         //add filters
-
         return res.status(200).send({
             status: true, message: "Success",
             Success: {

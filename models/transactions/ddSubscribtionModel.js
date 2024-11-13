@@ -27,6 +27,14 @@ const dd_subscriptions = sequelizeInstance.define('dd_subscriptions', {
         type: DataTypes.ENUM('active', 'inactive', 'cancelled'),
         defaultValue: 'active',
     },
+    payment_issue_flag: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false,
+    },
+    last_payment_failed_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+    },
     next_billing_at: {
         type: DataTypes.DATE,
         allowNull: true,

@@ -210,12 +210,8 @@ const KotakGenerateSessionTokenStep3 = async (req, res) => {
             return errorResponse(res, 400, `${response.status}`, response.error)
             // throw new Error(`HTTP error! Status: ${response.status} `);
         }
-
         const result = await response.json();
-
         return successResponse(res, 200, "Success", result.data)
-
-
     } catch (error) {
 
         console.log("error", error)

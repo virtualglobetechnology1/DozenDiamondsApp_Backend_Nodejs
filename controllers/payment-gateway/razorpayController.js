@@ -3,12 +3,18 @@ const Razorpay = require('razorpay');
 const { errorResponse, successResponse } = require('../errorhandler/responseHandler');
 const { getPlanDetails, createOrder, createRazorpayOrder, verifyRazorpayPayment } = require('./razorpayMethods');
 const { dd_subscription_plans } = require('../../models/subscriptionPlan/ddSubscriptionPlanModels');
+const { dd_transactions } = require('../../models/transactions/ddTransactionModel');
+const { convertToUnits } = require('../reuse/conversion');
 // const Subscription = require('../models/Subscription');
 
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_q7aB5O2oetukBz',
-    key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+    key_id: 'rzp_live_asEhMW1JKqF44m',
+    key_secret: 'SCinNcwo5AcRP3GhVBmHB3o1',
 });
+// const razorpay = new Razorpay({
+//     key_id: 'rzp_test_q7aB5O2oetukBz',
+//     key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+// });
 
 const createSubscription = async (userId, planId) => {
     try {
@@ -89,6 +95,38 @@ const razorpayVerifyOrder = async (req, res) => {
     }
 }
 
+const createOneTimeOrder = async (req, res) => {
+    try {
+        const userId = convertToUnits(req.params.id);
+        const amount = 1000; // Amount in paise (e.g., 10 INR is 1000 paise)
 
+        // Create an order using Razorpay Orders API
+        const order = await razorpay.orders.create({
+            amount: amount,
+            currency: "INR",
+            receipt: `receipt_${userId}_${Date.now()}`,
+            payment_capture: 1  // Automatically capture the payment after authorization
+        });
 
-module.exports = { createSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder }
+        // console.log("order", order)
+        // Save the order details in the database
+        // await dd_transactions.create({
+        //     subscription_id: userId,
+        //     razorpay_payment_id: order.id,
+        //     amount: amount / 100, // Save in rupees
+        //     status: 'pending'
+        // });
+
+        console.log('Order created successfully:', order);
+        return res.status(200).json({
+            success: true,
+            message: 'Order created successfully',
+            order: order
+        });
+    } catch (error) {
+        console.error("Error creating order:", error);
+        res.status(500).json({ success: false, message: 'Order creation failed' });
+    }
+};
+
+module.exports = { createSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder }

@@ -21,6 +21,7 @@ const dhanHqRouter = require("./dhanHqRoutes.js");
 const iciciBreezeRouter = require("./iciciRoutes.js");
 const subscriptionRouter = require("./subscriptionRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
+const sharkhanRouter = require("./sharkhanRoutes.js");
 const analyticsRoutes = require("./analyticsRoutes.js");
 
 const router = express.Router();
@@ -49,6 +50,7 @@ router.use("/", iiflRouter)
 router.use("/", kotakNeoRouter)
 router.use("/", dhanHqRouter)
 router.use("/", iciciBreezeRouter)
+router.use("/", sharkhanRouter)
 
 //payment gateway for subscription
 

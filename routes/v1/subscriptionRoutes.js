@@ -3,9 +3,9 @@ const express = require("express");
 const subscriptionRoutes = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
-const { initiatRazorpayOrder, razorpayVerifyOrder } = require("../../controllers/payment-gateway/razorpayController")
+const { initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder } = require("../../controllers/payment-gateway/razorpayController")
 const { getPlanDetails, createSubscriptionPlan } = require("../../controllers/payment-gateway/razorpayMethods");
-const { razorpayWebHook } = require("../../controllers/payment-gateway/razorpayWebHookController");
+const { razorpayWebHook, razorpayOrderWebhook } = require("../../controllers/payment-gateway/razorpayWebHookController");
 
 
 // subscriptionRoutes.get("/user/:id/subscribe", async (req, res) => {
@@ -17,10 +17,16 @@ const { razorpayWebHook } = require("../../controllers/payment-gateway/razorpayW
 //     //     subscriptionId: subscription.id,
 //     // });
 //     res.render('payment');
+//     // res.render('subscribe');
 // })
 subscriptionRoutes.post("/user/:id/subscribe", auth, isAuthenticated, createSubscriptionPlan)
-subscriptionRoutes.get("/user/:id/plane-details", getPlanDetails)
+subscriptionRoutes.post("/user/:id/plane-details", getPlanDetails)
 subscriptionRoutes.post("/user/:id/create-order", initiatRazorpayOrder)
+subscriptionRoutes.post("/order/webhook", razorpayOrderWebhook)
 subscriptionRoutes.post("/user/:id/verify-payment", razorpayVerifyOrder)
+
+
+// subscriptionRoutes.post("/user/:id/create-order", createOneTimeOrder)
 subscriptionRoutes.post("/webhook", razorpayWebHook)
+
 module.exports = subscriptionRoutes
