@@ -34,14 +34,15 @@ const getProfitVsPriceOrders = async (req, res) => {
         order_user_id: user_id,
         order_stock_name: stock_name,
         createdAt: {
-          [Op.gte]: start,
-          [Op.lte]: momentEndDate == today ? currentDate : end,
+          [Op.lte]: start,
+          // [Op.gte]: start,
+          // [Op.lte]: momentEndDate == today ? currentDate : end,
         },
         order_status: "closed",
         order_closed_units: { [Op.ne]: 0 },
       },
     });
-
+    console.log("here is the previousOrder", previousOrders);
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + parseFloat(order.order_cash_gain || 0),
       0
