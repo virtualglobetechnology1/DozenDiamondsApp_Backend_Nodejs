@@ -8,18 +8,18 @@ const { getPlanDetails, createSubscriptionPlan } = require("../../controllers/pa
 const { razorpayWebHook, razorpayOrderWebhook } = require("../../controllers/payment-gateway/razorpayWebHookController");
 
 
-// subscriptionRoutes.get("/user/:id/subscribe", async (req, res) => {
-//     // const { userId, planId } = req.query;
-//     // const subscription = await createSubscription(userId, "plan_PDctIf0b5dk4BA");
+subscriptionRoutes.get("/user/:id/subscribe", async (req, res) => {
+    // const { userId, planId } = req.query;
+    // const subscription = await createSubscription(userId, "plan_PDctIf0b5dk4BA");
 
-//     // res.render('subscribe', {
-//     //     key_id: 'rzp_test_lfbxeiYjYCZ1E6',
-//     //     subscriptionId: subscription.id,
-//     // });
-//     res.render('payment');
-//     // res.render('subscribe');
-// })
-subscriptionRoutes.post("/user/:id/subscribe", auth, isAuthenticated, createSubscriptionPlan)
+    // res.render('subscribe', {
+    //     key_id: 'rzp_test_lfbxeiYjYCZ1E6',
+    //     subscriptionId: subscription.id,
+    // });
+    res.render('payment');
+    // res.render('subscribe');
+})
+// subscriptionRoutes.post("/user/:id/subscribe", auth, isAuthenticated, createSubscriptionPlan)
 subscriptionRoutes.post("/user/:id/plane-details", getPlanDetails)
 subscriptionRoutes.post("/user/:id/create-order", initiatRazorpayOrder)
 subscriptionRoutes.post("/order/webhook", razorpayOrderWebhook)
