@@ -1088,6 +1088,8 @@ const generateLadder = (ladder) => {
 
 // const {historicalNewCsv} = require('./controllers/historicalDataController/historicalNewCsv')
 
+
+const wsServer = new webSocket.Server({ port: 8080 });
 // set port
 server.listen(3000, "0.0.0.0", function () {
   console.log("Node app is running on port 3000");

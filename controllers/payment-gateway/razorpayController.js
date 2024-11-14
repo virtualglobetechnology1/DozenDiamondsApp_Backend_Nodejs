@@ -5,6 +5,7 @@ const { getPlanDetails, createOrder, createRazorpayOrder, verifyRazorpayPayment 
 const { dd_subscription_plans } = require('../../models/subscriptionPlan/ddSubscriptionPlanModels');
 const { dd_transactions } = require('../../models/transactions/ddTransactionModel');
 const { convertToUnits } = require('../reuse/conversion');
+const { dd_razorpay_transactions } = require('../../models/transactions/ddRazorpayModel');
 // const Subscription = require('../models/Subscription');
 
 // const razorpay = new Razorpay({
@@ -50,11 +51,23 @@ const initiatRazorpayOrder = async (req, res) => {
         // Find the plan by ID
         const plan = await dd_subscription_plans.findByPk(planId);
         if (!plan) {
+
+            return errorResponse(res, 404, "Plan not found", {})
             return res.status(404).json({ error: 'Plan not found' });
         }
 
         // Create order using the plan amount
         const order = await createRazorpayOrder(plan.subscription_plan_amount, 'INR'); // Amount should be in paise
+
+        // Insert order details into razorpay_transactions table
+        const transaction = await dd_razorpay_transactions.create({
+            plan_id: planId,
+            razorpay_order_id: order.id,
+            amount: plan.subscription_plan_amount,
+            currency: 'INR',
+            receipt_id: order.receipt,
+            status: 'created'
+        });
         res.json(order);
     } catch (error) {
         console.error('Error creating order:', error);
@@ -81,17 +94,40 @@ const razorpayVerifyOrder = async (req, res) => {
         console.log("req.body", req.body)
         const isValid = await verifyRazorpayPayment(razorpay_order_id, razorpay_payment_id, razorpay_signature);
 
+        console.log("isValid", isValid)
         if (isValid) {
             // Mark the order as paid in your database
-            res.json({ success: true });
+            // Update transaction status to 'paid' in the database
+            await dd_razorpay_transactions.update(
+                {
+                    status: 'paid',
+                    payment_id: razorpay_payment_id,
+                    updated_at: new Date(),
+                },
+                { where: { razorpay_order_id } }
+            );
+            res.json({ status: true, message: 'Payment verification success.' });
         } else {
-            res.json({ success: false, message: 'Payment verification failed.' });
+
+            // Update transaction status to 'failed' with error details in the database
+            await dd_razorpay_transactions.update(
+                {
+                    status: 'failed',
+                    error_code: 'VERIFICATION_FAILED',          // Custom error code
+                    error_description: 'Payment verification failed due to signature mismatch.',
+                    error_source: 'Signature Verification',      // Custom source of error
+                    error_step: 'Verify Payment',                // Custom step where error occurred
+                    updated_at: new Date(),
+                },
+                { where: { razorpay_order_id } }
+            );
+            res.json({ status: false, message: 'Payment verification failed.' });
         }
 
     } catch (error) {
 
         console.log("error", error)
-        return errorResponse(res, 500, error)
+        return errorResponse(res, 500, "Server error", error)
     }
 }
 

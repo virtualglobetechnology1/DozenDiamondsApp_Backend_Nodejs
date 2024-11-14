@@ -23,6 +23,7 @@ const subscriptionRouter = require("./subscriptionRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
 const sharkhanRouter = require("./sharkhanRoutes.js");
 const analyticsRoutes = require("./analyticsRoutes.js");
+const websocketRouter = require("./websocketRoutes.js");
 
 const router = express.Router();
 
@@ -59,6 +60,11 @@ router.use("/", subscriptionRouter);
 router.use("/", historicalDataRoutes);
 // router.use('/users', userRoutes);
 // router.use('/positions', positionRoutes);
+
+//analytics routers
 router.use("/", analyticsRoutes);
+
+//websocket routers
+router.use("/", websocketRouter)
 
 module.exports = { router };

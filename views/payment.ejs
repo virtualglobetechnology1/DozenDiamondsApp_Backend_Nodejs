@@ -93,7 +93,7 @@
         });
 
         const result = await verificationResponse.json();
-        if (result.success) {
+        if (result.status) {
           alert('Payment verified successfully.');
         } else {
           alert('Payment verification failed.');
