@@ -10,6 +10,8 @@ const fs = require("fs");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { successResponse, errorResponse } = require("../errorhandler/responseHandler");
 const { dd_selected_stocks } = require("../../util/associations");
+const { executeOrderForSimulation } = require("../order/orderMethods");
+const { handlePracticeMarket } = require("../ladder/ladderPracticeMarketMethods");
 let smart_api = new SmartAPI({
     api_key: "1eJAppsH", // PROVIDE YOUR API KEY HERE
     // OPTIONAL : If user has valid access token and refresh token then it can be directly passed to the constructor.
@@ -63,12 +65,12 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
                         { where: { ss_reg_id: userId, ss_ticker_id: tokenInt, ss_removed: 0 } }
                     );
                     console.log('Price updated to:', lastTradedPrice);
+                    //call our function
+                    await handlePracticeMarket(userId, "PracticeMarket")
                 } else {
                     console.log('No price change detected.');
                 }
             }
-
-
         }
     });
 }
