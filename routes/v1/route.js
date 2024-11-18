@@ -8,6 +8,7 @@ const orderTradeRouter = require("./orderTradeRoutes");
 const accountRouter = require("./accountRoutes");
 const searchRouter = require("./searchRoutes");
 const userRouter = require("./userRoutes.js");
+const userSettingRouter = require("./userSettingsRoutes.js");
 const tradeRouter = require("./tradeRoutes.js");
 const positionRouter = require("./positionRoutes.js");
 const simulationRouter = require("./simulationRoutes.js");
@@ -28,6 +29,7 @@ const websocketRouter = require("./websocketRoutes.js");
 const router = express.Router();
 
 router.use("/", userRouter);
+router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
 router.use("/", accountRouter);
