@@ -165,4 +165,17 @@ const createOneTimeOrder = async (req, res) => {
     }
 };
 
-module.exports = { createSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder }
+const getAllSubscriptionPlans = async (req, res) => {
+
+    try {
+
+        const allSubscriptionPlanList = await dd_subscription_plans.findAll()
+        return successResponse(res, 200, "Success", allSubscriptionPlanList)
+    } catch (error) {
+        console.log("error", error)
+
+        return errorResponse(res, 500, "Server Error", error)
+    }
+}
+
+module.exports = { createSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder, getAllSubscriptionPlans }
