@@ -68,7 +68,9 @@ const initiatRazorpayOrder = async (req, res) => {
             receipt_id: order.receipt,
             status: 'created'
         });
-        res.json(order);
+
+        return successResponse(res, 200, "Order Created", order)
+        // res.json(order);
     } catch (error) {
         console.error('Error creating order:', error);
         res.status(500).json({ error: 'Failed to create order' });

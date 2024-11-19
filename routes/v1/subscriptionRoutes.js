@@ -22,7 +22,7 @@ subscriptionRoutes.get("/user/:id/subscribe", async (req, res) => {
 subscriptionRoutes.post("/user/:id/subscribe", auth, isAuthenticated, createSubscriptionPlan)
 // subscriptionRoutes.post("/user/:id/plane-details", getPlanDetails)
 subscriptionRoutes.get("/user/:id/subscription-plans", auth, isAuthenticated, getAllSubscriptionPlans)
-subscriptionRoutes.post("/user/:id/create-order", initiatRazorpayOrder)
+subscriptionRoutes.post("/user/:id/create-order", auth, isAuthenticated, initiatRazorpayOrder)
 subscriptionRoutes.post("/order/webhook", razorpayOrderWebhook)
 subscriptionRoutes.post("/user/:id/verify-payment", razorpayVerifyOrder)
 
