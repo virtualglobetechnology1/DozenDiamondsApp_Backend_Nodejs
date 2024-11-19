@@ -30,7 +30,7 @@ const toggleTradingMode = async (req, res) => {
                 account_cash_deposit: 1000000,
                 account_unallocated_cash: 1000000,
                 account_trading_mode: tradingMode
-            }, { where: { account_user_id: userId }, raw: true }
+            }, { where: { account_user_id: userId, }, raw: true }
             );
 
             // console.log("uadc", uadc)
