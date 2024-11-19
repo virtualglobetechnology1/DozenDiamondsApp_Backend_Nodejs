@@ -45,15 +45,14 @@ const createSubscription = async (userId, planId) => {
 };
 
 const initiatRazorpayOrder = async (req, res) => {
-    const { planId } = req.body; // Get plan ID from the request
-
+    const planId = req.body.plan_id
     try {
         // Find the plan by ID
         const plan = await dd_subscription_plans.findByPk(planId);
         if (!plan) {
 
             return errorResponse(res, 404, "Plan not found", {})
-            return res.status(404).json({ error: 'Plan not found' });
+            // return res.status(404).json({ error: 'Plan not found' });
         }
 
         // Create order using the plan amount
