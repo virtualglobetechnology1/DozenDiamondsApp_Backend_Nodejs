@@ -282,11 +282,9 @@ const fetchLadderCreationTickers = async (req, res) => {
         "account_extra_cash_left",
         "account_extra_cash_generated",
       ],
-      where: { account_user_id: userId, },
+      where: { account_user_id: userId, account_trading_mode: tradingMode },
       raw: true,
     });
-
-
 
     await Promise.all(
       ladderCreationTickersList.data.ladder_creation_ticker_list.map(
@@ -322,8 +320,6 @@ const fetchLadderCreationTickers = async (req, res) => {
         }
       )
     );
-
-    // console.log("accountCashdetails", accountCashdetails)
     ladderCreationTickersList.data.account_cash_for_new_ladders =
       accountCashdetails.account_cash_for_new_ladders;
     ladderCreationTickersList.data.account_unallocated_cash =
@@ -339,7 +335,7 @@ const fetchLadderCreationTickers = async (req, res) => {
     );
   } catch (error) {
     console.log(error);
-    await errorResponse(res, 500, "Server Error");
+    await errorResponse(res, 500);
   }
 };
 const updateLadder = async (req, res) => {
