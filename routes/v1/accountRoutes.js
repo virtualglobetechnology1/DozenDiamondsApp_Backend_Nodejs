@@ -12,8 +12,8 @@ const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
 
 // accountRouter.get("/user/:id/account-cash-details/fetch", auth, isAuthenticated, getUserAccountDetailsApi)
-accountRouter.get("/user/:id/account-cash-details/fetch", auth, isAuthenticated, getUserAccountCashDetails)
-accountRouter.get("/user/:id/account-details/fetch", auth, isAuthenticated, getUserAccountDetails)
+accountRouter.get("/user/:id/account-cash-details/fetch", auth, isAuthenticated, checkCurrentTradingMode, getUserAccountCashDetails)
+accountRouter.get("/user/:id/account-details/fetch", auth, isAuthenticated, checkCurrentTradingMode, getUserAccountDetails)
 accountRouter.post("/user/:id/account/addfunds", auth, isAuthenticated, validateAddFunds, checkCurrentTradingMode, addFundToUserAccount)
 accountRouter.delete("/user/:id/account/reset", auth, isAuthenticated, resetUserAccountData)
 

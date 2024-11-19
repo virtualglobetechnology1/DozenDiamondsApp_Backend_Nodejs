@@ -142,7 +142,7 @@ module.exports = {
           "account_unallocated_cash",
           "account_cash_for_new_ladders",
         ],
-        where: { account_user_id: userId },
+        where: { account_user_id: userId, account_trading_mode: tradingMode },
         raw: true,
       });
 

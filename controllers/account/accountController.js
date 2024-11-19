@@ -75,8 +75,8 @@ const addFundToUserAccount = async (req, res) => {
 const getUserAccountCashDetails = async (req, res) => {
     try {
         const userId = parseInt(req.params.id);
-
-        const accountDetails = await dd_user_account_details.findOne({ attributes: ["account_unallocated_cash", "account_cash_left_in_ladders", "account_cash_needed_for_active_ladders", "account_extra_cash_left", "account_extra_cash_generated", "account_cash_for_new_ladders", "account_funds_in_play", "account_cash_left"], where: { account_user_id: userId }, raw: true })
+        const tradingMode = req.current_trading_mode;
+        const accountDetails = await dd_user_account_details.findOne({ attributes: ["account_unallocated_cash", "account_cash_left_in_ladders", "account_cash_needed_for_active_ladders", "account_extra_cash_left", "account_extra_cash_generated", "account_cash_for_new_ladders", "account_funds_in_play", "account_cash_left"], where: { account_user_id: userId, account_trading_mode: tradingMode }, raw: true })
 
         return successResponse(res, 200, "Success", accountDetails)
     } catch (error) {
@@ -87,7 +87,8 @@ const getUserAccountCashDetails = async (req, res) => {
 const getUserAccountDetails = async (req, res) => {
     try {
         const userId = parseInt(req.params.id);
-        let accountDetails = await dd_user_account_details.findOne({ attributes: { exclude: ["createdAt", "updatedAt"] }, where: { account_user_id: userId }, raw: true })
+        const tradingMode = req.current_trading_mode;
+        let accountDetails = await dd_user_account_details.findOne({ attributes: { exclude: ["createdAt", "updatedAt"] }, where: { account_user_id: userId, account_trading_mode: tradingMode }, raw: true })
         accountDetails.position_value_required_parameters = await getPositionValueRequiredParameterList(userId)
         accountDetails.unrealized_profit_required_parameters = await getUnrealizedProfitRequiredParameterList(userId)
         //find CurrentPrice According to trading mode
@@ -109,4 +110,4 @@ const getUserAccountDetails = async (req, res) => {
     }
 }
 
-module.exports = { getAccountDetailsApi, addFundToUserAccount,  getUserAccountDetails, getUserAccountCashDetails }
+module.exports = { getAccountDetailsApi, addFundToUserAccount, getUserAccountDetails, getUserAccountCashDetails }

@@ -14,6 +14,7 @@ const checkCurrentTradingMode = async (req, res, next) => {
       raw: true,
     });
 
+    console.log("currentTradingMode", currentTradingMode)
     req.current_trading_mode = currentTradingMode.trading_mode;
     next();
   } catch (error) {
