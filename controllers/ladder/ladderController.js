@@ -282,9 +282,11 @@ const fetchLadderCreationTickers = async (req, res) => {
         "account_extra_cash_left",
         "account_extra_cash_generated",
       ],
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      where: { account_user_id: userId, },
       raw: true,
     });
+
+
 
     await Promise.all(
       ladderCreationTickersList.data.ladder_creation_ticker_list.map(
@@ -320,6 +322,8 @@ const fetchLadderCreationTickers = async (req, res) => {
         }
       )
     );
+
+    // console.log("accountCashdetails", accountCashdetails)
     ladderCreationTickersList.data.account_cash_for_new_ladders =
       accountCashdetails.account_cash_for_new_ladders;
     ladderCreationTickersList.data.account_unallocated_cash =
@@ -335,7 +339,7 @@ const fetchLadderCreationTickers = async (req, res) => {
     );
   } catch (error) {
     console.log(error);
-    await errorResponse(res, 500);
+    await errorResponse(res, 500, "Server Error");
   }
 };
 const updateLadder = async (req, res) => {
@@ -1067,8 +1071,8 @@ const mergeLadders = async (req, res) => {
 
     await create_user_activity(
       "Created a merged ladder: " +
-        fetchLadders[0].lad_ticker +
-        incrementedLadName,
+      fetchLadders[0].lad_ticker +
+      incrementedLadName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -1147,9 +1151,9 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].lad_trading_status == true
           ? (
-              parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
-              parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-            ).toFixed(2)
+            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+          ).toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
