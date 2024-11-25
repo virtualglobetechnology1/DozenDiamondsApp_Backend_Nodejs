@@ -2,28 +2,46 @@ const { dd_selected_stocks } = require("../../util/associations");
 const { convertToCurrency } = require("../reuse/conversion");
 
 const simulatedBroker = async (order) => {
-    const { units, price, productType, orderType, tickerId, userId } = order;
+    const { units, price, productType, orderType, tickerId, userId, tradingMode } = order;
 
     // Fetch the simulated price for the stock
-    const simulatedPriceData = await dd_selected_stocks.findOne({
-        attributes: ["ss_simulated_price"],
+    // const simulatedPriceData = await dd_selected_stocks.findOne({
+    //     attributes: ["ss_simulated_price", "ss_ltp_provided_by_broker"],
+    //     where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+    //     raw: true
+    // });
+
+    // const simulatedPrice = simulatedPriceData ? convertToCurrency(simulatedPriceData.ss_simulated_price) : null;
+    // console.log("simulatedPrice", simulatedPrice)
+
+    // Determine if the order should be executed based on the order type
+    const priceData = await dd_selected_stocks.findOne({
+        attributes: ["ss_simulated_price", "ss_ltp_provided_by_broker"],
         where: { ss_ticker_id: tickerId, ss_reg_id: userId },
         raw: true
     });
 
-    const simulatedPrice = simulatedPriceData ? convertToCurrency(simulatedPriceData.ss_simulated_price) : null;
-    // console.log("simulatedPrice", simulatedPrice)
+    let selectedPrice = null;
 
-    // Determine if the order should be executed based on the order type
+    // Determine which price to use based on the trading mode
+    if (tradingMode === "SIMULATION") {
+        selectedPrice = priceData ? convertToCurrency(priceData.ss_simulated_price) : null;
+    } else if (tradingMode === "PRACTICEMARKET" || tradingMode === "REALMARKET") {
+        selectedPrice = priceData ? convertToCurrency(priceData.ss_ltp_provided_by_broker) : null;
+    } else {
+        throw new Error("Invalid trading mode specified");
+    }
+
+    console.log("Selected Price:", selectedPrice);
     let isExecuted = false;
 
 
     if (orderType === "BUY" && productType == "LIMIT") {
-        if (simulatedPrice <= convertToCurrency(price)) {
+        if (selectedPrice <= convertToCurrency(price)) {
             isExecuted = true; // Order can be executed
         }
     } else if (orderType === "SELL" && productType == "LIMIT") {
-        if (simulatedPrice >= convertToCurrency(price)) {
+        if (selectedPrice >= convertToCurrency(price)) {
             isExecuted = true; // Order can be executed
         }
     }
@@ -39,7 +57,7 @@ const simulatedBroker = async (order) => {
 
     // Simulate the execution details if the order is executed
     let executedUnits = 0;
-    let executedPrice = simulatedPrice;
+    let executedPrice = selectedPrice;
     let status = 'Pending'; // Default to 'Pending' if not executed
 
     if (isExecuted) {
@@ -50,7 +68,7 @@ const simulatedBroker = async (order) => {
         } else {
             status = 'Partially Executed';
         }
-        executedPrice = simulatedPrice
+        executedPrice = selectedPrice
     } else {
         status = 'Rejected'; // Order is rejected if the conditions don't match
     }

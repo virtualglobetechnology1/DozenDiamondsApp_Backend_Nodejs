@@ -34,7 +34,7 @@ const createRazorpayOrder = async (amount, currency) => {
 
         // Create order
         const order = await razorpay.orders.create(options);
-        console.log("orders", order)
+        // console.log("orders", order)
         return order; // Return the created order object
     } catch (error) {
         console.error('Error creating order:', error);
