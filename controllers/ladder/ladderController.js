@@ -8,6 +8,7 @@ const {
   handleStartTradingMode,
   handleStopTradingMode,
   findNameAndExchange,
+  modifyLadder,
 } = require("./ladderMethods");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -495,16 +496,10 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         updateAccountData.account_cash_needed_for_inactive_ladders =
           convertToCurrency(account_cash_needed_for_inactive_ladders) +
           convertToCurrency(userLadders[i].lad_cash_needed);
-        updateAccountData.account_cash_needed_for_active_ladders =
-          convertToCurrency(account_cash_needed_for_active_ladders) -
-          convertToCurrency(userLadders[i].lad_cash_needed);
       } else {
         updateLadderData.lad_status = "ACTIVE";
         updateAccountData.account_cash_needed_for_inactive_ladders =
           convertToCurrency(account_cash_needed_for_inactive_ladders) -
-          convertToCurrency(userLadders[i].lad_cash_needed);
-        updateAccountData.account_cash_needed_for_active_ladders =
-          convertToCurrency(account_cash_needed_for_active_ladders) +
           convertToCurrency(userLadders[i].lad_cash_needed);
       }
       if (ladderStatus !== userLadders[i].lad_status) {
@@ -1067,8 +1062,8 @@ const mergeLadders = async (req, res) => {
 
     await create_user_activity(
       "Created a merged ladder: " +
-      fetchLadders[0].lad_ticker +
-      incrementedLadName,
+        fetchLadders[0].lad_ticker +
+        incrementedLadName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -1147,9 +1142,9 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].lad_trading_status == true
           ? (
-            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
-            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-          ).toFixed(2)
+              parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+              parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+            ).toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
@@ -1230,6 +1225,143 @@ const downloadLadderCsv = async (req, res) => {
   }
 };
 
+const updateLadderOrderSize = async (req, res) => {
+  try {
+    const { lad_id, order_size } = req.body;
+    const { id } = req.params;
+    const ladderObject = {};
+    const ladderUpdate = await modifyLadder(lad_id, lad_user_id, ladderObject);
+    if (ladderUpdate) {
+      await successResponse(res, 201, "Ladder successfully updated");
+    } else {
+      await successResponse(res, 400, "Failed to modified ladder");
+    }
+  } catch (error) {
+    return errorResponse(res, 500, error.message);
+  }
+};
+
+const updateLadderStepSize = async (req, res) => {
+  try {
+    const { lad_id, step_size } = req.body;
+    const { id } = req.params;
+    const ladderObject = {};
+    const ladderUpdate = await modifyLadder(lad_id, lad_user_id, ladderObject);
+    if (ladderUpdate) {
+      await successResponse(res, 201, "Ladder successfully updated");
+    } else {
+      await successResponse(res, 400, "Failed to modified ladder");
+    }
+  } catch (error) {
+    return errorResponse(res, 500, error.message);
+  }
+};
+
+const updateLadderTargetPrice = async (req, res) => {
+  try {
+    const {
+      lad_id,
+      lad_target_price,
+      lad_step_size,
+      lad_default_buy_sell_quantity,
+      lad_cash_needed,
+      stock_to_be_bought,
+      lad_num_of_steps_above,
+      lad_num_of_steps_below,
+    } = req.body;
+
+    const { id } = req.params;
+
+    const ladderObject = {
+      lad_target_price: lad_target_price,
+      lad_step_size: lad_step_size,
+      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
+      lad_cash_needed: lad_cash_needed,
+      lad_num_of_steps_above: lad_num_of_steps_above,
+      lad_num_of_steps_below: lad_num_of_steps_below,
+    };
+
+    const ladderUpdate = await modifyLadder(lad_id, id, ladderObject);
+
+    if (ladderUpdate) {
+      const ladderDetails = await dd_ladders_implementation.findOne({
+        lad_id: lad_id,
+        lad_user_id: id,
+      });
+
+      const currentPrice = await dd_selected_stocks.findOne({
+        where: {
+          ss_reg_id: id,
+          ss_ticker_id: ladderDetails.lad_ticker_id,
+        },
+        raw: true,
+      });
+
+      if (stock_to_be_bought > 0) {
+        const buyOrderObject = {
+          order_type: "BUY",
+          order_status: "OPEN",
+          order_user_id: id,
+          order_position_id: ladderDetails.lad_position_id,
+          order_automated: true,
+          order_open_price: currentPrice,
+          order_trading_mode: ladderDetails.lad_trading_mode,
+          order_units: stock_to_be_bought,
+          order_closed_units: 0,
+          order_cash_gain: 0,
+          order_realized_profit: 0,
+          order_exchange: ladderDetails.lad_exchange,
+          order_ticker_id: ladderDetails.lad_ticker_id,
+          order_stock_name: ladderDetails.lad_ticker,
+          order_ladder_id: ladderDetails.lad_id,
+          order_follow_up: "NO_FOLLOW_UP",
+        };
+
+        const buyOrderDetails = await createOrder(
+          buyOrderObject,
+          ladderDetails.lad_trading_mode,
+          res
+        );
+
+        const brokerOrderDetails = await simulatedBroker(buyOrderObject);
+      } else {
+        const sellOrderObject = {
+          order_type: "SELL",
+          order_status: "OPEN",
+          order_user_id: userId,
+          order_position_id: ladderDetails.lad_position_id,
+          order_automated: true,
+          order_open_price: currentPrice,
+          order_trading_mode: ladderDetails.lad_trading_mode,
+          order_units: -stock_to_be_bought,
+          order_closed_units: 0,
+          order_cash_gain: 0,
+          order_realized_profit: 0,
+          order_exchange: ladderDetails.lad_exchange,
+          order_ticker_id: ladderDetails.lad_ticker_id,
+          order_stock_name: ladderDetails.lad_ticker,
+          order_ladder_id: ladderDetails.lad_id,
+          order_follow_up: "NO_FOLLOW_UP",
+        };
+
+        const sellOrderDetails = await createOrder(
+          sellOrderObject,
+          ladderDetails.lad_trading_mode,
+          res
+        );
+
+        const brokerOrderDetails = await simulatedBroker(sellOrderObject);
+      }
+
+      await successResponse(res, 201, "Ladder successfully updated");
+    } else {
+      await successResponse(res, 400, "Failed to modified ladder");
+    }
+  } catch (error) {
+    return errorResponse(res, 500, error.message);
+  }
+};
+
 module.exports = {
   getLadderdefinition,
   saveLadderDefinition,
@@ -1246,4 +1378,7 @@ module.exports = {
   updateLadderImplementationAllLadderStatus,
   mergeLadders,
   downloadLadderCsv,
+  updateLadderOrderSize,
+  updateLadderStepSize,
+  updateLadderTargetPrice,
 };
