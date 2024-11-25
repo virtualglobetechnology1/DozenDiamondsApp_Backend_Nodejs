@@ -125,7 +125,8 @@ const simualteTickerPrice = async (req, res) => {
         openOrderList.orderList,
         false,
         res,
-        userId
+        userId,
+        tradingMode
       );
       // cancel rejected orders
       if (orderRejectedList.rejectedOrdersList.length == 1) {

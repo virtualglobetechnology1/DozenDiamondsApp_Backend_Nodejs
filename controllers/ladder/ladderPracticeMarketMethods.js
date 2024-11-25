@@ -27,6 +27,7 @@ const handlePracticeMarket = async (userId, tradingMode, tickerId, res) => {
                 userId,
                 tradingMode
             );
+
             // cancel rejected orders
             if (orderRejectedList.rejectedOrdersList.length == 1) {
                 // cancel rejected orders

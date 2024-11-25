@@ -777,7 +777,7 @@ const handleLadderStartStopStatus = async (req, res) => {
     let ladderStartTradingMode = requestedData.reg_trading_status;
     let tradingMode = req.current_trading_mode;
 
-    // console.log("UserCurrentTradingMode", tradingMode);
+    console.log("tradingMode", tradingMode);
     if (ladderStartTradingMode) {
       await handleStartTradingMode(true, userId, tradingMode, res, req);
     } else {
