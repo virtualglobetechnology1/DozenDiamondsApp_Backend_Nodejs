@@ -2,9 +2,10 @@ const { errorResponse } = require("../errorhandler/responseHandler");
 const { executeOrderForSimulation, cancelSimulatedOrder, fetchAllOpenOrderOfLadder } = require("../order/orderMethods");
 const { fetchAllActiveLaddersWhoseInitialBuyisExecyted } = require("./ladderMethods");
 
-const handlePracticeMarket = async (userId, tradingMode) => {
+const handlePracticeMarket = async (userId, tradingMode, tickerId, res) => {
 
     try {
+        console.log("inside handlePracticeMarket")
         const initialBuyLadderList =
             await fetchAllActiveLaddersWhoseInitialBuyisExecyted(userId, tradingMode);
         console.log("initialBuyLadderList", initialBuyLadderList)
@@ -14,7 +15,8 @@ const handlePracticeMarket = async (userId, tradingMode) => {
                 userId,
                 tradingMode,
                 ladder.lad_id,
-                tickerId.res
+                tickerId,
+                res
             );
             console.log("openOrderList", openOrderList)
             //send openOrder list to executeOrderForSimulation
@@ -22,8 +24,10 @@ const handlePracticeMarket = async (userId, tradingMode) => {
                 openOrderList.orderList,
                 false,
                 res,
-                userId
+                userId,
+                tradingMode
             );
+
             // cancel rejected orders
             if (orderRejectedList.rejectedOrdersList.length == 1) {
                 // cancel rejected orders

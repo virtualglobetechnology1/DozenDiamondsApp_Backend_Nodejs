@@ -1033,7 +1033,8 @@ const executeOrderForSimulation = async (
   orderList,
   initialBuy,
   res,
-  userId
+  userId,
+  tradingMode
 ) => {
   //reject ordder array always be max 2
   //  console.log("Logging order list",res);
@@ -1064,17 +1065,29 @@ const executeOrderForSimulation = async (
       orderType: orderObject.order_type,
       tickerId: orderObject.order_ticker_id,
       userId: orderObject.order_user_id,
+      tradingMode: tradingMode,
     };
     // console.log("orderObject-------", orderObject);
 
-    // Access the simulated price
-    const { ss_simulated_price } = await dd_selected_stocks.findOne({
+    // Access price
+    const stockData = await dd_selected_stocks.findOne({
       where: {
         ss_reg_id: orderObject.order_user_id,
         ss_ticker_id: orderObject.order_ticker_id,
       },
       raw: true,
     });
+
+    let price;
+
+    // Determine which price to use based on the trading mode
+    if (tradingMode === "PRACTICEMARKET" || tradingMode === "REALMARKET") {
+      price = stockData.ss_ltp_provided_by_broker; // Use the broker-provided price
+    } else if (tradingMode === "SIMULATION") {
+      price = stockData.ss_simulated_price; // Use the simulated price
+    }
+
+    console.log("Selected Price:", price)
 
     const ladderDetails = await dd_ladders_implementation.findByPk(
       orderObject.order_ladder_id,
@@ -1083,12 +1096,12 @@ const executeOrderForSimulation = async (
       }
     );
     console.log(
-      "(ss_simulated_price) (ladderDetails.lad_target_price)====",
-      parseInt(ss_simulated_price),
+      "(price) (ladderDetails.lad_target_price)====",
+      parseInt(price),
       parseInt(ladderDetails.lad_target_price)
     );
     if (
-      parseInt(ss_simulated_price) < parseInt(ladderDetails.lad_target_price)
+      parseInt(price) < parseInt(ladderDetails.lad_target_price)
     ) {
       // console.log(
       //   "ladderDetails.lad_current_quantity ladderDetails.lad_default_buy_sell_quantity",
@@ -2381,7 +2394,7 @@ const executeOrderForSimulation = async (
           console.log(
             "here is the currentPrice and ladTargetPrice",
             convertToCurrency(ladderDetails.lad_target_price) -
-              convertToCurrency(ladderDetails.lad_step_size),
+            convertToCurrency(ladderDetails.lad_step_size),
             convertToCurrency(ladderDetails.lad_target_price),
             convertToCurrency(ladderDetails.lad_step_size),
             currentPrice

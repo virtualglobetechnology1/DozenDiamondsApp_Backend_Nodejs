@@ -67,6 +67,25 @@ const addStockInSstbl = async (req, res) => {
         "Stock added to selected stock successfully."
       );
     }
+    if (stockDetails.ticker_exchange == "NSE") {
+      await dd_selected_stocks.create({
+        ss_reg_id: userId,
+        ss_ticker_id: stockDetails.ticker_id,
+        ss_security_code: await generateRandomNumericCode(6),
+        ss_ticker: stockDetails.ticker,
+        ss_isin_no: stockDetails.ticker_isin_no,
+        ss_exchange: stockDetails.ticker_exchange,
+        ss_simulated_price: await generateRandomPrice(1000, 6000),
+        ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
+      });
+
+      return successResponse(
+        res,
+        201,
+        "Stock added to selected stock successfully."
+      );
+
+    }
     const tickerDetails = await getLtpStockListByTokenSymbols([
       stockDetails.ticker_security_code,
     ]);

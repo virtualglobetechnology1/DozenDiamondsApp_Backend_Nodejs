@@ -88,7 +88,10 @@ const getUserAccountDetails = async (req, res) => {
     try {
         const userId = parseInt(req.params.id);
         const tradingMode = req.current_trading_mode;
+        console.log("tradingMode", tradingMode)
+        console.log("userId", userId)
         let accountDetails = await dd_user_account_details.findOne({ attributes: { exclude: ["createdAt", "updatedAt"] }, where: { account_user_id: userId, account_trading_mode: tradingMode }, raw: true })
+        console.log("accountDetails", accountDetails)
         accountDetails.position_value_required_parameters = await getPositionValueRequiredParameterList(userId)
         accountDetails.unrealized_profit_required_parameters = await getUnrealizedProfitRequiredParameterList(userId)
         //find CurrentPrice According to trading mode

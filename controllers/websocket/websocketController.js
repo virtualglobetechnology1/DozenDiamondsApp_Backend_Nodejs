@@ -7,6 +7,7 @@ const {
     WebSocketV2,
 } = require("smartapi-javascript");
 const fs = require("fs");
+const path = require('path');
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { successResponse, errorResponse } = require("../errorhandler/responseHandler");
 const { dd_selected_stocks } = require("../../util/associations");
@@ -21,11 +22,11 @@ let smart_api = new SmartAPI({
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
 
 
-    const userSelectedStocks = await dd_selected_stocks.findAll({ attributes: ["ss_ticker", "ss_ticker_id", "ss_isin_no", "ss_exchange", "ss_ltp_provided_by_broker"], where: { ss_reg_id: userId, ss_removed: 0 }, raw: true })
+    const userSelectedStocks = await dd_selected_stocks.findAll({ attributes: ["ss_ticker", "ss_ticker_id", "ss_security_code", "ss_isin_no", "ss_exchange", "ss_ltp_provided_by_broker"], where: { ss_reg_id: userId, ss_removed: 0 }, raw: true })
     console.log("userSelectedStocks", userSelectedStocks)
 
-    const tokenTickerIdList = userSelectedStocks.map((tickerId) => tickerId.ss_ticker_id)
-    // console.log("tokenTickerIdList", tokenTickerIdList)
+    const tokenTickerIdList = userSelectedStocks.map((tickerId) => tickerId.ss_security_code)
+    console.log("tokenTickerIdList", tokenTickerIdList)
     // let jwtToken = process.env.JWT_TOKEN;
     // let jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
     // console.log("jwtToken", jwtToken)
@@ -41,7 +42,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
             correlationID: 'correlation_id',
             action: 1,
             mode: 1,
-            exchangeType: 1,
+            exchangeType: 3,
             tokens: tokenTickerIdList,
         };
 
@@ -56,17 +57,36 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
                 //update broker ltp in db
                 const lastTradedPrice = convertToCurrency(data.last_traded_price) / 100
                 const stock = await dd_selected_stocks.findOne({
-                    where: { ss_reg_id: userId, ss_ticker_id: tokenInt, ss_removed: 0 },
-                    attributes: ['ss_ltp_provided_by_broker']
+                    where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 },
+                    attributes: ['ss_ltp_provided_by_broker', "ss_security_code"], raw: true
                 });
-                if (stock && stock.ss_ltp_provided_by_broker !== lastTradedPrice) {
-                    await dd_selected_stocks.update(
+                console.log('stock-->', stock);
+                console.log('isPriceChange', stock.ss_ltp_provided_by_broker, lastTradedPrice, convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice);
+                if (stock && convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice) {
+                    const isPriceUpdatedInDb = await dd_selected_stocks.update(
                         { ss_ltp_provided_by_broker: lastTradedPrice },
-                        { where: { ss_reg_id: userId, ss_ticker_id: tokenInt, ss_removed: 0 } }
+                        { where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 } }
                     );
+                    console.log('isPriceUpdatedInDb:', isPriceUpdatedInDb);
                     console.log('Price updated to:', lastTradedPrice);
+
+                    // Prepare log entry
+                    const logEntry = {
+                        timestamp: new Date().toISOString(),
+                        subscription_mode: data.subscription_mode,
+                        exchange_type: data.exchange_type,
+                        token: tokenInt,
+                        sequence_number: data.sequence_number,
+                        exchange_timestamp: data.exchange_timestamp,
+                        last_traded_price: lastTradedPrice,
+                    };
+
+                    // Write log to file
+                    const logFilePath = path.join(__dirname, 'price_change_logs.log');
+                    fs.appendFileSync(logFilePath, JSON.stringify(logEntry, null, 2) + ',\n', 'utf8');
+                    console.log('Logged price change:', logEntry);
                     //call our function
-                    await handlePracticeMarket(userId, "PracticeMarket")
+                    await handlePracticeMarket(userId, "PRACTICEMARKET", tokenInt, res)
                 } else {
                     console.log('No price change detected.');
                 }
@@ -75,7 +95,44 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
     });
 }
 
-const closeAngelOneWebSocket = async (req, res) => { }
+const closeAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
+    try {
+        const userSelectedStocks = await dd_selected_stocks.findAll({ attributes: ["ss_ticker", "ss_ticker_id", "ss_isin_no", "ss_exchange", "ss_ltp_provided_by_broker"], where: { ss_reg_id: userId, ss_removed: 0 }, raw: true })
+        // console.log("userSelectedStocks", userSelectedStocks)
+
+        const tokenTickerIdList = userSelectedStocks.map((tickerId) => tickerId.ss_ticker_id)
+        // console.log("tokenTickerIdList", tokenTickerIdList)
+        // let jwtToken = process.env.JWT_TOKEN;
+        // let jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
+        console.log("jwtToken", jwtToken)
+        let web_socket = new WebSocketV2({
+            jwttoken: `${jwtToken}`,
+            apikey: '1eJAppsH',
+            clientcode: 'P481181',
+            feedtype: `${feedToken}`,
+        });
+        // for mode, action and exchangeTypes , can use values from constants file.
+        web_socket.connect().then((res) => {
+            let json_req = {
+                correlationID: 'correlation_id',
+                action: 1,
+                mode: 1,
+                exchangeType: 1,
+                tokens: tokenTickerIdList,
+            };
+
+            web_socket.close(json_req);
+            // web_socket.close('tick', receiveTick);
+
+            async function receiveTick(data) {
+                console.log('receiveTick:::::', data);
+            }
+        });
+    } catch (error) {
+
+        return errorResponse(res, 500, "Server Error", error)
+    }
+}
 
 const handleWebsocketStartStop = async (req, res) => {
 

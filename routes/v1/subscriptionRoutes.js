@@ -24,7 +24,7 @@ subscriptionRoutes.post("/user/:id/subscribe", auth, isAuthenticated, createSubs
 subscriptionRoutes.get("/user/:id/subscription-plans", auth, isAuthenticated, getAllSubscriptionPlans)
 subscriptionRoutes.post("/user/:id/create-order", auth, isAuthenticated, initiatRazorpayOrder)
 subscriptionRoutes.post("/order/webhook", razorpayOrderWebhook)
-subscriptionRoutes.post("/user/:id/verify-payment", razorpayVerifyOrder)
+subscriptionRoutes.post("/user/:id/verify-payment", auth, isAuthenticated, razorpayVerifyOrder)
 
 
 // subscriptionRoutes.post("/user/:id/create-order", createOneTimeOrder)

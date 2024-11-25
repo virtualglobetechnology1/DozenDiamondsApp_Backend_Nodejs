@@ -93,6 +93,10 @@ const razorpayVerifyOrder = async (req, res) => {
     try {
         const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
         console.log("req.body", req.body)
+        console.log("razorpay_order_id", razorpay_order_id)
+        console.log("razorpay_order_id", razorpay_payment_id)
+        console.log("razorpay_order_id", razorpay_signature)
+        // console.log("req.body", req.body)
         const isValid = await verifyRazorpayPayment(razorpay_order_id, razorpay_payment_id, razorpay_signature);
 
         console.log("isValid", isValid)

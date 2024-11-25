@@ -292,7 +292,8 @@ const handleStartTradingMode = async (
         openOrderList.orderList,
         initialBuy,
         res,
-        userId
+        userId,
+        tradingMode
       );
     }
     //send to a broker in our case i have created one simulated broker
