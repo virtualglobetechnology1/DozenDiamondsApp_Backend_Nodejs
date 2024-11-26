@@ -25,6 +25,9 @@ const historicalDataRoutes = require("./historicalDataRoutes.js");
 const sharkhanRouter = require("./sharkhanRoutes.js");
 const analyticsRoutes = require("./analyticsRoutes.js");
 const websocketRouter = require("./websocketRoutes.js");
+const smcRouter = require("./smcRoutes.js");
+const fivePaisaRouter = require("./5paisaRoutes.js");
+const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js");
 
 const router = express.Router();
 
@@ -54,6 +57,8 @@ router.use("/", kotakNeoRouter)
 router.use("/", dhanHqRouter)
 router.use("/", iciciBreezeRouter)
 router.use("/", sharkhanRouter)
+router.use("/", smcRouter)
+router.use("/", fivePaisaRouter)
 
 //payment gateway for subscription
 
@@ -68,5 +73,8 @@ router.use("/", analyticsRoutes);
 
 //websocket routers
 router.use("/", websocketRouter)
+
+//application test crons
+router.use("/cron", applicationTestViaCronRouter)
 
 module.exports = { router };

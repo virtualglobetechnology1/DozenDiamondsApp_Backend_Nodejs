@@ -1,3 +1,7 @@
+
+const express = require("express");
+const fivePaisaRouter = express.Router();
+const auth = require("../../auth");
 const {
   get5paisaCustomerRequestToken,
   get5paisaCustomerAccessToken,
@@ -5,28 +9,31 @@ const {
   get5paisaCustomerPortfolio,
   get5paisaCustomerFundsManagement,
 } = require("../../controllers/brokerApis/5paisaApis/5paisaApiController");
+const { isAuthenticated } = require("../../controllers/authentication");
 
-router.post(
-  "/api/v1/user/:id/5paisaCustomerRequestToken",
+fivePaisaRouter.post(
+  "/user/:id/5paisaCustomerRequestToken", auth, isAuthenticated,
   get5paisaCustomerRequestToken
 );
 
-router.post(
-  "/api/v1/user/:id/5paisaCustomerAccessToken",
+fivePaisaRouter.post(
+  "/user/:id/5paisaCustomerAccessToken", auth, isAuthenticated,
   get5paisaCustomerAccessToken
 );
 
-router.post(
-  "/api/v1/user/:userID/5paisaCustomer/PortflioManagement/Holdings",
+fivePaisaRouter.post(
+  "/user/:id/5paisaCustomer/PortflioManagement/Holdings", auth, isAuthenticated,
   get5paisaCustomerPortfolio
 );
 
-router.post(
-  "/api/v1/user/:userID/5paisaCustomer/NetWisePosition",
+fivePaisaRouter.post(
+  "/user/:id/5paisaCustomer/NetWisePosition", auth, isAuthenticated,
   get5paisaCustomerNetWisePosition
 );
 
-router.post(
-  "/api/v1/user/:userID/5paisaCustomer/FundsManagement",
+fivePaisaRouter.post(
+  "/user/:id/5paisaCustomer/FundsManagement", auth, isAuthenticated,
   get5paisaCustomerFundsManagement
 );
+
+module.exports = fivePaisaRouter
