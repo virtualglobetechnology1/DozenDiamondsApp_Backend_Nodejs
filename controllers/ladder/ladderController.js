@@ -1256,10 +1256,16 @@ const downloadLadderCsv = async (req, res) => {
 
 const updateLadderOrderSize = async (req, res) => {
   try {
-    const { lad_id, order_size } = req.body;
+    const { lad_id, lad_default_buy_sell_quantity, lad_cash_needed, lad_num_of_steps_above, lad_num_of_steps_below, lad_step_size } = req.body;
     const { id } = req.params;
-    const ladderObject = {};
-    const ladderUpdate = await modifyLadder(lad_id, lad_user_id, ladderObject);
+    const ladderObject = {
+      lad_step_size: parseFloat(lad_step_size),
+      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
+      lad_cash_needed: parseFloat(lad_cash_needed),
+      lad_num_of_steps_above: lad_num_of_steps_above,
+      lad_num_of_steps_below: lad_num_of_steps_below,
+    };
+    const ladderUpdate = await modifyLadder(lad_id, id, ladderObject);
     if (ladderUpdate) {
       await successResponse(res, 201, "Ladder successfully updated");
     } else {
@@ -1272,10 +1278,16 @@ const updateLadderOrderSize = async (req, res) => {
 
 const updateLadderStepSize = async (req, res) => {
   try {
-    const { lad_id, step_size } = req.body;
+    const { lad_id, lad_step_size, lad_cash_needed, lad_num_of_steps_above, lad_num_of_steps_below, lad_default_buy_sell_quantity } = req.body;
     const { id } = req.params;
-    const ladderObject = {};
-    const ladderUpdate = await modifyLadder(lad_id, lad_user_id, ladderObject);
+    const ladderObject = {
+      lad_step_size: parseFloat(lad_step_size),
+      lad_cash_needed: lad_cash_needed,
+      lad_num_of_steps_above: lad_num_of_steps_above,
+      lad_num_of_steps_below: lad_num_of_steps_below,
+      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity
+    };
+    const ladderUpdate = await modifyLadder(lad_id, id, ladderObject);
     if (ladderUpdate) {
       await successResponse(res, 201, "Ladder successfully updated");
     } else {
@@ -1302,10 +1314,10 @@ const updateLadderTargetPrice = async (req, res) => {
     const { id } = req.params;
 
     const ladderObject = {
-      lad_target_price: lad_target_price,
-      lad_step_size: lad_step_size,
+      lad_target_price: parseFloat(lad_target_price),
+      lad_step_size: parseFloat(lad_step_size),
       lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
-      lad_cash_needed: lad_cash_needed,
+      lad_cash_needed: parseFloat(lad_cash_needed),
       lad_num_of_steps_above: lad_num_of_steps_above,
       lad_num_of_steps_below: lad_num_of_steps_below,
     };
