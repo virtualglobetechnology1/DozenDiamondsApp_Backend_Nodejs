@@ -1,5 +1,6 @@
-const { dd_broker } = require("../../models/brokerModel");
+
 const crypto = require("crypto");
+const { dd_broker } = require("../../../models/broker/brokerModel");
 
 const fetchFromAPI = async (method, url, headers, requestBody) => {
     try {
@@ -18,9 +19,9 @@ const fetchFromAPI = async (method, url, headers, requestBody) => {
 
 const fetchSmcTradeToken = async (req, res) => {
     try {
-        const { client_id, password ,api_key} = req.body;
-        const {userID} = req.params
-        console.log("otp",  client_id ,api_key);
+        const { client_id, password, api_key } = req.body;
+        const userID = req.params.id
+        console.log("otp", client_id, api_key);
         const url = `https://openapi.smctradeonline.com/auth/login?api-key=${api_key}`;
         const headers = {
             'Content-Type': 'application/json',
@@ -33,9 +34,9 @@ const fetchSmcTradeToken = async (req, res) => {
             }
         };
         const data = await fetchFromAPI('POST', url, headers, requestBody);
-       
 
-        if(data?.status == 'success'){
+
+        if (data?.status == 'success') {
 
             const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SMC" }, raw: true })
             if (isBrokerIdPresent == null) {
@@ -48,31 +49,33 @@ const fetchSmcTradeToken = async (req, res) => {
 
                     },
                     broker_other_details: {
-                        token:  data?.data?.token,
-                        
-                }});
+                        token: data?.data?.token,
+
+                    }
+                });
 
             } else {
                 const updatedBrokerDetail = await dd_broker.update(
                     {
                         broker_api_credentials: {
                             key: api_key,
-                        clientId: client_id,
+                            clientId: client_id,
                         },
                         broker_other_details: {
-                            token:  data?.data?.token,
-                       
+                            token: data?.data?.token,
+
                         },
                     },
                     {
-                        where: {  reg_id: userID, broker_name: "SMC" },
+                        where: { reg_id: userID, broker_name: "SMC" },
                     }
                 );
                 console.log("Broker details updated:", updatedBrokerDetail);
+            }
+
+            return res.status(200).send({ status: true, message: "Success", data: data?.message }); // Return the response data;
         }
-        
-        return res.status(200).send({ status: true, message: "Success", data: data?.message }); // Return the response data;
-    }} catch (err) {
+    } catch (err) {
         console.log(err);
         return res.status(500).json({ error: "An error occurred getting OTP" });
     }
@@ -81,11 +84,11 @@ const fetchSmcTradeToken = async (req, res) => {
 
 const fetchSmcverfiyOTP = async (req, res) => {
     try {
-        const { client_id, otp ,api_key} = req.body;
-        const {userID} = req.params
-        
+        const { client_id, otp, api_key } = req.body;
+        const userID = req.params.id
+
         const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SMC" }, raw: true })
-        console.log("isBrokerIdPresent91", isBrokerIdPresent ,JSON.parse(isBrokerIdPresent?.broker_other_details)?.token);
+        console.log("isBrokerIdPresent91", isBrokerIdPresent, JSON.parse(isBrokerIdPresent?.broker_other_details)?.token);
         const url = `https://openapi.smctradeonline.com/auth/twofa/verify?api-key=${api_key}`;
         const headers = {
             'Content-Type': 'application/json',
@@ -94,14 +97,14 @@ const fetchSmcverfiyOTP = async (req, res) => {
             platform: "api",
             data: {
                 client_id: client_id,
-                token:JSON.parse(isBrokerIdPresent?.broker_other_details)?.token,
-                action:"api-key-validation",
+                token: JSON.parse(isBrokerIdPresent?.broker_other_details)?.token,
+                action: "api-key-validation",
                 otp: otp
             }
         };
         const data = await fetchFromAPI('POST', url, headers, requestBody);
         console.log("response1222", data?.data?.request_token);
-       const updatedBrokerDetail = await dd_broker.update(
+        const updatedBrokerDetail = await dd_broker.update(
             {
                 broker_api_credentials: {
                     key: api_key,
@@ -114,15 +117,15 @@ const fetchSmcverfiyOTP = async (req, res) => {
                 },
             },
             {
-                where: { reg_id:userID, broker_name: "SMC" },
+                where: { reg_id: userID, broker_name: "SMC" },
             }
         );
-        
+
         console.log("Broker details updated:", updatedBrokerDetail);
-        
-       if(data?.status == 'success'){
-           return res.status(200).send({ status: true, message: "Success", data: "Created Request token Successfully!" }); // Return the response data;
-       }
+
+        if (data?.status == 'success') {
+            return res.status(200).send({ status: true, message: "Success", data: "Created Request token Successfully!" }); // Return the response data;
+        }
     } catch (err) {
         console.log(err);
         return res.status(500).json({ error: "An error occurred getting Request Token" });
@@ -131,8 +134,8 @@ const fetchSmcverfiyOTP = async (req, res) => {
 
 const generateSmcAccessToken = async (req, res) => {
     try {
-        const { secret_key,api_key} = req.body;
-        const {userID} = req.params
+        const { secret_key, api_key } = req.body;
+        const userID = req.params.id
         const isBrokerIdPresent = await dd_broker.findOne({
             where: { reg_id: userID, broker_name: "SMC" },
             raw: true,
@@ -147,7 +150,7 @@ const generateSmcAccessToken = async (req, res) => {
         const key = api_key + reqToken; // Concatenate API key and request token
         const hmac = crypto.createHmac("sha256", Buffer.from(key)); // HMAC using SHA-256
         hmac.update(secret_key); // Use the secret key as the message
-        const signature = hmac.digest("hex"); 
+        const signature = hmac.digest("hex");
 
         const requestBody = {
             api_key: api_key,
@@ -175,12 +178,12 @@ const generateSmcAccessToken = async (req, res) => {
             // Update the broker details with the access token
             await dd_broker.update(
                 {
-                    broker_other_details:{
-                         requestToken:JSON.parse(isBrokerIdPresent?.broker_other_details)?.requestToken,
-                           accessToken: responseData?.data?.access_token,
+                    broker_other_details: {
+                        requestToken: JSON.parse(isBrokerIdPresent?.broker_other_details)?.requestToken,
+                        accessToken: responseData?.data?.access_token,
                     }
-                    
-                    },
+
+                },
                 { where: { reg_id: userID, broker_name: "SMC" } }
             );
 
@@ -196,7 +199,7 @@ const generateSmcAccessToken = async (req, res) => {
                 error: responseData,
             });
         }
-      
+
     } catch (err) {
         console.log(err);
         return res.status(500).json({ error: "An error occurred getting Access Token" });
@@ -207,7 +210,7 @@ const generateSmcAccessToken = async (req, res) => {
 
 const fetchSmcTradeHolding = async (req, res) => {
     try {
-        const { userID } = req.params;
+        const userID = req.params.id
         const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SMC" }, raw: true });
         if (!isBrokerIdPresent?.broker_other_details) {
             return res.status(400).json({ error: "Broker details not found" });
@@ -235,7 +238,7 @@ const fetchSmcTradeHolding = async (req, res) => {
 
 const fetchSmcTradePosition = async (req, res) => {
     try {
-        const { userID } = req.params;
+        const userID = req.params.id
         const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SMC" }, raw: true });
         if (!isBrokerIdPresent?.broker_other_details) {
             return res.status(400).json({ error: "Broker details not found" });
@@ -263,7 +266,7 @@ const fetchSmcTradePosition = async (req, res) => {
 
 const updateSmcTradePosition = async (req, res) => {
     try {
-        const { userID } = req.params;
+        const userID = req.params.id
         const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SMC" }, raw: true });
         if (!isBrokerIdPresent?.broker_other_details) {
             return res.status(400).json({ error: "Broker details not found" });
@@ -291,5 +294,5 @@ const updateSmcTradePosition = async (req, res) => {
 
 
 
-module.exports = { fetchSmcTradeToken ,fetchSmcverfiyOTP,generateSmcAccessToken,fetchSmcTradeHolding ,fetchSmcTradePosition ,updateSmcTradePosition}
+module.exports = { fetchSmcTradeToken, fetchSmcverfiyOTP, generateSmcAccessToken, fetchSmcTradeHolding, fetchSmcTradePosition, updateSmcTradePosition }
 

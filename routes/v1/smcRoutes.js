@@ -1,3 +1,7 @@
+
+const express = require("express");
+const smcRouter = express.Router();
+const auth = require("../../auth");
 const {
   fetchSmcTradeToken,
   fetchSmcverfiyOTP,
@@ -6,34 +10,35 @@ const {
   fetchSmcTradePosition,
   updateSmcTradePosition,
 } = require("../../controllers/brokerApis/SMCApis/smcApiController");
+const { isAuthenticated } = require("../../controllers/authentication");
 
 smcRouter.post(
-  "/api/v1/user/:userID/smcTradeCustomerToken",
+  "/user/:id/smcTradeCustomerToken", auth, isAuthenticated,
   fetchSmcTradeToken
 );
 
 smcRouter.post(
-  "/api/v1/user/:userID/smcTradeCustomerverfiyOTP",
+  "/user/:id/smcTradeCustomerverfiyOTP", auth, isAuthenticated,
   fetchSmcverfiyOTP
 );
 
 smcRouter.post(
-  "/api/v1/user/:userID/smcTradeCustomerAccessToken",
+  "/user/:id/smcTradeCustomerAccessToken", auth, isAuthenticated,
   generateSmcAccessToken
 );
 
 smcRouter.get(
-  "/api/v1/user/:userID/smcTradeCustomerHolding",
+  "/user/:id/smcTradeCustomerHolding", auth, isAuthenticated,
   fetchSmcTradeHolding
 );
 
 smcRouter.get(
-  "/api/v1/user/:userID/smcTradeCustomerPosition",
+  "/user/:id/smcTradeCustomerPosition", auth, isAuthenticated,
   fetchSmcTradePosition
 );
 
 smcRouter.put(
-  "/api/v1/user/:userID/smcTradeCustomerPosition",
+  "/user/:id/smcTradeCustomerPosition", auth, isAuthenticated,
   updateSmcTradePosition
 );
 

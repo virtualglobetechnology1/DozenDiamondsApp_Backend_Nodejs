@@ -1,4 +1,6 @@
-const { dd_broker, dd_user_configurations } = require("../../models/brokerModel");
+const { dd_broker } = require("../../../models/broker/brokerModel");
+const { dd_user_configurations } = require("../../../util/associations");
+
 
 const fetchFromAPI = async (url, headers, requestBody) => {
     try {
@@ -36,7 +38,7 @@ const get5paisaCustomerRequestToken = async (req, res) => {
         };
 
         const data = await fetchFromAPI(url, headers, requestBody);
-      
+
 
         if (data?.body?.Message == "Success") {
 
@@ -69,13 +71,13 @@ const get5paisaCustomerRequestToken = async (req, res) => {
                             totp: TOTP,
                             reg_id: id,
                             clientId: Email_ID,
-    
+
                         },
                         broker_other_details: {
                             key: data?.body?.Userkey,
                             requestToken: data?.body?.RequestToken
                         }
-                       
+
                     },
                     {
                         where: { reg_id: id, broker_name: "5PAISA" },
@@ -101,7 +103,7 @@ const get5paisaCustomerAccessToken = async (req, res) => {
     try {
         const { Key, EncryKey, UserId } = req.body;
         const { id } = req.params;
-       
+
 
         const url = 'https://Openapi.5paisa.com/VendorsAPI/Service1.svc/GetAccessToken';
         const headers = {
@@ -148,11 +150,11 @@ const get5paisaCustomerAccessToken = async (req, res) => {
 
 const get5paisaCustomerPortfolio = async (req, res) => {
     try {
-        const { key,ClientCode } = req.body;
-        const { userID } = req.params;
-           
+        const { key, ClientCode } = req.body;
+        const userID = req.params.id
+
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "5PAISA" }, raw: true });
-       console.log("accessToken", JSON.parse(accessToken?.broker_api_credentials)?.accessToken);
+        console.log("accessToken", JSON.parse(accessToken?.broker_api_credentials)?.accessToken);
         const token = JSON.parse(accessToken?.broker_api_credentials)?.accessToken
         const url = 'https://Openapi.5paisa.com/VendorsAPI/Service1.svc/V3/Holding';
         const headers = {
@@ -170,9 +172,9 @@ const get5paisaCustomerPortfolio = async (req, res) => {
         };
 
         const data = await fetchFromAPI(url, headers, requestBody);
-        if(data?.body?.Data >= 0){
+        if (data?.body?.Data >= 0) {
             return res.status(200).send({ status: true, message: "Success", data: data });
-        }else{
+        } else {
             return res.status(400).send({ status: false, message: "Failed", data: data?.body?.Message });
         }
     }
@@ -185,8 +187,8 @@ const get5paisaCustomerPortfolio = async (req, res) => {
 
 const get5paisaCustomerNetWisePosition = async (req, res) => {
     try {
-        const { key,ClientCode } = req.body;
-        const { userID } = req.params;
+        const { key, ClientCode } = req.body;
+        const userID = req.params.id
 
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "5PAISA" }, raw: true });
         const token = JSON.parse(accessToken?.broker_api_credentials)?.accessToken
@@ -206,10 +208,10 @@ const get5paisaCustomerNetWisePosition = async (req, res) => {
         };
 
         const data = await fetchFromAPI(url, headers, requestBody);
-       
-        if(data?.body?.NetPositionDetail >= 0){
+
+        if (data?.body?.NetPositionDetail >= 0) {
             return res.status(200).send({ status: true, message: "Success", data: data });
-        }else{
+        } else {
             return res.status(400).send({ status: false, message: "Failed", data: data?.body?.Message });
         }
     }
@@ -223,8 +225,8 @@ const get5paisaCustomerNetWisePosition = async (req, res) => {
 //Funds Management
 const get5paisaCustomerFundsManagement = async (req, res) => {
     try {
-        const { key,ClientCode } = req.body;
-        const { userID } = req.params;
+        const { key, ClientCode } = req.body;
+        const userID = req.params.id
 
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "5PAISA" }, raw: true });
         const token = JSON.parse(accessToken?.broker_api_credentials)?.accessToken
@@ -244,10 +246,10 @@ const get5paisaCustomerFundsManagement = async (req, res) => {
         };
 
         const data = await fetchFromAPI(url, headers, requestBody);
-       
-        if(data?.body?.Message == ''){
+
+        if (data?.body?.Message == '') {
             return res.status(200).send({ status: true, message: "Success", data: data });
-        }else{
+        } else {
             return res.status(400).send({ status: false, message: "Failed", data: data?.body?.Message });
         }
     } catch (error) {
@@ -259,7 +261,7 @@ const get5paisaCustomerFundsManagement = async (req, res) => {
 
 
 
-module.exports = { get5paisaCustomerRequestToken, get5paisaCustomerAccessToken,get5paisaCustomerPortfolio,get5paisaCustomerNetWisePosition ,get5paisaCustomerFundsManagement }
+module.exports = { get5paisaCustomerRequestToken, get5paisaCustomerAccessToken, get5paisaCustomerPortfolio, get5paisaCustomerNetWisePosition, get5paisaCustomerFundsManagement }
 
 
 
