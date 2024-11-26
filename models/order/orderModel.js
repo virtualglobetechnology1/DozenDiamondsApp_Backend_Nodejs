@@ -105,7 +105,13 @@ const dd_orders = sequelizeInstance.define(
       defaultValue: "001",
     },
     order_follow_up: {
-      type: DataTypes.ENUM("Buy&Sell", "NO_FOLLOW_UP"),
+      type: DataTypes.ENUM(
+        "Buy&Sell",
+        "NO_FOLLOW_UP",
+        "replicate_trade_no_follow_up",
+        "reduce_trade_no_follow_up",
+        "PARTIAL_NO_FOLLOW_UP"
+      ),
       allowNull: false,
       defaultValue: "Buy&Sell",
     },
@@ -117,6 +123,14 @@ const dd_orders = sequelizeInstance.define(
     previous_ladder_order_id: {
       type: DataTypes.INTEGER,
       allowNull: true,
+      defaultValue: null,
+    },
+    manual_order_trade_id: {
+      type: DataTypes.INTEGER,
+      defaultValue: null,
+    },
+    follow_up_price: {
+      type: DataTypes.INTEGER,
       defaultValue: null,
     },
     createdAt: {

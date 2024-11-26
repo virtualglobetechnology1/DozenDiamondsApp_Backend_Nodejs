@@ -23,6 +23,8 @@ const simulatedBroker = async (order) => {
 
     let selectedPrice = null;
 
+    console.log("tradingMode__",tradingMode)
+
     // Determine which price to use based on the trading mode
     if (tradingMode === "SIMULATION") {
         selectedPrice = priceData ? convertToCurrency(priceData.ss_simulated_price) : null;

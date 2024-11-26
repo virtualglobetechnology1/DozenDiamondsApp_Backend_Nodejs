@@ -199,6 +199,7 @@ const closePosition = async (req, res) => {
           orderType: createdOrder.order_type,
           tickerId: createdOrder.order_ticker_id,
           userId: createdOrder.order_user_id,
+          tradingMode: laders[0].lad_trading_mode,
         };
 
         // execute sell order

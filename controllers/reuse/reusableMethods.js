@@ -27,6 +27,7 @@ const {
 const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
+const ladder = require("../../validation/ladder");
 
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
   let total = 0;
@@ -45,6 +46,27 @@ function calculateISINCheckDigit(isinWithoutCheckDigit) {
 
   return (10 - (total % 10)) % 10; // Modulus 10 check digit
 }
+const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
+  try {
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      where: {
+        lad_user_id: lad_user_id,
+        lad_id: lad_id,
+      },
+    });
+    const selectedTickerDetails = await dd_selected_stocks.findOne({
+      where: {
+        ss_ticker_id: ladderDetails.lad_ticker_id,
+        ss_reg_id: lad_user_id,
+      },
+      raw: true,
+    });
+    const currentPrice = convertToCurrency(
+      selectedTickerDetails.ss_simulated_price
+    );
+    return currentPrice;
+  } catch (err) {}
+};
 const updateLtpViaBroker = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -270,6 +292,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
 };
 
 module.exports = {
+  findTickerPriceByLadIdFromDB,
   generateRandomPrice,
   generateRandomNumericCode,
   generateDummyUSAISIN,

@@ -2,6 +2,7 @@ const { dd_orders } = require("../../models/order/orderModel");
 const { Op } = require("sequelize");
 const { convertToUnits } = require("../reuse/conversion");
 const { dd_selected_stocks } = require("../../util/associations");
+const { testProfitVsPriceOrders } = require("./testAnalytics");
 const moment = require("moment");
 
 const getProfitVsPriceOrders = async (req, res) => {
@@ -87,7 +88,10 @@ const getProfitVsPriceOrders = async (req, res) => {
         "cash gain": cumulativeCashGain,
       });
     }
-
+    let boolean = testProfitVsPriceOrders(responseData);
+    if (boolean) {
+      console.log("testcase passed");
+    }
     res.status(200).json({
       status: true,
       message: "Profit vs Price graph data retrieved successfully",

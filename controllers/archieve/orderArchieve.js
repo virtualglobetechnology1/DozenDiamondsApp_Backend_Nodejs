@@ -1,0 +1,161 @@
+const createAndExecuteOrderForAddOrWithdrawCash = async (
+  ladderId,
+  userId,
+  stock_to_be_bought,
+  price,
+  isForAddCash
+) => {
+  try {
+    // fetch ladder details
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      lad_id: ladderId,
+      lad_user_id: userId,
+    });
+
+    // create order
+
+    // isForAddCash == true => create buy order
+    if (isForAddCash) {
+      // create buy order
+      const buyOrderObject = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_user_id: userId,
+        order_position_id: ladderDetails.lad_position_id,
+        order_automated: true,
+        order_open_price: price,
+        order_trading_mode: ladderDetails.lad_trading_mode,
+        order_units: stock_to_be_bought,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: ladderDetails.lad_exchange,
+        order_ticker_id: ladderDetails.lad_ticker_id,
+        order_stock_name: ladderDetails.lad_ticker,
+        order_ladder_id: ladderDetails.lad_id,
+      };
+      console.log("order placing ", buyOrderObject);
+      //create order
+      const buyOrderDetails = await createOrder(
+        buyOrderObject,
+        ladderDetails.lad_trading_mode,
+        res
+      );
+
+      // execute buy order
+      const brokerOrderDetails = await simulatedBroker(buyOrderObject);
+
+      console.log("Buy order executed successfully..");
+
+      // if (
+      //   brokerOrderDetails.status == "Executed" &&
+      //   brokerOrderDetails.orderType == "BUY"
+      // ) {
+
+      // }
+    }
+    // create sell order
+    else {
+      // execute buy order
+      // create buy order
+      const sellOrderObject = {
+        order_type: "SELL",
+        order_status: "OPEN",
+        order_user_id: userId,
+        order_position_id: ladderDetails.lad_position_id,
+        order_automated: true,
+        order_open_price: price,
+        order_trading_mode: ladderDetails.lad_trading_mode,
+        order_units: -stock_to_be_bought,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: ladderDetails.lad_exchange,
+        order_ticker_id: ladderDetails.lad_ticker_id,
+        order_stock_name: ladderDetails.lad_ticker,
+        order_ladder_id: ladderDetails.lad_id,
+      };
+
+      //create order
+      const sellOrderDetails = await createOrder(
+        sellOrderObject,
+        ladderDetails.lad_trading_mode,
+        res
+      );
+
+      // execute sell order
+      const brokerOrderDetails = await simulatedBroker(sellOrderObject);
+      console.log("Sell order executed successfully..");
+    }
+  } catch (error) {
+    res.status(400).send({
+      error: `Error: ${error.message}`,
+    });
+  }
+};
+
+const addOrWithdrawCash = async (
+  ladderId,
+  userId,
+  orderPrice,
+  stockToBeBought,
+  isForAddCash
+) => {
+  try {
+    // fetch ladder details
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      lad_id: ladderId,
+      lad_user_id: userId,
+    });
+
+    if (ladderDetails) {
+      const tagetPrice = ladderDetails.lad_target_price;
+      const cashAllocated = ladderDetails.lad_cash_allocated;
+      const tickerId = ladderDetails.lad_ticker_id;
+      let stock_to_be_bought = stockToBeBought;
+
+      const currentPrice = await dd_selected_stocks.findOne({
+        where: {
+          ss_reg_id: userId,
+          ss_ticker_id: tickerId,
+        },
+        raw: true,
+      });
+
+      // if orderPrice is not equal to currentPrice
+      // then again calculate stock to be bought and then create and execute order => currentPrice
+      if (orderPrice != currentPrice) {
+        stock_to_be_bought = examplefunction(
+          tagetPrice,
+          cashAllocated,
+          currentPrice
+        );
+        createAndExecuteOrderForAddOrWithdrawCash(
+          ladderId,
+          userId,
+          stock_to_be_bought,
+          currentPrice,
+          isForAddCash
+        );
+      }
+      // if orderPrice is equal to currentPrice then create and execute order => orderPrice
+      else {
+        createAndExecuteOrderForAddOrWithdrawCash(
+          ladderId,
+          userId,
+          stock_to_be_bought,
+          orderPrice,
+          isForAddCash
+        );
+      }
+    } else {
+      throw new Error("Ladder not found");
+    }
+  } catch (error) {
+    return res.status(400).send({
+      message: {
+        error: error.message,
+      },
+    });
+  }
+};
