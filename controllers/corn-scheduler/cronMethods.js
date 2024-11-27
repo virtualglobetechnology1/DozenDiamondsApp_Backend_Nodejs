@@ -17,7 +17,7 @@ const scheduleCronJob = async (userId, ladId) => {
         //     timezone: "Asia/Kolkata"
         // });
         setTimeout(async () => {
-            await checkOrderCreated(userId, ladId, res);
+            await checkOrderCreated(userId, ladId);
         }, 300000); // 5 minutes
 
         // setTimeout(async () => {
