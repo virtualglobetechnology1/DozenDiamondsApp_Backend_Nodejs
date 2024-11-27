@@ -27,6 +27,7 @@ const {
 } = require("../orderTrade/orderTradeMethods");
 const { createTrade } = require("../trade/tradeMethods");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
+const { checkOrderCreated } = require("../corn-scheduler/cronController");
 
 const updateLadderParameters = async (
   ladId,
@@ -295,6 +296,9 @@ const handleStartTradingMode = async (
         userId,
         tradingMode
       );
+
+      //
+
     }
     //send to a broker in our case i have created one simulated broker
     // performance.mark("end");

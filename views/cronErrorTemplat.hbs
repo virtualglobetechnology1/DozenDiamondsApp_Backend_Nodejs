@@ -1,0 +1,31 @@
+<section style="background-color: #f8f9fa; width: 70%; padding: 20px 50px 50px; border: 1px solid #ddd; margin: auto; border-radius: 5px; font-family: Arial, Helvetica, sans-serif;">
+  <div style="text-align: center; margin-bottom: 30px;">
+    <img src="cid:alertLogo@456" width="100px" alt="Error Alert" style="margin-bottom: 10px;">
+    <h2 style="color: #e63946;">{{headerMessage}}</h2>
+  </div>
+  <div style="margin-bottom: 20px;">
+    <p style="font-size: 1rem; color: #333;">
+      <strong>Dear Developer,</strong>
+    </p>
+    <p style="font-size: 1rem; color: #555;">
+      {{paragaraphMessage0}}
+    </p>
+  </div>
+  <div style="background-color: #fff; border: 1px solid #ddd; padding: 15px; border-radius: 5px; font-size: 0.95rem; color: #333;">
+    <p><strong>Error Message:</strong> {{errorMessage}}</p>
+    <p><strong>User:</strong> {{user}} ({{email}})</p>
+    <p><strong>Timestamp:</strong> {{timestamp}}</p>
+    <p><strong>Additional Details:</strong> {{additionalDetails}}</p>
+  </div>
+  <div style="margin-top: 30px;">
+    <p style="font-size: 1rem; color: #555;">
+      {{paragaraphMessage}}
+    </p>
+  </div>
+  <div style="text-align: center; margin-top: 20px;">
+    <a href="mailto:devteam@dozendiamonds.com" style="font-size: 1rem; background-color: #e63946; color: #fff; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Contact Development Team</a>
+  </div>
+  <div style="margin-top: 20px; font-size: 0.9rem; color: #777;">
+    <p>- Automated Error Notification System</p>
+  </div>
+</section>

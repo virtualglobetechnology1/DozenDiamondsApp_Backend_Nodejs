@@ -60,6 +60,33 @@ const emailService = (emailId, template, subject, context, attachments) => {
     attachments: localAttachments,
   });
 };
+const sendEmailToDevelopers = (emailId, template, subject, context, attachments) => {
+  const localAttachments = [
+    {
+      filename: "appBarLogo.jpg",
+      path: global.__basedir + "/assets/appBarLogo.jpg",
+      cid: "appBarLogo@1234",
+    },
+  ];
+  if (
+    attachments !== undefined &&
+    attachments !== null &&
+    attachments.length > 0
+  ) {
+    attachments.forEach((attachment) => {
+      localAttachments.push(attachment);
+    });
+  }
+
+  transporter.sendMail({
+    from: "dozendiamonds@virtualglobetechnology.com",
+    to: ["khomesh.gajbhiye@dozendiamonds.com", "prateek.aggarwal@dozendiamonds.com"],
+    subject: subject,
+    template: template,
+    context: context,
+    attachments: localAttachments,
+  });
+};
 const receiveEmailService = (userDetails, subject) => {
   // const localAttachments = [
   //   {
@@ -97,4 +124,4 @@ const receiveEmailService = (userDetails, subject) => {
   }
 };
 
-module.exports = { emailService, receiveEmailService };
+module.exports = { emailService, receiveEmailService, sendEmailToDevelopers };

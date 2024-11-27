@@ -71,6 +71,7 @@ const { dd_positions } = require("../../models/position/positionModels");
 const { Op } = require("sequelize");
 
 const { updateTradeforReduce } = require("../trade/tradeMethods.js");
+const { scheduleCronJob } = require("../corn-scheduler/cronMethods.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -2695,6 +2696,8 @@ const executeOrderForSimulation = async (
             orderValidationDetails.tradesToSettle,
             res
           );
+
+          await scheduleCronJob(userId, orderObject.order_ladder_id, res)
         }
       } else if (
         isInitialBuy == false &&
@@ -3018,6 +3021,8 @@ const executeOrderForSimulation = async (
                 orderValidationDetails.tradesToSettle,
                 res
               );
+
+              await scheduleCronJob(userId, orderObject.order_ladder_id)
               console.log(
                 "here is the order that we are searching",
                 orderListCreated
@@ -3351,9 +3356,9 @@ const executeOrderForSimulation = async (
               orderObject.order_follow_up,
               "!IN...replicate_trade_no_follow_up",
               orderObject.order_follow_up != "reduce_trade_no_follow_up" &&
-                orderObject.order_follow_up != "replicate_trade_no_follow_up" &&
-                orderObject.order_follow_up != "FomoBuyOrder" &&
-                orderObject.order_follow_up != "FomoSellOrder"
+              orderObject.order_follow_up != "replicate_trade_no_follow_up" &&
+              orderObject.order_follow_up != "FomoBuyOrder" &&
+              orderObject.order_follow_up != "FomoSellOrder"
             );
 
             orderListCreated = await handleLimitOrders(
@@ -3367,6 +3372,8 @@ const executeOrderForSimulation = async (
               orderValidationDetails.tradesToSettle,
               res
             );
+
+            await scheduleCronJob(userId, orderObject.order_ladder_id)
           }
 
           // if(){
@@ -3676,7 +3683,7 @@ const executeOrderForSimulation = async (
           console.log(
             "here is the currentPrice and ladTargetPrice",
             convertToCurrency(ladderDetails.lad_target_price) -
-              convertToCurrency(ladderDetails.lad_step_size),
+            convertToCurrency(ladderDetails.lad_step_size),
             convertToCurrency(ladderDetails.lad_target_price),
             convertToCurrency(ladderDetails.lad_step_size),
             currentPrice
