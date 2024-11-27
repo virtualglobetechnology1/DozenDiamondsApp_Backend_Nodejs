@@ -188,6 +188,58 @@ const executePartialBuyOrder = async (
         }
       );
     } else {
+      const old_lad_cash_allocated = await dd_ladders_implementation.findOne({
+        attributes: ["lad_cash_allocated"],
+        where: {
+          lad_id: lad_id,
+          lad_user_id: user_id,
+        },
+      });
+      const ladderObject = {
+        lad_step_size: new_step_size,
+        lad_default_buy_sell_quantity: new_order_size,
+        lad_cash_needed: new_cash_needed,
+        lad_cash_allocated:
+          new_cash_needed +
+          old_lad_cash_allocated +
+          currentPrice * stocks_to_be_bought,
+      };
+      modifyLadder(lad_id, user_id, ladderObject);
+      await dd_user_account_details.decrement(
+        {
+          account_unallocated_cash: cashAdded,
+          account_cash_for_new_ladders: cashAdded,
+        },
+        {
+          where: {
+            account_user_id: user_id,
+          },
+        }
+      );
+      const buySellOrderDetails = await dd_orders.findAll({
+        where: {
+          order_user_id: user_id,
+          order_status: "OPEN",
+          order_ladder_id: lad_id,
+          order_follow_up: "Buy&Sell",
+        },
+      });
+
+      if (buySellOrderDetails.length > 0) {
+        const updatePromises = buySellOrderDetails.map((order) =>
+          dd_orders.update(
+            {
+              order_status: "CANCELED",
+            },
+            {
+              where: {
+                order_id: order.order_id,
+              },
+            }
+          )
+        );
+      }
+
       const orderDetails = await dd_orders.findOne({
         where: {
           order_user_id: user_id,
