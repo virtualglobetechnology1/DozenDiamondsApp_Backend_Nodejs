@@ -1640,3 +1640,9 @@
 2024-11-28 17:49:08 [INFO]: Incoming request: GET /api/v1/user/718/selected-stock/fetch
 2024-11-28 17:49:27 [INFO]: Incoming request: POST /api/v1/user/718/ladder/create
 2024-11-28 17:49:54 [INFO]: Incoming request: GET /api/v1/user/718/ladder-implementation/fetch
+2024-11-28 17:58:25 [INFO]: Incoming request: PATCH /api/v1/user/718/ladder-implementation/update-status
+2024-11-28 17:58:33 [INFO]: Incoming request: POST /user/generateToken/
+2024-11-28 17:58:41 [INFO]: Incoming request: PATCH /api/v1/user/718/ladder-implementation/update-status
+2024-11-28 18:09:04 [INFO]: Incoming request: GET /api/v1/user/718/account-cash-details/fetch
+2024-11-28 18:09:24 [INFO]: Incoming request: GET /api/v1/user/718/account-details/fetch
+2024-11-28 18:16:04 [INFO]: Incoming request: DELETE /api/v1/user/718/account/reset

@@ -189,6 +189,7 @@ const resetUserAccountData = async (req, res) => {
         account_inactive_ladders_count: 0,
         account_open_orders_count: 0,
         account_realized_profit: 0.0,
+        account_trading_mode: "SIMULATION-PAPER",
       },
       { where: { account_user_id: userId } }
     );
