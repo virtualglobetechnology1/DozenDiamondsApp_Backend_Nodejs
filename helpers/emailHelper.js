@@ -24,8 +24,10 @@ const transporter = nodemailer.createTransport({
   secure: false,
   requireTLS: true,
   auth: {
-    user: "virtualglobetechnology.com",
-    pass: "Fdtbbwnj2bh29s9U",
+    // user: "virtualglobetechnology.com",
+    // pass: "Fdtbbwnj2bh29s9U",
+    user: "social.media@dozendiamonds.com",
+    pass: "GJcmTo7Lhre4MkCx",
     // user: process.env.SMTP_USERNAME1,
     // pass: process.env.SMTP_PASSWORD1,
   },
@@ -52,7 +54,7 @@ const emailService = (emailId, template, subject, context, attachments) => {
   }
 
   transporter.sendMail({
-    from: "dozendiamonds@virtualglobetechnology.com",
+    from: "social.media@dozendiamonds.com",
     to: emailId,
     subject: subject,
     template: template,
@@ -79,7 +81,7 @@ const sendEmailToDevelopers = (emailId, template, subject, context, attachments)
   }
 
   transporter.sendMail({
-    from: "dozendiamonds@virtualglobetechnology.com",
+    from: "social.media@dozendiamonds.com",
     to: ["khomesh.gajbhiye@dozendiamonds.com", "prateek.aggarwal@dozendiamonds.com"],
     subject: subject,
     template: template,
