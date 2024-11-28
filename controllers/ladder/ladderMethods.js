@@ -79,7 +79,7 @@ const createLadderName = async (userId, tickerId) => {
 
 const findCurrentPrice = async (tickerId, userId, tradingMode) => {
   try {
-    if (tradingMode == "SIMULATION") {
+    if (tradingMode == "SIMULATION-PAPER") {
       const tickerCurrentPrice = await dd_selected_stocks.findOne({
         attributes: ["ss_simulated_price"],
         where: { ss_ticker_id: tickerId, ss_reg_id: userId },

@@ -35,7 +35,7 @@ const dd_positions = sequelizeInstance.define('dd_positions', {
         allowNull: false
     },
     postn_trading_mode: {
-        type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
         allowNull: false
     },
     postn_cash_allocated: {
@@ -124,7 +124,7 @@ const dd_positions_auxiliary = sequelizeInstance.define('dd_positions_auxiliary'
         allowNull: false
     },
     postn_trading_mode: {
-        type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
         allowNull: false
     },
     postn_cash_allocated: {

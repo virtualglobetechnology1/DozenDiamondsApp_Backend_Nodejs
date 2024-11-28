@@ -62,7 +62,7 @@ const dd_unsettled_order_trades = sequelizeInstance.define('dd_unsettled_order_t
         allowNull: true
     },
     unsot_trading_mode: {
-        type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
         allowNull: false
     },
     unsot_automated: {

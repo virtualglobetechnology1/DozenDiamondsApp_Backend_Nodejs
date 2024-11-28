@@ -68,7 +68,7 @@ const dd_trades = sequelizeInstance.define(
       allowNull: true,
     },
     trade_trading_mode: {
-      type: DataTypes.ENUM("SIMULATION", "PRACTICEMARKET", "REALMARKET"),
+      type: DataTypes.ENUM("SIMULATION-PAPER", "REALTIME-PAPER", "REAL"),
       allowNull: false,
     },
     // trade_settled_trade_total_units: {
@@ -183,7 +183,7 @@ const dd_trades_auxiliary = sequelizeInstance.define(
       allowNull: true,
     },
     trade_trading_mode: {
-      type: DataTypes.ENUM("SIMULATION", "PRACTICEMARKET", "REALMARKET"),
+      type: DataTypes.ENUM("SIMULATION-PAPER", "REALTIME-PAPER", "REAL"),
       allowNull: false,
     },
     // trade_settled_trade_total_units: {

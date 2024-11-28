@@ -86,7 +86,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
                     fs.appendFileSync(logFilePath, JSON.stringify(logEntry, null, 2) + ',\n', 'utf8');
                     console.log('Logged price change:', logEntry);
                     //call our function
-                    await handlePracticeMarket(userId, "PRACTICEMARKET", tokenInt, res)
+                    await handlePracticeMarket(userId, "REALTIME-PAPER", tokenInt, res)
                 } else {
                     console.log('No price change detected.');
                 }

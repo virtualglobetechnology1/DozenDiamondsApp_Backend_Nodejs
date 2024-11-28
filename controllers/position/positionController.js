@@ -120,7 +120,7 @@ const closePosition = async (req, res) => {
 
       // console.log("currentPrice................", currentPrice);
 
-      return trading_mode == "SIMULATION"
+      return trading_mode == "SIMULATION-PAPER"
         ? currentPrice.ss_simulated_price
         : currentPrice.ss_ltp_provided_by_broker;
     };
@@ -444,9 +444,9 @@ const downloadPositionCsv = async (req, res) => {
       // Calculate total profit/loss
       let totalProfitLoss =
         parseInt(position.pos_total_buy_qty) *
-          parseFloat(currentPrice.ss_simulated_price) -
+        parseFloat(currentPrice.ss_simulated_price) -
         parseFloat(ladderDetails.lad_initial_purchase_price) *
-          parseInt(ladderDetails.lad_initial_buy_quantity);
+        parseInt(ladderDetails.lad_initial_buy_quantity);
 
       // Fill tempObj with calculated details
       tempObj.no = filteredPositions.length + 1;

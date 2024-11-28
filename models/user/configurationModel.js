@@ -18,8 +18,8 @@ const dd_user_configurations = sequelizeInstance.define('dd_user_configurations'
         },
     },
     trading_mode: {
-        type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
-        defaultValue: "SIMULATION"
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
+        defaultValue: "SIMULATION-PAPER"
     },
     broker_id: {
         type: DataTypes.INTEGER,

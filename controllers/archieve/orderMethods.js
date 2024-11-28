@@ -308,7 +308,7 @@ const handleInitialOrder = async (userId, tradingMode, ladderObject) => {
       order_ladder_id: ladderObject.lad_id,
       order_automated: 1,
       order_open_price: ladderObject.lad_initial_buy_price,
-      order_trading_mode: "SIMULATION",
+      order_trading_mode: "SIMULATION-PAPER",
       order_units: ladderObject.lad_initial_buy_quantity,
       order_closed_units: 0,
       order_cash_gain: 0,
@@ -707,7 +707,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             raw: true,
           });
 
-          return trading_mode == "SIMULATION"
+          return trading_mode == "SIMULATION-PAPER"
             ? currentPrice.ss_simulated_price
             : currentPrice.ss_ltp_provided_by_broker;
         };
@@ -2384,7 +2384,7 @@ const executeOrderForSimulation = async (
           console.log(
             "here is the currentPrice and ladTargetPrice",
             convertToCurrency(ladderDetails.lad_target_price) -
-              convertToCurrency(ladderDetails.lad_step_size),
+            convertToCurrency(ladderDetails.lad_step_size),
             convertToCurrency(ladderDetails.lad_target_price),
             convertToCurrency(ladderDetails.lad_step_size),
             currentPrice

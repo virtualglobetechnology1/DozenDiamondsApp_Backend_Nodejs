@@ -65,7 +65,7 @@ const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
       selectedTickerDetails.ss_simulated_price
     );
     return currentPrice;
-  } catch (err) {}
+  } catch (err) { }
 };
 const updateLtpViaBroker = async (req, res, next) => {
   try {
@@ -266,7 +266,7 @@ const generateDummyUSAISIN = async () => {
 
 const getCurrentPrice = async (tickerId, userId, tradingMode) => {
   try {
-    if (tradingMode == "SIMULATION") {
+    if (tradingMode == "SIMULATION-PAPER") {
       const tickerCurrentPrice = await dd_selected_stocks.findOne({
         attributes: ["ss_simulated_price"],
         where: { ss_ticker_id: tickerId, ss_reg_id: userId },

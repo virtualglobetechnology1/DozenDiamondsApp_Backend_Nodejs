@@ -119,9 +119,9 @@ const dd_user_account_details = sequelizeInstance.define('dd_user_account_detail
         defaultValue: 0,
     },
     account_trading_mode: {
-        type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
         allowNull: false,
-        defaultValue: "SIMULATION",
+        defaultValue: "SIMULATION-PAPER",
     }
 }, {
     tableName: 'dd_user_account_details',

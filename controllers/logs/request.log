@@ -1619,3 +1619,13 @@
 2024-11-27 17:44:07 [INFO]: Incoming request: GET /api/v1/user/718/ladder-implementation/fetch
 2024-11-27 17:44:42 [INFO]: Incoming request: POST /api/v1/user/718/simulate-stock/price
 2024-11-27 17:51:01 [INFO]: Incoming request: POST /api/v1/user/718/simulate-stock/price
+2024-11-28 12:02:48 [INFO]: Incoming request: PATCH /api/v1/user/718/ladder/start-stop-trading
+2024-11-28 12:03:11 [INFO]: Incoming request: POST /user/generateToken/
+2024-11-28 12:03:29 [INFO]: Incoming request: PATCH /api/v1/user/718/ladder/start-stop-trading
+2024-11-28 12:04:19 [INFO]: Incoming request: POST /api/v1/user/718/smart-api/websocket
+2024-11-28 12:04:55 [INFO]: Incoming request: POST /api/v1/user/718/smart-api/websocket
+2024-11-28 12:05:53 [INFO]: Incoming request: POST /api/v1/user/718/smart-api/websocket
+2024-11-28 12:06:15 [INFO]: Incoming request: POST /api/v1/user/718/smart-api/websocket
+2024-11-28 17:04:19 [INFO]: Incoming request: PUT /api/v1/user/718/settings/switch-trading-mode
+2024-11-28 17:04:30 [INFO]: Incoming request: POST /user/generateToken/
+2024-11-28 17:04:52 [INFO]: Incoming request: PUT /api/v1/user/718/settings/switch-trading-mode

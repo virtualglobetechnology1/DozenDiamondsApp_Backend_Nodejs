@@ -10,11 +10,8 @@ const checkOrderCreated = async (userId, executedladderId) => {
     try {
 
         const userDetails = await dd_registrations.findByPk(userId, { raw: true })
-
         //find is open order created or not
-
         const orderList = await dd_orders.findAll({ where: { order_ladder_id: executedladderId, order_status: "OPEN", order_user_id: userId }, raw: true })
-
         console.log("orderList", orderList)
         if (orderList.length == 2) {
             const attachments = [

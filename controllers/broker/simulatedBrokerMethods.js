@@ -23,12 +23,12 @@ const simulatedBroker = async (order) => {
 
     let selectedPrice = null;
 
-    console.log("tradingMode__",tradingMode)
+    console.log("tradingMode__", tradingMode)
 
     // Determine which price to use based on the trading mode
-    if (tradingMode === "SIMULATION") {
+    if (tradingMode === "SIMULATION-PAPER") {
         selectedPrice = priceData ? convertToCurrency(priceData.ss_simulated_price) : null;
-    } else if (tradingMode === "PRACTICEMARKET" || tradingMode === "REALMARKET") {
+    } else if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
         selectedPrice = priceData ? convertToCurrency(priceData.ss_ltp_provided_by_broker) : null;
     } else {
         throw new Error("Invalid trading mode specified");

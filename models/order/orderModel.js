@@ -55,7 +55,7 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
     },
     order_trading_mode: {
-      type: DataTypes.ENUM("SIMULATION", "PRACTICEMARKET", "REALMARKET"),
+      type: DataTypes.ENUM("SIMULATION-PAPER", "REALTIME-PAPER", "REAL"),
       allowNull: false,
     },
     order_units: {
@@ -199,7 +199,7 @@ const dd_orders_auxiliary = sequelizeInstance.define(
       allowNull: false,
     },
     order_trading_mode: {
-      type: DataTypes.ENUM("SIMULATION", "PRACTICEMARKET", "REALMARKET"),
+      type: DataTypes.ENUM("SIMULATION-PAPER", "REALTIME-PAPER", "REAL"),
       allowNull: false,
     },
     order_units: {
