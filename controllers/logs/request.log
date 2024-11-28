@@ -1629,3 +1629,14 @@
 2024-11-28 17:04:19 [INFO]: Incoming request: PUT /api/v1/user/718/settings/switch-trading-mode
 2024-11-28 17:04:30 [INFO]: Incoming request: POST /user/generateToken/
 2024-11-28 17:04:52 [INFO]: Incoming request: PUT /api/v1/user/718/settings/switch-trading-mode
+2024-11-28 17:39:23 [INFO]: Incoming request: GET /api/v1/ticker/search?ticker=GREENPOWER&pageNumber=0&sector=&country=
+2024-11-28 17:39:58 [INFO]: Incoming request: POST /api/v1/user/718/selected-stock/add
+2024-11-28 17:40:10 [INFO]: Incoming request: GET /api/v1/user/718/selected-stock/fetch
+2024-11-28 17:40:31 [INFO]: Incoming request: POST /api/v1/user/718/ladder/create
+2024-11-28 17:41:53 [INFO]: Incoming request: GET /api/v1/user/718/ladder-implementation/fetch
+2024-11-28 17:44:32 [INFO]: Incoming request: GET /api/v1/user/718/ladder-implementation/fetch
+2024-11-28 17:48:52 [INFO]: Incoming request: DELETE /api/v1/user/718/account/reset
+2024-11-28 17:49:03 [INFO]: Incoming request: POST /api/v1/user/718/selected-stock/add
+2024-11-28 17:49:08 [INFO]: Incoming request: GET /api/v1/user/718/selected-stock/fetch
+2024-11-28 17:49:27 [INFO]: Incoming request: POST /api/v1/user/718/ladder/create
+2024-11-28 17:49:54 [INFO]: Incoming request: GET /api/v1/user/718/ladder-implementation/fetch

@@ -170,6 +170,7 @@ const resetUserAccountData = async (req, res) => {
       { reg_trading_status: false },
       { where: { reg_id: userId } }
     );
+    await dd_user_configurations.update({ trading_mode: "SIMULATION-PAPER" }, { where: { reg_id: userId } })
     const isUpdated = await dd_user_account_details.update(
       {
         account_funds_in_play: 1000000,
