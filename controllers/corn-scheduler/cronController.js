@@ -1,5 +1,6 @@
 const { sendEmailToDevelopers } = require("../../helpers/emailHelper")
 const { currentTime } = require("../../helpers/moment")
+const { dd_ladders_implementation } = require("../../models/ladder/ladderModels")
 const { dd_orders } = require("../../models/order/orderModel")
 const { dd_registrations } = require("../../util/associations")
 const { successResponse, errorResponse } = require("../errorhandler/responseHandler")
@@ -10,6 +11,9 @@ const checkOrderCreated = async (userId, executedladderId) => {
     try {
 
         const userDetails = await dd_registrations.findByPk(userId, { raw: true })
+
+        //find ladder is exist or not
+        const isLadderIdPresent = await dd_ladders_implementation.findByPk(executedladderId, { raw: true })
         //find is open order created or not
         const orderList = await dd_orders.findAll({ where: { order_ladder_id: executedladderId, order_status: "OPEN", order_user_id: userId }, raw: true })
         console.log("orderList", orderList)
@@ -30,7 +34,7 @@ const checkOrderCreated = async (userId, executedladderId) => {
                 userDetails.reg_email,
                 "cronErrorTemplat",
                 "No Application Error",
-                { user: userDetails.reg_username, email: userDetails.reg_email, errorMessage: message, timestamp: timestamp, paragaraphMessage: paragaraphMessage, paragaraphMessage0: paragaraphMessage0, headerMessage: headerMessage },
+                { user: userDetails.reg_username, email: userDetails.reg_email, errorMessage: message, timestamp: timestamp, paragaraphMessage: paragaraphMessage, paragaraphMessage0: paragaraphMessage0, headerMessage: headerMessage, additionalDetails: isLadderIdPresent },
                 attachments
             );
             // return successResponse(res, 200, "Everything is working fine",)
@@ -67,7 +71,7 @@ const checkOrderCreated = async (userId, executedladderId) => {
                 userDetails.reg_email,
                 "cronErrorTemplat",
                 "Error: Order not created",
-                { user: userDetails.reg_username, email: userDetails.reg_email, errorMessage: message, timestamp: timestamp, paragaraphMessage: paragaraphMessage, paragaraphMessage0: paragaraphMessage0, headerMessage: headerMessage },
+                { user: userDetails.reg_username, email: userDetails.reg_email, errorMessage: message, timestamp: timestamp, paragaraphMessage: paragaraphMessage, paragaraphMessage0: paragaraphMessage0, headerMessage: headerMessage, additionalDetails: isLadderIdPresent },
                 attachments
             );
 
