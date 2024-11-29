@@ -34,6 +34,7 @@ const addFomoCash = async function (req, res) {
       lad_user_id,
       lad_id
     );
+
     await executePartialBuyOrder(
       new_cash_added,
       lad_id,
@@ -54,7 +55,7 @@ const addFomoCash = async function (req, res) {
       "Sucessfully placed a buy order to add cash"
     );
   } catch (error) {
-    await errorResponse(res, 500, error);
+    await errorResponse(res, 500, error.message, error);
   }
 };
 
@@ -76,6 +77,9 @@ const withdrawFomoCash = async function (req, res) {
       lad_user_id,
       lad_id
     );
+
+    console.log("currentPrice____", currentPrice);
+
     console.log(
       "all your values from the",
       new_cash_withdraw,

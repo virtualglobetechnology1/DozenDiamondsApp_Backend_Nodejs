@@ -257,7 +257,6 @@ const handleStartTradingMode = async (
       };
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode);
-      // console.log("paneer");
       let orderTradeObject = {
         ot_order_type: "BUY",
         ot_order_status: "OPEN",
@@ -288,7 +287,6 @@ const handleStartTradingMode = async (
       const openOrderList = await fetchAllOpenOrder(userId, tradingMode);
       const initialBuy = true;
       //send openOrder list to executeOrderForSimulation
-      // console.log("Logging order list",res);
       await executeOrderForSimulation(
         openOrderList.orderList,
         initialBuy,
@@ -298,15 +296,9 @@ const handleStartTradingMode = async (
       );
 
       //
-
     }
     //send to a broker in our case i have created one simulated broker
-    // performance.mark("end");
-    // performance.measure("handleStartTradingMode", "start", "end");
-    // const duration = performance.getEntriesByName("handleStartTradingMode")[0]
-    //     .duration;
 
-    // performanceLogger.info(`handleStartTradingMode took ${duration}ms`);
     successResponse(res, 200, "Trading status updated successfully");
   } catch (error) {
     console.log(error);
