@@ -1038,7 +1038,6 @@ const executeOrderForSimulation = async (
   userId
 ) => {
   //reject ordder array always be max 2
-  //  console.log("Logging order list",res);
 
   // function to check & execute sell order if it's reached to market price
   const isSellOrderForPositionExecuted =
@@ -1067,9 +1066,7 @@ const executeOrderForSimulation = async (
       tickerId: orderObject.order_ticker_id,
       userId: orderObject.order_user_id,
     };
-    // console.log("orderObject-------", orderObject);
 
-    // Access the simulated price
     const { ss_simulated_price } = await dd_selected_stocks.findOne({
       where: {
         ss_reg_id: orderObject.order_user_id,
@@ -2384,7 +2381,7 @@ const executeOrderForSimulation = async (
           console.log(
             "here is the currentPrice and ladTargetPrice",
             convertToCurrency(ladderDetails.lad_target_price) -
-            convertToCurrency(ladderDetails.lad_step_size),
+              convertToCurrency(ladderDetails.lad_step_size),
             convertToCurrency(ladderDetails.lad_target_price),
             convertToCurrency(ladderDetails.lad_step_size),
             currentPrice

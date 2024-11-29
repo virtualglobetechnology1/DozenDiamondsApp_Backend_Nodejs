@@ -32,6 +32,7 @@ const {
   updateLadderOrderSize,
   updateLadderStepSize,
   updateLadderTargetPrice,
+  moveFundsToLadder,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -181,6 +182,15 @@ ladderRouter.patch(
   validateTradingIsEnable,
   checkCurrentTradingMode,
   updateLadderTargetPrice
+);
+
+ladderRouter.patch(
+  "/user/:id/ladder/update/move-funds-to-ladder",
+  auth,
+  isAuthenticated,
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  moveFundsToLadder
 );
 
 module.exports = ladderRouter;
