@@ -7227,3 +7227,1467 @@ For more information, check blog post at https://a.co/cUPnyil
 [LOG] 2024-11-30T14:36:34.916Z - [error] Sending data to Treblle failed - status: Too Many Requests (429) {
   "message": "Limit Exceeded"
 }
+[LOG] 2024-11-30T15:05:36.351Z - currentTradingMode {
+  "trading_mode": "SIMULATION-PAPER"
+}
+[ERROR] 2024-11-30T15:05:36.354Z - An error occurred {
+  "errorCode": 123,
+  "description": "Invalid input"
+}
+[ERROR] 2024-11-30T15:05:36.357Z - (node:12284) Warning: Accessing non-existent property 'dd_registrations' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+[LOG] 2024-11-30T15:05:36.372Z - Node app is running on port 3000
+[ERROR] 2024-11-30T15:05:36.377Z - (node:12284) NOTE: The AWS SDK for JavaScript (v2) will enter maintenance mode
+on September 8, 2024 and reach end-of-support on September 8, 2025.
+
+Please migrate your code to use AWS SDK for JavaScript (v3).
+For more information, check blog post at https://a.co/cUPnyil
+[LOG] 2024-11-30T15:05:36.777Z - Database connection has been established successfully.
+[LOG] 2024-11-30T15:05:46.283Z - WebSocket client connected.
+[LOG] 2024-11-30T15:05:46.286Z - userId 718
+[LOG] 2024-11-30T15:08:26.468Z - currentTradingMode {
+  "trading_mode": "SIMULATION-PAPER"
+}
+[ERROR] 2024-11-30T15:08:26.470Z - An error occurred {
+  "errorCode": 123,
+  "description": "Invalid input"
+}
+[ERROR] 2024-11-30T15:08:26.473Z - (node:3684) Warning: Accessing non-existent property 'dd_registrations' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+[LOG] 2024-11-30T15:08:26.482Z - Node app is running on port 3000
+[ERROR] 2024-11-30T15:08:26.489Z - (node:3684) NOTE: The AWS SDK for JavaScript (v2) will enter maintenance mode
+on September 8, 2024 and reach end-of-support on September 8, 2025.
+
+Please migrate your code to use AWS SDK for JavaScript (v3).
+For more information, check blog post at https://a.co/cUPnyil
+[LOG] 2024-11-30T15:08:26.855Z - Database connection has been established successfully.
+[LOG] 2024-11-30T15:09:07.436Z - currentTradingMode {
+  "trading_mode": "SIMULATION-PAPER"
+}
+[ERROR] 2024-11-30T15:09:07.439Z - An error occurred {
+  "errorCode": 123,
+  "description": "Invalid input"
+}
+[ERROR] 2024-11-30T15:09:07.441Z - (node:4220) Warning: Accessing non-existent property 'dd_registrations' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+[LOG] 2024-11-30T15:09:07.454Z - Node app is running on port 3000
+[ERROR] 2024-11-30T15:09:07.459Z - (node:4220) NOTE: The AWS SDK for JavaScript (v2) will enter maintenance mode
+on September 8, 2024 and reach end-of-support on September 8, 2025.
+
+Please migrate your code to use AWS SDK for JavaScript (v3).
+For more information, check blog post at https://a.co/cUPnyil
+[LOG] 2024-11-30T15:09:07.795Z - Database connection has been established successfully.
+[LOG] 2024-11-30T15:09:16.954Z - userId 717
+[LOG] 2024-11-30T15:09:17.032Z - currentTradingMode {
+  "trading_mode": "REALTIME-PAPER"
+}
+[LOG] 2024-11-30T15:09:17.032Z - tradingMode REALTIME-PAPER
+[LOG] 2024-11-30T15:09:17.130Z - allActiveladderList [
+  {
+    "lad_id": 2646,
+    "lad_user_id": 717,
+    "lad_definition_id": 2730,
+    "lad_position_id": null,
+    "lad_ticker": "TCS",
+    "lad_name": "001",
+    "lad_status": "ACTIVE",
+    "lad_ticker_id": 9418,
+    "lad_exchange": "BSE",
+    "lad_trading_mode": "REALTIME-PAPER",
+    "lad_cash_allocated": "989326.83",
+    "lad_step_size": "82.71",
+    "lad_cash_gain": "0.00",
+    "lad_cash_left": "989326.83",
+    "lad_last_trade_price": "0.00",
+    "lad_last_trade_order_price": "0.00",
+    "lad_minimum_price": "0.00",
+    "lad_extra_cash_generated": "0.00",
+    "lad_realized_profit": "0.00",
+    "lad_initial_buy_quantity": 155,
+    "lad_default_buy_sell_quantity": 3,
+    "lad_target_price": "8547.10",
+    "lad_num_of_steps_above": 51.67,
+    "lad_num_of_steps_below": 51,
+    "lad_cash_needed": "989326.83",
+    "lad_initial_buy_price": "4273.55",
+    "target_price_multiplier": "2.00",
+    "lad_unsold_stock_cash_gain": "0.00",
+    "lad_current_quantity": 0,
+    "lad_initial_buy_executed": 0,
+    "lad_recent_trade_id": null,
+    "lad_reinvest_extra_cash": 0,
+    "continue_trading_after_hitting_target_price": 1,
+    "lad_deleted": 0,
+    "lad_recent_order_id": null,
+    "merged_with_lad_ids": null,
+    "createdAt": "2024-11-30T15:07:27.000Z",
+    "updatedAt": "2024-11-30T15:07:33.000Z"
+  }
+]
+[LOG] 2024-11-30T15:09:17.134Z - orderObject from createOrder {
+  "order_type": "BUY",
+  "order_status": "OPEN",
+  "order_ladder_name": "001",
+  "order_user_id": 717,
+  "order_position_id": null,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": "4273.55",
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 155,
+  "order_closed_units": 0,
+  "order_cash_gain": 0,
+  "order_realized_profit": 0,
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS"
+}
+[LOG] 2024-11-30T15:09:17.499Z - orderlist  is here false 69169
+[LOG] 2024-11-30T15:09:17.523Z - Selected Price: 4273.55 {
+  "order_id": 69169,
+  "order_type": "BUY",
+  "order_status": "OPEN",
+  "order_user_id": 717,
+  "order_position_id": null,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": "4273.55",
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 155,
+  "order_closed_units": 0,
+  "order_cash_gain": "0.00",
+  "order_execution_price": "0.00",
+  "order_extra_cash_generated": "0.00",
+  "order_realized_profit": "0.00",
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS",
+  "order_ladder_name": "001",
+  "order_follow_up": "Buy&Sell",
+  "next_ladder_order_id": null,
+  "previous_ladder_order_id": null,
+  "manual_order_trade_id": null,
+  "follow_up_price": null,
+  "createdAt": "2024-11-30T15:09:17.000Z",
+  "updatedAt": "2024-11-30T15:09:17.000Z"
+}
+[LOG] 2024-11-30T15:09:17.571Z - tradingMode__ REALTIME-PAPER
+[LOG] 2024-11-30T15:09:17.572Z - Selected Price: 4273.55
+[LOG] 2024-11-30T15:09:17.754Z - 69169 null
+[LOG] 2024-11-30T15:09:17.755Z - isOrdersTradePerformanceParameters [
+  0
+]
+[LOG] 2024-11-30T15:09:17.755Z - updateData {}
+[LOG] 2024-11-30T15:09:17.755Z - inside order Trades relation params 69169 null 2646 null
+[LOG] 2024-11-30T15:09:17.802Z - updateData {
+  "ot_ladder_id": 2646
+}
+[LOG] 2024-11-30T15:09:17.802Z - isOrdersTradeDefinationParametersUpdated [
+  0
+]
+[LOG] 2024-11-30T15:09:17.803Z - orderId orderStatus orderClosedUnits orderCashGain orderExecutionPrice 69169 CLOSED 155 -662400.25 4273.55
+[LOG] 2024-11-30T15:09:17.851Z - isOrderStatusParameters== [
+  1
+]
+[LOG] 2024-11-30T15:09:17.927Z - orderDetails trade============== {
+  "order_id": 69169,
+  "order_type": "BUY",
+  "order_status": "CLOSED",
+  "order_user_id": 717,
+  "order_position_id": null,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": "4273.55",
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 155,
+  "order_closed_units": 155,
+  "order_cash_gain": "-662400.25",
+  "order_execution_price": "4273.55",
+  "order_extra_cash_generated": "0.00",
+  "order_realized_profit": "0.00",
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS",
+  "order_ladder_name": "001",
+  "order_follow_up": "Buy&Sell",
+  "next_ladder_order_id": null,
+  "previous_ladder_order_id": null,
+  "manual_order_trade_id": null,
+  "follow_up_price": null,
+  "createdAt": "2024-11-30T15:09:17.000Z",
+  "updatedAt": "2024-11-30T15:09:17.000Z"
+}
+[LOG] 2024-11-30T15:09:17.952Z - previousTrade----- null
+[LOG] 2024-11-30T15:09:17.952Z - previousTradeId==== null
+[LOG] 2024-11-30T15:09:18.000Z - cash needed for current order 331215.62572542625
+[LOG] 2024-11-30T15:09:18.022Z - ladder details {
+  "lad_cash_gain": -662400.25,
+  "lad_num_of_steps_below": 51.66908475395962,
+  "lad_last_trade_price": "4273.55",
+  "lad_current_quantity": 155,
+  "lad_initial_buy_executed": true,
+  "lad_last_trade_order_price": "4273.55",
+  "lad_cash_needed": 331215.62572542625
+}
+[LOG] 2024-11-30T15:09:18.245Z - inside order Trades relation params 69169 5618 null null
+[LOG] 2024-11-30T15:09:18.310Z - updateData {
+  "ot_trade_id": 5618,
+  "ot_trade_units": 155
+}
+[LOG] 2024-11-30T15:09:18.310Z - isOrdersTradeDefinationParametersUpdated [
+  1
+]
+[LOG] 2024-11-30T15:09:18.555Z - inside order Trades relation params 69169 null null 1772
+[LOG] 2024-11-30T15:09:18.608Z - updateData {
+  "ot_position_id": 1772
+}
+[LOG] 2024-11-30T15:09:18.609Z - isOrdersTradeDefinationParametersUpdated [
+  1
+]
+[LOG] 2024-11-30T15:09:18.609Z - 69169 1772
+[LOG] 2024-11-30T15:09:18.655Z - isOrderRelationParameters [
+  1
+]
+[LOG] 2024-11-30T15:09:18.726Z - isAccountPerformanceParametersUpdated [
+  1
+] {
+  "account_realized_profit": 0,
+  "account_extra_cash_generated": 0,
+  "account_extra_cash_left": 0,
+  "account_cash_for_new_ladders": 10673.18
+}
+[LOG] 2024-11-30T15:09:18.795Z - isAccountCalculatedParametersUpdated [
+  1
+] {
+  "account_unsold_stocks_cash_gain": -662400.25,
+  "account_cash_needed_for_active_ladders": 331215.62572542625
+} 0 -662400.25 {
+  "account_id": 648,
+  "account_realized_profit": "0.00",
+  "account_user_id": 717,
+  "account_cash_left": "1000000.00",
+  "account_cash_deposit": "1000000.00",
+  "account_cash_gain": "1000000.00",
+  "createdAt": "2024-11-29T06:01:13.000Z",
+  "updatedAt": "2024-11-30T15:09:18.000Z",
+  "account_funds_in_play": "1000000.00",
+  "account_unallocated_cash": "10673.18",
+  "account_cash_left_in_ladders": "989326.83",
+  "account_cash_needed_for_active_ladders": "989326.83",
+  "account_extra_cash_left": "0.00",
+  "account_extra_cash_generated": "0.00",
+  "account_cash_for_new_ladders": "10673.18",
+  "account_unsold_stocks_cash_gain": "0.00",
+  "account_cash_needed_for_inactive_ladders": "0.00",
+  "account_selected_tickers_count": 1,
+  "account_active_ladders_count": 0,
+  "account_inactive_ladders_count": 1,
+  "account_unsettled_trades_count": 0,
+  "account_open_orders_count": 0,
+  "account_trading_mode": "REALTIME-PAPER"
+}
+[LOG] 2024-11-30T15:09:18.970Z - tradesToSettle [
+  {
+    "tradeId": 5618,
+    "qtySettled": 3
+  }
+]
+[LOG] 2024-11-30T15:09:19.012Z - tradeDetails {
+  "trade_id": 5618,
+  "trade_previous_trade_id": null,
+  "next_trade_id": null,
+  "trade_type": "BUY",
+  "trade_status": "UNSETTLED",
+  "trade_position_id": 1772,
+  "trade_user_id": 717,
+  "trade_ladder_id": 2646,
+  "trade_total_units": 155,
+  "trade_execution_price": "4273.55",
+  "trade_automated": 1,
+  "trade_trading_mode": "REALTIME-PAPER",
+  "trade_unsettled_trade_units": 155,
+  "trade_cash_gain": "-662400.25",
+  "trade_realized_profit": "0.00",
+  "trade_extra_cash_generated": "0.00",
+  "trade_exchange": "BSE",
+  "trade_ticker_id": 9418,
+  "trade_ticker": "TCS",
+  "trade_ladder_name": "001",
+  "createdAt": "2024-11-30",
+  "updatedAt": "2024-11-30"
+}
+[LOG] 2024-11-30T15:09:19.016Z - tradeDetails_trade_unsettled_trade_units 155
+[LOG] 2024-11-30T15:09:19.016Z - orderObject from createOrder {
+  "order_type": "SELL",
+  "order_status": "OPEN",
+  "order_ladder_name": "001",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": 4356.26,
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": -3,
+  "order_closed_units": 0,
+  "order_cash_gain": 0,
+  "order_realized_profit": 0,
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS"
+}
+[LOG] 2024-11-30T15:09:19.070Z - sellOrderDetails-------------------------- {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69170,
+      "order_type": "SELL",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 4356.26,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": -3,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:09:19.044Z",
+      "createdAt": "2024-11-30T15:09:19.044Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:09:19.073Z - your result is  {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69170,
+      "order_type": "SELL",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 4356.26,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": -3,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:09:19.044Z",
+      "createdAt": "2024-11-30T15:09:19.044Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:09:19.121Z - orderObject from createOrder {
+  "order_type": "BUY",
+  "order_status": "OPEN",
+  "order_ladder_name": "001",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": 4190.84,
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 3,
+  "order_closed_units": 0,
+  "order_cash_gain": 0,
+  "order_realized_profit": 0,
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS"
+}
+[LOG] 2024-11-30T15:09:19.174Z - buyorderDetails-------------------------- {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69171,
+      "order_type": "BUY",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 4190.84,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": 3,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:09:19.146Z",
+      "createdAt": "2024-11-30T15:09:19.146Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:09:19.246Z - heelloooooowa
+[LOG] 2024-11-30T15:09:19.246Z - Cron job scheduled for userId: 717 to execute after 2 minutes
+[ERROR] 2024-11-30T15:09:19.328Z - (node:4220) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+[LOG] 2024-11-30T15:09:20.054Z - [error] Sending data to Treblle failed - status: Too Many Requests (429) {
+  "message": "Limit Exceeded"
+}
+[LOG] 2024-11-30T15:09:32.788Z - WebSocket client connected.
+[LOG] 2024-11-30T15:09:32.789Z - userId 718
+[LOG] 2024-11-30T15:10:51.940Z - userSelectedStocks [
+  {
+    "ss_ticker": "TCS",
+    "ss_ticker_id": 9418,
+    "ss_security_code": 532540,
+    "ss_isin_no": "INE467B01029",
+    "ss_exchange": "BSE",
+    "ss_ltp_provided_by_broker": "4273.55"
+  }
+]
+[LOG] 2024-11-30T15:10:51.942Z - tokenTickerIdList [
+  532540
+]
+[LOG] 2024-11-30T15:10:52.268Z - [error] Sending data to Treblle failed - status: Too Many Requests (429) {
+  "message": "Limit Exceeded"
+}
+[LOG] 2024-11-30T15:11:56.793Z - Received: {
+  "subscription_mode": '1',
+  "exchange_type": '3',
+  "token": '"532540"',
+  "sequence_number": '20516041',
+  "exchange_timestamp": '1732876200000',
+  "last_traded_price": '41905'
+}
+[LOG] 2024-11-30T15:11:56.795Z - messageObj: {
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 532540,
+  "sequence_number": "20516041",
+  "exchange_timestamp": "1732876200000",
+  "last_traded_price": "41905"
+}
+[LOG] 2024-11-30T15:11:56.795Z - token-id: 532540
+[LOG] 2024-11-30T15:11:56.970Z - stock--> null
+[ERROR] 2024-11-30T15:11:56.971Z - Failed to process message: {
+  "subscription_mode": '1',
+  "exchange_type": '3',
+  "token": '"532540"',
+  "sequence_number": '20516041',
+  "exchange_timestamp": '1732876200000',
+  "last_traded_price": '41905'
+} {}
+[LOG] 2024-11-30T15:13:56.391Z - currentTradingMode {
+  "trading_mode": "SIMULATION-PAPER"
+}
+[ERROR] 2024-11-30T15:13:56.394Z - An error occurred {
+  "errorCode": 123,
+  "description": "Invalid input"
+}
+[ERROR] 2024-11-30T15:13:56.397Z - (node:3684) Warning: Accessing non-existent property 'dd_registrations' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+[LOG] 2024-11-30T15:13:56.404Z - Node app is running on port 3000
+[ERROR] 2024-11-30T15:13:56.411Z - (node:3684) NOTE: The AWS SDK for JavaScript (v2) will enter maintenance mode
+on September 8, 2024 and reach end-of-support on September 8, 2025.
+
+Please migrate your code to use AWS SDK for JavaScript (v3).
+For more information, check blog post at https://a.co/cUPnyil
+[LOG] 2024-11-30T15:13:56.793Z - Database connection has been established successfully.
+[LOG] 2024-11-30T15:14:31.311Z - WebSocket client connected.
+[LOG] 2024-11-30T15:14:31.332Z - userId 718
+[LOG] 2024-11-30T15:14:31.479Z - Received: {
+  "subscription_mode": '1',
+  "exchange_type": '3',
+  "token": '"532540"',
+  "sequence_number": '20516041',
+  "exchange_timestamp": '1732876200000',
+  "last_traded_price": '41905'
+}
+[LOG] 2024-11-30T15:14:31.482Z - messageObj: {
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 532540,
+  "sequence_number": "20516041",
+  "exchange_timestamp": "1732876200000",
+  "last_traded_price": "41905"
+}
+[LOG] 2024-11-30T15:14:31.527Z - token-id: 532540
+[LOG] 2024-11-30T15:14:31.884Z - stock--> null
+[ERROR] 2024-11-30T15:14:31.885Z - Failed to process message: {
+  "subscription_mode": '1',
+  "exchange_type": '3',
+  "token": '"532540"',
+  "sequence_number": '20516041',
+  "exchange_timestamp": '1732876200000',
+  "last_traded_price": '41905'
+} {}
+[LOG] 2024-11-30T15:14:50.386Z - WebSocket client disconnected.
+[LOG] 2024-11-30T15:14:55.568Z - WebSocket client connected.
+[LOG] 2024-11-30T15:14:55.568Z - userId 717
+[LOG] 2024-11-30T15:14:56.840Z - Received: {
+  "subscription_mode": '1',
+  "exchange_type": '3',
+  "token": '"532540"',
+  "sequence_number": '20516041',
+  "exchange_timestamp": '1732876200000',
+  "last_traded_price": '41905'
+}
+[LOG] 2024-11-30T15:14:56.841Z - messageObj: {
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 532540,
+  "sequence_number": "20516041",
+  "exchange_timestamp": "1732876200000",
+  "last_traded_price": "41905"
+}
+[LOG] 2024-11-30T15:14:56.844Z - token-id: 532540
+[LOG] 2024-11-30T15:14:57.075Z - stock--> {
+  "ss_ltp_provided_by_broker": "4273.55",
+  "ss_security_code": 532540
+}
+[LOG] 2024-11-30T15:14:57.075Z - isPriceChange 4273.55 419.05 true
+[LOG] 2024-11-30T15:14:57.133Z - isPriceUpdatedInDb: [
+  1
+]
+[LOG] 2024-11-30T15:14:57.134Z - Price updated to: 419.05
+[LOG] 2024-11-30T15:14:57.135Z - Logged price change: {
+  "timestamp": "2024-11-30T15:14:57.134Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 532540,
+  "sequence_number": "20516041",
+  "exchange_timestamp": "1732876200000",
+  "last_traded_price": 419.05
+}
+[LOG] 2024-11-30T15:14:57.136Z - inside handlePracticeMarket
+[LOG] 2024-11-30T15:14:57.166Z - initialBuyLadderList [
+  {
+    "lad_id": 2646,
+    "lad_user_id": 717,
+    "lad_definition_id": 2730,
+    "lad_position_id": 1772,
+    "lad_ticker": "TCS",
+    "lad_name": "001",
+    "lad_status": "ACTIVE",
+    "lad_ticker_id": 9418,
+    "lad_exchange": "BSE",
+    "lad_trading_mode": "REALTIME-PAPER",
+    "lad_cash_allocated": "989326.83",
+    "lad_step_size": "82.71",
+    "lad_cash_gain": "-662400.25",
+    "lad_cash_left": "989326.83",
+    "lad_last_trade_price": "4273.55",
+    "lad_last_trade_order_price": "4273.55",
+    "lad_minimum_price": "0.00",
+    "lad_extra_cash_generated": "0.00",
+    "lad_realized_profit": "0.00",
+    "lad_initial_buy_quantity": 155,
+    "lad_default_buy_sell_quantity": 3,
+    "lad_target_price": "8547.10",
+    "lad_num_of_steps_above": 51.67,
+    "lad_num_of_steps_below": 52,
+    "lad_cash_needed": "331215.63",
+    "lad_initial_buy_price": "4273.55",
+    "target_price_multiplier": "2.00",
+    "lad_unsold_stock_cash_gain": "-662400.25",
+    "lad_current_quantity": 155,
+    "lad_initial_buy_executed": 1,
+    "lad_recent_trade_id": 5618,
+    "lad_reinvest_extra_cash": 0,
+    "continue_trading_after_hitting_target_price": 1,
+    "lad_deleted": 0,
+    "lad_recent_order_id": 69169,
+    "merged_with_lad_ids": null,
+    "createdAt": "2024-11-30T15:07:27.000Z",
+    "updatedAt": "2024-11-30T15:09:18.000Z"
+  }
+]
+[LOG] 2024-11-30T15:14:57.200Z - openOrderList {
+  "orderList": [
+    {
+      "order_id": 69170,
+      "order_type": "SELL",
+      "order_status": "OPEN",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": "4356.26",
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": -3,
+      "order_closed_units": 0,
+      "order_cash_gain": "0.00",
+      "order_execution_price": "0.00",
+      "order_extra_cash_generated": "0.00",
+      "order_realized_profit": "0.00",
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "order_ladder_name": "001",
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "createdAt": "2024-11-30T15:09:19.000Z",
+      "updatedAt": "2024-11-30T15:09:19.000Z"
+    },
+    {
+      "order_id": 69171,
+      "order_type": "BUY",
+      "order_status": "OPEN",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": "4190.84",
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": 3,
+      "order_closed_units": 0,
+      "order_cash_gain": "0.00",
+      "order_execution_price": "0.00",
+      "order_extra_cash_generated": "0.00",
+      "order_realized_profit": "0.00",
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "order_ladder_name": "001",
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "createdAt": "2024-11-30T15:09:19.000Z",
+      "updatedAt": "2024-11-30T15:09:19.000Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:14:57.446Z - orderlist  is here false 69170
+[LOG] 2024-11-30T15:14:57.472Z - Selected Price: 419.05 {
+  "order_id": 69170,
+  "order_type": "SELL",
+  "order_status": "OPEN",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": "4356.26",
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": -3,
+  "order_closed_units": 0,
+  "order_cash_gain": "0.00",
+  "order_execution_price": "0.00",
+  "order_extra_cash_generated": "0.00",
+  "order_realized_profit": "0.00",
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS",
+  "order_ladder_name": "001",
+  "order_follow_up": "Buy&Sell",
+  "next_ladder_order_id": null,
+  "previous_ladder_order_id": null,
+  "manual_order_trade_id": null,
+  "follow_up_price": null,
+  "createdAt": "2024-11-30T15:09:19.000Z",
+  "updatedAt": "2024-11-30T15:09:19.000Z"
+}
+[LOG] 2024-11-30T15:14:57.555Z - tradingMode__ REALTIME-PAPER
+[LOG] 2024-11-30T15:14:57.555Z - Selected Price: 419.05
+[LOG] 2024-11-30T15:14:57.555Z - orderlist  is here false 69171
+[LOG] 2024-11-30T15:14:57.581Z - Selected Price: 419.05 {
+  "order_id": 69171,
+  "order_type": "BUY",
+  "order_status": "OPEN",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": "4190.84",
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 3,
+  "order_closed_units": 0,
+  "order_cash_gain": "0.00",
+  "order_execution_price": "0.00",
+  "order_extra_cash_generated": "0.00",
+  "order_realized_profit": "0.00",
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS",
+  "order_ladder_name": "001",
+  "order_follow_up": "Buy&Sell",
+  "next_ladder_order_id": null,
+  "previous_ladder_order_id": null,
+  "manual_order_trade_id": null,
+  "follow_up_price": null,
+  "createdAt": "2024-11-30T15:09:19.000Z",
+  "updatedAt": "2024-11-30T15:09:19.000Z"
+}
+[LOG] 2024-11-30T15:14:57.634Z - tradingMode__ REALTIME-PAPER
+[LOG] 2024-11-30T15:14:57.635Z - Selected Price: 419.05
+[LOG] 2024-11-30T15:14:57.798Z - cashNeededOfPreviousOrder cashNeededForCurrentOrder cashGainForCurrentOrder 331215.62572542625 318519.0407254262 -1257.15
+[LOG] 2024-11-30T15:14:57.799Z - paneers cash generated 4273.55 11439.435000000021
+[LOG] 2024-11-30T15:14:57.932Z - 69171 null
+[LOG] 2024-11-30T15:14:57.933Z - isOrdersTradePerformanceParameters [
+  0
+]
+[LOG] 2024-11-30T15:14:57.933Z - updateData {}
+[LOG] 2024-11-30T15:14:57.934Z - inside order Trades relation params 69171 null 2646 null
+[LOG] 2024-11-30T15:14:57.987Z - updateData {
+  "ot_ladder_id": 2646
+}
+[LOG] 2024-11-30T15:14:57.987Z - isOrdersTradeDefinationParametersUpdated [
+  0
+]
+[LOG] 2024-11-30T15:14:57.988Z - orderId orderStatus orderClosedUnits orderCashGain orderExecutionPrice 69171 CLOSED 3 -1257.15 419.05
+[LOG] 2024-11-30T15:14:58.046Z - isOrderStatusParameters== [
+  1
+]
+[LOG] 2024-11-30T15:14:58.123Z - orderDetails trade============== {
+  "order_id": 69171,
+  "order_type": "BUY",
+  "order_status": "CLOSED",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": "4190.84",
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 3,
+  "order_closed_units": 3,
+  "order_cash_gain": "-1257.15",
+  "order_execution_price": "419.05",
+  "order_extra_cash_generated": "11439.44",
+  "order_realized_profit": "0.00",
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS",
+  "order_ladder_name": "001",
+  "order_follow_up": "Buy&Sell",
+  "next_ladder_order_id": null,
+  "previous_ladder_order_id": null,
+  "manual_order_trade_id": null,
+  "follow_up_price": null,
+  "createdAt": "2024-11-30T15:09:19.000Z",
+  "updatedAt": "2024-11-30T15:14:58.000Z"
+}
+[LOG] 2024-11-30T15:14:58.155Z - previousTrade----- {
+  "trade_id": 5618,
+  "trade_previous_trade_id": null,
+  "next_trade_id": null,
+  "trade_type": "BUY",
+  "trade_status": "UNSETTLED",
+  "trade_position_id": 1772,
+  "trade_user_id": 717,
+  "trade_ladder_id": 2646,
+  "trade_total_units": 155,
+  "trade_execution_price": "4273.55",
+  "trade_automated": 1,
+  "trade_trading_mode": "REALTIME-PAPER",
+  "trade_unsettled_trade_units": 155,
+  "trade_cash_gain": "-662400.25",
+  "trade_realized_profit": "0.00",
+  "trade_extra_cash_generated": "0.00",
+  "trade_exchange": "BSE",
+  "trade_ticker_id": 9418,
+  "trade_ticker": "TCS",
+  "trade_ladder_name": "001",
+  "createdAt": "2024-11-30",
+  "updatedAt": "2024-11-30"
+}
+[LOG] 2024-11-30T15:14:58.157Z - previousTradeId==== 5618
+[LOG] 2024-11-30T15:14:58.261Z - cash needed for current order 318519.0407254262
+[LOG] 2024-11-30T15:14:58.261Z - cash needed for previous order 331215.62572542625
+[LOG] 2024-11-30T15:14:58.288Z - ladder details {
+  "lad_cash_gain": -663657.4,
+  "lad_num_of_steps_below": 5.066497400556161,
+  "lad_last_trade_price": "419.05",
+  "lad_current_quantity": 158,
+  "lad_initial_buy_executed": true,
+  "lad_last_trade_order_price": "4190.84",
+  "lad_cash_needed": 318519.0407254262
+}
+[LOG] 2024-11-30T15:14:58.548Z - inside order Trades relation params 69171 5619 null null
+[LOG] 2024-11-30T15:14:58.622Z - updateData {
+  "ot_trade_id": 5619,
+  "ot_trade_units": 3
+}
+[LOG] 2024-11-30T15:14:58.623Z - isOrdersTradeDefinationParametersUpdated [
+  1
+]
+[LOG] 2024-11-30T15:14:58.977Z - isAccountPerformanceParametersUpdated [
+  1
+] {
+  "account_realized_profit": 0,
+  "account_extra_cash_generated": 11439.435000000021,
+  "account_extra_cash_left": 11439.435000000021,
+  "account_cash_for_new_ladders": 22112.61500000002
+}
+[LOG] 2024-11-30T15:14:59.056Z - isAccountCalculatedParametersUpdated [
+  1
+] {
+  "account_unsold_stocks_cash_gain": -663657.4,
+  "account_cash_needed_for_active_ladders": 318519.045
+} -662400.25 -1257.15 {
+  "account_id": 648,
+  "account_realized_profit": "0.00",
+  "account_user_id": 717,
+  "account_cash_left": "1000000.00",
+  "account_cash_deposit": "1000000.00",
+  "account_cash_gain": "1000000.00",
+  "createdAt": "2024-11-29T06:01:13.000Z",
+  "updatedAt": "2024-11-30T15:14:58.000Z",
+  "account_funds_in_play": "1000000.00",
+  "account_unallocated_cash": "10673.18",
+  "account_cash_left_in_ladders": "989326.83",
+  "account_cash_needed_for_active_ladders": "331215.63",
+  "account_extra_cash_left": "11439.44",
+  "account_extra_cash_generated": "11439.44",
+  "account_cash_for_new_ladders": "22112.62",
+  "account_unsold_stocks_cash_gain": "-662400.25",
+  "account_cash_needed_for_inactive_ladders": "0.00",
+  "account_selected_tickers_count": 1,
+  "account_active_ladders_count": 0,
+  "account_inactive_ladders_count": 1,
+  "account_unsettled_trades_count": 0,
+  "account_open_orders_count": 0,
+  "account_trading_mode": "REALTIME-PAPER"
+}
+[LOG] 2024-11-30T15:14:59.323Z - ladderDetails ----- {
+  "lad_id": 2646,
+  "lad_user_id": 717,
+  "lad_definition_id": 2730,
+  "lad_position_id": 1772,
+  "lad_ticker": "TCS",
+  "lad_name": "001",
+  "lad_status": "ACTIVE",
+  "lad_ticker_id": 9418,
+  "lad_exchange": "BSE",
+  "lad_trading_mode": "REALTIME-PAPER",
+  "lad_cash_allocated": "989326.83",
+  "lad_step_size": "82.71",
+  "lad_cash_gain": "-663657.40",
+  "lad_cash_left": "989326.83",
+  "lad_last_trade_price": "419.05",
+  "lad_last_trade_order_price": "4190.84",
+  "lad_minimum_price": "0.00",
+  "lad_extra_cash_generated": "11439.44",
+  "lad_realized_profit": "0.00",
+  "lad_initial_buy_quantity": 155,
+  "lad_default_buy_sell_quantity": 3,
+  "lad_target_price": "8547.10",
+  "lad_num_of_steps_above": 51.67,
+  "lad_num_of_steps_below": 5,
+  "lad_cash_needed": "318519.04",
+  "lad_initial_buy_price": "4273.55",
+  "target_price_multiplier": "2.00",
+  "lad_unsold_stock_cash_gain": "-663657.40",
+  "lad_current_quantity": 158,
+  "lad_initial_buy_executed": 1,
+  "lad_recent_trade_id": 5619,
+  "lad_reinvest_extra_cash": 0,
+  "continue_trading_after_hitting_target_price": 1,
+  "lad_deleted": 0,
+  "lad_recent_order_id": 69171,
+  "merged_with_lad_ids": null,
+  "createdAt": "2024-11-30T15:07:27.000Z",
+  "updatedAt": "2024-11-30T15:14:58.000Z"
+}
+[LOG] 2024-11-30T15:14:59.326Z - inside checkWithPrice
+[LOG] 2024-11-30T15:14:59.326Z - Buy
+[LOG] 2024-11-30T15:14:59.327Z - here is the result [
+  4273.55,
+  3,
+  468.8900000000003,
+  135,
+  true
+]
+[LOG] 2024-11-30T15:14:59.426Z - tradesToSettle [
+  {
+    "tradeId": 5619,
+    "qtySettled": 3
+  }
+]
+[LOG] 2024-11-30T15:14:59.480Z - tradeDetails {
+  "trade_id": 5619,
+  "trade_previous_trade_id": 5618,
+  "next_trade_id": null,
+  "trade_type": "BUY",
+  "trade_status": "UNSETTLED",
+  "trade_position_id": 1772,
+  "trade_user_id": 717,
+  "trade_ladder_id": 2646,
+  "trade_total_units": 3,
+  "trade_execution_price": "419.05",
+  "trade_automated": 1,
+  "trade_trading_mode": "REALTIME-PAPER",
+  "trade_unsettled_trade_units": 3,
+  "trade_cash_gain": "-1257.15",
+  "trade_realized_profit": "0.00",
+  "trade_extra_cash_generated": "11439.44",
+  "trade_exchange": "BSE",
+  "trade_ticker_id": 9418,
+  "trade_ticker": "TCS",
+  "trade_ladder_name": "001",
+  "createdAt": "2024-11-30",
+  "updatedAt": "2024-11-30"
+}
+[LOG] 2024-11-30T15:14:59.482Z - tradeDetails_trade_unsettled_trade_units 3
+[LOG] 2024-11-30T15:14:59.483Z - orderObject from createOrder {
+  "order_type": "SELL",
+  "order_status": "OPEN",
+  "order_ladder_name": "001",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": 4273.55,
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": -3,
+  "order_closed_units": 0,
+  "order_cash_gain": 0,
+  "order_realized_profit": 0,
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS"
+}
+[LOG] 2024-11-30T15:14:59.814Z - sellOrderDetails-------------------------- {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69172,
+      "order_type": "SELL",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 4273.55,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": -3,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:14:59.512Z",
+      "createdAt": "2024-11-30T15:14:59.512Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:14:59.817Z - your result is  {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69172,
+      "order_type": "SELL",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 4273.55,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": -3,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:14:59.512Z",
+      "createdAt": "2024-11-30T15:14:59.512Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:15:00.338Z - orderObject from createOrder {
+  "order_type": "BUY",
+  "order_status": "OPEN",
+  "order_ladder_name": "001",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": 468.8900000000003,
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 135,
+  "order_closed_units": 0,
+  "order_cash_gain": 0,
+  "order_realized_profit": 0,
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS"
+}
+[LOG] 2024-11-30T15:15:00.403Z - buyorderDetails-------------------------- {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69173,
+      "order_type": "BUY",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 468.8900000000003,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": 135,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:15:00.365Z",
+      "createdAt": "2024-11-30T15:15:00.365Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:15:00.615Z - heelloooooowa
+[LOG] 2024-11-30T15:15:00.615Z - Cron job scheduled for userId: 717 to execute after 2 minutes
+[LOG] 2024-11-30T15:15:01.660Z - orderlist  is here true 69172
+[LOG] 2024-11-30T15:15:01.691Z - Selected Price: 419.05 {
+  "order_units": -3,
+  "order_open_price": 4273.55,
+  "order_type": "SELL",
+  "order_ticker_id": 9418,
+  "order_user_id": 717,
+  "order_ladder_id": 2646,
+  "order_id": 69172,
+  "order_trading_mode": "REALTIME-PAPER"
+}
+[LOG] 2024-11-30T15:15:01.767Z - tradingMode__ REALTIME-PAPER
+[LOG] 2024-11-30T15:15:01.768Z - Selected Price: 419.05
+[LOG] 2024-11-30T15:15:01.768Z - orderlist  is here true 69173
+[LOG] 2024-11-30T15:15:01.803Z - Selected Price: 419.05 {
+  "order_units": 135,
+  "order_open_price": 468.8900000000003,
+  "order_type": "BUY",
+  "order_ticker_id": 9418,
+  "order_user_id": 717,
+  "order_ladder_id": 2646,
+  "order_id": 69173,
+  "order_trading_mode": "REALTIME-PAPER"
+}
+[LOG] 2024-11-30T15:15:01.870Z - tradingMode__ REALTIME-PAPER
+[LOG] 2024-11-30T15:15:01.878Z - Selected Price: 419.05
+[LOG] 2024-11-30T15:15:02.010Z - cashNeededOfPreviousOrder cashNeededForCurrentOrder cashGainForCurrentOrder 318519.0407254262 3987.265725426188 -56571.75
+[LOG] 2024-11-30T15:15:02.010Z - paneers cash generated 4190.84 257960.02500000002
+[LOG] 2024-11-30T15:15:02.089Z - 69173 null
+[LOG] 2024-11-30T15:15:02.090Z - isOrdersTradePerformanceParameters [
+  0
+]
+[LOG] 2024-11-30T15:15:02.090Z - updateData {}
+[LOG] 2024-11-30T15:15:02.091Z - inside order Trades relation params 69173 null 2646 null
+[LOG] 2024-11-30T15:15:02.120Z - updateData {
+  "ot_ladder_id": 2646
+}
+[LOG] 2024-11-30T15:15:02.121Z - isOrdersTradeDefinationParametersUpdated [
+  0
+]
+[LOG] 2024-11-30T15:15:02.121Z - orderId orderStatus orderClosedUnits orderCashGain orderExecutionPrice 69173 CLOSED 135 -56571.75 419.05
+[LOG] 2024-11-30T15:15:02.152Z - isOrderStatusParameters== [
+  1
+]
+[LOG] 2024-11-30T15:15:02.206Z - orderDetails trade============== {
+  "order_id": 69173,
+  "order_type": "BUY",
+  "order_status": "CLOSED",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": "468.89",
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 135,
+  "order_closed_units": 135,
+  "order_cash_gain": "-56571.75",
+  "order_execution_price": "419.05",
+  "order_extra_cash_generated": "257960.03",
+  "order_realized_profit": "0.00",
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS",
+  "order_ladder_name": "001",
+  "order_follow_up": "Buy&Sell",
+  "next_ladder_order_id": null,
+  "previous_ladder_order_id": null,
+  "manual_order_trade_id": null,
+  "follow_up_price": null,
+  "createdAt": "2024-11-30T15:15:00.000Z",
+  "updatedAt": "2024-11-30T15:15:02.000Z"
+}
+[LOG] 2024-11-30T15:15:02.235Z - previousTrade----- {
+  "trade_id": 5619,
+  "trade_previous_trade_id": 5618,
+  "next_trade_id": null,
+  "trade_type": "BUY",
+  "trade_status": "UNSETTLED",
+  "trade_position_id": 1772,
+  "trade_user_id": 717,
+  "trade_ladder_id": 2646,
+  "trade_total_units": 3,
+  "trade_execution_price": "419.05",
+  "trade_automated": 1,
+  "trade_trading_mode": "REALTIME-PAPER",
+  "trade_unsettled_trade_units": 3,
+  "trade_cash_gain": "-1257.15",
+  "trade_realized_profit": "0.00",
+  "trade_extra_cash_generated": "11439.44",
+  "trade_exchange": "BSE",
+  "trade_ticker_id": 9418,
+  "trade_ticker": "TCS",
+  "trade_ladder_name": "001",
+  "createdAt": "2024-11-30",
+  "updatedAt": "2024-11-30"
+}
+[LOG] 2024-11-30T15:15:02.237Z - previousTradeId==== 5619
+[LOG] 2024-11-30T15:15:02.292Z - cash needed for current order 3987.265725426194
+[LOG] 2024-11-30T15:15:02.293Z - cash needed for previous order 318519.0407254262
+[LOG] 2024-11-30T15:15:02.318Z - ladder details {
+  "lad_cash_gain": -720229.15,
+  "lad_num_of_steps_below": 5.066497400556161,
+  "lad_last_trade_price": "419.05",
+  "lad_current_quantity": 293,
+  "lad_initial_buy_executed": true,
+  "lad_last_trade_order_price": 468.8900000000003,
+  "lad_cash_needed": 3987.265725426194
+}
+[LOG] 2024-11-30T15:15:02.487Z - inside order Trades relation params 69173 5620 null null
+[LOG] 2024-11-30T15:15:02.540Z - updateData {
+  "ot_trade_id": 5620,
+  "ot_trade_units": 135
+}
+[LOG] 2024-11-30T15:15:02.541Z - isOrdersTradeDefinationParametersUpdated [
+  1
+]
+[LOG] 2024-11-30T15:15:02.783Z - isAccountPerformanceParametersUpdated [
+  1
+] {
+  "account_realized_profit": 0,
+  "account_extra_cash_generated": 269399.465,
+  "account_extra_cash_left": 269399.465,
+  "account_cash_for_new_ladders": 280072.645
+}
+[LOG] 2024-11-30T15:15:02.840Z - isAccountCalculatedParametersUpdated [
+  1
+] {
+  "account_unsold_stocks_cash_gain": -720229.15,
+  "account_cash_needed_for_active_ladders": 3987.274999999965
+} -663657.4 -56571.75 {
+  "account_id": 648,
+  "account_realized_profit": "0.00",
+  "account_user_id": 717,
+  "account_cash_left": "1000000.00",
+  "account_cash_deposit": "1000000.00",
+  "account_cash_gain": "1000000.00",
+  "createdAt": "2024-11-29T06:01:13.000Z",
+  "updatedAt": "2024-11-30T15:15:02.000Z",
+  "account_funds_in_play": "1000000.00",
+  "account_unallocated_cash": "10673.18",
+  "account_cash_left_in_ladders": "989326.83",
+  "account_cash_needed_for_active_ladders": "318519.05",
+  "account_extra_cash_left": "269399.47",
+  "account_extra_cash_generated": "269399.47",
+  "account_cash_for_new_ladders": "280072.65",
+  "account_unsold_stocks_cash_gain": "-663657.40",
+  "account_cash_needed_for_inactive_ladders": "0.00",
+  "account_selected_tickers_count": 1,
+  "account_active_ladders_count": 0,
+  "account_inactive_ladders_count": 1,
+  "account_unsettled_trades_count": 0,
+  "account_open_orders_count": 0,
+  "account_trading_mode": "REALTIME-PAPER"
+}
+[LOG] 2024-11-30T15:15:03.035Z - ladderDetails ----- {
+  "lad_id": 2646,
+  "lad_user_id": 717,
+  "lad_definition_id": 2730,
+  "lad_position_id": 1772,
+  "lad_ticker": "TCS",
+  "lad_name": "001",
+  "lad_status": "ACTIVE",
+  "lad_ticker_id": 9418,
+  "lad_exchange": "BSE",
+  "lad_trading_mode": "REALTIME-PAPER",
+  "lad_cash_allocated": "989326.83",
+  "lad_step_size": "82.71",
+  "lad_cash_gain": "-720229.15",
+  "lad_cash_left": "989326.83",
+  "lad_last_trade_price": "419.05",
+  "lad_last_trade_order_price": "468.89",
+  "lad_minimum_price": "0.00",
+  "lad_extra_cash_generated": "269399.47",
+  "lad_realized_profit": "0.00",
+  "lad_initial_buy_quantity": 155,
+  "lad_default_buy_sell_quantity": 3,
+  "lad_target_price": "8547.10",
+  "lad_num_of_steps_above": 51.67,
+  "lad_num_of_steps_below": 5,
+  "lad_cash_needed": "3987.27",
+  "lad_initial_buy_price": "4273.55",
+  "target_price_multiplier": "2.00",
+  "lad_unsold_stock_cash_gain": "-720229.15",
+  "lad_current_quantity": 293,
+  "lad_initial_buy_executed": 1,
+  "lad_recent_trade_id": 5620,
+  "lad_reinvest_extra_cash": 0,
+  "continue_trading_after_hitting_target_price": 1,
+  "lad_deleted": 0,
+  "lad_recent_order_id": 69173,
+  "merged_with_lad_ids": null,
+  "createdAt": "2024-11-30T15:07:27.000Z",
+  "updatedAt": "2024-11-30T15:15:02.000Z"
+}
+[LOG] 2024-11-30T15:15:03.038Z - inside checkWithPrice
+[LOG] 2024-11-30T15:15:03.038Z - Buy
+[LOG] 2024-11-30T15:15:03.038Z - here is the result [
+  551.6,
+  3,
+  386.18,
+  3,
+  true
+]
+[LOG] 2024-11-30T15:15:03.138Z - tradesToSettle [
+  {
+    "tradeId": 5620,
+    "qtySettled": 3
+  }
+]
+[LOG] 2024-11-30T15:15:03.187Z - tradeDetails {
+  "trade_id": 5620,
+  "trade_previous_trade_id": 5619,
+  "next_trade_id": null,
+  "trade_type": "BUY",
+  "trade_status": "UNSETTLED",
+  "trade_position_id": 1772,
+  "trade_user_id": 717,
+  "trade_ladder_id": 2646,
+  "trade_total_units": 135,
+  "trade_execution_price": "419.05",
+  "trade_automated": 1,
+  "trade_trading_mode": "REALTIME-PAPER",
+  "trade_unsettled_trade_units": 135,
+  "trade_cash_gain": "-56571.75",
+  "trade_realized_profit": "0.00",
+  "trade_extra_cash_generated": "257960.03",
+  "trade_exchange": "BSE",
+  "trade_ticker_id": 9418,
+  "trade_ticker": "TCS",
+  "trade_ladder_name": "001",
+  "createdAt": "2024-11-30",
+  "updatedAt": "2024-11-30"
+}
+[LOG] 2024-11-30T15:15:03.190Z - tradeDetails_trade_unsettled_trade_units 135
+[LOG] 2024-11-30T15:15:03.190Z - orderObject from createOrder {
+  "order_type": "SELL",
+  "order_status": "OPEN",
+  "order_ladder_name": "001",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": 551.6,
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": -3,
+  "order_closed_units": 0,
+  "order_cash_gain": 0,
+  "order_realized_profit": 0,
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS"
+}
+[LOG] 2024-11-30T15:15:03.244Z - sellOrderDetails-------------------------- {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69174,
+      "order_type": "SELL",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 551.6,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": -3,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:15:03.218Z",
+      "createdAt": "2024-11-30T15:15:03.218Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:15:03.247Z - your result is  {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69174,
+      "order_type": "SELL",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 551.6,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": -3,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:15:03.218Z",
+      "createdAt": "2024-11-30T15:15:03.218Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:15:03.278Z - orderObject from createOrder {
+  "order_type": "BUY",
+  "order_status": "OPEN",
+  "order_ladder_name": "001",
+  "order_user_id": 717,
+  "order_position_id": 1772,
+  "order_ladder_id": 2646,
+  "order_automated": 1,
+  "order_open_price": 386.18,
+  "order_trading_mode": "REALTIME-PAPER",
+  "order_units": 3,
+  "order_closed_units": 0,
+  "order_cash_gain": 0,
+  "order_realized_profit": 0,
+  "order_exchange": "BSE",
+  "order_ticker_id": 9418,
+  "order_stock_name": "TCS"
+}
+[LOG] 2024-11-30T15:15:03.335Z - buyorderDetails-------------------------- {
+  "status": true,
+  "duplicateOrderList": [],
+  "createOrderList": [
+    {
+      "order_extra_cash_generated": 0,
+      "order_follow_up": "Buy&Sell",
+      "next_ladder_order_id": null,
+      "previous_ladder_order_id": null,
+      "manual_order_trade_id": null,
+      "follow_up_price": null,
+      "order_id": 69175,
+      "order_type": "BUY",
+      "order_status": "OPEN",
+      "order_ladder_name": "001",
+      "order_user_id": 717,
+      "order_position_id": 1772,
+      "order_ladder_id": 2646,
+      "order_automated": 1,
+      "order_open_price": 386.18,
+      "order_trading_mode": "REALTIME-PAPER",
+      "order_units": 3,
+      "order_closed_units": 0,
+      "order_cash_gain": 0,
+      "order_realized_profit": 0,
+      "order_exchange": "BSE",
+      "order_ticker_id": 9418,
+      "order_stock_name": "TCS",
+      "updatedAt": "2024-11-30T15:15:03.305Z",
+      "createdAt": "2024-11-30T15:15:03.305Z"
+    }
+  ]
+}
+[LOG] 2024-11-30T15:15:03.413Z - heelloooooowa
+[LOG] 2024-11-30T15:15:03.414Z - Cron job scheduled for userId: 717 to execute after 2 minutes
+[LOG] 2024-11-30T15:15:03.656Z - orderlist  is here true 69174
+[LOG] 2024-11-30T15:15:03.701Z - Selected Price: 419.05 {
+  "order_units": -3,
+  "order_open_price": 551.6,
+  "order_type": "SELL",
+  "order_ticker_id": 9418,
+  "order_user_id": 717,
+  "order_ladder_id": 2646,
+  "order_id": 69174,
+  "order_trading_mode": "REALTIME-PAPER"
+}
+[LOG] 2024-11-30T15:15:03.791Z - tradingMode__ REALTIME-PAPER
+[LOG] 2024-11-30T15:15:03.791Z - Selected Price: 419.05
+[LOG] 2024-11-30T15:15:03.791Z - orderlist  is here true 69175
+[LOG] 2024-11-30T15:15:03.816Z - Selected Price: 419.05 {
+  "order_units": 3,
+  "order_open_price": 386.18,
+  "order_type": "BUY",
+  "order_ticker_id": 9418,
+  "order_user_id": 717,
+  "order_ladder_id": 2646,
+  "order_id": 69175,
+  "order_trading_mode": "REALTIME-PAPER"
+}
+[LOG] 2024-11-30T15:15:03.867Z - tradingMode__ REALTIME-PAPER
+[LOG] 2024-11-30T15:15:03.867Z - Selected Price: 419.05

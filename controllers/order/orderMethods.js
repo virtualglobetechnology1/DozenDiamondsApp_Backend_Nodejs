@@ -3552,8 +3552,18 @@ const executeOrderForSimulation = async (
           res
         );
 
+        let price = null
+        if (tradingMode == "SIMULATION-PAPER") {
+          price = tickerActualPrice[0].ss_simulated_price
+        }
+        else if (tradingMode == "REALTIME-PAPER") {
+          price = tickerActualPrice[0].ss_ltp_provided_by_broker
+        }
+        else if (tradingMode == "REAL") {
+          price = tickerActualPrice[0].ss_ltp_provided_by_broker
+        }
         const result = await checkWithPrice(
-          convertToCurrency(tickerActualPrice[0].ss_ltp_provided_by_broker),
+          convertToCurrency(price),
           ladderQuantity,
           ladderOpenOrderDetails.sellPrice,
           ladderOpenOrderDetails.buyPrice,

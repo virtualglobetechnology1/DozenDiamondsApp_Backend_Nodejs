@@ -9333,3 +9333,8 @@
 2024-11-29 13:10:52 [INFO]: Incoming request: PATCH /api/v1/user/952/ladder/update/move-funds-to-ladder
 2024-11-29 13:14:37 [INFO]: Incoming request: PATCH /api/v1/user/952/ladder/update/move-funds-to-ladder
 2024-11-29 13:38:00 [INFO]: Incoming request: PATCH /api/v1/user/952/ladder/update/move-funds-to-ladder
+2024-11-30 20:34:23 [INFO]: Incoming request: POST /api/v1/user/717/smart-api/websocket
+2024-11-30 20:34:29 [INFO]: Incoming request: POST /user/generateToken/
+2024-11-30 20:34:32 [INFO]: Incoming request: POST /api/v1/user/717/smart-api/websocket
+2024-11-30 20:39:16 [INFO]: Incoming request: PATCH /api/v1/user/717/ladder/start-stop-trading
+2024-11-30 20:40:51 [INFO]: Incoming request: POST /api/v1/user/717/smart-api/websocket

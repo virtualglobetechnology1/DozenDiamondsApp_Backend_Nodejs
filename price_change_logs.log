@@ -124,3 +124,12 @@
   "exchange_timestamp": "1732876200000",
   "last_traded_price": 279.55
 },
+{
+  "timestamp": "2024-11-30T15:14:57.134Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 532540,
+  "sequence_number": "20516041",
+  "exchange_timestamp": "1732876200000",
+  "last_traded_price": 419.05
+},
