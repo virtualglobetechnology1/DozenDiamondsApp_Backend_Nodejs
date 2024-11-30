@@ -253,7 +253,6 @@ const getImplementedLadders = async (req, res) => {
         },
         raw: true,
       });
-
       if (orderList.length === 0) {
         orderList = await dd_orders.findAll({
           where: {
