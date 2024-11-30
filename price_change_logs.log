@@ -133,3 +133,30 @@
   "exchange_timestamp": "1732876200000",
   "last_traded_price": 419.05
 },
+{
+  "timestamp": "2024-11-30T18:44:47.831Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 532540,
+  "sequence_number": "20516041",
+  "exchange_timestamp": "1732876200000",
+  "last_traded_price": 4886.21
+},
+{
+  "timestamp": "2024-11-30T18:45:30.628Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 532540,
+  "sequence_number": "20516041",
+  "exchange_timestamp": "1732876200000",
+  "last_traded_price": 4776.21
+},
+{
+  "timestamp": "2024-11-30T18:46:26.149Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 532540,
+  "sequence_number": "20516041",
+  "exchange_timestamp": "1732876200000",
+  "last_traded_price": 4774.42
+},

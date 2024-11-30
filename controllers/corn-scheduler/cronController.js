@@ -3,18 +3,23 @@ const { currentTime } = require("../../helpers/moment")
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels")
 const { dd_orders } = require("../../models/order/orderModel")
 const { dd_registrations } = require("../../util/associations")
+
 const { successResponse, errorResponse } = require("../errorhandler/responseHandler")
 const { convertToUnits } = require("../reuse/conversion")
 const fs = require('fs');
 const path = require('path');
-const checkOrderCreated = async (userId, executedladderId) => {
+const checkOrderCreated = async (userId, executedladderId, requestUrl) => {
 
     try {
 
-        const userDetails = await dd_registrations.findByPk(userId, { raw: true })
+        // console.log("userId, executedladderId", userId, executedladderId)
+        // const requestUrl = req.base_url
+        const userDetails = await dd_registrations.findOne({ where: { reg_id: userId }, raw: true })
 
+        // console.log("userDetails", userDetails)
         //find ladder is exist or not
-        const isLadderIdPresent = await dd_ladders_implementation.findByPk(executedladderId, { raw: true })
+        const isLadderIdPresent = await dd_ladders_implementation.findOne({ where: { lad_id: executedladderId }, raw: true },)
+        console.log("isLadderIdPresent", isLadderIdPresent)
         //find is open order created or not
         const orderList = await dd_orders.findAll({ where: { order_ladder_id: executedladderId, order_status: "OPEN", order_user_id: userId }, raw: true })
         console.log("orderList", orderList)
@@ -34,7 +39,7 @@ const checkOrderCreated = async (userId, executedladderId) => {
             sendEmailToDevelopers(
                 userDetails.reg_email,
                 "cronErrorTemplat",
-                "No Application Error",
+                `System Notification: No Errors on ${requestUrl}`,
                 { user: userDetails.reg_username, email: userDetails.reg_email, errorMessage: message, timestamp: timestamp, paragaraphMessage: paragaraphMessage, paragaraphMessage0: paragaraphMessage0, headerMessage: headerMessage, additionalDetails: isLadderIdPresent },
                 attachments
             );
@@ -72,7 +77,7 @@ const checkOrderCreated = async (userId, executedladderId) => {
             sendEmailToDevelopers(
                 userDetails.reg_email,
                 "cronErrorTemplat",
-                "Error: Order not created",
+                `Critical Error: Order Not Created on ${requestUrl}`,
                 { user: userDetails.reg_username, email: userDetails.reg_email, errorMessage: message, timestamp: timestamp, paragaraphMessage: paragaraphMessage, paragaraphMessage0: paragaraphMessage0, headerMessage: headerMessage, additionalDetails: isLadderIdPresent },
                 attachments
             );

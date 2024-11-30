@@ -20,6 +20,7 @@ const WebSocket = require('ws');
 // Add this logging code here
 const fs = require('fs');
 const path = require('path');
+const util = require('util');
 dotenv.config();
 const app = express();
 // app.set('trust proxy', true);
@@ -106,40 +107,40 @@ app.use(
 );
 
 
-// Define the file where logs will be stored
-const logFile = path.join(__dirname, 'application.log');
+// // Define the file where logs will be stored
+// const logFile = path.join(__dirname, 'application.log');
 
-// Create a writable stream
-const logStream = fs.createWriteStream(logFile, { flags: 'a' }); // 'a' appends to the file
+// // Create a writable stream
+// const logStream = fs.createWriteStream(logFile, { flags: 'a' }); // 'a' appends to the file
 
-// Save references to the original console methods
-const originalLog = console.log;
-const originalError = console.error;
+// // Save references to the original console methods
+// const originalLog = console.log;
+// const originalError = console.error;
 
-// Function to format arguments for logging
-function formatArgs(args) {
-  return args.map(arg =>
-    typeof arg === 'object' ? JSON.stringify(arg, null, 2) : arg
-  ).join(' ');
-}
+// // Function to format arguments for logging
+// function formatArgs(args) {
+//   return args.map(arg =>
+//     typeof arg === 'object' ? JSON.stringify(arg, null, 2) : arg
+//   ).join(' ');
+// }
 
-// Override console.log
-console.log = function (...args) {
-  const logMessage = `[LOG] ${new Date().toISOString()} - ${formatArgs(args)}\n`;
-  logStream.write(logMessage); // Write to file
-  originalLog.apply(console, args); // Optionally log to terminal
-};
+// // Override console.log
+// console.log = function (...args) {
+//   const logMessage = `[LOG] ${new Date().toISOString()} - ${formatArgs(args)}\n`;
+//   logStream.write(logMessage); // Write to file
+//   originalLog.apply(console, args); // Optionally log to terminal
+// };
 
-// Override console.error
-console.error = function (...args) {
-  const errorMessage = `[ERROR] ${new Date().toISOString()} - ${formatArgs(args)}\n`;
-  logStream.write(errorMessage); // Write to file
-  originalError.apply(console, args); // Optionally log to terminal
-};
+// // Override console.error
+// console.error = function (...args) {
+//   const errorMessage = `[ERROR] ${new Date().toISOString()} - ${formatArgs(args)}\n`;
+//   logStream.write(errorMessage); // Write to file
+//   originalError.apply(console, args); // Optionally log to terminal
+// };
 
-// Example usage
-console.log('currentTradingMode', { trading_mode: 'SIMULATION-PAPER' });
-console.error('An error occurred', { errorCode: 123, description: 'Invalid input' });
+// // Example usage
+// console.log('currentTradingMode', { trading_mode: 'SIMULATION-PAPER' });
+// console.error('An error occurred', { errorCode: 123, description: 'Invalid input' });
 
 setInterval(async () => {
   let newToken = await generateSmartApiToken();

@@ -16,6 +16,12 @@ const checkCurrentTradingMode = async (req, res, next) => {
 
     console.log("currentTradingMode", currentTradingMode)
     req.current_trading_mode = currentTradingMode.trading_mode;
+
+    const baseUrl = `${req.protocol}://${req.hostname}`;
+    // console.log(`Base URL: ${baseUrl}`);
+
+    req.base_url = baseUrl
+
     next();
   } catch (error) {
     errorResponse(res, 500);

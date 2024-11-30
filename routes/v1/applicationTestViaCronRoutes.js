@@ -8,14 +8,17 @@ const { convertToUnits } = require("../../controllers/reuse/conversion");
 const { successResponse } = require("../../controllers/errorhandler/responseHandler");
 
 
-applicationTestViaCronRouter.post("/user/:id/check-order-created", checkCurrentTradingMode, checkOrderCreated)
+// applicationTestViaCronRouter.post("/user/:id/check-order-created", checkCurrentTradingMode, checkOrderCreated)
 applicationTestViaCronRouter.post("/user/:id/check-order-created", checkCurrentTradingMode, async (req, res) => {
 
     const userId = convertToUnits(req.params.id)
     const ladId = convertToUnits(req.body.lad_id)
 
+    const baseUrl = req.base_url
 
-    await checkOrderCreated(userId, ladId)
+
+
+    await checkOrderCreated(userId, ladId, baseUrl)
 
     return successResponse(res, 200, "Success")
 
