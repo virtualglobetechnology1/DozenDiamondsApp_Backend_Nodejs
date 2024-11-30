@@ -6,6 +6,9 @@ const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
   upstoxLogin,
   upstoxFetchMarket,
+  upstoxHolding,
+  upstoxShortPositions,
+  upstoxConvertPosition,
 } = require("../../controllers/brokerApis/upstocksApis/upstocksApiController");
 
 upstocksRouter.use(
