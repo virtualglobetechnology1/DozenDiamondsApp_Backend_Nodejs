@@ -113,6 +113,7 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
           "ss_reg_id",
           "ss_ticker",
           "ss_simulated_price",
+          "ss_ltp_provided_by_broker"
         ],
         where: { ss_ticker_id: tickerIdList, ss_reg_id: userId },
         raw: true,

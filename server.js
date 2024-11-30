@@ -17,6 +17,9 @@ const compression = require("compression");
 const { generateSmartApiToken } = require("./controllers/corn-scheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
 const WebSocket = require('ws');
+// Add this logging code here
+const fs = require('fs');
+const path = require('path');
 dotenv.config();
 const app = express();
 // app.set('trust proxy', true);

@@ -3564,7 +3564,7 @@ const executeOrderForSimulation = async (
         );
 
         const result = await checkWithPrice(
-          convertToCurrency(tickerActualPrice[0].ss_simulated_price),
+          convertToCurrency(tickerActualPrice[0].ss_ltp_provided_by_broker),
           ladderQuantity,
           ladderOpenOrderDetails.sellPrice,
           ladderOpenOrderDetails.buyPrice,
@@ -4152,7 +4152,7 @@ const executeOrderForSimulation = async (
           console.log(
             "here is the currentPrice and ladTargetPrice",
             convertToCurrency(ladderDetails.lad_target_price) -
-              convertToCurrency(ladderDetails.lad_step_size),
+            convertToCurrency(ladderDetails.lad_step_size),
             convertToCurrency(ladderDetails.lad_target_price),
             convertToCurrency(ladderDetails.lad_step_size),
             currentPrice
