@@ -8,8 +8,10 @@ const createAndExecuteOrderForAddOrWithdrawCash = async (
   try {
     // fetch ladder details
     const ladderDetails = await dd_ladders_implementation.findOne({
-      lad_id: ladderId,
-      lad_user_id: userId,
+      where: {
+        lad_id: ladderId,
+        lad_user_id: userId,
+      },
     });
 
     // create order
@@ -104,8 +106,10 @@ const addOrWithdrawCash = async (
   try {
     // fetch ladder details
     const ladderDetails = await dd_ladders_implementation.findOne({
-      lad_id: ladderId,
-      lad_user_id: userId,
+      where: {
+        lad_id: ladderId,
+        lad_user_id: userId,
+      },
     });
 
     if (ladderDetails) {
@@ -159,3 +163,50 @@ const addOrWithdrawCash = async (
     });
   }
 };
+// const result = await checkWithPrice(
+//   convertToCurrency(tickerActualPrice[0].ss_simulated_price),
+//   ladderQuantity,
+//   ladderOpenOrderDetails.sellPrice,
+//   ladderOpenOrderDetails.buyPrice,
+//   Math.abs(ladderOpenOrderDetails.sellQty),
+//   ladderOpenOrderDetails.buyQty,
+//   ladderStepSize,
+//   ladderDefaultBuySellQty
+// );
+
+// if (result[4] == true) {
+//   const limitOrderBuyPrice = result[2];
+//   let limitOrderBuyQty = result[3];
+//   const limitOrderSellPrice = result[0];
+//   let limitOrderSellQty = result[1];
+
+//   if (
+//     ladderQuantity <= ladderDefaultBuySellQty &&
+//     ladderQuantity != 0
+//   ) {
+//     limitOrderSellQty = ladderQuantity;
+//     limitOrderBuyQty = ladderDefaultBuySellQty;
+//   }
+
+//   const orderValidationDetails = await handleLimitOrdersValidations(
+//     orderObject.order_id,
+//     orderObject.order_user_id,
+//     limitOrderBuyPrice,
+//     limitOrderBuyQty,
+//     limitOrderSellPrice,
+//     limitOrderSellQty,
+//     res
+//   );
+
+//   const orderListCreated = await handleLimitOrders(
+//     orderObject.order_id,
+//     orderObject.order_user_id,
+//     previousTradeId,
+//     limitOrderBuyPrice,
+//     limitOrderBuyQty,
+//     limitOrderSellPrice,
+//     limitOrderSellQty,
+//     orderValidationDetails.tradesToSettle,
+//     res
+//   );
+// }

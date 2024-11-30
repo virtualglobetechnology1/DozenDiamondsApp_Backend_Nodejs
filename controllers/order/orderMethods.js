@@ -1316,8 +1316,6 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           }
         );
 
-        // console.log("ended-----------sessiong", partialOrderDetails);
-
         await create_user_activity(
           `${orderDetails.order_stock_name} BUY Order Executed.`,
           order.userId,
@@ -1327,15 +1325,6 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           res
         );
         type = `sellOrderClosed`;
-
-        // await create_user_activity(
-        //   `${orderDetails.order_stock_name} Sell Order Closed.`,
-        //   order.userId,
-        //   brokerOrderDetails.order_ladder_id,
-        //   jsonData,
-        //   type,
-        //   res
-        // );
 
         const cashGain = await calculateCashGain(
           brokerOrderDetails.executedUnits,
@@ -3094,7 +3083,7 @@ const executeOrderForSimulation = async (
       price = stockData.ss_simulated_price; // Use the simulated price
     }
 
-    console.log("Selected Price:", price);
+    console.log("Selected Price:", price, orderObject);
 
     const ladderDetails = await dd_ladders_implementation.findByPk(
       orderObject.order_ladder_id,
