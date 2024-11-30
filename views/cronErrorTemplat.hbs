@@ -15,7 +15,23 @@
     <p><strong>Error Message:</strong> {{errorMessage}}</p>
     <p><strong>User:</strong> {{user}} ({{email}})</p>
     <p><strong>Timestamp:</strong> {{timestamp}}</p>
-    <p><strong>Additional Details:</strong> {{additionalDetails}}</p>
+    <p><strong>Additional Details:</strong></p>
+    <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+      <thead>
+        <tr style="background-color: #f1f1f1; border: 1px solid #ddd;">
+          <th style="text-align: left; padding: 8px; border: 1px solid #ddd;">Key</th>
+          <th style="text-align: left; padding: 8px; border: 1px solid #ddd;">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each additionalDetails}}
+        <tr>
+          <td style="padding: 8px; border: 1px solid #ddd;">{{@key}}</td>
+          <td style="padding: 8px; border: 1px solid #ddd;">{{this}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
   </div>
   <div style="margin-top: 30px;">
     <p style="font-size: 1rem; color: #555;">

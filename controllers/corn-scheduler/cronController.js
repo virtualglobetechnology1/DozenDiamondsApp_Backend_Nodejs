@@ -5,7 +5,8 @@ const { dd_orders } = require("../../models/order/orderModel")
 const { dd_registrations } = require("../../util/associations")
 const { successResponse, errorResponse } = require("../errorhandler/responseHandler")
 const { convertToUnits } = require("../reuse/conversion")
-
+const fs = require('fs');
+const path = require('path');
 const checkOrderCreated = async (userId, executedladderId) => {
 
     try {
@@ -64,6 +65,7 @@ const checkOrderCreated = async (userId, executedladderId) => {
                     path: global.__basedir + "/assets/emailVerificationIcon.png",
                     cid: "envelopeLogo@123",
                 },
+
             ];
             let timestamp = currentTime()
             console.log("message", message)
