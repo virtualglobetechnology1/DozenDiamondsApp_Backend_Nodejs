@@ -82,7 +82,7 @@ const sendEmailToDevelopers = (emailId, template, subject, context, attachments)
 
   transporter.sendMail({
     from: "social.media@dozendiamonds.com",
-    to: ["khomesh.gajbhiye@dozendiamonds.com", "prateek.aggarwal@dozendiamonds.com"],
+    to: ["khomesh.gajbhiye@dozendiamonds.com", "prateek.aggarwal@dozendiamonds.com", "saif.rehman@dozendiamonds.com"],
     subject: subject,
     template: template,
     context: context,
