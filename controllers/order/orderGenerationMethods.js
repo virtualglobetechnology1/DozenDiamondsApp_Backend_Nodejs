@@ -101,7 +101,6 @@ async function checkWithExecutedOrder(
           );
     if (numSteps > 0) {
       if (lctBuyOrSell === "Sell") {
-        console.log(lctSellPrice, numSteps, ladderStepSize);
         newSellPrice = lctSellPrice + numSteps * ladderStepSize;
         newBuyPrice = lctBuyPrice + ladderStepSize;
         newSellQuantity = lctSellQuantity + (numSteps - 1) * ladderQuantity;

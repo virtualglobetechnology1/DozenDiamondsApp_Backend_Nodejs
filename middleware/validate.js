@@ -1,7 +1,7 @@
 const { errorResponse, successResponse } = require("../controllers/errorhandler/responseHandler");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ladders_implementation } = require("../models/ladder/ladderModels");
-const { ladderSchema, updateLadderStatusSchema, ladderUpdateSchema, updateAllLadderStatusSchema } = require("../schemas/ladderSchema");
+const { ladderSchema, updateLadderStatusSchema, ladderUpdateSchema,addCashToLadderSchema,withdrawCashToLadderSchema, updateAllLadderStatusSchema } = require("../schemas/ladderSchema");
 const { dd_selected_stocks, dd_registrations } = require("../util/associations");
 const querystring = require("querystring")
 const Joi = require('joi');
@@ -100,6 +100,31 @@ const validateUpdateLadder = async (req, res, next) => {
         return errorResponse(res, 500)
     }
 }
+const validateWithdrawCashToLadder = async (req,res,next) => {
+    try{
+        const { error } = withdrawCashToLadderSchema.validate(req.body)
+        console.log(error, "error")
+        if (error) {
+            return errorResponse(res, 400, error.details[0].message)
+        }
+        next();
+    }catch{
+        errorResponse(res, 500)
+    }
+}
+const validateAddCashToLadder = async (req,res,next) => {
+    try{
+        const { error } = addCashToLadderSchema.validate(req.body)
+        console.log(error, "error")
+        if (error) {
+            return errorResponse(res, 400, error.details[0].message)
+        }
+        next();
+    }catch{
+        errorResponse(res, 500)
+    }
+}
+
 const validateAddFunds = async (req, res, next) => {
     try {
         const { error } = addFundsSchema.validate(req.body)
@@ -261,4 +286,4 @@ const validateTradingIsEnable = async (req, res, next) => {
 
 
 
-module.exports = { validateCountry, validateCreateLadderdata, validateMaxStockLimit, isUserStockInSelectedStockList, validateAddFunds, isDuplicateLadder, validateAndSearchticker, validateUpdateLadStatus, validateUpdateLadder, validateUpdateAllLadderStatus, validateAddStockInSstbl, validateTradingIsEnable }
+module.exports = { validateCountry,validateAddCashToLadder,validateWithdrawCashToLadder, validateCreateLadderdata, validateMaxStockLimit, isUserStockInSelectedStockList, validateAddFunds, isDuplicateLadder, validateAndSearchticker, validateUpdateLadStatus, validateUpdateLadder, validateUpdateAllLadderStatus, validateAddStockInSstbl, validateTradingIsEnable }

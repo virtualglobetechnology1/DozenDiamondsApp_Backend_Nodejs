@@ -59,7 +59,7 @@
 //         }
 //     },
 //     trading_mode: {
-//         type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
+//         type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
 //         allowNull: false
 //     },
 //     automated: {

@@ -6,6 +6,9 @@ const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
   upstoxLogin,
   upstoxFetchMarket,
+  upstoxHolding,
+  upstoxShortPositions,
+  upstoxConvertPosition,
 } = require("../../controllers/brokerApis/upstocksApis/upstocksApiController");
 
 upstocksRouter.use(
@@ -18,6 +21,18 @@ upstocksRouter.use(
 upstocksRouter.post("/user/:id/upstox/login", upstoxLogin);
 upstocksRouter.post("/user/:id/upstox/fetch-market-price", upstoxFetchMarket);
 // tradeRouter.get("/ticker/sector-list", auth, searchSectorSymbolList)
+
+upstocksRouter.get("/user/:id/upstoxCustomerLongTermHolding", upstoxHolding);
+
+upstocksRouter.get(
+  "/user/:id/upstoxCustomerShortTermPositions",
+  upstoxShortPositions
+);
+
+upstocksRouter.put(
+  "/user/:id/upstoxCustomerConvertPosition",
+  upstoxConvertPosition
+);
 
 //remove from response list [ticker_security_name ,ticker_security_code, ticker_status, ticker_group, ticker_face_value, ticker_instrument,ticker_industry,ticker_industry_new_name,ticker_igroup_name,ltp_angle_one_present,market_available_quantity]
 // accountRouter.post("/user/:id/account/addfunds", auth, isAuthenticated, validateAddFunds, addFundToUserAccount)

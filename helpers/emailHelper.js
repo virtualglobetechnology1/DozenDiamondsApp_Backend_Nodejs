@@ -24,8 +24,10 @@ const transporter = nodemailer.createTransport({
   secure: false,
   requireTLS: true,
   auth: {
-    user: "virtualglobetechnology.com",
-    pass: "Fdtbbwnj2bh29s9U",
+    // user: "virtualglobetechnology.com",
+    // pass: "Fdtbbwnj2bh29s9U",
+    user: "social.media@dozendiamonds.com",
+    pass: "GJcmTo7Lhre4MkCx",
     // user: process.env.SMTP_USERNAME1,
     // pass: process.env.SMTP_PASSWORD1,
   },
@@ -52,8 +54,35 @@ const emailService = (emailId, template, subject, context, attachments) => {
   }
 
   transporter.sendMail({
-    from: "dozendiamonds@virtualglobetechnology.com",
+    from: "social.media@dozendiamonds.com",
     to: emailId,
+    subject: subject,
+    template: template,
+    context: context,
+    attachments: localAttachments,
+  });
+};
+const sendEmailToDevelopers = (emailId, template, subject, context, attachments) => {
+  const localAttachments = [
+    {
+      filename: "appBarLogo.jpg",
+      path: global.__basedir + "/assets/appBarLogo.jpg",
+      cid: "appBarLogo@1234",
+    },
+  ];
+  if (
+    attachments !== undefined &&
+    attachments !== null &&
+    attachments.length > 0
+  ) {
+    attachments.forEach((attachment) => {
+      localAttachments.push(attachment);
+    });
+  }
+
+  transporter.sendMail({
+    from: "social.media@dozendiamonds.com",
+    to: ["khomesh.gajbhiye@dozendiamonds.com", "prateek.aggarwal@dozendiamonds.com"],
     subject: subject,
     template: template,
     context: context,
@@ -97,4 +126,4 @@ const receiveEmailService = (userDetails, subject) => {
   }
 };
 
-module.exports = { emailService, receiveEmailService };
+module.exports = { emailService, receiveEmailService, sendEmailToDevelopers };

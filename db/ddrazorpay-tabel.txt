@@ -1,0 +1,22 @@
+CREATE TABLE razorpay_transactions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, -- Unique identifier for each transaction
+    plan_id BIGINT UNSIGNED NOT NULL,              -- Foreign key referencing the subscription plan associated with the transaction
+    razorpay_order_id VARCHAR(255) NOT NULL,       -- ID of the order created in Razorpay
+    amount DECIMAL(10, 2) NOT NULL,                -- Transaction amount in rupees (stored with two decimal places)
+    currency VARCHAR(10) DEFAULT 'INR',            -- Currency for the transaction (default is INR)
+    receipt_id VARCHAR(255),                       -- Unique receipt ID generated for tracking
+    status ENUM('created', 'paid', 'failed', 'cancelled') DEFAULT 'created', -- Status of the transaction
+    payment_id VARCHAR(255),                       -- Razorpay payment ID after successful payment
+    payment_method VARCHAR(50),                    -- Payment method (e.g., card, netbanking, UPI)
+    payment_capture TINYINT(1) DEFAULT 1,          -- Indicates if payment capture is enabled (1 = true, 0 = false)
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, -- Timestamp for when the transaction is created
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, -- Timestamp for the latest update
+    error_code VARCHAR(50),                        -- Error code if the transaction fails
+    error_description TEXT,                        -- Error description if the transaction fails
+    error_source VARCHAR(100),                     -- Source of the error if provided by Razorpay
+    error_step VARCHAR(100),                       -- Step where the error occurred if provided by Razorpay
+    error_reason VARCHAR(255),                     -- Reason for the error if provided by Razorpay
+
+    -- Foreign Key Constraint linking to the subscription plans table
+    FOREIGN KEY (plan_id) REFERENCES dd_subscription_plans(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,32 +1,140 @@
-<!-- views/subscribe.ejs -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <title>Subscribe to Plan</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subscribe to DozenDiamonds Trading Platform</title>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    /* General body styling */
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f8f9fa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    /* Main container styling */
+    .container {
+      background-color: #fff;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    /* Title styling */
+    h1 {
+      font-size: 1.5em;
+      color: #333;
+      margin-bottom: 20px;
+    }
+
+    /* Form styling */
+    form {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    label {
+      font-size: 1em;
+      color: #555;
+      margin-bottom: 10px;
+    }
+
+    /* Select and button styling */
+    select, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 1em;
+      color: #333;
+    }
+
+    button {
+      background-color: #f37254;
+      color: #fff;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    button:hover {
+      background-color: #e05d3c;
+    }
+  </style>
 </head>
 <body>
-  <h1>Subscribe to Premium Plan</h1>
-  <button id="subscribeButton">Subscribe Now</button>
+  <div class="container">
+    <h1>Subscribe to DozenDiamonds - Algo STM</h1>
+    <form id="paymentForm">
+      <label for="planSelect">Select a Plan:</label>
+      <select id="planSelect" required>
+        <option value="" disabled selected>Select a plan</option>
+        <option value="1">Plan - ₹10</option>
+        <!-- Add more plans if needed -->
+      </select>
+      <button type="submit">Pay Now</button>
+    </form>
+  </div>
 
   <script>
-    document.getElementById('subscribeButton').onclick = function () {
-      var options = {
-        key: '<%= key_id %>',
-        subscription_id: '<%= subscriptionId %>',
-        name: 'Starter Investor',
-        description: 'Ideal for short-term investors looking for quick returns',
-        handler: function (response) {
-          console.log(response);
-          // Use AJAX to send response details to your backend for further processing
-          // e.g., updating subscription status in the database
-        },
-        theme: {
-          color: '#3399cc'
+    document.getElementById('paymentForm').onsubmit = async (event) => {
+      event.preventDefault();
+      const planId = document.getElementById('planSelect').value;
+
+      try {
+        // Fetch order details from your server
+        const response = await fetch('https://pxkjng5f-3000.inc1.devtunnels.ms/api/v1/user/717/create-order', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ planId: "plan_PJwqiabNTNA6Mo" }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to create order');
         }
-      };
-      var rzp = new Razorpay(options);
-      rzp.open();
+
+        const orderData = await response.json();
+
+        // Razorpay payment options
+        const options = {
+          key: 'rzp_live_fljdaNDzWmaavE', // Replace with your Razorpay Key ID
+          amount: orderData.amount, // Amount in paise
+          currency: orderData.currency,
+          name: 'DozenDiamonds Trading Platform',
+          description: 'Access to trading platform',
+          order_id: orderData.id, // Razorpay generated order ID
+          handler: function (response) {
+            alert('Payment Successful! Payment ID: ' + response.razorpay_payment_id);
+            // No need to verify here as webhook will handle it
+          },
+          prefill: {
+            name: '',
+            email: '',
+            contact: '',
+          },
+          theme: {
+            color: '#F37254',
+          },
+        };
+
+        const razorpay = new Razorpay(options);
+        razorpay.open();
+
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Error occurred while processing payment. Please try again.');
+      }
     };
   </script>
 </body>

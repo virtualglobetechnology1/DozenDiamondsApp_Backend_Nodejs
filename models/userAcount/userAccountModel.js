@@ -118,6 +118,11 @@ const dd_user_account_details = sequelizeInstance.define('dd_user_account_detail
         allowNull: false,
         defaultValue: 0,
     },
+    account_trading_mode: {
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
+        allowNull: false,
+        defaultValue: "SIMULATION-PAPER",
+    }
 }, {
     tableName: 'dd_user_account_details',
     timestamps: true,

@@ -1,6 +1,9 @@
 const { dd_orders } = require("../../models/order/orderModel");
 const { Op } = require("sequelize");
 const { convertToUnits } = require("../reuse/conversion");
+const { dd_selected_stocks } = require("../../util/associations");
+const { testProfitVsPriceOrders } = require("./testAnalytics");
+const moment = require("moment");
 
 const getProfitVsPriceOrders = async (req, res) => {
   try {
@@ -19,18 +22,28 @@ const getProfitVsPriceOrders = async (req, res) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
-    console.log("Parameters Received:", { user_id, stock_name, start, end });
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+
+    // console.log("Parameters Received:", { user_id, stock_name, start, end });
 
     const previousOrders = await dd_orders.findAll({
       where: {
         order_user_id: user_id,
         order_stock_name: stock_name,
-        createdAt: { [Op.lt]: start },
+        createdAt: {
+          [Op.lte]: start,
+          // [Op.gte]: start,
+          // [Op.lte]: momentEndDate == today ? currentDate : end,
+        },
         order_status: "closed",
-        order_closed_units: { [Op.gt]: 0 },
+        order_closed_units: { [Op.ne]: 0 },
       },
     });
-
+    console.log("here is the previousOrder", previousOrders);
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + parseFloat(order.order_cash_gain || 0),
       0
@@ -46,7 +59,7 @@ const getProfitVsPriceOrders = async (req, res) => {
         order_stock_name: stock_name,
         createdAt: {
           [Op.gte]: start,
-          [Op.lte]: end,
+          [Op.lte]: momentEndDate == today ? currentDate : end,
         },
         order_status: "closed",
         order_closed_units: { [Op.ne]: 0 }, // Ensure order_closed_units is not equal to 0
@@ -60,23 +73,25 @@ const getProfitVsPriceOrders = async (req, res) => {
     const responseData = filteredOrders.map((order, index) => ({
       trade_number: index + 1,
       stock_name: order.order_stock_name,
-      price: order.order_execution_price,
+      price: parseFloat(order.order_execution_price),
       Units: order.order_closed_units,
       type: order.order_type,
-      "cash gain": order.order_cash_gain,
+      "cash gain": parseFloat(order.order_cash_gain),
     }));
 
     if (cumulativeCashGain > 0 || cumulativeClosedUnits > 0) {
       responseData.unshift({
         trade_number: 0,
         stock_name: stock_name,
-        price: null,
         Units: cumulativeClosedUnits,
         type: "Cumulative",
         "cash gain": cumulativeCashGain,
       });
     }
-
+    let boolean = testProfitVsPriceOrders(responseData);
+    if (boolean) {
+      console.log("testcase passed");
+    }
     res.status(200).json({
       status: true,
       message: "Profit vs Price graph data retrieved successfully",
@@ -87,12 +102,60 @@ const getProfitVsPriceOrders = async (req, res) => {
       data: responseData,
     });
   } catch (error) {
-    console.error("Error fetching orders:", error);
-    res.status(500).json({
+    res.status(500).send({
       status: false,
-      message: "Error fetching orders",
+      message: "Internal Server Error",
+      error: {
+        code: "SERVER_ERROR",
+        description: "An unexpected error occurred on the server.",
+        suggestion:
+          "Please try again later or contact support if the issue persists.",
+      },
+      err: error.message,
     });
   }
 };
 
-module.exports = { getProfitVsPriceOrders };
+const fetchUserVisitedTicker = async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+    const sSList = await dd_selected_stocks.findAll({
+      attributes: ["ss_ticker"],
+      where: { ss_reg_id: userId },
+      raw: true,
+    });
+
+    const visitedTickers = [...new Set(sSList.map((ss) => ss.ss_ticker))];
+
+    if (sSList.length <= 0) {
+      res.status(200).json({
+        status: true,
+        message: "No Visited Stocks Found",
+        data: visitedTickers,
+      });
+    }
+    res.status(200).json({
+      status: true,
+      message: "Visited stocks retrieved successfully",
+      success: {
+        description: "Visited data fetched successfully",
+        suggestion: "No further action required",
+      },
+      data: visitedTickers,
+    });
+  } catch (error) {
+    return res.status(500).send({
+      status: false,
+      message: "Internal Server Error",
+      error: {
+        code: "SERVER_ERROR",
+        description: "An unexpected error occurred on the server.",
+        suggestion:
+          "Please try again later or contact support if the issue persists.",
+      },
+      err: error.message,
+    });
+  }
+};
+
+module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker };

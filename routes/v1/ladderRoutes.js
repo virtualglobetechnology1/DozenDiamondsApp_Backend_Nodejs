@@ -28,6 +28,11 @@ const {
   mergeLadders,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
+const {
+  addFomoCash,
+  withdrawFomoCash,
+} = require("../../controllers/ladder/ladderHighLevelFunctions");
+// const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
 

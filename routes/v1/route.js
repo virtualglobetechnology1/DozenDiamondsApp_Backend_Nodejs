@@ -8,6 +8,7 @@ const orderTradeRouter = require("./orderTradeRoutes");
 const accountRouter = require("./accountRoutes");
 const searchRouter = require("./searchRoutes");
 const userRouter = require("./userRoutes.js");
+const userSettingRouter = require("./userSettingsRoutes.js");
 const tradeRouter = require("./tradeRoutes.js");
 const positionRouter = require("./positionRoutes.js");
 const simulationRouter = require("./simulationRoutes.js");
@@ -17,14 +18,21 @@ const contanctSupportRouter = require("./contactSupportRoutes.js");
 const upstocksRouter = require("./upstocksRoutes.js");
 const iiflRouter = require("./iiflRoutes.js");
 const kotakNeoRouter = require("./kotakNeoRoutes.js");
+const dhanHqRouter = require("./dhanHqRoutes.js");
 const iciciBreezeRouter = require("./iciciRoutes.js");
 const subscriptionRouter = require("./subscriptionRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
+const sharkhanRouter = require("./sharkhanRoutes.js");
 const analyticsRoutes = require("./analyticsRoutes.js");
+const websocketRouter = require("./websocketRoutes.js");
+const smcRouter = require("./smcRoutes.js");
+const fivePaisaRouter = require("./5paisaRoutes.js");
+const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js");
 
 const router = express.Router();
 
 router.use("/", userRouter);
+router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
 router.use("/", accountRouter);
@@ -55,6 +63,14 @@ router.use("/", subscriptionRouter);
 router.use("/", historicalDataRoutes);
 // router.use('/users', userRoutes);
 // router.use('/positions', positionRoutes);
+
+//analytics routers
 router.use("/", analyticsRoutes);
+
+//websocket routers
+router.use("/", websocketRouter);
+
+//application test crons
+router.use("/cron", applicationTestViaCronRouter);
 
 module.exports = { router };

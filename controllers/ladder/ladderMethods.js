@@ -27,6 +27,7 @@ const {
 } = require("../orderTrade/orderTradeMethods");
 const { createTrade } = require("../trade/tradeMethods");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
+const { checkOrderCreated } = require("../corn-scheduler/cronController");
 
 const updateLadderParameters = async (
   ladId,
@@ -78,7 +79,7 @@ const createLadderName = async (userId, tickerId) => {
 
 const findCurrentPrice = async (tickerId, userId, tradingMode) => {
   try {
-    if (tradingMode == "SIMULATION") {
+    if (tradingMode == "SIMULATION-PAPER") {
       const tickerCurrentPrice = await dd_selected_stocks.findOne({
         attributes: ["ss_simulated_price"],
         where: { ss_ticker_id: tickerId, ss_reg_id: userId },
@@ -256,7 +257,6 @@ const handleStartTradingMode = async (
       };
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode);
-      // console.log("paneer");
       let orderTradeObject = {
         ot_order_type: "BUY",
         ot_order_status: "OPEN",
@@ -287,21 +287,18 @@ const handleStartTradingMode = async (
       const openOrderList = await fetchAllOpenOrder(userId, tradingMode);
       const initialBuy = true;
       //send openOrder list to executeOrderForSimulation
-      // console.log("Logging order list",res);
       await executeOrderForSimulation(
         openOrderList.orderList,
         initialBuy,
         res,
-        userId
+        userId,
+        tradingMode
       );
+
+      //
     }
     //send to a broker in our case i have created one simulated broker
-    // performance.mark("end");
-    // performance.measure("handleStartTradingMode", "start", "end");
-    // const duration = performance.getEntriesByName("handleStartTradingMode")[0]
-    //     .duration;
 
-    // performanceLogger.info(`handleStartTradingMode took ${duration}ms`);
     successResponse(res, 200, "Trading status updated successfully");
   } catch (error) {
     console.log(error);
@@ -383,6 +380,52 @@ const updateExtraCashLeftFromLadders = async () => {
   }
 };
 
+const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
+  try {
+    if (ladderId) {
+      if (!ladderUserId) {
+        throw new Error("lad_user_id is required.");
+      }
+    } else {
+      throw new Error("lad_id is required.");
+    }
+
+    // check whether the ladder is exist or not
+    const ladder = await dd_ladders_implementation.findOne({
+      where: { lad_id: ladderId, lad_user_id: ladderUserId },
+    });
+
+    // if ladder does not exist throw message : ladder not found or something else...
+    if (!ladder) {
+      throw new Error("Ladder not found or not modified successfully");
+    }
+
+    const ladderUpdateObject = {};
+    Object.keys(ladderObject).map((key) => {
+      if (ladderObject[key]) {
+        ladderUpdateObject[key] = ladderObject[key];
+      }
+    });
+
+    // update the ladder data that you want to update
+    const ladderUpdate = await dd_ladders_implementation.update(
+      ladderUpdateObject,
+      { where: { lad_id: ladderId, lad_user_id: ladderUserId } }
+    );
+
+    // after successfull updation of ladder return from the function
+    if (ladderUpdate) {
+      return true;
+      // return res.status(200).json({ message: "Ladder modified successfully" });
+    }
+  } catch (error) {
+    console.error("Error modifying ladder", error);
+    return res
+      .status(400)
+      .json({ message: "Failed to modify ladder", error: error.message });
+  }
+};
+
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -392,4 +435,5 @@ module.exports = {
   handleStopTradingMode,
   handleStartTradingMode,
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+  modifyLadder,
 };

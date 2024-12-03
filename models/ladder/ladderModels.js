@@ -68,7 +68,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: false,
     },
     lad_trading_mode: {
-      type: DataTypes.ENUM("SIMULATION", "PRACTICEMARKET", "REALMARKET"), //request
+      type: DataTypes.ENUM("SIMULATION-PAPER", "REALTIME-PAPER", "REAL"), //request
       allowNull: false,
     },
     lad_cash_allocated: {
@@ -299,7 +299,7 @@ const dd_ladders_implementation_auxiliary = sequelizeInstance.define(
       allowNull: false,
     },
     lad_trading_mode: {
-      type: DataTypes.ENUM("SIMULATION", "PRACTICEMARKET", "REALMARKET"), //request
+      type: DataTypes.ENUM("SIMULATION-PAPER", "REALTIME-PAPER", "REAL"), //request
       allowNull: false,
     },
     lad_cash_allocated: {

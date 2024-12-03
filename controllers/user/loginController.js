@@ -148,6 +148,8 @@ const registerUser = async (req, res) => {
         account_cash_left: 1000000,
         account_cash_deposit: 1000000,
         account_unallocated_cash: 1000000,
+        account_cash_for_new_ladders: 1000000,
+        account_trading_mode: "SIMULATION-PAPER"
       },
       { transaction }
     );

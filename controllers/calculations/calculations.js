@@ -62,6 +62,12 @@ const calculateExtraCashGenerated = async (
       ladderDetails.lad_default_buy_sell_quantity) /
     ladderDetails.lad_step_size /
     2;
+  console.log(
+    "cashNeededOfPreviousOrder cashNeededForCurrentOrder cashGainForCurrentOrder",
+    cashNeededOfPreviousOrder,
+    cashNeededForCurrentOrder,
+    cashGainForCurrentOrder
+  );
 
   let extraCashGeneratedForCurrentOrder =
     cashNeededOfPreviousOrder -

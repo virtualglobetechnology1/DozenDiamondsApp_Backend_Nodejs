@@ -1,5 +1,5 @@
 const express = require('express');
-const {  getHistoricalDataByticker } = require('../../controllers/historicalDataController/historicalApiController');
+const { getHistoricalDataByticker } = require('../../controllers/historicalDataController/historicalApiController');
 
 // const { getAllData } = require('../../controllers/historicalDataController/histocialDataApiController');
 
@@ -16,4 +16,4 @@ historicalDataRouter.post('/user/:id/past-data', auth, getHistoricalDataByticker
 
 
 
-module.exports =  historicalDataRouter;
+module.exports = historicalDataRouter;

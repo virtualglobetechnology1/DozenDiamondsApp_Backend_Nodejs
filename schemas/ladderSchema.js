@@ -16,6 +16,27 @@ const ladderSchema = Joi.object({
   continue_trading_after_hitting_target_price: Joi.boolean().required(),
 });
 
+const addCashToLadderSchema = Joi.object({
+  new_cash_needed: Joi.number().precision(2).positive().required(),
+  new_order_size: Joi.number().integer().positive().required(),
+  new_step_size: Joi.number().precision(2).positive().required(),
+  new_initial_buy_quantity: Joi.number().integer().required(),
+  new_cash_added: Joi.number().required(),
+  stocks_to_be_bought: Joi.number().integer().required(),
+  lad_id: Joi.number().integer().required(),
+  time: Joi.number().integer().required(),
+});
+
+const withdrawCashToLadderSchema = Joi.object({
+  new_cash_needed: Joi.number().precision(2).positive().required(),
+  new_order_size: Joi.number().integer().positive().required(),
+  new_step_size: Joi.number().precision(2).positive().required(),
+  new_initial_buy_quantity: Joi.number().integer().required(),
+  new_cash_withdraw: Joi.number().precision(2).required(),
+  stocks_to_be_sold: Joi.number().integer().required(),
+  lad_id: Joi.number().integer().required(),
+  time: Joi.number().integer().required(),
+});
 // const userIdSchema = Joi.object({ lad_user_id: Joi.number().integer().positive().required() })
 
 const updateLadderStatusSchema = Joi.object({
@@ -92,6 +113,8 @@ const ladderUpdateSchema = Joi.object({
 });
 
 module.exports = {
+  withdrawCashToLadderSchema,
+  addCashToLadderSchema,
   ladderSchema,
   updateLadderStatusSchema,
   updateAllLadderStatusSchema,

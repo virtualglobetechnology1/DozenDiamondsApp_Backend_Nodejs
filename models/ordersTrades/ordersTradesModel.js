@@ -54,7 +54,7 @@ const dd_orders_trades = sequelizeInstance.define('dd_orders_trades', {
         defaultValue: 0
     },
     ot_trading_mode: {
-        type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
         allowNull: false,
     },
     ot_automated: {
@@ -166,7 +166,7 @@ const dd_orders_trades_auxiliary = sequelizeInstance.define('dd_orders_trades_au
         defaultValue: 0
     },
     ot_trading_mode: {
-        type: DataTypes.ENUM('SIMULATION', 'PRACTICEMARKET', 'REALMARKET'),
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
         allowNull: false,
     },
     ot_automated: {
