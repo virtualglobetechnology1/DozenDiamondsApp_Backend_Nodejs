@@ -11,7 +11,7 @@ const checkOrderCreated = async (userId, executedladderId, requestUrl) => {
 
     try {
 
-        // console.log("userId, executedladderId", userId, executedladderId)
+        console.log("requestUrl", requestUrl)
         // const requestUrl = req.base_url
         const userDetails = await dd_registrations.findOne({ where: { reg_id: userId }, raw: true })
 
