@@ -35,7 +35,7 @@ applicationTestViaCronRouter.post("/user/:id/check-order-created", checkCurrentT
         });
 
         if (user && blockEmailList.includes(user.reg_email)) {
-            console.log(`Email ${user.email} is in the block list. Timeout skipped.`);
+            console.log(`Email ${user.reg_email} is in the block list. Timeout skipped.`);
         } else {
             // setTimeout(async () => {
             //     await checkOrderCreated(userId, ladId);
