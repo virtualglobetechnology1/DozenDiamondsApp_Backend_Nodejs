@@ -21,7 +21,7 @@ const scheduleCronJob = async (userId, ladId, res) => {
       'harshal.maheshram@dozendiamonds.com'
     ];
 
-    const baseUrl = req.base_url
+    // const baseUrl = req.base_url
 
     if (userId) {
       // Query the database to check if the email is in the block list
@@ -35,7 +35,7 @@ const scheduleCronJob = async (userId, ladId, res) => {
         console.log(`Email ${user.reg_email} is in the block list. Timeout skipped.`);
       } else {
         setTimeout(async () => {
-          await checkOrderCreated(userId, ladId, baseUrl);
+          await checkOrderCreated(userId, ladId);
         }, 300000); // 5 minutes
 
         console.log(
