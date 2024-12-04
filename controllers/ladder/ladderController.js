@@ -2215,6 +2215,7 @@ const moveFundsToLadder = async (req, res) => {
           const fromTradeDetails = await dd_trades.findAll({
             where: {
               trade_ladder_id: from_lad_id,
+              trade_status: "UNSETTLED",
             },
           });
 
@@ -2224,7 +2225,6 @@ const moveFundsToLadder = async (req, res) => {
                 { trade_ladder_id:to_lad_id},
                 {
                   where: {
-                    trade_id: trade.trade_id, 
                     trade_ladder_id: from_lad_id, 
                     trade_status: "UNSETTLED",
                   },
@@ -2237,6 +2237,7 @@ const moveFundsToLadder = async (req, res) => {
           const toTradeDetails = await dd_trades.findAll({
             where: {
               trade_ladder_id: to_lad_id,
+              trade_status: "UNSETTLED",
             },
           });
 
