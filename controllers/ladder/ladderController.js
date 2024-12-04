@@ -2222,7 +2222,9 @@ const moveFundsToLadder = async (req, res) => {
           await Promise.all(
             fromTradeDetails.map(async (trade, index) => {
               await dd_trades.update(
-                { trade_ladder_id:to_lad_id},
+                { trade_ladder_id:to_lad_id,
+                  trade_ladder_name: toLadderDetails.lad_name
+                },
                 {
                   where: {
                     trade_ladder_id: from_lad_id, 
