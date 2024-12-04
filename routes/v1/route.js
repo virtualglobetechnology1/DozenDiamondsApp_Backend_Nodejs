@@ -28,6 +28,7 @@ const websocketRouter = require("./websocketRoutes.js");
 const smcRouter = require("./smcRoutes.js");
 const fivePaisaRouter = require("./5paisaRoutes.js");
 const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js");
+const angelOneRouter = require("./angelOneRoutes.js");
 
 const router = express.Router();
 
@@ -51,6 +52,7 @@ router.use("/", whatsAppRouter);
 router.use("/", contanctSupportRouter);
 
 //broker apis
+router.use("/", angelOneRouter);
 router.use("/", upstocksRouter)
 router.use("/", iiflRouter)
 router.use("/", kotakNeoRouter)
