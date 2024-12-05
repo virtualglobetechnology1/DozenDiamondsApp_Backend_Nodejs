@@ -115,6 +115,107 @@ const getProfitVsPriceOrders = async (req, res) => {
     });
   }
 };
+const getExtraCashVsPrice = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+
+    const { stock_name, startDate, endDate } = req.body;
+
+    if (!user_id || !stock_name || !startDate || !endDate) {
+      return res.status(400).json({
+        status: false,
+        message:
+          "Missing required parameters: user_id, stock_name, startDate, or endDate",
+      });
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+    const previousOrders = await dd_orders.findAll({
+      attributes: ["order_extra_cash_generated", "order_execution_price"],
+      where: {
+        order_user_id: user_id,
+        order_stock_name: stock_name,
+        createdAt: {
+          [Op.lte]: start,
+        },
+        order_status: "closed",
+        order_closed_units: { [Op.ne]: 0 },
+      },
+      order: [["createdAt", "ASC"]],
+    });
+
+    const cumulativeExtraCashGenerated = previousOrders.reduce((sum, order) =>
+      sum + parseFloat(order.order_extra_cash_generated || 0),0);
+
+    const filteredExtraCashGenerated = await dd_orders.findAll({
+      attributes: ["order_extra_cash_generated", "order_execution_price"],
+      where: {
+        order_user_id: user_id,
+        order_stock_name: stock_name,
+        createdAt: {
+          [Op.gte]: start,
+          [Op.lte]: momentEndDate == today ? currentDate : end,
+        },
+        order_status: "closed",
+        order_closed_units: { [Op.ne]: 0 }, 
+      },
+      order: [["createdAt", "ASC"]],
+    });
+
+    if (!filteredExtraCashGenerated || filteredExtraCashGenerated.length === 0) {
+      return res.status(200).json({
+        status: true,
+        message: "No orders found in the specified date range.",
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      });
+    }
+
+    let incrementalExtraCash = parseFloat(filteredExtraCashGenerated[0].order_extra_cash_generated) + parseFloat(cumulativeExtraCashGenerated)
+    const responseData = filteredExtraCashGenerated.map((order, index) => {
+      const updatedExtraCashGenerated = {
+        trade_number: index,
+        stock_name: order.order_stock_name,
+        "extra cash": parseFloat(incrementalExtraCash),
+        price: parseFloat(order.order_execution_price),
+      }
+      incrementalExtraCash =  parseFloat(incrementalExtraCash) + parseFloat(order.order_extra_cash_generated)
+      return updatedExtraCashGenerated;
+    });
+
+    res.status(200).json({
+      status: true,
+      message: "Extra cash vs Price graph data retrieved successfully",
+      success: {
+        description: "Graph data fetched successfully",
+        suggestion: "No further action required",
+      },
+      data: responseData,
+    });
+    
+  } catch (error) {
+    res.status(500).send({
+      status: false,
+      message: "Internal Server Error",
+      error: {
+        code: "SERVER_ERROR",
+        description: "An unexpected error occurred on the server.",
+        suggestion:
+          "Please try again later or contact support if the issue persists.",
+      },
+      err: error.message,
+    });
+  }
+};
 
 const fetchUserVisitedTicker = async (req, res) => {
   try {
@@ -158,4 +259,4 @@ const fetchUserVisitedTicker = async (req, res) => {
   }
 };
 
-module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker };
+module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker, getExtraCashVsPrice };
