@@ -180,15 +180,15 @@ const getExtraCashVsPrice = async (req, res) => {
       });
     }
 
-    let fibSum = parseFloat(filteredExtraCashGenerated[0].order_extra_cash_generated) + parseFloat(cumulativeExtraCashGenerated)
+    let incrementalExtraCash = parseFloat(filteredExtraCashGenerated[0].order_extra_cash_generated) + parseFloat(cumulativeExtraCashGenerated)
     const responseData = filteredExtraCashGenerated.map((order, index) => {
       const updatedExtraCashGenerated = {
         trade_number: index,
         stock_name: order.order_stock_name,
-        "extra cash": parseFloat(fibSum),
+        "extra cash": parseFloat(incrementalExtraCash),
         price: parseFloat(order.order_execution_price),
       }
-      fibSum =  parseFloat(fibSum) + parseFloat(order.order_extra_cash_generated)
+      incrementalExtraCash =  parseFloat(incrementalExtraCash) + parseFloat(order.order_extra_cash_generated)
       return updatedExtraCashGenerated;
     });
 
