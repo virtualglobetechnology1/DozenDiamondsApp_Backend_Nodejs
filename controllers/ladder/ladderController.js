@@ -1032,14 +1032,17 @@ const mergeLadders = async (req, res) => {
     const totalCashGain =
       (Number(fetchLadders[0]?.lad_cash_gain) || 0) +
       (Number(fetchLadders[1]?.lad_cash_gain) || 0);
-    await dd_ladders_implementation.update(
-      { lad_deleted: true },
-      { where: { lad_id: ladder_ids, lad_user_id: user_id } }
-    );
+
     const newLadderName = await createLadderName(
       user_id,
       fetchLadders[0].lad_ticker_id
     );
+
+    await dd_ladders_implementation.update(
+      { lad_deleted: true },
+      { where: { lad_id: ladder_ids, lad_user_id: user_id } }
+    );
+
     await dd_trades.update(
       { trade_ladder_name: newLadderName },
       { where: { trade_ladder_id: ladder_ids, trade_user_id: user_id } }
@@ -1065,6 +1068,7 @@ const mergeLadders = async (req, res) => {
     let mergedLadderId = mergedLadder.lad_id;
 
     let orderData = {
+      order_ladder_name: newLadderName,
       order_type: "SELL",
       order_status: "OPEN",
       order_user_id: user_id,
@@ -1085,6 +1089,7 @@ const mergeLadders = async (req, res) => {
     await dd_orders.create(orderData);
 
     orderData = {
+      order_ladder_name: newLadderName,
       order_type: "BUY",
       order_status: "OPEN",
       order_user_id: user_id,
@@ -1110,7 +1115,10 @@ const mergeLadders = async (req, res) => {
     jsonData.ladder_02 = fetchLadders[0].lad_name;
 
     await create_user_activity(
-      "Created a merged ladder: " + fetchLadders[0].lad_ticker + newLadderName,
+      "Created a merged ladder: " +
+        fetchLadders[0].lad_ticker +
+        " " +
+        newLadderName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -2222,15 +2230,15 @@ const moveFundsToLadder = async (req, res) => {
           await Promise.all(
             fromTradeDetails.map(async (trade, index) => {
               await dd_trades.update(
-                { trade_ladder_id:to_lad_id},
+                { trade_ladder_id: to_lad_id },
                 {
                   where: {
-                    trade_ladder_id: from_lad_id, 
+                    trade_ladder_id: from_lad_id,
                     trade_status: "UNSETTLED",
                   },
                   raw: true,
                 }
-              ); 
+              );
             })
           );
 
@@ -2241,7 +2249,7 @@ const moveFundsToLadder = async (req, res) => {
             },
           });
 
-          async function updateTradDetails(currId, tradeId){
+          async function updateTradDetails(currId, tradeId) {
             await dd_trades.update(
               { trade_previous_trade_id: currId },
               {
@@ -2257,7 +2265,10 @@ const moveFundsToLadder = async (req, res) => {
 
           let currTradeId = null;
           for (let index = 0; index < toTradeDetails.length; index++) {
-            await updateTradDetails(currTradeId, toTradeDetails[index].trade_id)
+            await updateTradDetails(
+              currTradeId,
+              toTradeDetails[index].trade_id
+            );
             currTradeId = toTradeDetails[index].trade_id;
             if (index === toTradeDetails.length - 1) {
               const tradeId = toTradeDetails[index].trade_id;
@@ -2268,7 +2279,7 @@ const moveFundsToLadder = async (req, res) => {
 
           currTradeId = null;
           for (const tradeDetail of toTradeDetails.reverse()) {
-            const currId = currTradeId
+            const currId = currTradeId;
             await dd_trades.update(
               { next_trade_id: currId },
               {
