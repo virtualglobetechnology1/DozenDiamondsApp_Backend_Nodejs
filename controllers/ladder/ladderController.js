@@ -491,7 +491,28 @@ const updateLadderImplementationStatus = async (req, res) => {
       type,
       res
     );
-    return successResponse(res, 200, "ladder status updated successfully.", []);
+
+    const laddersDetails = await dd_ladders_implementation.findAll({
+      attributes: ["lad_status"],
+      where: {
+        lad_user_id: userId,
+        lad_status: "ACTIVE"
+      },
+      raw: true,
+    });
+
+    const userDetails = await dd_registrations.findOne({
+      attributes: ["reg_trading_status"],
+      where: { reg_id: userId },
+      raw: true,
+    });
+
+    if (ladderStatus == "ACTIVE" && laddersDetails.length > 1 && userDetails.reg_trading_status) {
+      let tradingMode = req.current_trading_mode;
+      await handleStartTradingMode(true, userId, tradingMode, res, req)
+    } else {
+      return successResponse(res, 200, "ladder status updated successfully.", []);
+    }
   } catch (error) {
     return errorResponse(res, 500);
   }
