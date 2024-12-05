@@ -29,7 +29,8 @@ const {
 } = require("../../models/ordersTrades/ordersTradesModel");
 const ladder = require("../../validation/ladder");
 const { sequelizeInstance } = require("../../util/database");
-
+const { Sequelize, DataTypes, Model, Op } = require("sequelize");// 
+const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
   let total = 0;
   let reverse = isinWithoutCheckDigit.split("").reverse().join("");
@@ -150,7 +151,7 @@ async function updateLadderCountsForUser(userId) {
     const userLadders = await dd_ladders_implementation.findAll({
       attributes: ["lad_ticker_id"],
       where: { lad_user_id: userId },
-      raw: true
+      raw: true,
     });
 
     if (!userLadders.length) {
@@ -166,6 +167,7 @@ async function updateLadderCountsForUser(userId) {
       attributes: ["lad_ticker_id", [sequelizeInstance.fn("COUNT", "lad_ticker_id"), "ladder_count"]],
       where: { lad_ticker_id: { [Op.in]: tickerIds } },
       group: ["lad_ticker_id"],
+      raw: true, // Ensure ladderCounts is a plain array
     });
 
     // Step 3: Update `ladder_count` in `dd_ticker_with_ladder`
@@ -175,7 +177,13 @@ async function updateLadderCountsForUser(userId) {
       });
 
       if (tickerRecord) {
-        tickerRecord.ladder_count -= ladder_count; // Decrement the ladder count
+        // Ensure values are numbers
+        const currentCount = Number(tickerRecord.ladder_count) || 0;
+        const decrementCount = Number(ladder_count) || 0;
+
+        // Decrement the ladder count
+        tickerRecord.ladder_count = currentCount - decrementCount;
+
         if (tickerRecord.ladder_count <= 0) {
           // Remove the ticker if count is zero or less
           await tickerRecord.destroy();
@@ -194,11 +202,14 @@ async function updateLadderCountsForUser(userId) {
   }
 }
 
+
+
 const resetUserAccountData = async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
     //update ladder count dd_ticker_with_ladder 
     await updateLadderCountsForUser(userId)
+
 
     // delete ladder data
     await dd_ladders_implementation.destroy({ where: { lad_user_id: userId } });
