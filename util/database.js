@@ -1,7 +1,7 @@
 const { Sequelize } = require("sequelize");
 
 const sequelizeInstance = new Sequelize(
-  "dozendiamond1",
+  "dozendiamonds",
   "dbadmin",
   "supersecretpassword",
   {
