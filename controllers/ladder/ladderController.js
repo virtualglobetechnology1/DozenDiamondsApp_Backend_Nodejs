@@ -431,6 +431,24 @@ const updateLadderImplementationStatus = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const ladderId = convertToUnits(req.body.lad_id);
     const ladderStatus = req.body.lad_status;
+
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      where: {
+        lad_id: ladderId,
+        lad_user_id: userId,
+      },
+    });
+
+    if(ladderDetails){
+      if(ladderDetails.lad_status == "CASH-EMPTY"){
+        return res.status(400).json({
+          status: false,
+          message:
+            "Ladder is cash empty, so it can not be activated",
+        });
+      }
+    }
+
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
     const updateObject = {};
@@ -505,7 +523,28 @@ const updateLadderImplementationStatus = async (req, res) => {
       type,
       res
     );
-    return successResponse(res, 200, "ladder status updated successfully.", []);
+
+    const laddersDetails = await dd_ladders_implementation.findAll({
+      attributes: ["lad_status"],
+      where: {
+        lad_user_id: userId,
+        lad_status: "ACTIVE"
+      },
+      raw: true,
+    });
+
+    const userDetails = await dd_registrations.findOne({
+      attributes: ["reg_trading_status"],
+      where: { reg_id: userId },
+      raw: true,
+    });
+
+    if (ladderStatus == "ACTIVE" && laddersDetails.length > 1 && userDetails.reg_trading_status) {
+      let tradingMode = req.current_trading_mode;
+      await handleStartTradingMode(true, userId, tradingMode, res, req)
+    } else {
+      return successResponse(res, 200, "ladder status updated successfully.", []);
+    }
   } catch (error) {
     return errorResponse(res, 500);
   }
@@ -2412,6 +2451,63 @@ const moveFundsToLadder = async (req, res) => {
     return errorResponse(res, 500, error.message);
   }
 };
+const makeCashEmpty = async (req, res) => {
+  try {
+    const {
+      lad_id,
+    } = req.body;
+    const { id } = req.params;
+
+    if (!id || !lad_id ) {
+      return res.status(400).json({
+        status: false,
+        message:
+          "Missing required parameters: user_id, lad_id",
+      });
+    }
+
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      where: {
+        lad_id: lad_id,
+        lad_user_id: id,
+      },
+    });
+    
+    if(!ladderDetails){
+      return res.status(400).json({
+        status: false,
+        message:
+          "Ladder not found",
+      });
+    }else{
+      await dd_ladders_implementation.update(
+        { lad_status: "CASH-EMPTY", lad_cash_needed: 0 },
+        {
+          where: {
+            lad_id: lad_id,
+            lad_user_id: id,
+          },
+        }
+      );
+      await dd_user_account_details.increment(
+        {
+          account_unallocated_cash: ladderDetails.lad_cash_needed,
+        },
+        {
+          where: {
+            account_user_id: id,
+          },
+        }
+      );
+      return res.status(200).send({
+        status: true,
+        message: "Ladder cash empty successful",
+      });
+    }
+  } catch (error) {
+    return errorResponse(res, 500, error.message);
+  }
+};
 
 module.exports = {
   getLadderdefinition,
@@ -2433,4 +2529,5 @@ module.exports = {
   updateLadderStepSize,
   updateLadderTargetPrice,
   moveFundsToLadder,
+  makeCashEmpty
 };
