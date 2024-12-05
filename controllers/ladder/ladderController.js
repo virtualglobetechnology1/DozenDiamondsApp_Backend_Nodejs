@@ -1050,14 +1050,17 @@ const mergeLadders = async (req, res) => {
     const totalCashGain =
       (Number(fetchLadders[0]?.lad_cash_gain) || 0) +
       (Number(fetchLadders[1]?.lad_cash_gain) || 0);
-    await dd_ladders_implementation.update(
-      { lad_deleted: true },
-      { where: { lad_id: ladder_ids, lad_user_id: user_id } }
-    );
+
     const newLadderName = await createLadderName(
       user_id,
       fetchLadders[0].lad_ticker_id
     );
+
+    await dd_ladders_implementation.update(
+      { lad_deleted: true },
+      { where: { lad_id: ladder_ids, lad_user_id: user_id } }
+    );
+
     await dd_trades.update(
       { trade_ladder_name: newLadderName },
       { where: { trade_ladder_id: ladder_ids, trade_user_id: user_id } }
@@ -1083,6 +1086,7 @@ const mergeLadders = async (req, res) => {
     let mergedLadderId = mergedLadder.lad_id;
 
     let orderData = {
+      order_ladder_name: newLadderName,
       order_type: "SELL",
       order_status: "OPEN",
       order_user_id: user_id,
@@ -1103,6 +1107,7 @@ const mergeLadders = async (req, res) => {
     await dd_orders.create(orderData);
 
     orderData = {
+      order_ladder_name: newLadderName,
       order_type: "BUY",
       order_status: "OPEN",
       order_user_id: user_id,
@@ -1128,7 +1133,10 @@ const mergeLadders = async (req, res) => {
     jsonData.ladder_02 = fetchLadders[0].lad_name;
 
     await create_user_activity(
-      "Created a merged ladder: " + fetchLadders[0].lad_ticker + newLadderName,
+      "Created a merged ladder: " +
+        fetchLadders[0].lad_ticker +
+        " " +
+        newLadderName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -2230,17 +2238,82 @@ const moveFundsToLadder = async (req, res) => {
             res
           );
 
-          const trade = await dd_trades.findOne({
+          const fromTradeDetails = await dd_trades.findAll({
             where: {
               trade_ladder_id: from_lad_id,
+              trade_status: "UNSETTLED",
             },
           });
 
-          trade.trade_ladder_id = to_lad_id;
-          await trade.save();
+          await Promise.all(
+            fromTradeDetails.map(async (trade, index) => {
+              await dd_trades.update(
+                {
+                  trade_ladder_id: to_lad_id,
+                  trade_ladder_name: toLadderDetails.lad_name,
+                },
+                {
+                  where: {
+                    trade_ladder_id: from_lad_id,
+                    trade_status: "UNSETTLED",
+                  },
+                  raw: true,
+                }
+              );
+            })
+          );
 
-          toLadderDetails.lad_recent_trade_id = trade.trade_id;
-          await toLadderDetails.save();
+          const toTradeDetails = await dd_trades.findAll({
+            where: {
+              trade_ladder_id: to_lad_id,
+              trade_status: "UNSETTLED",
+            },
+          });
+
+          async function updateTradDetails(currId, tradeId) {
+            await dd_trades.update(
+              { trade_previous_trade_id: currId },
+              {
+                where: {
+                  trade_ladder_id: to_lad_id,
+                  trade_id: tradeId,
+                  trade_status: "UNSETTLED",
+                },
+                raw: true,
+              }
+            );
+          }
+
+          let currTradeId = null;
+          for (let index = 0; index < toTradeDetails.length; index++) {
+            await updateTradDetails(
+              currTradeId,
+              toTradeDetails[index].trade_id
+            );
+            currTradeId = toTradeDetails[index].trade_id;
+            if (index === toTradeDetails.length - 1) {
+              const tradeId = toTradeDetails[index].trade_id;
+              toLadderDetails.lad_recent_trade_id = tradeId;
+              await toLadderDetails.save();
+            }
+          }
+
+          currTradeId = null;
+          for (const tradeDetail of toTradeDetails.reverse()) {
+            const currId = currTradeId;
+            await dd_trades.update(
+              { next_trade_id: currId },
+              {
+                where: {
+                  trade_id: tradeDetail.trade_id,
+                  trade_ladder_id: to_lad_id,
+                  trade_status: "UNSETTLED",
+                },
+                raw: true,
+              }
+            );
+            currTradeId = tradeDetail.trade_id;
+          }
 
           const ladderDefaultBuySellQty = await fetchDefaultBuySellQtyOfLadder(
             to_lad_id

@@ -18,6 +18,10 @@ const compression = require("compression");
 const { generateSmartApiToken } = require("./controllers/corn-scheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
 const WebSocket = require('ws');
+// Add this logging code here
+const fs = require('fs');
+const path = require('path');
+const util = require('util');
 dotenv.config();
 const app = express();
 // app.set('trust proxy', true);
@@ -103,6 +107,42 @@ app.use(
   })
 );
 
+
+// // Define the file where logs will be stored
+// const logFile = path.join(__dirname, 'application.log');
+
+// // Create a writable stream
+// const logStream = fs.createWriteStream(logFile, { flags: 'a' }); // 'a' appends to the file
+
+// // Save references to the original console methods
+// const originalLog = console.log;
+// const originalError = console.error;
+
+// // Function to format arguments for logging
+// function formatArgs(args) {
+//   return args.map(arg =>
+//     typeof arg === 'object' ? JSON.stringify(arg, null, 2) : arg
+//   ).join(' ');
+// }
+
+// // Override console.log
+// console.log = function (...args) {
+//   const logMessage = `[LOG] ${new Date().toISOString()} - ${formatArgs(args)}\n`;
+//   logStream.write(logMessage); // Write to file
+//   originalLog.apply(console, args); // Optionally log to terminal
+// };
+
+// // Override console.error
+// console.error = function (...args) {
+//   const errorMessage = `[ERROR] ${new Date().toISOString()} - ${formatArgs(args)}\n`;
+//   logStream.write(errorMessage); // Write to file
+//   originalError.apply(console, args); // Optionally log to terminal
+// };
+
+// // Example usage
+// console.log('currentTradingMode', { trading_mode: 'SIMULATION-PAPER' });
+// console.error('An error occurred', { errorCode: 123, description: 'Invalid input' });
+
 setInterval(async () => {
   let newToken = await generateSmartApiToken();
 
@@ -122,58 +162,93 @@ app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
 
-wss.on('connection', (socket) => {
+wss.on('connection', (socket, req, res) => {
   console.log('WebSocket client connected.');
 
+  // Parse the URL to extract query parameters
+  const queryParams = url.parse(req.url, true).query;
+
+  // Access the userId parameter
+  const userId = queryParams.userId;
+  console.log("userId", userId)
   // Example data for continuous updates
-  const generateRandomData = () => ({
-    subscription_mode: '1',
-    exchange_type: '3',
-    token: '543320',
-    sequence_number: Math.floor(Math.random() * 10000000).toString(),
-    exchange_timestamp: Date.now().toString(),
-    last_traded_price: (Math.random() * 100000).toFixed(2).toString(), // Random price in paisa
-  });
+  // const generateRandomData = () => ({
+  //   subscription_mode: '1',
+  //   exchange_type: '3',
+  //   token: '543320',
+  //   sequence_number: Math.floor(Math.random() * 10000000).toString(),
+  //   exchange_timestamp: Date.now().toString(),
+  //   last_traded_price: (Math.random() * 100000).toFixed(2).toString(), // Random price in paisa
+  // });
 
   // Send updates continuously every 2 seconds
-  const intervalId = setInterval(() => {
-    if (socket.readyState === WebSocket.OPEN) {
-      const data = generateRandomData();
-      socket.send(JSON.stringify(data));
-    }
-  }, 2000);
+  // const intervalId = setInterval(() => {
+  //   if (socket.readyState === WebSocket.OPEN) {
+  //     const data = generateRandomData();
+  //     socket.send(JSON.stringify(data));
+  //   }
+  // }, 2000);
 
   // Handle incoming messages from WebSocket clients
-  socket.on('message', (message) => {
+  socket.on('message', async (message) => {
     const messageStr = message.toString();
     console.log('Received:', messageStr);
 
-    // Parse the message
-    let data;
-    try {
-      data = JSON.parse(messageStr);
-    } catch (error) {
-      socket.send(JSON.stringify({ error: 'Invalid JSON format' }));
-      return;
-    }
+    if (messageStr !== "pong") {
+      try {
+        // Preprocess the message to fix single quotes and extra quotes
+        const sanitizedMessageStr = messageStr.replace(/'/g, '"').replace(/"\s*"/g, '');
 
-    // Validate the required fields
-    if (data && data.token && data.last_traded_price) {
-      // Create a response object
-      const response = {
-        subscription_mode: data.subscription_mode || '1',
-        exchange_type: data.exchange_type || '3',
-        token: data.token,
-        sequence_number: data.sequence_number || '00000000',
-        exchange_timestamp: data.exchange_timestamp || Date.now().toString(),
-        last_traded_price: data.last_traded_price.toString() // Ensure it's in string format
-      };
+        // Parse the sanitized JSON string
+        const messageObj = JSON.parse(sanitizedMessageStr);
+        console.log('messageObj:', messageObj);
 
-      // Send the response back to the client
-      socket.send(JSON.stringify(response));
-    } else {
-      // Send an error response if required fields are missing
-      socket.send(JSON.stringify({ error: 'Missing required fields: token or last_traded_price' }));
+        const tokenInt = parseInt(messageObj.token);
+        console.log('token-id:', tokenInt);
+
+        // Your remaining logic here...
+        const lastTradedPrice = convertToCurrency(messageObj.last_traded_price) / 100;
+        const stock = await dd_selected_stocks.findOne({
+          where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 },
+          attributes: ['ss_ltp_provided_by_broker', "ss_security_code"],
+          raw: true,
+        });
+
+        console.log('stock-->', stock);
+        console.log('isPriceChange', stock.ss_ltp_provided_by_broker, lastTradedPrice, convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice);
+
+        if (stock && convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice) {
+          const isPriceUpdatedInDb = await dd_selected_stocks.update(
+            { ss_ltp_provided_by_broker: lastTradedPrice },
+            { where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 } },
+          );
+
+          console.log('isPriceUpdatedInDb:', isPriceUpdatedInDb);
+          console.log('Price updated to:', lastTradedPrice);
+
+          // Logging changes
+          const logEntry = {
+            timestamp: new Date().toISOString(),
+            subscription_mode: messageObj.subscription_mode,
+            exchange_type: messageObj.exchange_type,
+            token: tokenInt,
+            sequence_number: messageObj.sequence_number,
+            exchange_timestamp: messageObj.exchange_timestamp,
+            last_traded_price: lastTradedPrice,
+          };
+
+          const logFilePath = path.join(__dirname, 'price_change_logs.log');
+          fs.appendFileSync(logFilePath, JSON.stringify(logEntry, null, 2) + ',\n', 'utf8');
+          console.log('Logged price change:', logEntry);
+
+          // Call your function
+          await handlePracticeMarket(userId, "REALTIME-PAPER", tokenInt, res);
+        } else {
+          console.log('No price change detected.');
+        }
+      } catch (err) {
+        console.error('Failed to process message:', messageStr, err);
+      }
     }
   });
 
