@@ -94,6 +94,7 @@ const {
   handleLimitOrdersValidations,
 } = require("../order/orderValidationMethods");
 const { Op } = require("sequelize");
+const { checkBlockEmailListAndSendEmail } = require("../corn-scheduler/cronMethods");
 
 const implementTheLadder = async (req, res, next) => {
   try {
@@ -152,6 +153,12 @@ const implementTheLadder = async (req, res, next) => {
         continue_trading_after_hitting_target_price,
     });
 
+    if (ladderImplementationDetails.dataValues) {
+
+      //send email and store in db
+      await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
+
+    }
     await updateCountFieldsInAccountTbl(userId, tradingMode);
 
     let type = "Create Ladder";
@@ -1189,9 +1196,9 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].lad_trading_status == true
           ? (
-              parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
-              parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-            ).toFixed(2)
+            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+          ).toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase

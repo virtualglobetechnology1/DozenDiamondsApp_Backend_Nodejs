@@ -8,6 +8,7 @@ const helmet = require("helmet");
 const morgan = require("morgan");
 const dotenv = require("dotenv");
 var http = require("http");
+
 const multer = require("multer");
 var responseTime = require("response-time");
 global.__basedir = __dirname;
@@ -23,7 +24,8 @@ const app = express();
 const server = http.createServer(
   app
 );
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ noServer: true }); // Main WebSocket ("/")
+const selectedStocksWss = new WebSocket.Server({ noServer: true }); // "/selected-stocks"
 const { useTreblle } = require("treblle");
 const { cronScheduler } = require("./helpers/crone");
 app.use(express.json());
@@ -68,6 +70,8 @@ app.use((req, res, next) => {
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
 const { errorResponse } = require("./controllers/errorhandler/responseHandler");
+const { handlePracticeMarket } = require("./controllers/ladder/ladderPracticeMarketMethods");
+const { handleWebsocket } = require("./controllers/websocket/websocketController");
 
 app.use("/api/v1", router);
 app.use("/user", userRoute);
@@ -176,8 +180,63 @@ wss.on('connection', (socket) => {
   // Handle WebSocket disconnection
   socket.on('close', () => {
     console.log('WebSocket client disconnected.');
-    clearInterval(intervalId);
+    // clearInterval(intervalId);
   });
+});
+// Configure `/selected-stocks` WebSocket
+selectedStocksWss.on('connection', async (socket, req) => {
+  const params = new URLSearchParams(req.url.split('?')[1]);
+  const userId = params.get('userId');
+
+  if (!userId) {
+    socket.send(JSON.stringify({
+      status: false, message: "userId is required",
+      error: {
+        description: "userId is required in params",
+        suggestion:
+          "Ensure that the userId includes trade information or contact support for assistance.",
+      }, error: ''
+    }));
+    socket.close();
+    return;
+  }
+
+
+  //hit angel one broker websocket
+  await handleWebsocket(userId, true, socket)
+
+
+  console.log(`WebSocket client connected to /selected-stocks with userId: ${userId}`);
+
+  socket.on('message', (message) => {
+    console.log(`Received message on /selected-stocks: ${message}`);
+    socket.send(`Echo from /selected-stocks: ${message}`);
+  });
+
+  socket.on('close', async () => {
+    await handleWebsocket(userId, false)
+    console.log(`WebSocket client disconnected from /selected-stocks with userId: ${userId}`);
+
+  });
+});
+
+// Handle HTTP server upgrade for WebSocket connections
+// HTTP server upgrade handler
+server.on('upgrade', (request, socket, head) => {
+  const pathname = new URL(request.url, `http://${request.headers.host}`).pathname;
+
+  if (pathname === '/') {
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      wss.emit('connection', ws, request);
+    });
+  } else if (pathname === '/selected-stocks') {
+    selectedStocksWss.handleUpgrade(request, socket, head, (ws) => {
+      selectedStocksWss.emit('connection', ws, request);
+    });
+  } else {
+    // Destroy the socket for unmatched paths
+    socket.destroy();
+  }
 });
 
 // set port

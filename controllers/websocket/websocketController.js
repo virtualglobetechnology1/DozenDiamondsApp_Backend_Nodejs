@@ -19,7 +19,8 @@ let smart_api = new SmartAPI({
     // access_token: "YOUR_ACCESS_TOKEN",
     // refresh_token: "YOUR_REFRESH_TOKEN"
 })
-const openAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
+const webSocket = require('ws');
+const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
 
 
     const userSelectedStocks = await dd_selected_stocks.findAll({ attributes: ["ss_ticker", "ss_ticker_id", "ss_security_code", "ss_isin_no", "ss_exchange", "ss_ltp_provided_by_broker"], where: { ss_reg_id: userId, ss_removed: 0 }, raw: true })
@@ -51,6 +52,9 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
 
         async function receiveTick(data) {
             console.log('receiveTick:::::', data);
+            if (socket.readyState === webSocket.OPEN) {
+                socket.send(JSON.stringify(data));
+            }
             if (data != "pong") {
                 const tokenInt = parseInt(data.token.replace(/"/g, ''), 10);
                 console.log('token-id', tokenInt);
@@ -165,5 +169,36 @@ const handleWebsocketStartStop = async (req, res) => {
         return errorResponse(res, 500, "Server Error", error)
     }
 };
+const handleWebsocket = async (userId, tradingStatus, socket) => {
 
-module.exports = { openAngelOneWebSocket, handleWebsocketStartStop }
+    try {
+        // const userId = convertToUnits(req.params.id)
+        // const tradingStatus = req.body.websocket
+        const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
+        const sessionData = await smart_api
+            .generateSession("P481181", "2023", `${token.otp}`)
+            .catch((err) => {
+                console.error("Session generation error:", err);
+                return null;
+            });
+        // console.log("sessionData", sessionData)
+        if (sessionData) {
+            const { jwtToken, feedToken } = sessionData.data;
+
+            if (tradingStatus) {
+                await openAngelOneWebSocket(userId, jwtToken, feedToken, socket);
+
+                // return successResponse(res, 200, "Websocket start")
+            } else {
+                await closeAngelOneWebSocket(userId, jwtToken, feedToken);
+                // return successResponse(res, 200, "Websocket start")
+            }
+        }
+    } catch (error) {
+
+        console.log('error', error)
+        throw error
+    }
+};
+
+module.exports = { openAngelOneWebSocket, handleWebsocketStartStop, handleWebsocket }

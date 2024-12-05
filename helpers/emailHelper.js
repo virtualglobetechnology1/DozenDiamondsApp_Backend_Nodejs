@@ -1,6 +1,7 @@
 const nodemailer = require("nodemailer");
 const hbs = require("nodemailer-express-handlebars");
 const path = require("path");
+const { dd_email_logs } = require("../models/email/emailModels");
 require('dotenv').config()
 const handlebarOptions = {
   viewEngine: {
@@ -62,7 +63,9 @@ const emailService = (emailId, template, subject, context, attachments) => {
     attachments: localAttachments,
   });
 };
-const sendEmailToDevelopers = (emailId, template, subject, context, attachments) => {
+const sendEmailToDevelopers = async (emailId, template, subject, context, attachments, actionType, userId) => {
+
+  console.log("logs", emailId, template, subject, context, attachments, actionType)
   const localAttachments = [
     {
       filename: "appBarLogo.jpg",
@@ -70,25 +73,56 @@ const sendEmailToDevelopers = (emailId, template, subject, context, attachments)
       cid: "appBarLogo@1234",
     },
   ];
-  if (
-    attachments !== undefined &&
-    attachments !== null &&
-    attachments.length > 0
-  ) {
+  if (attachments && attachments.length > 0) {
     attachments.forEach((attachment) => {
       localAttachments.push(attachment);
     });
   }
 
-  transporter.sendMail({
-    from: "social.media@dozendiamonds.com",
-    to: ["khomesh.gajbhiye@dozendiamonds.com", "prateek.aggarwal@dozendiamonds.com"],
-    subject: subject,
-    template: template,
-    context: context,
-    attachments: localAttachments,
-  });
+  try {
+    // Render the template with the context
+    // const renderedContent = await transporter.handlebarOptions.render(template, context);
+
+    // Send the email
+    await transporter.sendMail({
+      from: "social.media@dozendiamonds.com",
+      to: ["khomesh.gajbhiye@dozendiamonds.com"],
+      subject: subject,
+      template: template,
+      context: context,
+      attachments: localAttachments,
+    });
+
+    console.log(`Email sent successfully to ${emailId}`);
+
+    // Store the success log in the database
+    await dd_email_logs.create({
+      email_id: emailId,
+      user_id: userId,
+      subject: subject,
+      action_type: actionType,
+      status: 'SUCCESS',
+      content: context, // Save the full email content
+    });
+
+  } catch (error) {
+    console.error(`Failed to send email to ${emailId}:`, error.message);
+
+    // Store the failure log in the database
+    await dd_email_logs.create({
+      email_id: emailId,
+      subject: subject,
+      user_id: userId,
+      action_type: actionType,
+      status: 'FAILED',
+      content: '', // Store empty content on failure
+      error_message: error.message,
+    });
+
+    throw error
+  }
 };
+
 const receiveEmailService = (userDetails, subject) => {
   // const localAttachments = [
   //   {
