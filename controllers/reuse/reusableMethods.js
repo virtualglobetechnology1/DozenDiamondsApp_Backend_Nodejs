@@ -28,6 +28,7 @@ const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
 const ladder = require("../../validation/ladder");
+const { sequelizeInstance } = require("../../util/database");
 
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
   let total = 0;
@@ -142,9 +143,62 @@ const checkCurrentSimulationMode = async (userId) => {
   }
 };
 
+async function updateLadderCountsForUser(userId) {
+  try {
+    // Step 1: Get all ladder tickers for the user
+    const userLadders = await dd_ladders_implementation.findAll({
+      attributes: ["lad_ticker_id"],
+      where: { lad_user_id: userId },
+      raw: true
+    });
+
+    if (!userLadders.length) {
+      console.log(`No ladders found for userId: ${userId}`);
+      return;
+    }
+
+    // Extract unique ticker IDs
+    const tickerIds = userLadders.map((ladder) => ladder.lad_ticker_id);
+
+    // Step 2: Count total ladders for each ticker ID
+    const ladderCounts = await dd_ladders_implementation.findAll({
+      attributes: ["lad_ticker_id", [sequelizeInstance.fn("COUNT", "lad_ticker_id"), "ladder_count"]],
+      where: { lad_ticker_id: { [Op.in]: tickerIds } },
+      group: ["lad_ticker_id"],
+    });
+
+    // Step 3: Update `ladder_count` in `dd_ticker_with_ladder`
+    for (const { lad_ticker_id, ladder_count } of ladderCounts) {
+      const tickerRecord = await dd_ticker_with_ladder.findOne({
+        where: { ladder_ticker_id: lad_ticker_id },
+      });
+
+      if (tickerRecord) {
+        tickerRecord.ladder_count -= ladder_count; // Decrement the ladder count
+        if (tickerRecord.ladder_count <= 0) {
+          // Remove the ticker if count is zero or less
+          await tickerRecord.destroy();
+          console.log(`Ticker ${lad_ticker_id} removed as ladder_count reached zero.`);
+        } else {
+          // Save updated record
+          await tickerRecord.save();
+          console.log(
+            `Ticker ${lad_ticker_id} ladder_count updated to ${tickerRecord.ladder_count}.`
+          );
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Error in updateLadderCountsForUser:", error);
+  }
+}
+
 const resetUserAccountData = async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
+    //update ladder count dd_ticker_with_ladder 
+    await updateLadderCountsForUser(userId)
+
     // delete ladder data
     await dd_ladders_implementation.destroy({ where: { lad_user_id: userId } });
     await dd_ladders_definition.destroy({

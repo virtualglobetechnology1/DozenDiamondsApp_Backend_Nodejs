@@ -9,6 +9,8 @@ const {
   handleStopTradingMode,
   findNameAndExchange,
   modifyLadder,
+  checkAndStoreLadderTicker,
+  decrementLadderCount,
 } = require("./ladderMethods");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -95,6 +97,7 @@ const {
 } = require("../order/orderValidationMethods");
 const { Op } = require("sequelize");
 const { checkBlockEmailListAndSendEmail } = require("../corn-scheduler/cronMethods");
+const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 
 const implementTheLadder = async (req, res, next) => {
   try {
@@ -155,8 +158,12 @@ const implementTheLadder = async (req, res, next) => {
 
     if (ladderImplementationDetails.dataValues) {
 
+      //store ladder created ticker in dd_ticker_with_ladder tabel
+      await checkAndStoreLadderTicker(ladderImplementationDetails.dataValues.lad_ticker_id, ladderImplementationDetails.dataValues.lad_ticker, ladderImplementationDetails.dataValues.lad_initial_buy_price)
+
+
       //send email and store in db
-      await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
+      // await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
 
     }
     await updateCountFieldsInAccountTbl(userId, tradingMode);
@@ -804,6 +811,10 @@ const softDeleteLadderApi = async (req, res) => {
         { lad_status: "INACTIVE", lad_deleted: 1 },
         { where: { lad_id: ladderId } }
       );
+
+      //update ladder-count in dd_ticker_with_ladder
+      await decrementLadderCount(ladderDetails.lad_ticker_id)
+
       //
     }
     return successResponse(res, 200, "ladder deleted successfully.");
