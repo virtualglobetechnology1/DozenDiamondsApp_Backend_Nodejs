@@ -2451,7 +2451,12 @@ const makeCashEmpty = async (req, res) => {
       });
     }else{
       await dd_ladders_implementation.update(
-        { lad_status: "CASH-EMPTY", lad_cash_needed: 0 },
+        {
+          lad_status: "CASH-EMPTY",
+          lad_cash_needed: 0,
+          lad_cash_allocated: Sequelize.literal(`lad_cash_allocated - ${ladderDetails.lad_cash_needed}`),
+          lad_cash_left: Sequelize.literal(`lad_cash_left - ${ladderDetails.lad_cash_needed}`),
+        },
         {
           where: {
             lad_id: lad_id,
