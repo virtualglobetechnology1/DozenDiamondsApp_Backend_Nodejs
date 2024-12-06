@@ -96,8 +96,12 @@ const {
   handleLimitOrdersValidations,
 } = require("../order/orderValidationMethods");
 const { Op } = require("sequelize");
-const { checkBlockEmailListAndSendEmail } = require("../corn-scheduler/cronMethods");
-const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
+const {
+  checkBlockEmailListAndSendEmail,
+} = require("../corn-scheduler/cronMethods");
+const {
+  dd_ticker_with_ladder,
+} = require("../../models/tickerWithLadder/tickerWithLadderModel");
 
 const implementTheLadder = async (req, res, next) => {
   try {
@@ -156,16 +160,15 @@ const implementTheLadder = async (req, res, next) => {
         continue_trading_after_hitting_target_price,
     });
 
-    if (ladderImplementationDetails.dataValues) {
+    // if (ladderImplementationDetails.dataValues) {
 
-      //store ladder created ticker in dd_ticker_with_ladder tabel
-      await checkAndStoreLadderTicker(ladderImplementationDetails.dataValues.lad_ticker_id, ladderImplementationDetails.dataValues.lad_ticker, ladderImplementationDetails.dataValues.lad_initial_buy_price)
+    //   //store ladder created ticker in dd_ticker_with_ladder tabel
+    //   await checkAndStoreLadderTicker(ladderImplementationDetails.dataValues.lad_ticker_id, ladderImplementationDetails.dataValues.lad_ticker, ladderImplementationDetails.dataValues.lad_initial_buy_price)
 
+    //   //send email and store in db
+    //   // await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
 
-      //send email and store in db
-      // await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
-
-    }
+    // }
     await updateCountFieldsInAccountTbl(userId, tradingMode);
 
     let type = "Create Ladder";
@@ -439,12 +442,11 @@ const updateLadderImplementationStatus = async (req, res) => {
       },
     });
 
-    if(ladderDetails){
-      if(ladderDetails.lad_status == "CASH-EMPTY"){
+    if (ladderDetails) {
+      if (ladderDetails.lad_status == "CASH-EMPTY") {
         return res.status(400).json({
           status: false,
-          message:
-            "Ladder is cash empty, so it can not be activated",
+          message: "Ladder is cash empty, so it can not be activated",
         });
       }
     }
@@ -528,7 +530,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       attributes: ["lad_status"],
       where: {
         lad_user_id: userId,
-        lad_status: "ACTIVE"
+        lad_status: "ACTIVE",
       },
       raw: true,
     });
@@ -539,11 +541,20 @@ const updateLadderImplementationStatus = async (req, res) => {
       raw: true,
     });
 
-    if (ladderStatus == "ACTIVE" && laddersDetails.length > 1 && userDetails.reg_trading_status) {
+    if (
+      ladderStatus == "ACTIVE" &&
+      laddersDetails.length > 1 &&
+      userDetails.reg_trading_status
+    ) {
       let tradingMode = req.current_trading_mode;
-      await handleStartTradingMode(true, userId, tradingMode, res, req)
+      await handleStartTradingMode(true, userId, tradingMode, res, req);
     } else {
-      return successResponse(res, 200, "ladder status updated successfully.", []);
+      return successResponse(
+        res,
+        200,
+        "ladder status updated successfully.",
+        []
+      );
     }
   } catch (error) {
     return errorResponse(res, 500);
@@ -852,7 +863,7 @@ const softDeleteLadderApi = async (req, res) => {
       );
 
       //update ladder-count in dd_ticker_with_ladder
-      await decrementLadderCount(ladderDetails.lad_ticker_id)
+      await decrementLadderCount(ladderDetails.lad_ticker_id);
 
       //
     }
@@ -1254,9 +1265,9 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].lad_trading_status == true
           ? (
-            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
-            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-          ).toFixed(2)
+              parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+              parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+            ).toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
@@ -2453,16 +2464,13 @@ const moveFundsToLadder = async (req, res) => {
 };
 const makeCashEmpty = async (req, res) => {
   try {
-    const {
-      lad_id,
-    } = req.body;
+    const { lad_id } = req.body;
     const { id } = req.params;
 
-    if (!id || !lad_id ) {
+    if (!id || !lad_id) {
       return res.status(400).json({
         status: false,
-        message:
-          "Missing required parameters: user_id, lad_id",
+        message: "Missing required parameters: user_id, lad_id",
       });
     }
 
@@ -2472,20 +2480,23 @@ const makeCashEmpty = async (req, res) => {
         lad_user_id: id,
       },
     });
-    
-    if(!ladderDetails){
+
+    if (!ladderDetails) {
       return res.status(400).json({
         status: false,
-        message:
-          "Ladder not found",
+        message: "Ladder not found",
       });
-    }else{
+    } else {
       await dd_ladders_implementation.update(
         {
           lad_status: "CASH-EMPTY",
           lad_cash_needed: 0,
-          lad_cash_allocated: Sequelize.literal(`lad_cash_allocated - ${ladderDetails.lad_cash_needed}`),
-          lad_cash_left: Sequelize.literal(`lad_cash_left - ${ladderDetails.lad_cash_needed}`),
+          lad_cash_allocated: Sequelize.literal(
+            `lad_cash_allocated - ${ladderDetails.lad_cash_needed}`
+          ),
+          lad_cash_left: Sequelize.literal(
+            `lad_cash_left - ${ladderDetails.lad_cash_needed}`
+          ),
         },
         {
           where: {
@@ -2507,10 +2518,10 @@ const makeCashEmpty = async (req, res) => {
 
       let type = `Make cash empty`;
       let jsonData = {};
-     
+
       jsonData.ticketNumber = ladderDetails.lad_ticker_id;
       jsonData.ladderName = ladderDetails.lad_name;
-      
+
       await create_user_activity(
         `${ladderDetails.lad_ticker} Ladder cash empty successful.`,
         id,
@@ -2550,5 +2561,5 @@ module.exports = {
   updateLadderStepSize,
   updateLadderTargetPrice,
   moveFundsToLadder,
-  makeCashEmpty
+  makeCashEmpty,
 };
