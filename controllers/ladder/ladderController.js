@@ -2494,9 +2494,10 @@ const makeCashEmpty = async (req, res) => {
           },
         }
       );
-      await dd_user_account_details.increment(
+      await dd_user_account_details.update(
         {
-          account_unallocated_cash: ladderDetails.lad_cash_needed,
+          account_unallocated_cash: Sequelize.literal(`account_unallocated_cash + ${ladderDetails.lad_cash_needed}`),
+          account_cash_needed_for_active_ladders: Sequelize.literal(`account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`),
         },
         {
           where: {
