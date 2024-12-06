@@ -2481,7 +2481,12 @@ const makeCashEmpty = async (req, res) => {
       });
     }else{
       await dd_ladders_implementation.update(
-        { lad_status: "CASH-EMPTY", lad_cash_needed: 0 },
+        {
+          lad_status: "CASH-EMPTY",
+          lad_cash_needed: 0,
+          lad_cash_allocated: Sequelize.literal(`lad_cash_allocated - ${ladderDetails.lad_cash_needed}`),
+          lad_cash_left: Sequelize.literal(`lad_cash_left - ${ladderDetails.lad_cash_needed}`),
+        },
         {
           where: {
             lad_id: lad_id,
@@ -2499,6 +2504,22 @@ const makeCashEmpty = async (req, res) => {
           },
         }
       );
+
+      let type = `Make cash empty`;
+      let jsonData = {};
+     
+      jsonData.ticketNumber = ladderDetails.lad_ticker_id;
+      jsonData.ladderName = ladderDetails.lad_name;
+      
+      await create_user_activity(
+        `${ladderDetails.lad_ticker} Ladder cash empty successful.`,
+        id,
+        lad_id,
+        jsonData,
+        type,
+        res
+      );
+
       return res.status(200).send({
         status: true,
         message: "Ladder cash empty successful",
