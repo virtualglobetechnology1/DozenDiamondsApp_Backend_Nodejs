@@ -5,7 +5,7 @@ const {
   successResponse,
   errorResponse,
 } = require("../errorhandler/responseHandler");
-const { convertToUnits } = require("../reuse/conversion");
+const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
   getLtpStockListByTokenSymbols,
 } = require("../smartAPIs/smartApiFunctions");
@@ -144,6 +144,7 @@ const getUserAccountDetails = async (req, res) => {
       attributes: [
         [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "ACTIVE")), "active_count"],
         [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "INACTIVE")), "inactive_count"],
+        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "CASH-EMPTY")), "cash_empty_count"],
       ],
       where: {
         lad_user_id: userId,
@@ -175,11 +176,12 @@ const getUserAccountDetails = async (req, res) => {
 
     const visitedTickers = [...new Set(sSList.map((ss) => ss.ss_ticker))];
 
-    accountDetails.account_active_ladders_count = ladderDetails.active_count;
-    accountDetails.account_inactive_ladders_count = ladderDetails.inactive_count;
-    accountDetails.account_unsettled_trades_count = activeTradesCount;
-    accountDetails.account_open_orders_count = activeOpenOrdersCount;
-    accountDetails.account_selected_tickers_count = visitedTickers.length;
+    accountDetails.account_active_ladders_count = convertToCurrency(ladderDetails.active_count);
+    accountDetails.account_inactive_ladders_count = convertToCurrency(ladderDetails.inactive_count);
+    accountDetails.account_cash_empty_count = convertToCurrency(ladderDetails.cash_empty_count);
+    accountDetails.account_unsettled_trades_count = convertToCurrency(activeTradesCount);
+    accountDetails.account_open_orders_count = convertToCurrency(activeOpenOrdersCount);
+    accountDetails.account_selected_tickers_count = convertToCurrency(visitedTickers.length);
 
     //find CurrentPrice According to trading mode
     let currenPriceParameterList = [];
