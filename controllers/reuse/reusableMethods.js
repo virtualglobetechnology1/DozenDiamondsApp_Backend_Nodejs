@@ -158,7 +158,6 @@ async function updateLadderCountsForUser(userId) {
       console.log(`No ladders found for userId: ${userId}`);
       return;
     }
-
     // Extract unique ticker IDs
     const tickerIds = userLadders.map((ladder) => ladder.lad_ticker_id);
 

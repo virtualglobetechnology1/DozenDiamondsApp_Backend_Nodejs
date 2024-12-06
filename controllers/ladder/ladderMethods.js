@@ -470,37 +470,46 @@ const checkAndStoreLadderTicker = async (tickerId, tickerName, price) => {
 
 const decrementLadderCount = async (tickerId) => {
   try {
-
-    // Decrement ladder count in dd_ticker_with_ladder
+    // Find the ticker record in dd_ticker_with_ladder
     const tickerRecord = await dd_ticker_with_ladder.findOne({
       where: { ladder_ticker_id: tickerId },
     });
 
     if (tickerRecord) {
-      tickerRecord.ladder_count -= 1; // Decrement the count
-      if (tickerRecord.ladder_count <= 0) {
-        // Delete the ticker record if ladder count reaches zero
+      // Decrement the ladder count
+      tickerRecord.ladder_count -= 1;
+
+      // Check if ladder_count, selected_ticker_count, and watchlist_count are all zero
+      if (
+        tickerRecord.ladder_count <= 0 &&
+        tickerRecord.selected_ticker_count <= 0 &&
+        tickerRecord.watchlist_count <= 0
+      ) {
+        // Delete the ticker record
         await tickerRecord.destroy();
         console.log(
-          `Ticker ${tickerRecord.ladder_ticker_name} removed as ladder_count reached zero.`
+          `Ticker ${tickerRecord.ladder_ticker_name} removed as all counts reached zero.`
         );
       } else {
-        // Save updated record
+        // Ensure ladder_count does not go below zero
+        if (tickerRecord.ladder_count < 0) {
+          tickerRecord.ladder_count = 0;
+        }
+        // Save the updated record
         await tickerRecord.save();
         console.log(
-          `Ticker ${tickerRecord.ladder_ticker_name} ladder_count decremented to ${tickerRecord.ladder_count}.`
+          `Ticker ${tickerRecord.ladder_ticker_name} updated: ladder_count = ${tickerRecord.ladder_count}, selected_ticker_count = ${tickerRecord.selected_ticker_count}, watchlist_count = ${tickerRecord.watchlist_count}.`
         );
       }
     } else {
-      console.warn(
-        `No ticker record found with ladder_ticker_id: ${tickerId}`
-      );
+      console.warn(`No ticker record found with ladder_ticker_id: ${tickerId}`);
     }
   } catch (error) {
     console.error("Error in decrementLadderCount:", error);
-    throw error
+    throw error;
   }
-}
+};
+
 
 module.exports = {
   findNameAndExchange,

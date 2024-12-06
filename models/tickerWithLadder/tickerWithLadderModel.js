@@ -38,6 +38,20 @@ const dd_ticker_with_ladder = sequelizeInstance.define('dd_ticker_with_ladder', 
             min: 0,
         },
     },
+    watchlist_count: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        validate: {
+            min: 0,
+        },
+    },
+    selected_ticker_count: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        validate: {
+            min: 0,
+        },
+    },
     created_at: {
         type: DataTypes.DATE,
         allowNull: false,
