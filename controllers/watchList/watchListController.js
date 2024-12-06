@@ -192,7 +192,7 @@ const  axios = require('axios');
             exchange: tickerDetails?.ticker_exchange || "Not Found",
             issuer_name: tickerDetails?.ticker_issuer_name || "Not Found",
             wl_ticker: tickerDetails?.ticker || "Not Found",
-           
+            tradingMode: tradingMode?.trading_mode,
           };
         })
       );
