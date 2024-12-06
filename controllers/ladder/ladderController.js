@@ -2469,6 +2469,22 @@ const makeCashEmpty = async (req, res) => {
           },
         }
       );
+
+      let type = `Make cash empty`;
+      let jsonData = {};
+     
+      jsonData.ticketNumber = ladderDetails.lad_ticker_id;
+      jsonData.ladderName = ladderDetails.lad_name;
+      
+      await create_user_activity(
+        `${ladderDetails.lad_ticker} Ladder cash empty successful.`,
+        id,
+        lad_id,
+        jsonData,
+        type,
+        res
+      );
+
       return res.status(200).send({
         status: true,
         message: "Ladder cash empty successful",
