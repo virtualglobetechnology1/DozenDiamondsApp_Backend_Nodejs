@@ -26,7 +26,8 @@ const {
   validateCash,
   updateAccountAndLadderCash,
   mergeLadders,
-  moveFundsToLadder
+  moveFundsToLadder,
+  makeCashEmpty
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -112,5 +113,14 @@ ladderRouter.patch(
   validateTradingIsEnable,
   checkCurrentTradingMode,
   moveFundsToLadder
+);
+
+ladderRouter.patch(
+  "/user/:id/ladder/update/make-cash-empty",
+  auth,
+  isAuthenticated,
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  makeCashEmpty
 );
 module.exports = ladderRouter;

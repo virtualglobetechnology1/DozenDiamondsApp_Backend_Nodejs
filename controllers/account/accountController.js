@@ -5,7 +5,7 @@ const {
   successResponse,
   errorResponse,
 } = require("../errorhandler/responseHandler");
-const { convertToUnits } = require("../reuse/conversion");
+const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
   getLtpStockListByTokenSymbols,
 } = require("../smartAPIs/smartApiFunctions");
@@ -19,6 +19,11 @@ const {
   getSimulatedCurrentPriceWithTickerAndTickerId,
 } = require("../reuse/reusableMethods");
 const { generateSmartApiToken } = require("../corn-scheduler/corn");
+const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
+const { Sequelize } = require("sequelize");
+const { dd_trades } = require("../../models/trade/tradeModels");
+const { dd_orders } = require("../../models/order/orderModel");
+const { dd_selected_stocks } = require("../../util/associations");
 
 const getAccountDetailsApi = async (req, res) => {
   try {
@@ -122,7 +127,7 @@ const getUserAccountDetails = async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
     const tradingMode = req.current_trading_mode;
-    console.log("tradingMode          here", tradingMode);
+    console.log("tradingMode here", tradingMode);
     console.log("userId", userId);
     let accountDetails = await dd_user_account_details.findOne({
       attributes: { exclude: ["createdAt", "updatedAt"] },
@@ -134,6 +139,50 @@ const getUserAccountDetails = async (req, res) => {
       await getPositionValueRequiredParameterList(userId);
     accountDetails.unrealized_profit_required_parameters =
       await getUnrealizedProfitRequiredParameterList(userId);
+
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      attributes: [
+        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "ACTIVE")), "active_count"],
+        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "INACTIVE")), "inactive_count"],
+        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "CASH-EMPTY")), "cash_empty_count"],
+      ],
+      where: {
+        lad_user_id: userId,
+      },
+      raw: true,
+    });
+
+    const activeTradesCount = await dd_trades.count({
+      where: {
+        trade_user_id: userId,
+        trade_status: "UNSETTLED"
+      },
+      raw: true,
+    });
+
+    const activeOpenOrdersCount = await dd_orders.count({
+      where: {
+        order_user_id: userId,
+        order_status: "OPEN"
+      },
+      raw: true,
+    });
+
+    const sSList = await dd_selected_stocks.findAll({
+      attributes: ["ss_ticker"],
+      where: { ss_reg_id: userId },
+      raw: true,
+    });
+
+    const visitedTickers = [...new Set(sSList.map((ss) => ss.ss_ticker))];
+
+    accountDetails.account_active_ladders_count = convertToCurrency(ladderDetails.active_count);
+    accountDetails.account_inactive_ladders_count = convertToCurrency(ladderDetails.inactive_count);
+    accountDetails.account_cash_empty_count = convertToCurrency(ladderDetails.cash_empty_count);
+    accountDetails.account_unsettled_trades_count = convertToCurrency(activeTradesCount);
+    accountDetails.account_open_orders_count = convertToCurrency(activeOpenOrdersCount);
+    accountDetails.account_selected_tickers_count = convertToCurrency(visitedTickers.length);
+
     //find CurrentPrice According to trading mode
     let currenPriceParameterList = [];
     if (true) {

@@ -51,7 +51,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
     //     allowNull: false
     // },
     lad_status: {
-      type: DataTypes.ENUM("ACTIVE", "INACTIVE"), //request
+      type: DataTypes.ENUM("ACTIVE", "INACTIVE","CASH-EMPTY"), //request
       allowNull: false,
       defaultValue: "INACTIVE",
     },
