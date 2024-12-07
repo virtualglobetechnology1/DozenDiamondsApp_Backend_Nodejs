@@ -1,3 +1,4 @@
+const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel")
 const { dd_selected_stocks } = require("../../util/associations")
 const { errorResponse } = require("../errorhandler/responseHandler")
 
@@ -60,5 +61,31 @@ const decrementSelectedStockCount = async (tickerId) => {
     }
 };
 
+const incrementSelectedStockCount = async (tickerId, tickerName, price) => {
+    try {
+        const [tickerRecord, created] = await dd_ticker_with_ladder.findOrCreate({
+            where: { ladder_ticker_id: tickerId },
+            defaults: {
+                ladder_ticker_name: tickerName,
+                price,
+                watchlist_count: 0, // Initially set to 1
+                ladder_count: 0, // Default ladder count
+                selected_ticker_count: 1, // Default selected ticker count
+            },
+        });
 
-module.exports = { getLadderCreationTickers, decrementSelectedStockCount }
+        if (!created) {
+            // Increment the watchlist_count dynamically
+            tickerRecord.selected_ticker_count += 1;
+            await tickerRecord.save(); // Save the updated record
+        }
+
+        console.log(`Watchlist count for ticker ${tickerName} processed successfully!`);
+    } catch (error) {
+        console.error('Error in incrementWatchlistCount:', error);
+        throw error;
+    }
+};
+
+
+module.exports = { getLadderCreationTickers, decrementSelectedStockCount, incrementSelectedStockCount }

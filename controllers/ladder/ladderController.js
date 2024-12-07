@@ -160,15 +160,15 @@ const implementTheLadder = async (req, res, next) => {
         continue_trading_after_hitting_target_price,
     });
 
-    // if (ladderImplementationDetails.dataValues) {
+    if (ladderImplementationDetails.dataValues) {
 
-    //   //store ladder created ticker in dd_ticker_with_ladder tabel
-    //   await checkAndStoreLadderTicker(ladderImplementationDetails.dataValues.lad_ticker_id, ladderImplementationDetails.dataValues.lad_ticker, ladderImplementationDetails.dataValues.lad_initial_buy_price)
+      //store ladder created ticker in dd_ticker_with_ladder tabel
+      await checkAndStoreLadderTicker(ladderImplementationDetails.dataValues.lad_ticker_id, ladderImplementationDetails.dataValues.lad_ticker, ladderImplementationDetails.dataValues.lad_initial_buy_price)
 
-    //   //send email and store in db
-    //   // await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
+      //send email and store in db
+      // await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
 
-    // }
+    }
     await updateCountFieldsInAccountTbl(userId, tradingMode);
 
     let type = "Create Ladder";
@@ -1184,9 +1184,9 @@ const mergeLadders = async (req, res) => {
 
     await create_user_activity(
       "Created a merged ladder: " +
-        fetchLadders[0].lad_ticker +
-        " " +
-        newLadderName,
+      fetchLadders[0].lad_ticker +
+      " " +
+      newLadderName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -1265,9 +1265,9 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].lad_trading_status == true
           ? (
-              parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
-              parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-            ).toFixed(2)
+            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+          ).toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase

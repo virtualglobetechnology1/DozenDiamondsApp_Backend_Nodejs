@@ -447,7 +447,9 @@ const checkAndStoreLadderTicker = async (tickerId, tickerName, price) => {
       defaults: {
         ladder_ticker_name: tickerName,
         price,
-        ladder_count: 1, // Initially set to 1
+        ladder_count: 1,
+        watchlist_count: 0, // Initially set to 1
+        selected_ticker_count: 0, // Default ladder count // Initially set to 1
         // is_ticker_in_watchlist: isInWatchlist,
         ladder_ticker_id: tickerId,
       },
