@@ -31,6 +31,7 @@ const addStockInSstbl = async (req, res) => {
 
     console.log("selectedBroker", selectedBroker)
     console.log("selectedBrokerId", selectedBrokerId)
+    console.log("stockDetails", stockDetails);
 
     if (stockDetails == null) {
       errorResponse(res, 404, "Stock not found.");
@@ -69,31 +70,31 @@ const addStockInSstbl = async (req, res) => {
         "Stock added to selected stock successfully."
       );
     }
-    // if (stockDetails.ticker_exchange == "NSE") {
-    //   const tickerDetails = await getLtpStockListByTokenSymbols([
-    //     stockDetails.ticker_security_code,
-    //   ]);
+    if (stockDetails.ticker_security_code == null) {
+      const tickerDetails = await getLtpStockListByTokenSymbols([
+        stockDetails.ticker_security_code,
+      ]);
 
-    //   console.log("tickerDetails", tickerDetails)
-    //   await dd_selected_stocks.create({
-    //     ss_reg_id: userId,
-    //     ss_ticker_id: stockDetails.ticker_id,
-    //     ss_security_code: await generateRandomNumericCode(6),
-    //     ss_ticker: stockDetails.ticker,
-    //     ss_isin_no: stockDetails.ticker_isin_no,
-    //     ss_exchange: stockDetails.ticker_exchange,
-    //     ss_simulated_price: tickerDetails.fetched[0].ltp,
-    //     ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp,
-    //   });
+      console.log("tickerDetails", tickerDetails)
+      await dd_selected_stocks.create({
+        ss_reg_id: userId,
+        ss_ticker_id: stockDetails.ticker_id,
+        ss_security_code: await generateRandomNumericCode(6),
+        ss_ticker: stockDetails.ticker,
+        ss_isin_no: stockDetails.ticker_isin_no,
+        ss_exchange: stockDetails.ticker_exchange,
+        ss_simulated_price: await generateRandomPrice(1000, 6000),
+        ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
+      });
 
-    //   await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
-    //   return successResponse(
-    //     res,
-    //     201,
-    //     "Stock added to selected stock successfully."
-    //   );
+      await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
+      return successResponse(
+        res,
+        201,
+        "Stock added but random price is placed in selected stock successfully bcz of no ticker_security_code."
+      );
 
-    // }
+    }
     let nseTokenSymbolList = null
     let bseTokenSymbolList = null
     if (stockDetails.ticker_exchange == "NSE") {
@@ -103,7 +104,7 @@ const addStockInSstbl = async (req, res) => {
       bseTokenSymbolList = stockDetails.ticker_security_code
     }
     const tickerDetails = await getLtpStockListByTokenSymbols([bseTokenSymbolList], [nseTokenSymbolList]);
-    console.log("stockDetails", stockDetails);
+
     console.log("tickerDetails", tickerDetails);
     if (tickerDetails.success == false) {
       // return errorResponse(res, 500, tickerDetails.message, {

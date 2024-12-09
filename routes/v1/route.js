@@ -38,7 +38,7 @@ router.use("/", userRouter);
 router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
-router.use("/", watchListRouter);
+// router.use("/", watchListRouter);
 router.use("/", accountRouter);
 //midleware
 

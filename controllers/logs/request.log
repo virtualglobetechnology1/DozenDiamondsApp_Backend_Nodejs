@@ -9474,3 +9474,14 @@
 2024-12-09 16:36:34 [INFO]: Incoming request: PATCH /api/v1/user/717/ladder-implementation/update-status
 2024-12-09 16:37:42 [INFO]: Incoming request: GET /api/v1/user/717/account-details/fetch
 2024-12-09 16:48:22 [INFO]: Incoming request: GET /api/v1/user/717/account-details/fetch
+2024-12-09 16:53:14 [INFO]: Incoming request: GET /api/v1/ticker/search?ticker=TCS&pageNumber=0&sector=&country=
+2024-12-09 16:53:29 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-12-09 17:20:10 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-12-09 17:20:16 [INFO]: Incoming request: POST /user/generateToken/
+2024-12-09 17:20:27 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-12-09 17:22:31 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-12-09 17:22:49 [INFO]: Incoming request: DELETE /api/v1/user/717/selected-stock/remove
+2024-12-09 17:23:19 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-12-09 17:24:53 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-12-09 17:27:01 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
+2024-12-09 17:28:12 [INFO]: Incoming request: POST /api/v1/user/717/selected-stock/add
