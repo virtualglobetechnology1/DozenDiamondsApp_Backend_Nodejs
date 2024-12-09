@@ -1,6 +1,7 @@
 const nodemailer = require("nodemailer");
 const hbs = require("nodemailer-express-handlebars");
 const path = require("path");
+const { dd_email_logs } = require("../models/email/emailModels");
 require('dotenv').config()
 const handlebarOptions = {
   viewEngine: {
@@ -62,7 +63,9 @@ const emailService = (emailId, template, subject, context, attachments) => {
     attachments: localAttachments,
   });
 };
-const sendEmailToDevelopers = (emailId, template, subject, context, attachments) => {
+const sendEmailToDevelopers = async (emailId, template, subject, context, attachments, actionType, userId) => {
+
+  console.log("logs", emailId, template, subject, context, attachments, actionType)
   const localAttachments = [
     {
       filename: "appBarLogo.jpg",
@@ -70,11 +73,7 @@ const sendEmailToDevelopers = (emailId, template, subject, context, attachments)
       cid: "appBarLogo@1234",
     },
   ];
-  if (
-    attachments !== undefined &&
-    attachments !== null &&
-    attachments.length > 0
-  ) {
+  if (attachments && attachments.length > 0) {
     attachments.forEach((attachment) => {
       localAttachments.push(attachment);
     });
@@ -82,7 +81,7 @@ const sendEmailToDevelopers = (emailId, template, subject, context, attachments)
 
   transporter.sendMail({
     from: "social.media@dozendiamonds.com",
-    to: ["khomesh.gajbhiye@dozendiamonds.com", "prateek.aggarwal@dozendiamonds.com", "saif.rehman@dozendiamonds.com"],
+    to: ["khomesh.gajbhiye@dozendiamonds.com", "prateek.aggarwal@dozendiamonds.com"],
     subject: subject,
     template: template,
     context: context,

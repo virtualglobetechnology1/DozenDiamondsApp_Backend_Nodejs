@@ -113,6 +113,10 @@ const dd_trades = sequelizeInstance.define(
       allowNull: true,
       defaultValue: "001",
     },
+    trade_order_ticket_number: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
   },
   {
     tableName: "dd_trades",
@@ -227,6 +231,10 @@ const dd_trades_auxiliary = sequelizeInstance.define(
       type: DataTypes.STRING(130),
       allowNull: true,
       defaultValue: "001",
+    },
+    trade_order_ticket_number: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
     },
   },
   {

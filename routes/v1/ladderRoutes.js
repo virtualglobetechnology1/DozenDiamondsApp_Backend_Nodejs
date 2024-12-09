@@ -3,8 +3,6 @@ const ladderRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const {
-  validateWithdrawCashToLadder,
-  validateAddCashToLadder,
   validateCreateLadderdata,
   isUserStockInSelectedStockList,
   isDuplicateLadder,
@@ -28,25 +26,24 @@ const {
   validateCash,
   updateAccountAndLadderCash,
   mergeLadders,
-  downloadLadderCsv,
-  updateLadderOrderSize,
-  updateLadderStepSize,
-  updateLadderTargetPrice,
   moveFundsToLadder,
+  makeCashEmpty
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
   addFomoCash,
   withdrawFomoCash,
 } = require("../../controllers/ladder/ladderHighLevelFunctions");
+const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
+const { successResponse } = require("../../controllers/errorhandler/responseHandler");
 // const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
 
+ladderRouter.use("/user/:id/", auth, isAuthenticated);
+
 ladderRouter.post(
   "/user/:id/ladder/create",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   validateCreateLadderdata,
   checkCurrentTradingMode,
@@ -57,63 +54,32 @@ ladderRouter.post(
   implementTheLadder,
   updateAccountAndLadderCash
 );
-ladderRouter.post(
-  "/user/:id/ladder/merge",
-  auth,
-  isAuthenticated,
-  mergeLadders
-);
-ladderRouter.post(
-  "/user/:id/ladder/add-cash",
-  auth,
-  isAuthenticated,
-  validateTradingIsEnable,
-  validateAddCashToLadder,
-  addFomoCash
-);
-ladderRouter.post(
-  "/user/:id/ladder/withdraw-cash",
-  auth,
-  isAuthenticated,
-  validateTradingIsEnable,
-  validateWithdrawCashToLadder,
-  withdrawFomoCash
-);
+ladderRouter.post("/user/:id/ladder/merge", mergeLadders);
 ladderRouter.get(
   "/user/:id/ladder-implementation/fetch",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   getImplementedLadders
 );
 ladderRouter.get(
   "/user/:id/ladder-definition/fetch",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   getLadderdefinition
 );
 ladderRouter.get(
   "/user/:id/ladder-creation-ticker/fetch",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   fetchLadderCreationTickers
 );
 ladderRouter.patch(
   "/user/:id/ladder/update",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   validateUpdateLadder,
   updateLadder
 );
 ladderRouter.patch(
   "/user/:id/ladder-implementation/update-status",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   validateUpdateLadStatus,
   checkCurrentTradingMode,
@@ -121,8 +87,6 @@ ladderRouter.patch(
 );
 ladderRouter.patch(
   "/user/:id/ladder-implementation/update-status/all-ladders",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   validateUpdateAllLadderStatus,
   checkCurrentTradingMode,
@@ -130,58 +94,18 @@ ladderRouter.patch(
 );
 ladderRouter.delete(
   "/user/:id/ladder/delete",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   softDeleteLadderApi
 );
-// ladderRouter.post("/user/:id/ladder/modify-ladder", auth, isAuthenticated, validateTradingIsEnable, modifyLadder)
 
 //start all active ladders
 
 ladderRouter.patch(
   "/user/:id/ladder/start-stop-trading",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   handleLadderStartStopStatus
-);
-
-//download ladder csv
-ladderRouter.get(
-  "/user/:id/ladder/downloadCsv",
-  auth,
-  isAuthenticated,
-  downloadLadderCsv
-);
-
-ladderRouter.patch(
-  "/user/:id/ladder/update/ladder-orderSize",
-  auth,
-  isAuthenticated,
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
-  updateLadderOrderSize
-);
-
-ladderRouter.patch(
-  "/user/:id/ladder/update/ladder-stepSize",
-  auth,
-  isAuthenticated,
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
-  updateLadderStepSize
-);
-
-ladderRouter.patch(
-  "/user/:id/ladder/update/ladder-target-price",
-  auth,
-  isAuthenticated,
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
-  updateLadderTargetPrice
 );
 
 ladderRouter.patch(
@@ -193,4 +117,38 @@ ladderRouter.patch(
   moveFundsToLadder
 );
 
+ladderRouter.patch(
+  "/user/:id/ladder/update/make-cash-empty",
+  auth,
+  isAuthenticated,
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  makeCashEmpty
+);
+
+ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
+  try {
+    const tickerList = await dd_ticker_with_ladder.findAll({
+      attributes: [
+        'id',
+        'ladder_ticker_id',
+        'ladder_ticker_name',
+        'price',
+        'ladder_count',
+        'created_at',
+        'updated_at',
+        'watchlist_count',
+        'selected_ticker_count'
+      ],
+      order: [['created_at', 'DESC']],
+      raw: true // Sort by newest first
+    });
+
+    // console.log('Fetched Ticker List:', tickerList);
+    return successResponse(res, 200, "Suceess", tickerList);
+  } catch (error) {
+    console.error('Error in fetchAllTickerWithLadderList:', error);
+    throw error;
+  }
+})
 module.exports = ladderRouter;

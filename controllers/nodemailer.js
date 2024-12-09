@@ -98,14 +98,14 @@ module.exports.nodemailer = async (
       secure: false,
       requireTLS: true,
       auth: {
-        user: "virtualglobetechnology.com",
-        pass: "Fdtbbwnj2bh29s9U",
-        // user: process.env.SMTP_USERNAME,
-        // pass: process.env.SMTP_PASSWORD,
+        // user: "virtualglobetechnology.com",
+        // pass: "Fdtbbwnj2bh29s9U",
+        user: "social.media@dozendiamonds.com",
+        pass: "GJcmTo7Lhre4MkCx",
       },
     });
     const mailOptions = {
-      from: "dozendiamonds@virtualglobetechnology.com", // sender address
+      from: "social.media@dozendiamonds.com", // sender address
       to: `${userDetails.email}`, // list of receivers
       subject: emailSubject, // Subject line
       // attachments :[ {path: `${fileName}${i}.csv`}],
@@ -140,10 +140,12 @@ module.exports.nodemailerForForgetPass = async (
     secure: false,
     requireTLS: true,
     auth: {
-      user: "virtualglobetechnology.com",
-      pass: "Fdtbbwnj2bh29s9U",
+      // user: "virtualglobetechnology.com",
+      // pass: "Fdtbbwnj2bh29s9U",
       // user: "virtualglobetechnology@gmail.com",
       // pass: "TuNdxesORHSXLBc3",
+      user: "social.media@dozendiamonds.com",
+      pass: "GJcmTo7Lhre4MkCx",
     },
   });
 
@@ -158,7 +160,7 @@ module.exports.nodemailerForForgetPass = async (
     },
   ];
   const mailOptions = {
-    from: "dozendiamonds@virtualglobetechnology.com", // sender address
+    from: "social.media@dozendiamonds.com", // sender address
     to: `${data.email}`, // list of receivers
     subject: emailSubject, // Subject line
     // attachments :[ {path: `${fileName}${i}.csv`}],
@@ -185,10 +187,12 @@ module.exports.sendContactFormEmail = async (
     secure: false,
     requireTLS: true,
     auth: {
-      user: "virtualglobetechnology.com",
-      pass: "Fdtbbwnj2bh29s9U",
+      // user: "virtualglobetechnology.com",
+      // pass: "Fdtbbwnj2bh29s9U",
       // user: "virtualglobetechnology@gmail.com",
       // pass: "TuNdxesORHSXLBc3",
+      user: "social.media@dozendiamonds.com",
+      pass: "GJcmTo7Lhre4MkCx",
     },
   });
 
@@ -200,7 +204,7 @@ module.exports.sendContactFormEmail = async (
     },
   ];
   const mailOptions = {
-    from: "dozendiamonds@virtualglobetechnology.com", // sender address
+    from: "social.media@dozendiamonds.com", // sender address
     to: `contact@dozendiamonds.com`, // list of receivers
     subject: emailSubject, // Subject line
     // attachments :[ {path: `${fileName}${i}.csv`}],
@@ -229,10 +233,12 @@ module.exports.sendRUserDetailsViaEmail = async (
     secure: false,
     requireTLS: true,
     auth: {
-      user: "virtualglobetechnology.com",
-      pass: "Fdtbbwnj2bh29s9U",
+      // user: "virtualglobetechnology.com",
+      // pass: "Fdtbbwnj2bh29s9U",
       // user: "virtualglobetechnology@gmail.com",
       // pass: "TuNdxesORHSXLBc3",
+      user: "social.media@dozendiamonds.com",
+      pass: "GJcmTo7Lhre4MkCx",
     },
   })
   let attachment = [
@@ -243,7 +249,7 @@ module.exports.sendRUserDetailsViaEmail = async (
     },
   ];
   const mailOptions = {
-    from: "dozendiamonds@virtualglobetechnology.com", // sender address
+    from: "social.media@dozendiamonds.com", // sender address
     to: [`contact@dozendiamonds.com`], // list of receivers
     // to: `khomesh.g@virtualglobetechnology.com`, // list of receivers
     subject: emailSubject, // Subject line
@@ -272,10 +278,12 @@ module.exports.nodemailerToSendBulkEmail = async (
     secure: false,
     requireTLS: true,
     auth: {
-      user: "virtualglobetechnology.com",
-      pass: "Fdtbbwnj2bh29s9U",
+      // user: "virtualglobetechnology.com",
+      // pass: "Fdtbbwnj2bh29s9U",
       // user: "virtualglobetechnology@gmail.com",
       // pass: "TuNdxesORHSXLBc3",
+      user: "social.media@dozendiamonds.com",
+      pass: "GJcmTo7Lhre4MkCx",
     },
   });
 
@@ -287,7 +295,7 @@ module.exports.nodemailerToSendBulkEmail = async (
     },
   ];
   const mailOptions = {
-    from: "dozendiamonds@virtualglobetechnology.com", // sender address
+    from: "social.media@dozendiamonds.com", // sender address
     to: `${listOFEmail}`, // list of receivers
     subject: emailSubject, // Subject line
     // attachments :[ {path: `${fileName}${i}.csv`}],
@@ -315,10 +323,12 @@ module.exports.sendEmailToContact = async (
     secure: false,
     requireTLS: true,
     auth: {
-      user: "virtualglobetechnology.com",
-      pass: "Fdtbbwnj2bh29s9U",
+      // user: "virtualglobetechnology.com",
+      // pass: "Fdtbbwnj2bh29s9U",
       // user: "virtualglobetechnology@gmail.com",
       // pass: "TuNdxesORHSXLBc3",
+      user: "social.media@dozendiamonds.com",
+      pass: "GJcmTo7Lhre4MkCx",
     },
   });
 
@@ -330,7 +340,7 @@ module.exports.sendEmailToContact = async (
     },
   ];
   const mailOptions = {
-    from: `dozendiamonds@virtualglobetechnology.com`, // sender address
+    from: `social.media@dozendiamonds.com`, // sender address
     to: [`khomesshgajbhiye@gmail.com`, 'abdul.shadaab@dozendiamonds.com'], // list of receivers
     subject: emailSubject, // Subject line
     // attachments :[ {path: `${fileName}${i}.csv`}],
@@ -363,9 +373,6 @@ module.exports.dailyTaskCron = async (
       // pass: "TuNdxesORHSXLBc3",
     },
   });
-
-
-
 
   const mailOptions = {
     from: "khomesh.g@virtualglobetechnology.com",

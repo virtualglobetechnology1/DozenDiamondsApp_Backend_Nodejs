@@ -28,7 +28,13 @@ const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
 const ladder = require("../../validation/ladder");
-
+const { sequelizeInstance } = require("../../util/database");
+const { Sequelize, DataTypes, Model, Op } = require("sequelize");// 
+const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
+const { dd_watchlist } = require("../../models/stock/watchListModel");
+const { decrementLadderCount } = require("../ladder/ladderMethods");
+const { decrementSelectedStockCount } = require("../selectedStocks/selectedStockMethods");
+const { decrementWatchlistCount } = require("../watchlist/watchlistMethod");
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
   let total = 0;
   let reverse = isinWithoutCheckDigit.split("").reverse().join("");
@@ -143,9 +149,29 @@ const checkCurrentSimulationMode = async (userId) => {
   }
 };
 
+
+
+
+
 const resetUserAccountData = async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
+    //update ladder count ,watchlist count and selected stock count dd_ticker_with_ladder 
+
+    //find ladder count 
+    const ladderCount = await dd_ladders_implementation.findAll({ attributes: ["lad_ticker_id"], where: { lad_user_id: userId }, raw: true })
+    const ssCount = await dd_selected_stocks.findAll({ attributes: ["ss_ticker_id"], where: { ss_reg_id: userId }, raw: true })
+    const watchListCount = await dd_watchlist.findAll({ attributes: ["wl_ticker_id"], where: { wl_reg_id: userId }, raw: true })
+    //update in dd_ticker_with_ladder
+    for (let i = 0; i < ladderCount.length; i++) {
+      await decrementLadderCount(ladderCount[i].lad_ticker_id)
+    }
+    for (let i = 0; i < ssCount.length; i++) {
+      await decrementSelectedStockCount(ssCount[i].ss_ticker_id)
+    }
+    for (let i = 0; i < watchListCount.length; i++) {
+      await decrementWatchlistCount(watchListCount[i].wl_ticker_id)
+    }
     // delete ladder data
     await dd_ladders_implementation.destroy({ where: { lad_user_id: userId } });
     await dd_ladders_definition.destroy({

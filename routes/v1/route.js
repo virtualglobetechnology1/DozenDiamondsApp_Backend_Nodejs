@@ -52,6 +52,7 @@ router.use("/", whatsAppRouter);
 router.use("/", contanctSupportRouter);
 
 //broker apis
+// <<<<<<< chaitanya
 router.use("/", angelOneRouter);
 router.use("/", upstocksRouter)
 router.use("/", iiflRouter)
@@ -61,6 +62,12 @@ router.use("/", iciciBreezeRouter)
 router.use("/", sharkhanRouter)
 router.use("/", smcRouter)
 router.use("/", fivePaisaRouter)
+// =======
+// router.use("/", upstocksRouter);
+// router.use("/", iiflRouter);
+// router.use("/", kotakNeoRouter);
+// router.use("/", iciciBreezeRouter);
+// >>>>>>> master
 
 //payment gateway for subscription
 
@@ -74,9 +81,9 @@ router.use("/", historicalDataRoutes);
 router.use("/", analyticsRoutes);
 
 //websocket routers
-router.use("/", websocketRouter)
+router.use("/", websocketRouter);
 
 //application test crons
-router.use("/cron", applicationTestViaCronRouter)
+router.use("/cron", applicationTestViaCronRouter);
 
 module.exports = { router };

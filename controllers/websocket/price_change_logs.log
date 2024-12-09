@@ -2257,3 +2257,237 @@
   "exchange_timestamp": "1732700970000",
   "last_traded_price": 582.55
 },
+{
+  "timestamp": "2024-12-04T13:14:41.703Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "22124523",
+  "exchange_timestamp": "1733308201000",
+  "last_traded_price": 3039.45
+},
+{
+  "timestamp": "2024-12-05T06:20:13.137Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9735137",
+  "exchange_timestamp": "1733379612000",
+  "last_traded_price": 3159.9
+},
+{
+  "timestamp": "2024-12-05T06:20:26.105Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9746580",
+  "exchange_timestamp": "1733379625000",
+  "last_traded_price": 3157
+},
+{
+  "timestamp": "2024-12-05T06:20:27.206Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9748312",
+  "exchange_timestamp": "1733379627000",
+  "last_traded_price": 3155.5
+},
+{
+  "timestamp": "2024-12-05T06:20:33.269Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9753665",
+  "exchange_timestamp": "1733379632000",
+  "last_traded_price": 3155.45
+},
+{
+  "timestamp": "2024-12-05T06:20:33.538Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9754270",
+  "exchange_timestamp": "1733379633000",
+  "last_traded_price": 3157.65
+},
+{
+  "timestamp": "2024-12-05T06:20:37.995Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9758712",
+  "exchange_timestamp": "1733379637000",
+  "last_traded_price": 3153.15
+},
+{
+  "timestamp": "2024-12-05T06:20:57.605Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9776230",
+  "exchange_timestamp": "1733379657000",
+  "last_traded_price": 3153.05
+},
+{
+  "timestamp": "2024-12-05T06:21:09.033Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9786335",
+  "exchange_timestamp": "1733379669000",
+  "last_traded_price": 3155
+},
+{
+  "timestamp": "2024-12-05T06:21:09.945Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9786950",
+  "exchange_timestamp": "1733379669000",
+  "last_traded_price": 3153
+},
+{
+  "timestamp": "2024-12-05T06:21:25.973Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9800401",
+  "exchange_timestamp": "1733379685000",
+  "last_traded_price": 3150.9
+},
+{
+  "timestamp": "2024-12-05T06:21:29.893Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9803494",
+  "exchange_timestamp": "1733379689000",
+  "last_traded_price": 3154.35
+},
+{
+  "timestamp": "2024-12-05T06:21:30.147Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "9803982",
+  "exchange_timestamp": "1733379690000",
+  "last_traded_price": 3150.95
+},
+{
+  "timestamp": "2024-12-05T06:31:43.269Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10317797",
+  "exchange_timestamp": "1733380303000",
+  "last_traded_price": 3158.7
+},
+{
+  "timestamp": "2024-12-05T06:31:52.168Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10325324",
+  "exchange_timestamp": "1733380312000",
+  "last_traded_price": 3156.3
+},
+{
+  "timestamp": "2024-12-05T06:31:57.317Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10329396",
+  "exchange_timestamp": "1733380317000",
+  "last_traded_price": 3158.95
+},
+{
+  "timestamp": "2024-12-05T06:31:59.183Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10331185",
+  "exchange_timestamp": "1733380319000",
+  "last_traded_price": 3159
+},
+{
+  "timestamp": "2024-12-05T06:32:07.838Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10338304",
+  "exchange_timestamp": "1733380327000",
+  "last_traded_price": 3159.5
+},
+{
+  "timestamp": "2024-12-05T06:32:14.453Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10343523",
+  "exchange_timestamp": "1733380334000",
+  "last_traded_price": 3157.55
+},
+{
+  "timestamp": "2024-12-05T06:32:23.006Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10350566",
+  "exchange_timestamp": "1733380342000",
+  "last_traded_price": 3159.45
+},
+{
+  "timestamp": "2024-12-05T06:32:32.900Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10358344",
+  "exchange_timestamp": "1733380352000",
+  "last_traded_price": 3159.3
+},
+{
+  "timestamp": "2024-12-05T06:32:33.693Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10359303",
+  "exchange_timestamp": "1733380353000",
+  "last_traded_price": 3159.25
+},
+{
+  "timestamp": "2024-12-05T06:32:34.181Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10359560",
+  "exchange_timestamp": "1733380354000",
+  "last_traded_price": 3159.8
+},
+{
+  "timestamp": "2024-12-05T06:32:47.237Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10371145",
+  "exchange_timestamp": "1733380367000",
+  "last_traded_price": 3156.85
+},
+{
+  "timestamp": "2024-12-05T06:32:49.760Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10373121",
+  "exchange_timestamp": "1733380369000",
+  "last_traded_price": 3159.8
+},
+{
+  "timestamp": "2024-12-05T06:33:04.066Z",
+  "subscription_mode": "1",
+  "exchange_type": "3",
+  "token": 543235,
+  "sequence_number": "10384730",
+  "exchange_timestamp": "1733380383000",
+  "last_traded_price": 3159.55
+},

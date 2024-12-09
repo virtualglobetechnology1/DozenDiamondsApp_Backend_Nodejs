@@ -28,6 +28,8 @@ const {
 const { createTrade } = require("../trade/tradeMethods");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const { checkOrderCreated } = require("../corn-scheduler/cronController");
+const { dd_watchlist } = require("../../models/stock/watchListModel");
+const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 
 const updateLadderParameters = async (
   ladId,
@@ -426,6 +428,91 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
   }
 };
 
+
+const checkAndStoreLadderTicker = async (tickerId, tickerName, price) => {
+  try {
+    // Parallel queries to gather required data
+    // const [isSelectedInStocks, isSelectedInWatchlist, ladderCount] = await Promise.all([
+    //   dd_selected_stocks.findOne({ where: { ss_ticker_id: tickerId }, raw: true }),
+    //   dd_watchlist.findOne({ where: { wl_ticker_id: tickerId } }),
+    //   dd_ladders_implementation.count({ where: { lad_ticker_id: tickerId } }),
+    // ]);
+
+    // Prepare values to update
+    // const isInWatchlist = !!(isSelectedInStocks || isSelectedInWatchlist);
+
+    // Check if the ladder ticker exists
+    const [tickerRecord, created] = await dd_ticker_with_ladder.findOrCreate({
+      where: { ladder_ticker_id: tickerId },
+      defaults: {
+        ladder_ticker_name: tickerName,
+        price,
+        ladder_count: 1,
+        watchlist_count: 0, // Initially set to 1
+        selected_ticker_count: 0, // Default ladder count // Initially set to 1
+        // is_ticker_in_watchlist: isInWatchlist,
+        ladder_ticker_id: tickerId,
+      },
+    });
+
+    console.log("create", created)
+    if (!created) {
+      // Increment the ladder_count dynamically
+      tickerRecord.ladder_count += 1; // Update to 2
+      await tickerRecord.save(); // Save the updated record
+
+    }
+    console.log(`Ticker ${tickerName} processed successfully!`);
+  } catch (error) {
+    console.error('Error in checkAndStoreLadderTicker:', error);
+    throw error
+  }
+}
+
+
+const decrementLadderCount = async (tickerId) => {
+  try {
+    // Find the ticker record in dd_ticker_with_ladder
+    const tickerRecord = await dd_ticker_with_ladder.findOne({
+      where: { ladder_ticker_id: tickerId },
+    });
+
+    if (tickerRecord) {
+      // Decrement the ladder count
+      tickerRecord.ladder_count -= 1;
+
+      // Check if ladder_count, selected_ticker_count, and watchlist_count are all zero
+      if (
+        tickerRecord.ladder_count <= 0 &&
+        tickerRecord.selected_ticker_count <= 0 &&
+        tickerRecord.watchlist_count <= 0
+      ) {
+        // Delete the ticker record
+        await tickerRecord.destroy();
+        console.log(
+          `Ticker ${tickerRecord.ladder_ticker_name} removed as all counts reached zero.`
+        );
+      } else {
+        // Ensure ladder_count does not go below zero
+        if (tickerRecord.ladder_count < 0) {
+          tickerRecord.ladder_count = 0;
+        }
+        // Save the updated record
+        await tickerRecord.save();
+        console.log(
+          `Ticker ${tickerRecord.ladder_ticker_name} updated: ladder_count = ${tickerRecord.ladder_count}, selected_ticker_count = ${tickerRecord.selected_ticker_count}, watchlist_count = ${tickerRecord.watchlist_count}.`
+        );
+      }
+    } else {
+      console.warn(`No ticker record found with ladder_ticker_id: ${tickerId}`);
+    }
+  } catch (error) {
+    console.error("Error in decrementLadderCount:", error);
+    throw error;
+  }
+};
+
+
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -436,4 +523,6 @@ module.exports = {
   handleStartTradingMode,
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
   modifyLadder,
+  checkAndStoreLadderTicker,
+  decrementLadderCount
 };
