@@ -58,6 +58,8 @@ const addStockInWatchList = async (req, res) => {
     const userId = Number(req.params.id);
     const { ss_id: stockIds } = req.body; // Destructure ss_id array from request body
 
+   
+
     if (!Array.isArray(stockIds) || stockIds.length === 0) {
       return errorResponse(res, 400, "Invalid input", {
         description: "ss_id must be a non-empty array of stock IDs.",
@@ -108,8 +110,8 @@ const addStockInWatchList = async (req, res) => {
 
     // Send response after processing all stocks
     if (stockAlreadyAdded) {
-      return successResponse(res, 400, "Some stocks were already added to the watchlist", {
-        description: "Some stocks were already in the WatchList.",
+      return successResponse(res, 200, "Same stocks were already added to the watchlist", {
+        description: "Same stocks were already in the WatchList.",
         suggestion: "Check the stocks you already selected, or contact support for assistance.",
       });
     }
