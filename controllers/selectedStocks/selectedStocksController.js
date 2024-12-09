@@ -19,6 +19,7 @@ const {
   generateDummyUSAISIN,
 } = require("../reuse/reusableMethods");
 const { incrementSelectedStockCount, decrementSelectedStockCount } = require("./selectedStockMethods");
+const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokerApis/brokesltpMethods");
 
 const addStockInSstbl = async (req, res) => {
   try {
@@ -89,9 +90,12 @@ const addStockInSstbl = async (req, res) => {
       );
 
     }
-    const tickerDetails = await getLtpStockListByTokenSymbols([
-      stockDetails.ticker_security_code,
-    ]);
+    // const tickerDetails = await getLtpStockListByTokenSymbols([
+    //   stockDetails.ticker_security_code,
+    // ]);
+    const tickerDetails = await getLtpStockListByTokenSymbolsAngelOne([
+      stockDetails?.ticker_security_code,
+    ], userId);
     console.log("stockDetails", stockDetails);
     console.log("tickerDetails", tickerDetails);
     if (tickerDetails.success == false) {

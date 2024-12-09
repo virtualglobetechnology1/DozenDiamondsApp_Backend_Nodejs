@@ -2,126 +2,133 @@
 const { dd_watchlist } = require("../../models/stock/watchListModel");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 const { dd_user_configurations, dd_selected_stocks } = require("../../util/associations");
+const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokerApis/brokesltpMethods");
 const { successResponse, errorResponse } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
 
 const  axios = require('axios');
 
-// const addStockInWatchList = async (req, res) => {
-//     try {
-//       const userId = Number(req.params.id);
-//       const { data } = req.body;
-  
-//       for (const stock of data) {
-//         const { ss_id } = stock;
-
-//        const selectedStocks = await dd_selected_stocks.findOne({
-//         where: { ss_id: ss_id },
-//         raw: true,
-//        })
-         
-//        const alreadyExists = await dd_watchlist.findOne({
-//         where: { wl_reg_id: userId, wl_ticker_id: selectedStocks?.ss_ticker_id , wl_security_code: selectedStocks?.ss_security_code ,wl_removed:0},
-//         raw: true,
-//        })
-     
-//        if(alreadyExists){
-//         return successResponse(res, 400, "Stock already added in WatchList", {
-//           description: "The Stock was already added in WatchList.",
-//           suggestion:
-//             "Check the stock you already selected or not. or contact support for assistance.",
-//         });
-//        }else{
-//         await dd_watchlist.create({
-//           wl_reg_id: userId,
-//           wl_ticker_id: selectedStocks?.ss_ticker_id,
-//           wl_security_code: selectedStocks?.ss_security_code,
-//           wl_ticker: selectedStocks?.ss_ticker,
-//           wl_isin_no: selectedStocks?.ss_isin_no,
-//           wl_exchange: selectedStocks?.ss_exchange,
-//           wl_simulated_price:selectedStocks?.ss_simulated_price ,
-//           wl_ltp_provided_by_broker: selectedStocks?.ss_ltp_provided_by_broker,
-//         });
-//       }
-//     }
-  
-//       return successResponse(res, 200, "Stocks added to watchlist successfully.");
-//     } catch (error) {
-//       console.error("Error adding stock to watchlist:", error);
-//       errorResponse(res, 500, "Internal Server Error", { error: error.message });
-//     }
-//   };
-
 
 const addStockInWatchList = async (req, res) => {
   try {
-    const userId = Number(req.params.id);
-    const { ss_id: stockIds } = req.body; // Destructure ss_id array from request body
+      const userId = Number(req.params.id);
+      const { ss_id } = req.body;
+
+
+      for (const stock of ss_id) {
+       
+       const selectedStocks = await dd_selected_stocks.findOne({
+        where: { ss_id: stock },
+        raw: true,
+       })
+         
+       const alreadyExists = await dd_watchlist.findOne({
+        where: { wl_reg_id: userId, wl_ticker_id: selectedStocks?.ss_ticker_id , wl_security_code: selectedStocks?.ss_security_code ,wl_removed:0},
+        raw: true,
+       })
+     
+       if(alreadyExists){
+        return successResponse(res, 400, "Stock already added in WatchList", {
+          description: "The Stock was already added in WatchList.",
+          suggestion:
+            "Check the stock you already selected or not. or contact support for assistance.",
+        });
+       }else{
+        await dd_watchlist.create({
+          wl_reg_id: userId,
+          wl_ticker_id: selectedStocks?.ss_ticker_id,
+          wl_security_code: selectedStocks?.ss_security_code,
+          wl_ticker: selectedStocks?.ss_ticker,
+          wl_isin_no: selectedStocks?.ss_isin_no,
+          wl_exchange: selectedStocks?.ss_exchange,
+          wl_simulated_price:selectedStocks?.ss_simulated_price ,
+          wl_ltp_provided_by_broker: selectedStocks?.ss_ltp_provided_by_broker,
+        });
+      }
+    }
+  
+      return successResponse(res, 200, "Stocks added to watchlist successfully.");
+    } catch (error) {
+      console.error("Error adding stock to watchlist:", error);
+      errorResponse(res, 500, "Internal Server Error", { error: error.message });
+    }
+  };
+
+
+// const addStockInWatchList = async (req, res) => {
+//   try {
+//     const userId = Number(req.params.id);
+//     const { ticker_id: stockIds } = req.body; // Destructure ss_id array from request body
 
    
 
-    if (!Array.isArray(stockIds) || stockIds.length === 0) {
-      return errorResponse(res, 400, "Invalid input", {
-        description: "ss_id must be a non-empty array of stock IDs.",
-      });
-    }
+//     if (!Array.isArray(stockIds) || stockIds.length === 0) {
+//       return errorResponse(res, 400, "Invalid input", {
+//         description: "ss_id must be a non-empty array of stock IDs.",
+//       });
+//     }
 
-    let stockAlreadyAdded = false;
+//     let stockAlreadyAdded = false;
 
-    for (const stockId of stockIds) {
-      // Fetch selected stock details
-      const selectedStock = await dd_selected_stocks.findOne({
-        where: { ss_id: stockId },
-        raw: true,
-      });
+//     for (const stockId of stockIds) {
+//       // Fetch selected stock details
+//       const selectedStock = await dd_ticker_list.findOne({
+//         where: { ticker_id: stockId },
+//         raw: true,
+//       });
 
-      // If no stock is found, continue to the next iteration
-      if (!selectedStock) continue;
 
-      // Check if the stock already exists in the user's watchlist
-      const alreadyExists = await dd_watchlist.findOne({
-        where: {
-          wl_reg_id: userId,
-          wl_ticker_id: selectedStock.ss_ticker_id,
-          wl_security_code: selectedStock.ss_security_code,
-          wl_removed: 0,
-        },
-        raw: true,
-      });
+//       console.log("selectedStock", selectedStock);
+      
 
-      // If the stock already exists, set the flag and continue
-      if (alreadyExists) {
-        stockAlreadyAdded = true;
-        continue;
-      }
+//       // If no stock is found, continue to the next iteration
+//       if (!selectedStock) continue;
 
-      // Add the stock to the watchlist
-      await dd_watchlist.create({
-        wl_reg_id: userId,
-        wl_ticker_id: selectedStock.ss_ticker_id,
-        wl_security_code: selectedStock.ss_security_code,
-        wl_ticker: selectedStock.ss_ticker,
-        wl_isin_no: selectedStock.ss_isin_no,
-        wl_exchange: selectedStock.ss_exchange,
-        wl_simulated_price: selectedStock.ss_simulated_price,
-        wl_ltp_provided_by_broker: selectedStock.ss_ltp_provided_by_broker,
-      });
-    }
+//       // Check if the stock already exists in the user's watchlist
+//       const alreadyExists = await dd_watchlist.findOne({
+//         where: {
+//           wl_reg_id: userId,
+//           wl_ticker_id: selectedStock?.ticker_id,
+//           wl_security_code: selectedStock?.ticker_security_code,
+//           wl_removed: 0,
+//         },
+//         raw: true,
+//       });
 
-    // Send response after processing all stocks
-    if (stockAlreadyAdded) {
-      return successResponse(res, 200, "Same stocks were already added to the watchlist", {
-        description: "Same stocks were already in the WatchList.",
-        suggestion: "Check the stocks you already selected, or contact support for assistance.",
-      });
-    }
+//       // If the stock already exists, set the flag and continue
+//       if (alreadyExists) {
+//         stockAlreadyAdded = true;
+//         continue;
+//       }
+//       const tickerDetails = await getLtpStockListByTokenSymbolsDynamic([selectedStock?.ticker_security_code], userId);
 
-    return successResponse(res, 200, "Stocks added to watchlist successfully.");
-  } catch (error) {
-    console.error("Error adding stock to watchlist:", error);
-    return errorResponse(res, 500, "Internal Server Error", { error: error.message });
-  }
-};
+//       // Add the stock to the watchlist
+//       await dd_watchlist.create({
+//         wl_reg_id: userId,
+//         wl_ticker_id: selectedStock?.ticker_id,
+//         wl_security_code: selectedStock?.ticker_security_code,
+//         wl_ticker: selectedStock?.ticker,
+//         wl_isin_no: selectedStock?.ticker_isin_no,
+//         wl_exchange: selectedStock?.ticker_exchange,
+//         wl_simulated_price: tickerDetails?.fetched[0].ltp ,
+//         wl_ltp_provided_by_broker:tickerDetails?.fetched[0].ltp  ,
+//       });
+//     }
+
+//     // Send response after processing all stocks
+//     if (stockAlreadyAdded) {
+//       return successResponse(res, 200, "Same stocks were already added to the watchlist", {
+//         description: "Same stocks were already in the WatchList.",
+//         suggestion: "Check the stocks you already selected, or contact support for assistance.",
+//       });
+//     }
+
+//     return successResponse(res, 200, "Stocks added to watchlist successfully.");
+//   } catch (error) {
+//     console.error("Error adding stock to watchlist:", error);
+//     return errorResponse(res, 500, "Internal Server Error", { error: error.message });
+//   }
+// };
 
   
       
