@@ -9,7 +9,7 @@ const { fetchStocksInWatchList, removeStockInWatchList, addStockInWatchList } = 
 
 watchListRouter.post("/user/:id/watchlist/add", auth, isAuthenticated, addStockInWatchList);
 
-watchListRouter.get("/user/:id/watchlist/fetch", auth, isAuthenticated ,fetchStocksInWatchList);
+watchListRouter.get("/user/:id/watchlist/fetch", auth, isAuthenticated, fetchStocksInWatchList);
 
 watchListRouter.delete("/user/:id/watchlist/remove", auth, isAuthenticated, removeStockInWatchList);
 
