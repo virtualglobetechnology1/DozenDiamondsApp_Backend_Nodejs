@@ -29,6 +29,7 @@ const smcRouter = require("./smcRoutes.js");
 const fivePaisaRouter = require("./5paisaRoutes.js");
 const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js");
 const angelOneRouter = require("./angelOneRoutes.js");
+const watchListRouter = require("./watchListRoutes.js");
 
 const router = express.Router();
 
@@ -47,6 +48,7 @@ router.use("/", positionRouter);
 router.use("/", simulationRouter);
 router.use("/", activityRouter);
 router.use("/", whatsAppRouter);
+router.use("/", watchListRouter);
 
 //
 router.use("/", contanctSupportRouter);

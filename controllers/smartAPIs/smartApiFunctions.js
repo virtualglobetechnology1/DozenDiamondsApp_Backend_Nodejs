@@ -18,7 +18,7 @@ const fs = require("fs");
 //DLoIJVNO //xPBSOnJE
 
 module.exports = {
-  getLtpStockListByTokenSymbols: async (tokenSymbolList) => {
+  getLtpStockListByTokenSymbols: async (tokenSymbolList, nseTokenSymbolList) => {
     try {
       console.log("inside of symbols", tokenSymbolList);
       // const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
@@ -66,7 +66,8 @@ module.exports = {
       const body = {
         mode: "LTP",
         exchangeTokens: {
-          BSE: tokenSymbolList,
+          // BSE: tokenSymbolList,
+          NSE: tokenSymbolList,
         },
       };
 

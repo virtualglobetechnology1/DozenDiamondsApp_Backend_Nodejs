@@ -57,12 +57,12 @@ const { incrementWatchlistCount, decrementWatchlistCount } = require("./watchlis
 const addStockInWatchList = async (req, res) => {
   try {
     const userId = Number(req.params.id);
-    const { data } = req.body;
+    const { ss_id } = req.body;
     let stockAlreadyAdded = false; // Flag to check if any stock already exists in the watchlist
 
     // Loop through the array of stocks
-    for (let i = 0; i < data.length; i++) {
-      const stock = data[i];
+    for (let i = 0; i < ss_id.length; i++) {
+      const stock = ss_id[i];
       const { ss_id } = stock;
 
       // Fetch selected stock details
