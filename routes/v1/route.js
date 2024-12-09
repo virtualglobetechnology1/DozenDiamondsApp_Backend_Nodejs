@@ -28,6 +28,7 @@ const websocketRouter = require("./websocketRoutes.js");
 const smcRouter = require("./smcRoutes.js");
 const fivePaisaRouter = require("./5paisaRoutes.js");
 const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js");
+const angelOneRouter = require("./angelOneRoutes.js");
 
 const router = express.Router();
 
@@ -51,10 +52,22 @@ router.use("/", whatsAppRouter);
 router.use("/", contanctSupportRouter);
 
 //broker apis
-router.use("/", upstocksRouter);
-router.use("/", iiflRouter);
-router.use("/", kotakNeoRouter);
-router.use("/", iciciBreezeRouter);
+// <<<<<<< chaitanya
+router.use("/", angelOneRouter);
+router.use("/", upstocksRouter)
+router.use("/", iiflRouter)
+router.use("/", kotakNeoRouter)
+router.use("/", dhanHqRouter)
+router.use("/", iciciBreezeRouter)
+router.use("/", sharkhanRouter)
+router.use("/", smcRouter)
+router.use("/", fivePaisaRouter)
+// =======
+// router.use("/", upstocksRouter);
+// router.use("/", iiflRouter);
+// router.use("/", kotakNeoRouter);
+// router.use("/", iciciBreezeRouter);
+// >>>>>>> master
 
 //payment gateway for subscription
 
