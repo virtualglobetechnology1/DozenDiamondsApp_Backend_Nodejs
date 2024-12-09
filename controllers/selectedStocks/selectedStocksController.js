@@ -18,6 +18,7 @@ const {
   generateRandomNumericCode,
   generateDummyUSAISIN,
 } = require("../reuse/reusableMethods");
+const { incrementSelectedStockCount, decrementSelectedStockCount } = require("./selectedStockMethods");
 
 const addStockInSstbl = async (req, res) => {
   try {
@@ -61,6 +62,7 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
       });
 
+      // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
       return successResponse(
         res,
         201,
@@ -79,6 +81,7 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
       });
 
+      await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
       return successResponse(
         res,
         201,
@@ -107,6 +110,8 @@ const addStockInSstbl = async (req, res) => {
         ss_simulated_price: 5000,
         ss_ltp_provided_by_broker: 5000,
       });
+
+      await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
       return successResponse(
         res,
         201,
@@ -123,6 +128,8 @@ const addStockInSstbl = async (req, res) => {
       ss_simulated_price: tickerDetails.fetched[0].ltp,
       ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp,
     });
+
+    await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
     return successResponse(
       res,
       201,
@@ -155,6 +162,7 @@ const removeStockInSstbl = async (req, res) => {
         where: { ss_reg_id: userId, ss_ticker_id: tickerId },
       }
     );
+    await decrementSelectedStockCount(tickerId)
     return successResponse(res, 200, "Stock removed successfully", isSsRemoved);
   } catch (error) {
     errorResponse(res, 500);

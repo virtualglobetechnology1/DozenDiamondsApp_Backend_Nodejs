@@ -17,21 +17,25 @@ const dd_ticker_with_ladder = sequelizeInstance.define('dd_ticker_with_ladder', 
         allowNull: false,
         unique: true,
     },
-    is_ticker_in_watchlist: {
-        type: DataTypes.BOOLEAN,
-        allowNull: false,
-        defaultValue: 0
-    },
-    is_ticker_selected: {
-        type: DataTypes.BOOLEAN,
-        allowNull: false,
-        defaultValue: 0
-    },
     price: {
         type: DataTypes.DECIMAL(13, 2),
         allowNull: false,
     },
     ladder_count: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        validate: {
+            min: 0,
+        },
+    },
+    watchlist_count: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        validate: {
+            min: 0,
+        },
+    },
+    selected_ticker_count: {
         type: DataTypes.INTEGER,
         allowNull: false,
         validate: {

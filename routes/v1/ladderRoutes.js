@@ -34,6 +34,8 @@ const {
   addFomoCash,
   withdrawFomoCash,
 } = require("../../controllers/ladder/ladderHighLevelFunctions");
+const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
+const { successResponse } = require("../../controllers/errorhandler/responseHandler");
 // const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
@@ -123,4 +125,30 @@ ladderRouter.patch(
   checkCurrentTradingMode,
   makeCashEmpty
 );
+
+ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
+  try {
+    const tickerList = await dd_ticker_with_ladder.findAll({
+      attributes: [
+        'id',
+        'ladder_ticker_id',
+        'ladder_ticker_name',
+        'price',
+        'ladder_count',
+        'created_at',
+        'updated_at',
+        'watchlist_count',
+        'selected_ticker_count'
+      ],
+      order: [['created_at', 'DESC']],
+      raw: true // Sort by newest first
+    });
+
+    // console.log('Fetched Ticker List:', tickerList);
+    return successResponse(res, 200, "Suceess", tickerList);
+  } catch (error) {
+    console.error('Error in fetchAllTickerWithLadderList:', error);
+    throw error;
+  }
+})
 module.exports = ladderRouter;
