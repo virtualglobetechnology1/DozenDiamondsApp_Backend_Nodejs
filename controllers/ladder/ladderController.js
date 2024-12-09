@@ -86,8 +86,6 @@ const {
 } = require("./ladderUpdateMethods");
 
 const {
-  fetchDefaultBuySellQtyOfLadder,
-  fetchLadderStepSize,
   fetchLadderQuantity,
   getSimulatedCurrentPriceWithTickerAndTickerId,
   getCurrentPrice,
@@ -103,6 +101,7 @@ const {
 const {
   dd_ticker_with_ladder,
 } = require("../../models/tickerWithLadder/tickerWithLadderModel");
+const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods");
 
 const implementTheLadder = async (req, res, next) => {
   try {
@@ -1431,6 +1430,7 @@ const updateLadderOrderSize = async (req, res) => {
       const ladderDefaultBuySellQty = await fetchDefaultBuySellQtyOfLadder(
         lad_id
       );
+      console.log(ladderDefaultBuySellQty, "fetchDefaultBuySellQtyOfLadder")
       const ladderStepSize = await fetchLadderStepSize(lad_id);
       const ladderQuantity = await fetchLadderQuantity(lad_id);
 
