@@ -9447,3 +9447,14 @@
 2024-12-09 14:16:50 [INFO]: Incoming request: GET /api/v1/user/718/selected-stock/fetch
 2024-12-09 14:17:13 [INFO]: Incoming request: POST /api/v1/user/718/watchlist/add
 2024-12-09 14:18:42 [INFO]: Incoming request: POST /api/v1/user/718/watchlist/add
+2024-12-09 15:38:47 [INFO]: Incoming request: POST /api/v1/user/718/selected-stock/add
+2024-12-09 15:38:58 [INFO]: Incoming request: POST /user/generateToken/
+2024-12-09 15:39:04 [INFO]: Incoming request: POST /api/v1/user/718/selected-stock/add
+2024-12-09 15:39:20 [INFO]: Incoming request: GET /api/v1/user/718/selected-stock/fetch
+2024-12-09 15:39:33 [INFO]: Incoming request: DELETE /api/v1/user/718/selected-stock/remove
+2024-12-09 15:39:37 [INFO]: Incoming request: POST /api/v1/user/718/selected-stock/add
+2024-12-09 15:41:49 [INFO]: Incoming request: POST /api/v1/user/718/selected-stock/add
+2024-12-09 15:42:00 [INFO]: Incoming request: GET /api/v1/user/718/selected-stock/fetch
+2024-12-09 15:45:46 [INFO]: Incoming request: GET /api/v1/ticker/search?ticker=Reliance&pageNumber=0&sector=&country=
+2024-12-09 15:46:00 [INFO]: Incoming request: POST /api/v1/user/718/selected-stock/add
+2024-12-09 15:46:12 [INFO]: Incoming request: GET /api/v1/user/718/selected-stock/fetch

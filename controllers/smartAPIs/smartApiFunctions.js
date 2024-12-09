@@ -18,9 +18,10 @@ const fs = require("fs");
 //DLoIJVNO //xPBSOnJE
 
 module.exports = {
-  getLtpStockListByTokenSymbols: async (tokenSymbolList, nseTokenSymbolList) => {
+  getLtpStockListByTokenSymbols: async (bseTokenSymbolList, nseTokenSymbolList) => {
     try {
-      console.log("inside of symbols", tokenSymbolList);
+      console.log("bseTokenSymbolList", bseTokenSymbolList);
+      console.log("nseTokenSymbolList", nseTokenSymbolList);
       // const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
       // const sessionData = await smart_api.generateSession(
       //   "P481181",
@@ -65,18 +66,22 @@ module.exports = {
         "https://apiconnect.angelbroking.com/rest/secure/angelbroking/market/v1/quote/";
       const body = {
         mode: "LTP",
-        exchangeTokens: {
-          // BSE: tokenSymbolList,
-          NSE: tokenSymbolList,
-        },
+        exchangeTokens: {},
       };
 
+      if (nseTokenSymbolList) {
+        body.exchangeTokens.NSE = nseTokenSymbolList
+      }
+      if (bseTokenSymbolList) {
+        body.exchangeTokens.BSE = bseTokenSymbolList
+      }
+
+      console.log("body", body)
       const headers = {
         "X-PrivateKey": "1eJAppsH",
         Authorization: `Bearer ${jwtToken}`,
         "Content-Type": "application/json",
       };
-
       const response = await fetch(url, {
         method: "POST",
         body: JSON.stringify(body),

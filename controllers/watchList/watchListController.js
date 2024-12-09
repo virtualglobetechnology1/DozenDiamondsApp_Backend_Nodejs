@@ -115,6 +115,7 @@ const addStockInWatchList = async (req, res) => {
       });
     }
 
+    await incrementWatchlistCount(selectedStock.ss_ticker_id, selectedStock.ss_ticker, selectedStock.ss_simulated_price)
     return successResponse(res, 200, "Stocks added to watchlist successfully.");
   } catch (error) {
     console.error("Error adding stock to watchlist:", error);
