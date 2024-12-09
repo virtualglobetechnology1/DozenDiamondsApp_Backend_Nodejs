@@ -90,6 +90,7 @@ const {
   fetchLadderStepSize,
   fetchLadderQuantity,
   getSimulatedCurrentPriceWithTickerAndTickerId,
+  getCurrentPrice,
 } = require("../reuse/reusableMethods");
 const { checkWithPrice } = require("../order/orderGenerationMethods");
 const {
@@ -1045,6 +1046,7 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
           "lad_ticker_id",
         ],
         "lad_ticker",
+        "lad_initial_buy_price",
       ],
       where: {
         lad_user_id: userId,
@@ -1054,6 +1056,42 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
       },
       raw: true,
     });
+
+    for (const ticker of activeSimulationTickers) {
+      ticker.lad_initial_buy_price = convertToCurrency(
+        ticker.lad_initial_buy_price
+      );
+
+      const simulatePrice = await getCurrentPrice(
+        ticker.lad_ticker_id,
+        userId,
+        tradingMode
+      );
+
+      ticker.lad_current_price = convertToCurrency(simulatePrice);
+      let allActiveLadderList = await dd_ladders_implementation.findAll({
+        where: {
+          lad_user_id: userId,
+          lad_status: "ACTIVE",
+          lad_ticker_id: ticker.lad_ticker_id,
+          lad_deleted: false,
+        },
+        raw: true,
+      });
+      console.log("here is the allca", allActiveLadderList);
+      const smallestStepSizeObject = allActiveLadderList.reduce(
+        (minObj, currentObj) => {
+          const currentStepSize = convertToCurrency(currentObj.lad_step_size);
+          return currentStepSize < convertToCurrency(minObj.lad_step_size)
+            ? currentObj
+            : minObj;
+        }
+      );
+      console.log("step", smallestStepSizeObject);
+      ticker.lad_step_size = convertToCurrency(
+        smallestStepSizeObject.lad_step_size
+      );
+    }
 
     return successResponse(
       res,
@@ -2507,8 +2545,12 @@ const makeCashEmpty = async (req, res) => {
       );
       await dd_user_account_details.update(
         {
-          account_unallocated_cash: Sequelize.literal(`account_unallocated_cash + ${ladderDetails.lad_cash_needed}`),
-          account_cash_needed_for_active_ladders: Sequelize.literal(`account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`),
+          account_unallocated_cash: Sequelize.literal(
+            `account_unallocated_cash + ${ladderDetails.lad_cash_needed}`
+          ),
+          account_cash_needed_for_active_ladders: Sequelize.literal(
+            `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
+          ),
         },
         {
           where: {
