@@ -85,6 +85,7 @@ const createTrade = async (
 
     console.log("previousTradeId====", previousTradeId);
     const tradeObject = {
+      trade_order_ticket_number: orderId,
       trade_type: orderDetails.order_type,
       trade_status: "UNSETTLED",
       trade_ladder_name: orderDetails.order_ladder_name,

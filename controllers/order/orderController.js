@@ -305,7 +305,7 @@ const createPartialOrder = async function (req, res) {
         order_stock_name: ladderDetails?.dataValues?.lad_ticker,
         order_follow_up: isNoFollowUpOrder
           ? "PARTIAL_NO_FOLLOW_UP"
-          : "BUY&SELL",
+          : "Buy&Sell",
       });
       isNoFollowUpOrder = false;
     }

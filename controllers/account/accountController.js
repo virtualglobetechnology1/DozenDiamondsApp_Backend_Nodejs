@@ -1,116 +1,212 @@
-const { dd_user_account_details } = require("../../models/userAcount/userAccountModel")
-const { successResponse, errorResponse } = require("../errorhandler/responseHandler")
-const { convertToUnits } = require("../reuse/conversion")
-const { getLtpStockListByTokenSymbols } = require("../smartAPIs/smartApiFunctions")
-const { getPositionValueRequiredParameterList } = require("../position/positionMethods")
-const { getUnrealizedProfitRequiredParameterList } = require("../trade/tradeMethods")
-const { getSimulatedCurrentPriceWithTickerAndTickerId } = require("../reuse/reusableMethods")
-
+const {
+  dd_user_account_details,
+} = require("../../models/userAcount/userAccountModel");
+const {
+  successResponse,
+  errorResponse,
+} = require("../errorhandler/responseHandler");
+const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
+const {
+  getLtpStockListByTokenSymbols,
+} = require("../smartAPIs/smartApiFunctions");
+const {
+  getPositionValueRequiredParameterList,
+} = require("../position/positionMethods");
+const {
+  getUnrealizedProfitRequiredParameterList,
+} = require("../trade/tradeMethods");
+const {
+  getSimulatedCurrentPriceWithTickerAndTickerId,
+} = require("../reuse/reusableMethods");
+const { generateSmartApiToken } = require("../corn-scheduler/corn");
+const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
+const { Sequelize } = require("sequelize");
+const { dd_trades } = require("../../models/trade/tradeModels");
+const { dd_orders } = require("../../models/order/orderModel");
+const { dd_selected_stocks } = require("../../util/associations");
 
 const getAccountDetailsApi = async (req, res) => {
-
-    try {
-
-        successResponse(res,)
-    }
-    catch (error) {
-        errorResponse(res, 500,)
-    }
-}
+  try {
+    successResponse(res);
+  } catch (error) {
+    errorResponse(res, 500);
+  }
+};
 
 const addFundToUserAccount = async (req, res) => {
-    // const request_time = moment().format("HH:mm:ss");
-    try {
-        let data = req.body;
-        const userId = parseInt(req.params.id);
-        if (!req.params.id) {
-            return res.status(400).send({
-                status: false,
-                message: "User id is required field in params",
-                error: {
-                    description: "Missing user ID in request parameters",
-                    suggestion: "Please provide the user ID in the request parameters.",
-                },
-            });
-        }
-
-
-        const findAccountCashDepositeAndCashLeftAndFundsInPlay = await dd_user_account_details.findOne({
-            attributes: ["account_cash_deposit", "account_cash_left", "account_funds_in_play"],
-            where: { account_user_id: userId },
-            raw: true,
-        });
-
-        if (!findAccountCashDepositeAndCashLeftAndFundsInPlay) {
-            return res.status(404).send({
-                status: false,
-                message: "Error, user account not found.",
-                error: {
-                    description: "User account not found",
-                    suggestion: "Please ensure you have provided the correct user ID.",
-                },
-            });
-        }
-        const updateAccountCashDeposite = (
-            convertToCurrency(userAccDetails.account_cash_deposit) + convertToCurrency(data.amount)
-        ).toFixed(2);
-        const updateAccountCashleft = (
-            convertToCurrency(userAccDetails.account_cash_left) + convertToCurrency(data.amount)
-        ).toFixed(2);
-        const updateAccountFundsInPlay = (
-            convertToCurrency(userAccDetails.account_funds_in_play) + convertToCurrency(data.amount)
-        ).toFixed(2);
-        await dd_user_account_details.update(
-            { account_cash_deposit: updateAccountCashDeposite, account_cash_left: updateAccountCashleft, account_funds_in_play: updateAccountFundsInPlay },
-            { where: { user_id: userId }, raw: true }
-        );
-        return successResponse(res, 200, "Fund Added Successfully", {
-            description: "The fund was added successfully.",
-            suggestion: "Proceed with the next step.",
-        })
-    } catch (error) {
-        errorResponse(res, 500)
+  // const request_time = moment().format("HH:mm:ss");
+  try {
+    let data = req.body;
+    const userId = parseInt(req.params.id);
+    if (!req.params.id) {
+      return res.status(400).send({
+        status: false,
+        message: "User id is required field in params",
+        error: {
+          description: "Missing user ID in request parameters",
+          suggestion: "Please provide the user ID in the request parameters.",
+        },
+      });
     }
-}
+
+    const findAccountCashDepositeAndCashLeftAndFundsInPlay =
+      await dd_user_account_details.findOne({
+        attributes: [
+          "account_cash_deposit",
+          "account_cash_left",
+          "account_funds_in_play",
+        ],
+        where: { account_user_id: userId },
+        raw: true,
+      });
+
+    if (!findAccountCashDepositeAndCashLeftAndFundsInPlay) {
+      return res.status(404).send({
+        status: false,
+        message: "Error, user account not found.",
+        error: {
+          description: "User account not found",
+          suggestion: "Please ensure you have provided the correct user ID.",
+        },
+      });
+    }
+    const updateAccountCashDeposite = (
+      convertToCurrency(userAccDetails.account_cash_deposit) +
+      convertToCurrency(data.amount)
+    ).toFixed(2);
+    const updateAccountCashleft = (
+      convertToCurrency(userAccDetails.account_cash_left) +
+      convertToCurrency(data.amount)
+    ).toFixed(2);
+    const updateAccountFundsInPlay = (
+      convertToCurrency(userAccDetails.account_funds_in_play) +
+      convertToCurrency(data.amount)
+    ).toFixed(2);
+    await dd_user_account_details.update(
+      {
+        account_cash_deposit: updateAccountCashDeposite,
+        account_cash_left: updateAccountCashleft,
+        account_funds_in_play: updateAccountFundsInPlay,
+      },
+      { where: { user_id: userId }, raw: true }
+    );
+    return successResponse(res, 200, "Fund Added Successfully", {
+      description: "The fund was added successfully.",
+      suggestion: "Proceed with the next step.",
+    });
+  } catch (error) {
+    errorResponse(res, 500);
+  }
+};
 const getUserAccountCashDetails = async (req, res) => {
-    try {
-        const userId = parseInt(req.params.id);
-        const tradingMode = req.current_trading_mode;
-        const accountDetails = await dd_user_account_details.findOne({ attributes: ["account_unallocated_cash", "account_cash_left_in_ladders", "account_cash_needed_for_active_ladders", "account_extra_cash_left", "account_extra_cash_generated", "account_cash_for_new_ladders", "account_funds_in_play", "account_cash_left"], where: { account_user_id: userId, account_trading_mode: tradingMode }, raw: true })
+  try {
+    const userId = parseInt(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    const accountDetails = await dd_user_account_details.findOne({
+      attributes: [
+        "account_unallocated_cash",
+        "account_cash_left_in_ladders",
+        "account_cash_needed_for_active_ladders",
+        "account_extra_cash_left",
+        "account_extra_cash_generated",
+        "account_cash_for_new_ladders",
+        "account_funds_in_play",
+        "account_cash_left",
+      ],
+      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      raw: true,
+    });
 
-        return successResponse(res, 200, "Success", accountDetails)
-    } catch (error) {
-        console.log("error", error)
-        errorResponse(res, 500)
-    }
-}
+    return successResponse(res, 200, "Success", accountDetails);
+  } catch (error) {
+    console.log("error", error);
+    errorResponse(res, 500);
+  }
+};
 const getUserAccountDetails = async (req, res) => {
-    try {
-        const userId = parseInt(req.params.id);
-        const tradingMode = req.current_trading_mode;
-        console.log("tradingMode", tradingMode)
-        console.log("userId", userId)
-        let accountDetails = await dd_user_account_details.findOne({ attributes: { exclude: ["createdAt", "updatedAt"] }, where: { account_user_id: userId, account_trading_mode: tradingMode }, raw: true })
-        console.log("accountDetails", accountDetails)
-        accountDetails.position_value_required_parameters = await getPositionValueRequiredParameterList(userId)
-        accountDetails.unrealized_profit_required_parameters = await getUnrealizedProfitRequiredParameterList(userId)
-        //find CurrentPrice According to trading mode
-        let currenPriceParameterList = []
-        if (true) {
-            let tickerList = accountDetails.position_value_required_parameters.map((ele) => {
-                return ele.postn_ticker_id
-            })
-            currenPriceParameterList = await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId)
-        }
-        else {
-            currenPriceParameterList = await getLtpStockListByTokenSymbols()
-        }
-        accountDetails.currentPrices = currenPriceParameterList
-        return successResponse(res, 200, "Success", accountDetails)
-    } catch (error) {
-        console.log("error", error)
-        errorResponse(res, 500)
-    }
-}
+  try {
+    const userId = parseInt(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    console.log("tradingMode here", tradingMode);
+    console.log("userId", userId);
+    let accountDetails = await dd_user_account_details.findOne({
+      attributes: { exclude: ["createdAt", "updatedAt"] },
+      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      raw: true,
+    });
+    console.log("accountDetails", accountDetails);
+    accountDetails.position_value_required_parameters =
+      await getPositionValueRequiredParameterList(userId);
+    accountDetails.unrealized_profit_required_parameters =
+      await getUnrealizedProfitRequiredParameterList(userId);
 
-module.exports = { getAccountDetailsApi, addFundToUserAccount, getUserAccountDetails, getUserAccountCashDetails }
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      attributes: [
+        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "ACTIVE")), "active_count"],
+        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "INACTIVE")), "inactive_count"],
+        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "CASH-EMPTY")), "cash_empty_count"],
+      ],
+      where: {
+        lad_user_id: userId,
+      },
+      raw: true,
+    });
+
+    const activeTradesCount = await dd_trades.count({
+      where: {
+        trade_user_id: userId,
+        trade_status: "UNSETTLED"
+      },
+      raw: true,
+    });
+
+    const activeOpenOrdersCount = await dd_orders.count({
+      where: {
+        order_user_id: userId,
+        order_status: "OPEN"
+      },
+      raw: true,
+    });
+
+    const sSList = await dd_selected_stocks.findAll({
+      attributes: ["ss_ticker"],
+      where: { ss_reg_id: userId },
+      raw: true,
+    });
+
+    const visitedTickers = [...new Set(sSList.map((ss) => ss.ss_ticker))];
+
+    accountDetails.account_active_ladders_count = convertToCurrency(ladderDetails.active_count);
+    accountDetails.account_inactive_ladders_count = convertToCurrency(ladderDetails.inactive_count);
+    accountDetails.account_cash_empty_count = convertToCurrency(ladderDetails.cash_empty_count);
+    accountDetails.account_unsettled_trades_count = convertToCurrency(activeTradesCount);
+    accountDetails.account_open_orders_count = convertToCurrency(activeOpenOrdersCount);
+    accountDetails.account_selected_tickers_count = convertToCurrency(visitedTickers.length);
+
+    //find CurrentPrice According to trading mode
+    let currenPriceParameterList = [];
+    if (true) {
+      let tickerList = accountDetails.position_value_required_parameters.map(
+        (ele) => {
+          return ele.postn_ticker_id;
+        }
+      );
+      currenPriceParameterList =
+        await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId);
+    } else {
+      currenPriceParameterList = await getLtpStockListByTokenSymbols();
+    }
+    accountDetails.currentPrices = currenPriceParameterList;
+    return successResponse(res, 200, "Success", accountDetails);
+  } catch (error) {
+    console.log("error", error);
+    errorResponse(res, 500);
+  }
+};
+
+module.exports = {
+  getAccountDetailsApi,
+  addFundToUserAccount,
+  getUserAccountDetails,
+  getUserAccountCashDetails,
+};

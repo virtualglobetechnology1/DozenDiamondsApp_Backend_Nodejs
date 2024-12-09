@@ -39,7 +39,6 @@ const fetchAllUnsettledTrades = async (req, res) => {
       },
       raw: true,
     });
-    // console.log("trade", tradeDetails)
 
     for (let trade of tradeDetails) {
       let orderList = await dd_orders.findAll({

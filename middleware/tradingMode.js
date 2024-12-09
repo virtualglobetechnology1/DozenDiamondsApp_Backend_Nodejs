@@ -14,14 +14,12 @@ const checkCurrentTradingMode = async (req, res, next) => {
       raw: true,
     });
 
-    console.log("currentTradingMode", currentTradingMode)
+    console.log("currentTradingMode", currentTradingMode);
     req.current_trading_mode = currentTradingMode.trading_mode;
-
     const baseUrl = `${req.protocol}://${req.hostname}`;
     // console.log(`Base URL: ${baseUrl}`);
 
-    req.base_url = baseUrl
-
+    req.base_url = baseUrl;
     next();
   } catch (error) {
     errorResponse(res, 500);
@@ -36,10 +34,13 @@ const checkCurrentSelectedBroker = async (req, res, next) => {
       raw: true,
     });
 
-    const brokerDetails = await dd_broker.findByPk(currentSelectedBroker.broker_id, { raw: true })
+    const brokerDetails = await dd_broker.findByPk(
+      currentSelectedBroker.broker_id,
+      { raw: true }
+    );
 
     req.current_selected_broker = brokerDetails.broker_name;
-    req.current_selected_broker_id = currentSelectedBroker.broker_id
+    req.current_selected_broker_id = currentSelectedBroker.broker_id;
     next();
   } catch (error) {
     errorResponse(res, 500);
