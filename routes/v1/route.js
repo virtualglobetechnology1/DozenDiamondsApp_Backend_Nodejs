@@ -31,6 +31,7 @@ const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js"
 const angelOneRouter = require("./angelOneRoutes.js");
 const { watch } = require("fs");
 const watchListRouter = require("./watchListRoutes.js");
+const motilalOswalRouter = require("./motilalOswalRoutes.js");
 
 const router = express.Router();
 
@@ -38,7 +39,7 @@ router.use("/", userRouter);
 router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
-// router.use("/", watchListRouter);
+router.use("/", watchListRouter);
 router.use("/", accountRouter);
 //midleware
 
@@ -58,6 +59,7 @@ router.use("/", contanctSupportRouter);
 //broker apis
 // <<<<<<< chaitanya
 router.use("/", angelOneRouter);
+router.use("/", motilalOswalRouter);
 router.use("/", upstocksRouter)
 router.use("/", iiflRouter)
 router.use("/", kotakNeoRouter)
