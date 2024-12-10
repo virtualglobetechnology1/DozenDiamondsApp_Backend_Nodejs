@@ -257,8 +257,8 @@ const getAverageCostVsPrice = async (req, res) => {
     const cumulativeCashGain = previousOrders.reduce((sum, order) =>
       sum + convertToCurrency(order.order_cash_gain || 0), 0);
 
-    const averageCost = cumulativeCashGain / cumulativeClosedUnits;
-    const previousOrderLastExecutionPrice = previousOrders ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
+    const averageCost = (cumulativeCashGain === 0 || cumulativeClosedUnits === 0) ? 0 : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
+    const previousOrderLastExecutionPrice = previousOrders.length > 0 ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
 
     const filteredOrderDetails = await dd_orders.findAll({
       attributes: ["order_closed_units", "order_cash_gain", "order_execution_price"],
@@ -293,6 +293,7 @@ const getAverageCostVsPrice = async (req, res) => {
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         price: convertToCurrency(order.order_execution_price),
+
       }
       incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       return averageCostVsPrice;
@@ -363,8 +364,7 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
     const cumulativeCashGain = previousOrders.reduce((sum, order) =>
       sum + convertToCurrency(order.order_cash_gain || 0), 0);
 
-    const averageCost = cumulativeCashGain / cumulativeClosedUnits;
-    const previousOrderLastExecutionPrice = previousOrders ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
+    const averageCost = (cumulativeCashGain === 0 || cumulativeClosedUnits === 0) ? 0 : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
 
     const filteredOrderDetails = await dd_orders.findAll({
       attributes: ["order_closed_units", "order_cash_gain"],
@@ -427,6 +427,113 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
   }
 };
 
+const getPriceVsValue = async (req, res) => {
+  try {
+
+    const user_id = convertToUnits(req.params.id);
+
+    const { stock_name, startDate, endDate } = req.body;
+
+    if (!user_id || !stock_name || !startDate || !endDate) {
+      return res.status(400).json({
+        status: false,
+        message:
+          "Missing required parameters: user_id, stock_name, startDate, or endDate",
+      });
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+
+    const previousOrders = await dd_orders.findAll({
+      attributes: ["order_closed_units", "order_execution_price"],
+      where: {
+        order_user_id: user_id,
+        order_stock_name: stock_name,
+        createdAt: {
+          [Op.lte]: start,
+        },
+        order_status: "CLOSED",
+        order_closed_units: { [Op.ne]: 0 },
+      },
+      order: [["createdAt", "ASC"]],
+    });
+
+    // console.log("previousOrders",previousOrders)
+
+    const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
+      sum + convertToCurrency(order.order_closed_units || 0), 0);
+
+    const previousOrderLastExecutionPrice = previousOrders.length > 0 ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
+    const positionValue = cumulativeClosedUnits *  previousOrderLastExecutionPrice;
+    
+    const filteredOrderDetails = await dd_orders.findAll({
+      attributes: ["order_closed_units", "order_execution_price"],
+      where: {
+        order_user_id: user_id,
+        order_stock_name: stock_name,
+        createdAt: {
+          [Op.gte]: start,
+          [Op.lte]: momentEndDate == today ? currentDate : end,
+        },
+        order_status: "CLOSED",
+        order_closed_units: { [Op.ne]: 0 },
+      },
+      order: [["createdAt", "ASC"]],
+    });
+
+    if (!filteredOrderDetails || filteredOrderDetails.length === 0) {
+      return res.status(200).json({
+        status: true,
+        message: "No orders found in the specified date range.",
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      });
+    }
+
+    const responseData = filteredOrderDetails.map((order, index) => {
+      const currPositionValue = convertToCurrency(order.order_closed_units) * convertToCurrency(order.order_execution_price);
+      const priceVsValue = {
+        trade_number: index + 1,
+        stock_name: order.order_stock_name,
+        "price": convertToCurrency(order.order_execution_price),
+        value : convertToCurrency(currPositionValue),
+      }
+      return priceVsValue;
+    });
+
+    if (cumulativeClosedUnits > 0) {
+      responseData.unshift({
+        trade_number: 0,
+        stock_name: stock_name,
+        "price": convertToCurrency(previousOrderLastExecutionPrice),
+        value : convertToCurrency(positionValue),
+      });
+    }
+
+    return res.status(200).json({
+      status: true,
+      message: "Price vs value graph data retrieved successfully",
+      success: {
+        description: "Graph data fetched successfully",
+        suggestion: "No further action required",
+      },
+      data: responseData,
+    });
+
+  } catch (error) {
+    return errorResponse(res,500,error.message,error)
+  }
+};
+
 const fetchUserVisitedTicker = async (req, res) => {
   try {
     const userId = Number(req.params.id);
@@ -469,4 +576,8 @@ const fetchUserVisitedTicker = async (req, res) => {
   }
 };
 
-module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker, getExtraCashVsPrice, getAverageCostVsPrice, getAverageCostVsNumberOfStocks };
+
+
+
+
+module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker, getExtraCashVsPrice, getAverageCostVsPrice, getAverageCostVsNumberOfStocks,getPriceVsValue };
