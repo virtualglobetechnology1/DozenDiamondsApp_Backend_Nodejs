@@ -89,10 +89,7 @@ const getProfitVsPriceOrders = async (req, res) => {
         "cash gain": cumulativeCashGain,
       });
     }
-    let boolean = testProfitVsPriceOrders(responseData);
-    if (boolean) {
-      console.log("testcase passed");
-    }
+ 
     res.status(200).json({
       status: true,
       message: "Profit vs Price graph data retrieved successfully",
