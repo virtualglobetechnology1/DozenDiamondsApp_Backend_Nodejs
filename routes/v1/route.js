@@ -5,6 +5,7 @@ const selectedStockRouter = require("./selectedStocksRouter");
 const ladderRouter = require("./ladderRoutes");
 const orderRouter = require("./orderRoutes");
 const orderTradeRouter = require("./orderTradeRoutes");
+const smartApiRouters = require("./smartApiRoutes.js");
 const accountRouter = require("./accountRoutes");
 const searchRouter = require("./searchRoutes");
 const userRouter = require("./userRoutes.js");
@@ -58,14 +59,14 @@ router.use("/", contanctSupportRouter);
 //broker apis
 // <<<<<<< chaitanya
 router.use("/", angelOneRouter);
-router.use("/", upstocksRouter)
-router.use("/", iiflRouter)
-router.use("/", kotakNeoRouter)
-router.use("/", dhanHqRouter)
-router.use("/", iciciBreezeRouter)
-router.use("/", sharkhanRouter)
-router.use("/", smcRouter)
-router.use("/", fivePaisaRouter)
+router.use("/", upstocksRouter);
+router.use("/", iiflRouter);
+router.use("/", kotakNeoRouter);
+router.use("/", dhanHqRouter);
+router.use("/", iciciBreezeRouter);
+router.use("/", sharkhanRouter);
+router.use("/", smcRouter);
+router.use("/", fivePaisaRouter);
 // =======
 // router.use("/", upstocksRouter);
 // router.use("/", iiflRouter);
