@@ -133,6 +133,11 @@ const dd_orders = sequelizeInstance.define(
       type: DataTypes.INTEGER,
       defaultValue: null,
     },
+    cumulative_extra_cash_generated_in_ladder: {
+      type: DataTypes.DECIMAL(13, 2),
+      allowNull: false,
+      defaultValue: 0.0,
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: DataTypes.NOW,
