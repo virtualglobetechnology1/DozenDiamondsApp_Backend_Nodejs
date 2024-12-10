@@ -14,4 +14,4 @@ watchListRouter.get("/user/:id/watchlist/fetch", auth, isAuthenticated, fetchSto
 watchListRouter.delete("/user/:id/watchlist/remove", auth, isAuthenticated, removeStockInWatchList);
 
 
-module.exports = watchListRouter;
+// module.exports = watchListRouter;

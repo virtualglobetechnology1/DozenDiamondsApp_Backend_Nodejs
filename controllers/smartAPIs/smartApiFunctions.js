@@ -36,7 +36,7 @@ module.exports = {
       let jwtToken = process.env.JWT_TOKEN;
       jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
 
-      console.log("jwtToken", jwtToken);
+      // console.log("jwtToken", jwtToken);
       // const refreshToken = await sessionData.data.refreshToken;
       // const feedToken = await sessionData.data.feedToken;
 
@@ -76,7 +76,7 @@ module.exports = {
         body.exchangeTokens.BSE = bseTokenSymbolList
       }
 
-      console.log("body", body)
+      // console.log("body", body)
       const headers = {
         "X-PrivateKey": "1eJAppsH",
         Authorization: `Bearer ${jwtToken}`,
@@ -87,7 +87,7 @@ module.exports = {
         body: JSON.stringify(body),
         headers: headers,
       });
-      console.log("Testresponse.data", response);
+      // console.log("Testresponse.data", response);
 
       let responseData = await response.json();
       // // Handle the response data here

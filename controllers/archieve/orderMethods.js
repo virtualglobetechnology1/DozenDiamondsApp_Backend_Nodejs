@@ -52,8 +52,6 @@ const {
   updateOrderTradesParameters,
 } = require("../orderTrade/orderUpdateMethods");
 const {
-  fetchDefaultBuySellQtyOfLadder,
-  fetchLadderStepSize,
   fetchLadderQuantity,
   getSimulatedCurrentPriceWithTickerAndTickerId,
 } = require("../reuse/reusableMethods");
@@ -74,6 +72,7 @@ const { dd_positions } = require("../../models/position/positionModels");
 const { Op } = require("sequelize");
 // examplefunction
 const { examplefunction } = require("../ladder/ladderHighLevelFunctions");
+const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {

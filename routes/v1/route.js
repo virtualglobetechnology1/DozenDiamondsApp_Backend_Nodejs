@@ -38,7 +38,7 @@ router.use("/", userRouter);
 router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
-router.use("/", watchListRouter);
+// router.use("/", watchListRouter);
 router.use("/", accountRouter);
 //midleware
 
@@ -50,7 +50,7 @@ router.use("/", positionRouter);
 router.use("/", simulationRouter);
 router.use("/", activityRouter);
 router.use("/", whatsAppRouter);
-router.use("/", watchListRouter);
+// router.use("/", watchListRouter);
 
 //
 router.use("/", contanctSupportRouter);

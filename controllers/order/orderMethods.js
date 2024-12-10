@@ -49,8 +49,6 @@ const {
   updateOrderTradesParameters,
 } = require("../orderTrade/orderUpdateMethods");
 const {
-  fetchDefaultBuySellQtyOfLadder,
-  fetchLadderStepSize,
   fetchLadderQuantity,
   getSimulatedCurrentPriceWithTickerAndTickerId,
 } = require("../reuse/reusableMethods");
@@ -72,6 +70,7 @@ const { Op } = require("sequelize");
 
 const { updateTradeforReduce } = require("../trade/tradeMethods.js");
 const { scheduleCronJob } = require("../corn-scheduler/cronMethods.js");
+const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -3892,7 +3891,7 @@ const executeOrderForSimulation = async (
           console.log(
             "here is the currentPrice and ladTargetPrice",
             convertToCurrency(ladderDetails.lad_target_price) -
-              convertToCurrency(ladderDetails.lad_step_size),
+            convertToCurrency(ladderDetails.lad_step_size),
             convertToCurrency(ladderDetails.lad_target_price),
             convertToCurrency(ladderDetails.lad_step_size),
             currentPrice

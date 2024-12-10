@@ -53,8 +53,7 @@ const {
   updateAccountCalculatedValuesParameters,
 } = require("../account/accountUpdateMethods");
 const {
-  fetchDefaultBuySellQtyOfLadder,
-  fetchLadderStepSize,
+
   fetchLadderQuantity,
   getSimulatedCurrentPriceWithTickerAndTickerId,
 } = require("../reuse/reusableMethods");
@@ -62,6 +61,7 @@ const { checkWithPrice } = require("../order/orderGenerationMethods");
 const {
   handleLimitOrdersValidations,
 } = require("../order/orderValidationMethods");
+const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods.js");
 
 const executePartialSellOrder = async (
   cashWithdrawn,

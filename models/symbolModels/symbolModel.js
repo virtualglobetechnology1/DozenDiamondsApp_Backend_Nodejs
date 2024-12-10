@@ -1,6 +1,6 @@
 const { sequelizeInstance } = require("../../util/database");
 const { Sequelize, DataTypes, Model, Op } = require("sequelize")
-const { dd_registrations } = require('../../models/user/registrationModel');
+// const { dd_registrations } = require('../../models/user/registrationModel');
 
 const dd_ticker_list = sequelizeInstance.define('dd_ticker_list', {
     ticker_id: {

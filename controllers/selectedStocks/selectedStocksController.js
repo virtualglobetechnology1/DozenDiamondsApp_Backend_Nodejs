@@ -32,6 +32,7 @@ const addStockInSstbl = async (req, res) => {
 
     console.log("selectedBroker", selectedBroker)
     console.log("selectedBrokerId", selectedBrokerId)
+    console.log("stockDetails", stockDetails);
 
     if (stockDetails == null) {
       errorResponse(res, 404, "Stock not found.");

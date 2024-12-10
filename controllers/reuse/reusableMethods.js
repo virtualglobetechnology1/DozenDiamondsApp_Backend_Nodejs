@@ -32,7 +32,7 @@ const { sequelizeInstance } = require("../../util/database");
 const { Sequelize, DataTypes, Model, Op } = require("sequelize");// 
 const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 const { dd_watchlist } = require("../../models/stock/watchListModel");
-const { decrementLadderCount } = require("../ladder/ladderMethods");
+// const { decrementLadderCount } = require("../ladder/ladderMethods");
 const { decrementSelectedStockCount } = require("../selectedStocks/selectedStockMethods");
 const { decrementWatchlistCount } = require("../watchlist/watchlistMethod");
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
@@ -52,6 +52,47 @@ function calculateISINCheckDigit(isinWithoutCheckDigit) {
 
   return (10 - (total % 10)) % 10; // Modulus 10 check digit
 }
+const decrementLadderCount = async (tickerId) => {
+  try {
+    // Find the ticker record in dd_ticker_with_ladder
+    const tickerRecord = await dd_ticker_with_ladder.findOne({
+      where: { ladder_ticker_id: tickerId },
+    });
+
+    if (tickerRecord) {
+      // Decrement the ladder count
+      tickerRecord.ladder_count -= 1;
+
+      // Check if ladder_count, selected_ticker_count, and watchlist_count are all zero
+      if (
+        tickerRecord.ladder_count <= 0 &&
+        tickerRecord.selected_ticker_count <= 0 &&
+        tickerRecord.watchlist_count <= 0
+      ) {
+        // Delete the ticker record
+        await tickerRecord.destroy();
+        console.log(
+          `Ticker ${tickerRecord.ladder_ticker_name} removed as all counts reached zero.`
+        );
+      } else {
+        // Ensure ladder_count does not go below zero
+        if (tickerRecord.ladder_count < 0) {
+          tickerRecord.ladder_count = 0;
+        }
+        // Save the updated record
+        await tickerRecord.save();
+        console.log(
+          `Ticker ${tickerRecord.ladder_ticker_name} updated: ladder_count = ${tickerRecord.ladder_count}, selected_ticker_count = ${tickerRecord.selected_ticker_count}, watchlist_count = ${tickerRecord.watchlist_count}.`
+        );
+      }
+    } else {
+      console.warn(`No ticker record found with ladder_ticker_id: ${tickerId}`);
+    }
+  } catch (error) {
+    console.error("Error in decrementLadderCount:", error);
+    throw error;
+  }
+};
 const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
   try {
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -224,30 +265,8 @@ const resetUserAccountData = async (req, res) => {
     return errorResponse(res, 500);
   }
 };
-const fetchDefaultBuySellQtyOfLadder = async (ladId) => {
-  try {
-    const ladderDetails = await dd_ladders_implementation.findByPk(ladId, {
-      attributes: ["lad_default_buy_sell_quantity"],
-      raw: true,
-    });
-    return convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
-  } catch (error) {
-    console.log(error);
-    return { status: false, error: error };
-  }
-};
-const fetchLadderStepSize = async (ladId) => {
-  try {
-    const ladderDetails = await dd_ladders_implementation.findByPk(ladId, {
-      attributes: ["lad_step_size"],
-      raw: true,
-    });
-    return convertToCurrency(ladderDetails.lad_step_size);
-  } catch (error) {
-    console.log(error);
-    return { status: false, error: error };
-  }
-};
+
+
 const fetchLadderQuantity = async (ladId) => {
   try {
     const ladderDetails = await dd_ladders_implementation.findByPk(ladId, {
@@ -323,12 +342,10 @@ module.exports = {
   generateRandomPrice,
   generateRandomNumericCode,
   generateDummyUSAISIN,
-  fetchDefaultBuySellQtyOfLadder,
   updateLtpViaBroker,
   resetUserAccountData,
   checkCurrentSimulationMode,
   getSimulatedCurrentPriceWithTickerAndTickerId,
-  fetchLadderStepSize,
   fetchLadderQuantity,
   getCurrentPrice,
 };
