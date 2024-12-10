@@ -25,7 +25,6 @@ const addStockInWatchList = async (req, res) => {
       });
 
       if (!selectedStocks) {
-
         return errorResponse(res, 400,"Please select the stocks before adding them to the watchlist.", {}); // Skip this stock if not found in `dd_selected_stocks`
       }
 
