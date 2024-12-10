@@ -62,8 +62,8 @@ const getProfitVsPriceOrders = async (req, res) => {
           [Op.gte]: start,
           [Op.lte]: momentEndDate == today ? currentDate : end,
         },
-        order_status: "closed",
-        order_closed_units: { [Op.ne]: 0 }, // Ensure order_closed_units is not equal to 0
+        order_status: "CLOSED",
+        order_closed_units: { [Op.ne]: 0 }, 
       },
       order: [["createdAt", "ASC"]],
     });
@@ -185,6 +185,7 @@ const getExtraCashVsPrice = async (req, res) => {
         stock_name: order.order_stock_name,
         "extra cash": convertToCurrency(incrementalExtraCash),
         price: convertToCurrency(order.order_execution_price),
+        number_of_stocks : convertToCurrency(order.order_closed_units),
       }
       incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated)
       return updatedExtraCashGenerated;
@@ -293,7 +294,7 @@ const getAverageCostVsPrice = async (req, res) => {
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         price: convertToCurrency(order.order_execution_price),
-
+        number_of_stocks : convertToCurrency(order.order_closed_units),
       }
       incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       return averageCostVsPrice;
@@ -305,6 +306,7 @@ const getAverageCostVsPrice = async (req, res) => {
         stock_name: stock_name,
         "average cost": convertToCurrency(averageCost),
         price: convertToCurrency(previousOrderLastExecutionPrice),
+        number_of_stocks : convertToCurrency(cumulativeClosedUnits),
       });
     }
     return res.status(200).json({
