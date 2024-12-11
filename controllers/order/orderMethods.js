@@ -66,7 +66,7 @@ const {
   addLadderCashNeededInAccountUnallocatedCash,
 } = require("../account/accountUpdateMethods");
 const { dd_positions } = require("../../models/position/positionModels");
-const { Op } = require("sequelize");
+const { Op, Sequelize } = require("sequelize");
 
 const { updateTradeforReduce } = require("../trade/tradeMethods.js");
 const { scheduleCronJob } = require("../corn-scheduler/cronMethods.js");
@@ -398,6 +398,57 @@ const updateOrderPerformanceParameters = async (
   }
 };
 
+const updateCumulativeExtraCashGenerated = async(lad_id, order_id, user_id)=>{
+  try {
+    const orders = await dd_orders.findOne({
+      attributes: [
+        "cumulative_extra_cash_generated_in_ladder"
+      ],
+      where: {
+        order_user_id: user_id,
+        order_ladder_id: lad_id,
+        order_status: "CLOSED",
+      },
+      order: [["createdAt", "DESC"]], 
+      offset: 1, 
+      limit: 1, 
+      raw: true,
+    });
+
+    const orderDetails = await dd_orders.findOne({
+      attributes: 
+        ["order_extra_cash_generated"],
+      where: {
+        order_user_id: user_id,
+        order_ladder_id: lad_id,
+        order_status: "CLOSED",
+        order_id: order_id,
+      },
+      raw: true,
+    });
+  
+    let current_cumulative_extra_cash_generated_sum = convertToCurrency(orderDetails.order_extra_cash_generated) + convertToCurrency(orders.cumulative_extra_cash_generated_in_ladder)
+  
+    await dd_orders.update(
+      {
+        cumulative_extra_cash_generated_in_ladder: current_cumulative_extra_cash_generated_sum,
+      },
+      {
+        where: {
+          order_user_id: user_id,
+          order_ladder_id: lad_id,
+          order_status: "CLOSED",
+          order_id: order_id,
+        },
+      }
+    );
+    console.log("Order updated: ",current_cumulative_extra_cash_generated_sum);
+
+  } catch (error) {
+    console.log("error: ", error)
+  }
+}
+
 const checkSellOrderForLadder = async (userId, res) => {
   let checkSellOrderForLadderExecuted = false;
   try {
@@ -556,6 +607,7 @@ const checkSellOrderForLadder = async (userId, res) => {
           raw: true,
         });
 
+        await updateCumulativeExtraCashGenerated(sellOrderDetails.order_ladder_id,sellOrderDetails.order_id, userId);
         console.log("unsettledTrades=========", unsettledTrades);
         console.log("unsettledTrades length=========", unsettledTrades.length);
         if (unsettledTrades.length > 0) {
@@ -753,6 +805,8 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
               );
             }
 
+            await updateCumulativeExtraCashGenerated(order.order_ladder_id, order.order_id, order.order_user_id);
+
             await updateLadderRecentOrderAndPrevNextParameters(
               order.order_ladder_id,
               order.order_id
@@ -805,6 +859,9 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
                 },
               }
             );
+
+            await updateCumulativeExtraCashGenerated(laders[0].lad_id, order.order_id, order.order_user_id);
+
 
             if (orderClosed) {
               const accountDetails = await dd_user_account_details.findOne({
@@ -1249,6 +1306,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           ladderDefaultBuySellQty
         );
 
+        await updateCumulativeExtraCashGenerated(partialOrderDetails.order_ladder_id,partialOrderDetails.order_id, userId);
+
         if (result[4] == true) {
           const limitOrderBuyPrice = result[2];
           let limitOrderBuyQty = result[3];
@@ -1458,6 +1517,9 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           cashGain,
           differenceInPrevAndCurrentcashNeededOfALadder
         );
+
+        await updateCumulativeExtraCashGenerated(partialOrderDetails.order_ladder_id, partialOrderDetails.order_id, userId);
+
         // if (createdTradeDetails.status == true) {
         //   await updateTradeRelationParameters(
         //     createdTradeDetails.data.trade_id,
@@ -2026,6 +2088,8 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
       sellQty: -ladderDefaultBuySellQty,
     };
 
+    await updateCumulativeExtraCashGenerated(orderObject.order_ladder_id,orderObject.order_id, userId);
+
     console.log("ladderDefaultBuySellQty", ladderDefaultBuySellQty);
 
     // const orderValidationDetails = await handleLimitOrdersValidations(
@@ -2296,6 +2360,8 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
+    await updateCumulativeExtraCashGenerated(orderObject.order_ladder_id,orderObject.order_id, userId);
+
     const result = await checkWithPrice(
       convertToCurrency(tickerActualPrice[0].ss_simulated_price),
       ladderQuantity,
@@ -2531,6 +2597,9 @@ const handleExecutionOfReplicateTradeOrder = async (
       positionDetails.postn_id,
       res
     );
+
+    await updateCumulativeExtraCashGenerated(orderObject.order_ladder_id,orderObject.order_id, userId);
+
   }
 };
 const handleExecutionOfReduceTradeOrder = async (
@@ -2748,6 +2817,9 @@ const handleExecutionOfReduceTradeOrder = async (
       positionDetails.postn_id,
       res
     );
+
+    await updateCumulativeExtraCashGenerated(orderObject.order_ladder_id, orderObject.order_id,userId);
+
   }
 };
 
@@ -3047,6 +3119,8 @@ const executeOrderForSimulation = async (
           differenceInPrevAndCurrentcashNeededOfALadder
         );
 
+        await updateCumulativeExtraCashGenerated(orderObject.order_ladder_id,orderObject.order_id, userId);
+
         if (createdTradeDetails.status == true) {
           await updateTradeRelationParameters(
             createdTradeDetails.data.trade_id,
@@ -3312,6 +3386,7 @@ const executeOrderForSimulation = async (
           ladderStepSize,
           ladderDefaultBuySellQty
         );
+        await updateCumulativeExtraCashGenerated(orderObject.order_ladder_id,orderObject.order_id, userId);
 
         console.log("here is the result", result);
         if (createdTradeDetails.status == true) {
@@ -3575,6 +3650,8 @@ const executeOrderForSimulation = async (
           ladderStepSize,
           ladderDefaultBuySellQty
         );
+
+        await updateCumulativeExtraCashGenerated(orderObject.order_ladder_id,orderObject.order_id, userId);
 
         if (result[4] == true) {
           const limitOrderBuyPrice = result[2];
@@ -3867,6 +3944,8 @@ const executeOrderForSimulation = async (
             res
           );
 
+          await updateCumulativeExtraCashGenerated(sellOrder.order_ladder_id,sellOrder.order_id, userId);
+
           const result = await checkWithPrice(
             convertToCurrency(tickerActualPrice[0].ss_simulated_price),
             ladderQuantity,
@@ -4095,6 +4174,8 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
   }
 };
 
+
+
 module.exports = {
   executeOrderForSimulation,
   fetchAllOpenOrder,
@@ -4108,4 +4189,5 @@ module.exports = {
   cancelSimulatedOrderOfLadder,
   updateLadderRecentOrderAndPrevNextParameters,
   handleLimitOrders,
+  updateCumulativeExtraCashGenerated
 };
