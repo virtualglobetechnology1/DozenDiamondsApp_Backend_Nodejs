@@ -29,7 +29,6 @@ const getProfitVsPriceOrders = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    // console.log("Parameters Received:", { user_id, stock_name, start, end });
 
     const previousOrders = await dd_orders.findAll({
       where: {
@@ -37,14 +36,11 @@ const getProfitVsPriceOrders = async (req, res) => {
         order_stock_name: stock_name,
         createdAt: {
           [Op.lte]: start,
-          // [Op.gte]: start,
-          // [Op.lte]: momentEndDate == today ? currentDate : end,
         },
         order_status: "closed",
         order_closed_units: { [Op.ne]: 0 },
       },
     });
-    console.log("here is the previousOrder", previousOrders);
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
       0
@@ -65,7 +61,6 @@ const getProfitVsPriceOrders = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 }, 
       },
-      order: [["createdAt", "ASC"]],
     });
     if (!filteredOrders || filteredOrders.length === 0) {
       console.log("No orders found in the specified date range.");
@@ -146,7 +141,6 @@ const getExtraCashVsPrice = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 },
       },
-      order: [["createdAt", "ASC"]],
     });
 
     const cumulativeExtraCashGenerated = previousOrders.reduce((sum, order) =>
@@ -164,7 +158,6 @@ const getExtraCashVsPrice = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 },
       },
-      order: [["createdAt", "ASC"]],
     });
 
     if (!filteredExtraCashGenerated || filteredExtraCashGenerated.length === 0) {
@@ -249,7 +242,6 @@ const getAverageCostVsPrice = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 },
       },
-      order: [["createdAt", "ASC"]],
     });
 
     const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
@@ -273,7 +265,6 @@ const getAverageCostVsPrice = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 },
       },
-      order: [["createdAt", "ASC"]],
     });
 
     if (!filteredOrderDetails || filteredOrderDetails.length === 0) {
@@ -357,7 +348,6 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 },
       },
-      order: [["createdAt", "ASC"]],
     });
 
     const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
@@ -380,7 +370,6 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 },
       },
-      order: [["createdAt", "ASC"]],
     });
 
     if (!filteredOrderDetails || filteredOrderDetails.length === 0) {
@@ -464,10 +453,7 @@ const getPriceVsValue = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 },
       },
-      order: [["createdAt", "ASC"]],
     });
-
-    // console.log("previousOrders",previousOrders)
 
     const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
       sum + convertToCurrency(order.order_closed_units || 0), 0);
@@ -487,7 +473,6 @@ const getPriceVsValue = async (req, res) => {
         order_status: "CLOSED",
         order_closed_units: { [Op.ne]: 0 },
       },
-      order: [["createdAt", "ASC"]],
     });
 
     if (!filteredOrderDetails || filteredOrderDetails.length === 0) {
