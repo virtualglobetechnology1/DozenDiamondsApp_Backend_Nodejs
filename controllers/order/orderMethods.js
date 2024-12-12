@@ -411,9 +411,12 @@ const updateCumulativeExtraCashGenerated = async(lad_id, order_id, user_id)=>{
       },
       order: [["createdAt", "DESC"]], 
       offset: 1, 
-      limit: 1, 
       raw: true,
     });
+
+    if(!orders){
+      return;
+    }
 
     const orderDetails = await dd_orders.findOne({
       attributes: 
