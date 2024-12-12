@@ -72,11 +72,11 @@ module.exports = {
       if (nseTokenSymbolList) {
         body.exchangeTokens.NSE = nseTokenSymbolList
       }
-      if (bseTokenSymbolList) {
-        body.exchangeTokens.BSE = bseTokenSymbolList
-      }
+      // if (bseTokenSymbolList) {
+      //   body.exchangeTokens.BSE = bseTokenSymbolList
+      // }
 
-      // console.log("body", body)
+      console.log("body", body)
       const headers = {
         "X-PrivateKey": "1eJAppsH",
         Authorization: `Bearer ${jwtToken}`,
@@ -89,16 +89,26 @@ module.exports = {
       });
       // console.log("Testresponse.data", response);
 
-      let responseData = await response.json();
-      // // Handle the response data here
+      // let responseData = await response.json();
 
-      console.log("response.data", responseData);
+      const textResponse = await response.text();  // This will give you the raw response body
+      console.log("Raw response:", textResponse);
 
-      if (responseData.success == false) {
-        return responseData;
-      } else {
-        return responseData.data;
+      try {
+        const responseData = JSON.parse(textResponse);  // Attempt to parse as JSON if it seems valid
+        console.log("Parsed JSON:", responseData);
+      } catch (e) {
+        console.error("Error parsing JSON:", e);
+        // Handle non-JSON response here
       }
+
+      // console.log("response.data", responseData);
+
+      // if (responseData.success == false) {
+      //   return responseData;
+      // } else {
+      //   return responseData.data;
+      // }
 
       // console.log("result", result);
     } catch (err) {

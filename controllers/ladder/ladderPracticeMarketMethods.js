@@ -2,10 +2,10 @@ const { errorResponse } = require("../errorhandler/responseHandler");
 const { executeOrderForSimulation, cancelSimulatedOrder, fetchAllOpenOrderOfLadder } = require("../order/orderMethods");
 const { fetchAllActiveLaddersWhoseInitialBuyisExecyted } = require("./ladderMethods");
 
-const handlePracticeMarket = async (userId, tradingMode, tickerId, res) => {
+const handleSimulationPaper = async (userId, tradingMode, tickerId, res) => {
 
     try {
-        console.log("inside handlePracticeMarket")
+        console.log("inside handleSimulationPaper")
         const initialBuyLadderList =
             await fetchAllActiveLaddersWhoseInitialBuyisExecyted(userId, tradingMode);
         console.log("initialBuyLadderList", initialBuyLadderList)
@@ -46,4 +46,4 @@ const handlePracticeMarket = async (userId, tradingMode, tickerId, res) => {
 }
 
 
-module.exports = { handlePracticeMarket }
+module.exports = { handleSimulationPaper }
