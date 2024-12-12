@@ -131,8 +131,9 @@ const getExtraCashVsPrice = async (req, res) => {
       });
     }
 
-    let incrementalExtraCash = convertToCurrency(filteredOrders[0].order_extra_cash_generated) + convertToCurrency(cumulativeExtraCashGenerated)
+    let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated)
     const responseData = filteredOrders.map((order, index) => {
+      incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated);
       const updatedExtraCashGenerated = {
         trade_number: index,
         stock_name: order.order_stock_name,
@@ -140,7 +141,6 @@ const getExtraCashVsPrice = async (req, res) => {
         price: convertToCurrency(order.order_execution_price),
         number_of_stocks: convertToCurrency(order.order_closed_units),
       }
-      incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated)
       return updatedExtraCashGenerated;
     });
 
@@ -215,8 +215,9 @@ const getAverageCostVsPrice = async (req, res) => {
       });
     }
 
-    let incrementalAverageCost = convertToCurrency(averageCost) + (convertToCurrency(filteredOrders[0].order_cash_gain) / convertToCurrency(filteredOrders[0].order_closed_units));
+    let incrementalAverageCost = convertToCurrency(averageCost);
     const responseData = filteredOrders.map((order, index) => {
+      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
@@ -224,7 +225,6 @@ const getAverageCostVsPrice = async (req, res) => {
         price: convertToCurrency(order.order_execution_price),
         number_of_stocks: convertToCurrency(order.order_closed_units),
       }
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       return averageCostVsPrice;
     });
 
@@ -297,15 +297,15 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
       });
     }
 
-    let incrementalAverageCost = convertToCurrency(averageCost) + (convertToCurrency(filteredOrders[0].order_cash_gain) / convertToCurrency(filteredOrders[0].order_closed_units));
+    let incrementalAverageCost = convertToCurrency(averageCost);
     const responseData = filteredOrders.map((order, index) => {
+      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         number_of_stocks: convertToCurrency(order.order_closed_units),
       }
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       return averageCostVsPrice;
     });
 
@@ -475,7 +475,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-      const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
       0
@@ -511,7 +511,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     }
     const finalResult = responseData;
     const csv_name = "Profit Vs Price"
-    await customCsvFunction(finalResult, user_id, csv_name);
+    await customCsvFunction(finalResult, user_id, csv_name,res);
 
     return res.status(200).send({
       status: true,
@@ -578,8 +578,9 @@ const downloadExtraCashVsPrice = async (req, res) => {
       });
     }
 
-    let incrementalExtraCash = convertToCurrency(filteredOrders[0].order_extra_cash_generated) + convertToCurrency(cumulativeExtraCashGenerated)
+    let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated)
     const responseData = filteredOrders.map((order, index) => {
+      incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated);
       const updatedExtraCashGenerated = {
         trade_number: index,
         stock_name: order.order_stock_name,
@@ -592,7 +593,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
     });
     const finalResult = responseData;
     const csv_name = "Extra Cash Vs Price"
-    await customCsvFunction(finalResult, user_id, csv_name);
+    await customCsvFunction(finalResult, user_id, csv_name,res);
 
     return res.status(200).send({
       status: true,
@@ -666,8 +667,9 @@ const downloadAverageCostVsPrice = async (req, res) => {
       });
     }
 
-    let incrementalAverageCost = convertToCurrency(averageCost) + (convertToCurrency(filteredOrders[0].order_cash_gain) / convertToCurrency(filteredOrders[0].order_closed_units));
+    let incrementalAverageCost = convertToCurrency(averageCost)
     const responseData = filteredOrders.map((order, index) => {
+      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
@@ -675,7 +677,6 @@ const downloadAverageCostVsPrice = async (req, res) => {
         price: convertToCurrency(order.order_execution_price),
         number_of_stocks: convertToCurrency(order.order_closed_units),
       }
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       return averageCostVsPrice;
     });
 
@@ -690,7 +691,7 @@ const downloadAverageCostVsPrice = async (req, res) => {
     }
     const finalResult = responseData;
     const csv_name = "Average Cost Vs Price"
-    await customCsvFunction(finalResult, user_id, csv_name);
+    await customCsvFunction(finalResult, user_id, csv_name,res);
 
     return res.status(200).send({
       status: true,
@@ -762,15 +763,15 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
       });
     }
 
-    let incrementalAverageCost = convertToCurrency(averageCost) + (convertToCurrency(filteredOrders[0].order_cash_gain) / convertToCurrency(filteredOrders[0].order_closed_units));
+    let incrementalAverageCost = convertToCurrency(averageCost);
     const responseData = filteredOrders.map((order, index) => {
+      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         number_of_stocks: convertToCurrency(order.order_closed_units),
       }
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
       return averageCostVsPrice;
     });
 
@@ -784,7 +785,7 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
     }
     const finalResult = responseData;
     const csv_name = "Average Cost Vs Number of Stocks"
-    await customCsvFunction(finalResult, user_id, csv_name);
+    await customCsvFunction(finalResult, user_id, csv_name,res);
 
     return res.status(200).send({
       status: true,
@@ -875,7 +876,7 @@ const downloadPriceVsValue = async (req, res) => {
     }
     const finalResult = responseData;
     const csv_name = "Price Vs Value"
-    await customCsvFunction(finalResult, user_id, csv_name);
+    await customCsvFunction(finalResult, user_id, csv_name,res);
 
     return res.status(200).send({
       status: true,
