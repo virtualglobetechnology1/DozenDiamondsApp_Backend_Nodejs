@@ -376,8 +376,10 @@ const getPriceVsValue = async (req, res) => {
       });
     }
 
+    let stock_own = cumulativeClosedUnits;
     const responseData = filteredOrders.map((order, index) => {
-      const currPositionValue = convertToCurrency(order.order_closed_units) * convertToCurrency(order.order_execution_price);
+      stock_own = stock_own + order.order_closed_units
+      const currPositionValue = stock_own * convertToCurrency(order.order_execution_price);
       const priceVsValue = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
@@ -855,8 +857,10 @@ const downloadPriceVsValue = async (req, res) => {
       });
     }
 
+    let stock_own = cumulativeClosedUnits
     const responseData = filteredOrders.map((order, index) => {
-      const currPositionValue = convertToCurrency(order.order_closed_units) * convertToCurrency(order.order_execution_price);
+      stock_own = stock_own + order.order_closed_units
+      const currPositionValue = stock_own * convertToCurrency(order.order_execution_price);
       const priceVsValue = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
