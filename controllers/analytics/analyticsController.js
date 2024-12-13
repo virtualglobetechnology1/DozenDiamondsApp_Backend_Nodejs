@@ -4,7 +4,7 @@ const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { dd_selected_stocks, dd_registrations } = require("../../util/associations");
 const { testProfitVsPriceOrders } = require("./testAnalytics");
 const moment = require("moment");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, BadRequestError } = require("../errorhandler/responseHandler");
 const nodemailer = require("../nodemailer.js");
 const { customCsvFunction, getPreviousOrderByStartDate, getFilteredOrderFromStartDateToEndDate } = require("./analyticsMethods.js");
 
@@ -15,11 +15,7 @@ const getProfitVsPriceOrders = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -77,17 +73,7 @@ const getProfitVsPriceOrders = async (req, res) => {
       data: responseData,
     });
   } catch (error) {
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: error.message,
-    });
+    return errorResponse(res, 500, error.message, error);
   }
 };
 const getExtraCashVsPrice = async (req, res) => {
@@ -97,11 +83,7 @@ const getExtraCashVsPrice = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -155,17 +137,7 @@ const getExtraCashVsPrice = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: error.message,
-    });
+    return errorResponse(res, 500, error.message, error);
   }
 };
 const getAverageCostVsPrice = async (req, res) => {
@@ -175,11 +147,7 @@ const getAverageCostVsPrice = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -258,11 +226,7 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -339,11 +303,7 @@ const getPriceVsValue = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -355,7 +315,7 @@ const getPriceVsValue = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-      const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
 
     const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
       sum + convertToCurrency(order.order_closed_units || 0), 0);
@@ -461,11 +421,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -488,7 +444,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     );
 
     const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
-    
+
     if (!filteredOrders || filteredOrders.length === 0) {
       console.log("No orders found in the specified date range.");
     }
@@ -513,7 +469,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     }
     const finalResult = responseData;
     const csv_name = "Profit Vs Price"
-    await customCsvFunction(finalResult, user_id, csv_name,res);
+    await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
       status: true,
@@ -525,18 +481,8 @@ const downloadProfitVsPriceCsv = async (req, res) => {
       },
     });
   } catch (err) {
-    console.log(err)
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+    // console.log(err)
+    return errorResponse(res, 500, error.message, error);
   }
 };
 const downloadExtraCashVsPrice = async (req, res) => {
@@ -546,11 +492,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -595,7 +537,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
     });
     const finalResult = responseData;
     const csv_name = "Extra Cash Vs Price"
-    await customCsvFunction(finalResult, user_id, csv_name,res);
+    await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
       status: true,
@@ -607,18 +549,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
       },
     });
   } catch (err) {
-    console.log(err)
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+    return errorResponse(res, 500, error.message, error);
   }
 };
 
@@ -629,11 +560,7 @@ const downloadAverageCostVsPrice = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -693,7 +620,7 @@ const downloadAverageCostVsPrice = async (req, res) => {
     }
     const finalResult = responseData;
     const csv_name = "Average Cost Vs Price"
-    await customCsvFunction(finalResult, user_id, csv_name,res);
+    await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
       status: true,
@@ -706,17 +633,7 @@ const downloadAverageCostVsPrice = async (req, res) => {
     });
   } catch (err) {
     console.log(err)
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+    return errorResponse(res, 500, error.message, error);
   }
 };
 const downloadAverageCostVsNumberOfStocks = async (req, res) => {
@@ -726,11 +643,7 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -787,7 +700,7 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
     }
     const finalResult = responseData;
     const csv_name = "Average Cost Vs Number of Stocks"
-    await customCsvFunction(finalResult, user_id, csv_name,res);
+    await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
       status: true,
@@ -799,18 +712,7 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
       },
     });
   } catch (err) {
-    console.log(err)
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+    return errorResponse(res, 500, error.message, error);
   }
 };
 const downloadPriceVsValue = async (req, res) => {
@@ -820,11 +722,7 @@ const downloadPriceVsValue = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      return res.status(400).json({
-        status: false,
-        message:
-          "Missing required parameters: user_id, stock_name, startDate, or endDate",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
     }
 
     const start = new Date(startDate);
@@ -836,7 +734,7 @@ const downloadPriceVsValue = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-      const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
 
     const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
       sum + convertToCurrency(order.order_closed_units || 0), 0);
@@ -880,7 +778,7 @@ const downloadPriceVsValue = async (req, res) => {
     }
     const finalResult = responseData;
     const csv_name = "Price Vs Value"
-    await customCsvFunction(finalResult, user_id, csv_name,res);
+    await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
       status: true,
@@ -892,18 +790,7 @@ const downloadPriceVsValue = async (req, res) => {
       },
     });
   } catch (err) {
-    console.log(err)
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+    return errorResponse(res, 500, error.message, error);
   }
 };
 
