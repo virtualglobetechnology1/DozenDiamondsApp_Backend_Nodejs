@@ -83,7 +83,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
                 if (stock && convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice) {
                     const isPriceUpdatedInDb = await dd_selected_stocks.update(
                         { ss_ltp_provided_by_broker: lastTradedPrice },
-                        { where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 } }
+                        { where: { ss_security_code: tokenInt, ss_removed: 0 } }
                     );
                     console.log('isPriceUpdatedInDb:', isPriceUpdatedInDb);
                     console.log('Price updated to:', lastTradedPrice);
@@ -103,6 +103,8 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
                     const logFilePath = path.join(__dirname, 'price_change_logs.log');
                     fs.appendFileSync(logFilePath, JSON.stringify(logEntry, null, 2) + ',\n', 'utf8');
                     console.log('Logged price change:', logEntry);
+                    //find out how many user created ladder of this ticker
+                    // await findHowManyUserCreatedLadderOfGivenTicker(tokenInt)
                     //call our function
                     await handleSimulationPaper(userId, "REALTIME-PAPER", tokenInt, res)
                 } else {

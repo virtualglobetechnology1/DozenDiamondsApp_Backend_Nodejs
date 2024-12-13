@@ -19,6 +19,7 @@ const {
   generateDummyUSAISIN,
 } = require("../reuse/reusableMethods");
 const { incrementSelectedStockCount, decrementSelectedStockCount } = require("./selectedStockMethods");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
 const addStockInSstbl = async (req, res) => {
   try {
@@ -151,6 +152,9 @@ const addStockInSstbl = async (req, res) => {
     handleError(res, error);
   }
 };
+
+
+
 const removeStockInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
@@ -184,15 +188,15 @@ const fetchStocksInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
     const userId = Number(req.params.id);
-    const sSList = await dd_selected_stocks.findAll({
-      attributes: { exclude: ["ss_created_at", "ss_ltp_provided_by_broker"] },
-      where: { ss_reg_id: userId, ss_removed: 0 },
+    const userStocksUsedList = await dd_user_stock.findAll({
+      attributes: { exclude: ["us_updated_at", "us_created_at"] },
+      where: { user_id: userId },
       raw: true,
     });
-    if (sSList.length <= 0) {
-      return successResponse(res, 200, "No Stock Found", sSList);
+    if (userStocksUsedList.length <= 0) {
+      return successResponse(res, 200, "No Stock Found", userStocksUsedList);
     }
-    return successResponse(res, 200, "Success", sSList);
+    return successResponse(res, 200, "Success", userStocksUsedList);
   } catch (error) {
     errorResponse(res, 500);
   }
