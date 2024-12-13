@@ -33,7 +33,7 @@ const getFilteredOrderFromStartDateToEndDate = async(today, start, end, momentEn
   });
 }
 
-const customCsvFunction = async (finalResult, userID, csv_name) => {
+const customCsvFunction = async (finalResult, userID, csv_name, res) => {
     try {
       const userDetails = await dd_registrations.findOne({
         where: { reg_id: parseInt(userID) },

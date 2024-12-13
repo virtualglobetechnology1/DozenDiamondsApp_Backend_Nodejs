@@ -44,27 +44,27 @@ analyticsRoutes.post(
 );
 
 analyticsRoutes.post(
-  "/user/:id/analytics/downloadProfitVsPriceCsv",
+  "/user/:id/analytics/profit-vs-price/downloadCsv",
   auth,
   downloadProfitVsPriceCsv
 );
 analyticsRoutes.post(
-  "/user/:id/analytics/downloadExtraCashVsPrice",
+  "/user/:id/analytics/extraCash-vs-price/downloadCsv",
   auth,
   downloadExtraCashVsPrice
 );
 analyticsRoutes.post(
-  "/user/:id/analytics/downloadAverageCostVsPrice",
+  "/user/:id/analytics/averageCost-vs-price/downloadCsv",
   auth,
   downloadAverageCostVsPrice
 );
 analyticsRoutes.post(
-  "/user/:id/analytics/downloadAverageCostVsNumberOfStocks",
+  "/user/:id/analytics/averageCost-vs-numberOfStocks/downloadCsv",
   auth,
   downloadAverageCostVsNumberOfStocks
 );
 analyticsRoutes.post(
-  "/user/:id/analytics/downloadPriceVsValue",
+  "/user/:id/analytics/price-vs-value/downloadCsv",
   auth,
   downloadPriceVsValue
 );
