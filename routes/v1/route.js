@@ -32,6 +32,7 @@ const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js"
 const angelOneRouter = require("./angelOneRoutes.js");
 const { watch } = require("fs");
 const watchListRouter = require("./watchListRoutes.js");
+const userStockInUsedRouter = require("./userStockInUsedRoutes.js");
 
 const router = express.Router();
 
@@ -39,6 +40,7 @@ router.use("/", userRouter);
 router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
+router.use("/", userStockInUsedRouter);
 // router.use("/", watchListRouter);
 router.use("/", accountRouter);
 //midleware

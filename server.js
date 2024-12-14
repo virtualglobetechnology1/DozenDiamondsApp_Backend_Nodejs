@@ -74,7 +74,7 @@ app.use((req, res, next) => {
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
 const { errorResponse } = require("./controllers/errorhandler/responseHandler");
-const { handlePracticeMarket } = require("./controllers/ladder/ladderPracticeMarketMethods");
+const { handleSimulationPaper } = require("./controllers/ladder/ladderPracticeMarketMethods");
 const { handleWebsocket } = require("./controllers/websocket/websocketController");
 
 app.use("/api/v1", router);
@@ -242,7 +242,7 @@ wss.on('connection', (socket, req, res) => {
           console.log('Logged price change:', logEntry);
 
           // Call your function
-          await handlePracticeMarket(userId, "REALTIME-PAPER", tokenInt, res);
+          await handleSimulationPaper(userId, "REALTIME-PAPER", tokenInt, res);
         } else {
           console.log('No price change detected.');
         }

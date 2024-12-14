@@ -1,4 +1,6 @@
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
+const { errorResponse } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("./conversion");
 
 const fetchDefaultBuySellQtyOfLadder = async (ladId) => {
@@ -25,6 +27,8 @@ const fetchLadderStepSize = async (ladId) => {
         return { status: false, error: error };
     }
 };
+
+
 
 // const getSimulatedCurrentPriceWithTickerAndTickerId = async (
 //     tickerIdList,

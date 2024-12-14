@@ -12,7 +12,7 @@ const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { successResponse, errorResponse } = require("../errorhandler/responseHandler");
 const { dd_selected_stocks } = require("../../util/associations");
 const { executeOrderForSimulation } = require("../order/orderMethods");
-const { handlePracticeMarket } = require("../ladder/ladderPracticeMarketMethods");
+const { handleSimulationPaper } = require("../ladder/ladderPracticeMarketMethods");
 let smart_api = new SmartAPI({
     api_key: "1eJAppsH", // PROVIDE YOUR API KEY HERE
     // OPTIONAL : If user has valid access token and refresh token then it can be directly passed to the constructor.
@@ -23,14 +23,19 @@ const webSocket = require('ws');
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
 
 
-    const userSelectedStocks = await dd_selected_stocks.findAll({ attributes: ["ss_ticker", "ss_ticker_id", "ss_security_code", "ss_isin_no", "ss_exchange", "ss_ltp_provided_by_broker"], where: { ss_reg_id: userId, ss_removed: 0 }, raw: true })
-    console.log("userSelectedStocks", userSelectedStocks)
-
-    const tokenTickerIdList = userSelectedStocks.map((tickerId) => tickerId.ss_security_code)
-    console.log("tokenTickerIdList", tokenTickerIdList)
+    const userSelectedStocks = await dd_selected_stocks.findAll({ attributes: ["ss_ticker", "ss_ticker_id", "ss_security_code", "ss_isin_no", "ss_exchange", "ss_ltp_provided_by_broker"], where: { ss_removed: 0 }, group: ["ss_security_code"], raw: true })
+    // console.log("userSelectedStocks", userSelectedStocks.length)
+    //filter nse and bse stocks 
+    const bseSecurityCodeList = userSelectedStocks.filter(ticker => ticker.ss_exchange == 'BSE').map((tickerId) => tickerId.ss_security_code)
+    const nseSecurityCodeList = userSelectedStocks.filter(ticker => ticker.ss_exchange == 'NSE').map((tickerId) => tickerId.ss_security_code)
+    console.log("bseSecurityCodeList", bseSecurityCodeList, bseSecurityCodeList.length)
+    console.log("nseSecurityCodeList", nseSecurityCodeList, nseSecurityCodeList.length)
+    // const tokenTickerIdList = userSelectedStocks.map((tickerId) => tickerId.ss_security_code)
+    // console.log("tokenTickerIdList", tokenTickerIdList.length)
     // let jwtToken = process.env.JWT_TOKEN;
     // let jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
     // console.log("jwtToken", jwtToken)
+
     let web_socket = new WebSocketV2({
         jwttoken: `${jwtToken}`,
         apikey: '1eJAppsH',
@@ -39,29 +44,38 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     });
     // for mode, action and exchangeTypes , can use values from constants file.
     web_socket.connect().then((res) => {
-        let json_req = {
-            correlationID: 'correlation_id',
+        let bse_json_req = {
+            correlationID: 'bse_correlation_id',
             action: 1,
             mode: 1,
             exchangeType: 3,
-            tokens: tokenTickerIdList,
+            tokens: bseSecurityCodeList,
         };
 
-        web_socket.fetchData(json_req);
-        web_socket.on('tick', receiveTick);
+        web_socket.fetchData(bse_json_req);
+        let nse_json_req = {
+            correlationID: 'nse_correlation_id',
+            action: 1,
+            mode: 1,
+            exchangeType: 1,
+            tokens: nseSecurityCodeList,
+        };
+
+        web_socket.fetchData(nse_json_req);
+        web_socket.on('tick', receiveTick); //
 
         async function receiveTick(data) {
             console.log('receiveTick:::::', data);
-            if (socket.readyState === webSocket.OPEN) {
-                socket.send(JSON.stringify(data));
-            }
+            // if (socket.readyState === webSocket.OPEN) {
+            //     socket.send(JSON.stringify(data));
+            // }
             if (data != "pong") {
                 const tokenInt = parseInt(data.token.replace(/"/g, ''), 10);
                 console.log('token-id', tokenInt);
                 //update broker ltp in db
                 const lastTradedPrice = convertToCurrency(data.last_traded_price) / 100
                 const stock = await dd_selected_stocks.findOne({
-                    where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 },
+                    where: { ss_security_code: tokenInt, ss_removed: 0 },
                     attributes: ['ss_ltp_provided_by_broker', "ss_security_code"], raw: true
                 });
                 console.log('stock-->', stock);
@@ -69,7 +83,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
                 if (stock && convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice) {
                     const isPriceUpdatedInDb = await dd_selected_stocks.update(
                         { ss_ltp_provided_by_broker: lastTradedPrice },
-                        { where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 } }
+                        { where: { ss_security_code: tokenInt, ss_removed: 0 } }
                     );
                     console.log('isPriceUpdatedInDb:', isPriceUpdatedInDb);
                     console.log('Price updated to:', lastTradedPrice);
@@ -89,8 +103,10 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
                     const logFilePath = path.join(__dirname, 'price_change_logs.log');
                     fs.appendFileSync(logFilePath, JSON.stringify(logEntry, null, 2) + ',\n', 'utf8');
                     console.log('Logged price change:', logEntry);
+                    //find out how many user created ladder of this ticker
+                    // await findHowManyUserCreatedLadderOfGivenTicker(tokenInt)
                     //call our function
-                    await handlePracticeMarket(userId, "REALTIME-PAPER", tokenInt, res)
+                    await handleSimulationPaper(userId, "REALTIME-PAPER", tokenInt, res)
                 } else {
                     console.log('No price change detected.');
                 }
