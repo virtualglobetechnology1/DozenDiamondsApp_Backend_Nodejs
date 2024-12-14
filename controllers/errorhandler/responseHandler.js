@@ -1,5 +1,6 @@
 const errorResponse = (res, statusCode, message, error = {}) => {
   console.log("error", error);
+  statusCode = error.statusCode || statusCode;
   return res.status(statusCode).send({
     status: false,
     message,
@@ -21,4 +22,20 @@ const successResponse = (res, statusCode, message, data) => {
   });
 };
 
-module.exports = { errorResponse, successResponse };
+class BadRequestError extends Error {
+  constructor(message, statusCode = 400){
+    super(message);
+    this.name = "BadRequestError"
+    this.statusCode = statusCode;
+  }
+}
+
+class InternalServerError extends Error {
+  constructor(message = "Internal server error", statusCode = 500) {
+    super(message);
+    this.name = "InternalServerError";
+    this.statusCode = statusCode;
+  }
+}
+
+module.exports = { errorResponse, successResponse, BadRequestError, InternalServerError };
