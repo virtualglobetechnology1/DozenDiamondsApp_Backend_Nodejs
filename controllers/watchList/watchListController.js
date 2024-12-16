@@ -14,7 +14,7 @@ const axios = require("axios");
 const {
   incrementWatchlistCount,
   decrementWatchlistCount,
-} = require("./watchlistMethod");
+} = require("../watchlist/watchlistMethod.js");
 
 // const addStockInWatchList = async (req, res) => {
 //     try {
