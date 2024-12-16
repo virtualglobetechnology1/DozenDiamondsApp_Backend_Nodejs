@@ -101,7 +101,13 @@ const {
 const {
   dd_ticker_with_ladder,
 } = require("../../models/tickerWithLadder/tickerWithLadderModel");
-const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods");
+const {
+  fetchDefaultBuySellQtyOfLadder,
+  fetchLadderStepSize,
+} = require("../reuse/reuseable2Methods");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_stock } = require("../../models/stock/stockModel");
+const { openAngelOneWebSocket } = require("../websocket/websocketController");
 
 const implementTheLadder = async (req, res, next) => {
   try {
@@ -160,14 +166,58 @@ const implementTheLadder = async (req, res, next) => {
         continue_trading_after_hitting_target_price,
     });
 
-    if (ladderImplementationDetails.dataValues) {
+    let userStock = await dd_user_stock.findOne({
+      where: { us_ticker_id: lad_ticker_id, user_id: userId },
+    });
 
+    if (!userStock) {
+      userStock = await dd_user_stock.create({
+        user_id: userId,
+        us_number_of_ladder: 0,
+        us_ticker: ticker,
+        us_ticker_security_code: stockDetails.ticker_security_code,
+        us_ticker_isin_no: stockDetails.ticker_isin_no,
+        us_ticker_id: lad_ticker_id,
+        us_ticker_exchange: stockExchange,
+        us_simulated_price: lad_initial_buy_price,
+      });
+      console.log("New row created for userId:", userId);
+    }
+
+    const createLadderInDD_user_stock = await dd_user_stock.increment(
+      "us_number_of_ladder",
+      {
+        by: 1,
+        where: { us_ticker_id: lad_ticker_id, user_id: userId },
+      }
+    );
+
+    let findDdStock = await dd_stock.findOne({
+      where: { ticker_id: lad_ticker_id },
+    });
+    console.log("here is the stock and the dd_stock", findDdStock);
+    if (!findDdStock) {
+      findDdStock = await dd_stock.create({
+        ticker_name: ticker,
+        ticker_id: lad_ticker_id,
+        ticker_price: lad_initial_buy_price,
+      });
+    }
+    const addInDd_stock = await dd_stock.increment("number_of_ladder", {
+      by: 1,
+      where: { ticker_id: lad_ticker_id },
+    });
+
+    if (ladderImplementationDetails.dataValues) {
       //store ladder created ticker in dd_ticker_with_ladder tabel
-      await checkAndStoreLadderTicker(ladderImplementationDetails.dataValues.lad_ticker_id, ladderImplementationDetails.dataValues.lad_ticker, ladderImplementationDetails.dataValues.lad_initial_buy_price)
+      await checkAndStoreLadderTicker(
+        ladderImplementationDetails.dataValues.lad_ticker_id,
+        ladderImplementationDetails.dataValues.lad_ticker,
+        ladderImplementationDetails.dataValues.lad_initial_buy_price
+      );
 
       //send email and store in db
       // await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
-
     }
     await updateCountFieldsInAccountTbl(userId, tradingMode);
 
@@ -475,7 +525,7 @@ const updateLadderImplementationStatus = async (req, res) => {
     const ladderImplementationDetails =
       await dd_ladders_implementation.findByPk(ladderId, { raw: true });
 
-    console.log("ladderImplementationDetails", ladderImplementationDetails)
+    console.log("ladderImplementationDetails", ladderImplementationDetails);
     // Updating account cash needed for inactive ladders
     const {
       account_cash_needed_for_inactive_ladders,
@@ -559,7 +609,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       );
     }
   } catch (error) {
-    console.log("error", error)
+    console.log("error", error);
     return errorResponse(res, 500, "Server Error");
   }
 };
@@ -1224,9 +1274,9 @@ const mergeLadders = async (req, res) => {
 
     await create_user_activity(
       "Created a merged ladder: " +
-      fetchLadders[0].lad_ticker +
-      " " +
-      newLadderName,
+        fetchLadders[0].lad_ticker +
+        " " +
+        newLadderName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -1305,9 +1355,9 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].lad_trading_status == true
           ? (
-            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
-            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-          ).toFixed(2)
+              parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+              parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+            ).toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
@@ -1430,7 +1480,7 @@ const updateLadderOrderSize = async (req, res) => {
       const ladderDefaultBuySellQty = await fetchDefaultBuySellQtyOfLadder(
         lad_id
       );
-      console.log(ladderDefaultBuySellQty, "fetchDefaultBuySellQtyOfLadder")
+      console.log(ladderDefaultBuySellQty, "fetchDefaultBuySellQtyOfLadder");
       const ladderStepSize = await fetchLadderStepSize(lad_id);
       const ladderQuantity = await fetchLadderQuantity(lad_id);
 

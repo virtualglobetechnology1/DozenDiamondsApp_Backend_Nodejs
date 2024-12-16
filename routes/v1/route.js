@@ -5,6 +5,7 @@ const selectedStockRouter = require("./selectedStocksRouter");
 const ladderRouter = require("./ladderRoutes");
 const orderRouter = require("./orderRoutes");
 const orderTradeRouter = require("./orderTradeRoutes");
+const smartApiRouters = require("./smartApiRoutes.js");
 const accountRouter = require("./accountRoutes");
 const searchRouter = require("./searchRoutes");
 const userRouter = require("./userRoutes.js");
@@ -31,7 +32,7 @@ const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js"
 const angelOneRouter = require("./angelOneRoutes.js");
 const { watch } = require("fs");
 const watchListRouter = require("./watchListRoutes.js");
-const motilalOswalRouter = require("./motilalOswalRoutes.js");
+const userStockInUsedRouter = require("./userStockInUsedRoutes.js");
 
 const router = express.Router();
 
@@ -39,7 +40,8 @@ router.use("/", userRouter);
 router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
-router.use("/", watchListRouter);
+router.use("/", userStockInUsedRouter);
+// router.use("/", watchListRouter);
 router.use("/", accountRouter);
 //midleware
 
@@ -51,7 +53,7 @@ router.use("/", positionRouter);
 router.use("/", simulationRouter);
 router.use("/", activityRouter);
 router.use("/", whatsAppRouter);
-// router.use("/", watchListRouter);
+router.use("/", watchListRouter);
 
 //
 router.use("/", contanctSupportRouter);
@@ -59,15 +61,14 @@ router.use("/", contanctSupportRouter);
 //broker apis
 // <<<<<<< chaitanya
 router.use("/", angelOneRouter);
-router.use("/", motilalOswalRouter);
-router.use("/", upstocksRouter)
-router.use("/", iiflRouter)
-router.use("/", kotakNeoRouter)
-router.use("/", dhanHqRouter)
-router.use("/", iciciBreezeRouter)
-router.use("/", sharkhanRouter)
-router.use("/", smcRouter)
-router.use("/", fivePaisaRouter)
+router.use("/", upstocksRouter);
+router.use("/", iiflRouter);
+router.use("/", kotakNeoRouter);
+router.use("/", dhanHqRouter);
+router.use("/", iciciBreezeRouter);
+router.use("/", sharkhanRouter);
+router.use("/", smcRouter);
+router.use("/", fivePaisaRouter);
 // =======
 // router.use("/", upstocksRouter);
 // router.use("/", iiflRouter);

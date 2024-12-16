@@ -76,7 +76,7 @@ module.exports = {
         body.exchangeTokens.BSE = bseTokenSymbolList
       }
 
-      // console.log("body", body)
+      console.log("body", body)
       const headers = {
         "X-PrivateKey": "1eJAppsH",
         Authorization: `Bearer ${jwtToken}`,
@@ -90,9 +90,9 @@ module.exports = {
       // console.log("Testresponse.data", response);
 
       let responseData = await response.json();
-      // // Handle the response data here
 
-      console.log("response.data", responseData);
+
+      // console.log("response.data", responseData);
 
       if (responseData.success == false) {
         return responseData;

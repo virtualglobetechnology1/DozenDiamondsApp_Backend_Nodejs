@@ -18,8 +18,11 @@ const {
   generateRandomNumericCode,
   generateDummyUSAISIN,
 } = require("../reuse/reusableMethods");
-const { incrementSelectedStockCount, decrementSelectedStockCount } = require("./selectedStockMethods");
-const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokerApis/brokesltpMethods");
+const {
+  incrementSelectedStockCount,
+  decrementSelectedStockCount,
+} = require("./selectedStockMethods");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
 const addStockInSstbl = async (req, res) => {
   try {
@@ -30,8 +33,8 @@ const addStockInSstbl = async (req, res) => {
     const selectedBrokerId = req.current_selected_broker_id;
     const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
 
-    console.log("selectedBroker", selectedBroker)
-    console.log("selectedBrokerId", selectedBrokerId)
+    console.log("selectedBroker", selectedBroker);
+    console.log("selectedBrokerId", selectedBrokerId);
     console.log("stockDetails", stockDetails);
 
     if (stockDetails == null) {
@@ -76,45 +79,41 @@ const addStockInSstbl = async (req, res) => {
     //     stockDetails.ticker_security_code,
     //   ]);
 
-    //   console.log("tickerDetails", tickerDetails)
-    //   await dd_selected_stocks.create({
-    //     ss_reg_id: userId,
-    //     ss_ticker_id: stockDetails.ticker_id,
-    //     ss_security_code: await generateRandomNumericCode(6),
-    //     ss_ticker: stockDetails.ticker,
-    //     ss_isin_no: stockDetails.ticker_isin_no,
-    //     ss_exchange: stockDetails.ticker_exchange,
-    //     ss_simulated_price: tickerDetails.fetched[0].ltp,
-    //     ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp,
-    //   });
+      console.log("tickerDetails", tickerDetails);
+      await dd_selected_stocks.create({
+        ss_reg_id: userId,
+        ss_ticker_id: stockDetails.ticker_id,
+        ss_security_code: await generateRandomNumericCode(6),
+        ss_ticker: stockDetails.ticker,
+        ss_isin_no: stockDetails.ticker_isin_no,
+        ss_exchange: stockDetails.ticker_exchange,
+        ss_simulated_price: await generateRandomPrice(1000, 6000),
+        ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
+      });
 
-    //   await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
-    //   return successResponse(
-    //     res,
-    //     201,
-    //     "Stock added to selected stock successfully."
-    //   );
+      await incrementSelectedStockCount(
+        stockDetails.ticker_id,
+        stockDetails.ticker,
+        await generateRandomPrice(1000, 6000)
+      );
+      return successResponse(
+        res,
+        201,
+        "Stock added but random price is placed in selected stock successfully bcz of no ticker_security_code."
+      );
+    }
+    let nseTokenSymbolList = null;
+    let bseTokenSymbolList = null;
+    if (stockDetails.ticker_exchange == "NSE") {
+      nseTokenSymbolList = stockDetails.ticker_security_code;
+    } else if (stockDetails.ticker_exchange == "BSE") {
+      bseTokenSymbolList = stockDetails.ticker_security_code;
+    }
+    const tickerDetails = await getLtpStockListByTokenSymbols(
+      [bseTokenSymbolList],
+      [nseTokenSymbolList]
+    );
 
-    // }
-    // let nseTokenSymbolList = null
-    // let bseTokenSymbolList = null
-    // if (stockDetails.ticker_exchange == "NSE") {
-    //   nseTokenSymbolList = stockDetails.ticker_security_code
-    // }
-    // else if (stockDetails.ticker_exchange == "BSE") {
-    //   bseTokenSymbolList = stockDetails.ticker_security_code
-    // }
-    // const tickerDetails = await getLtpStockListByTokenSymbols([bseTokenSymbolList], [nseTokenSymbolList]);
-    const { ticker_exchange: exchange, ticker_security_code: securityCode } = stockDetails;
-    const tokenSymbolList = {
-      NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
-      BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
-    };
-
-    
-
-    const tickerDetails = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userId)
-    console.log("stockDetails", stockDetails);
     console.log("tickerDetails", tickerDetails);
     if (tickerDetails.success == false) {
       // return errorResponse(res, 500, tickerDetails.message, {
@@ -133,7 +132,11 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: 5000,
       });
 
-      await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
+      await incrementSelectedStockCount(
+        stockDetails.ticker_id,
+        stockDetails.ticker,
+        await generateRandomPrice(1000, 6000)
+      );
       return successResponse(
         res,
         201,
@@ -151,7 +154,11 @@ const addStockInSstbl = async (req, res) => {
       ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp||'',
     });
 
-    await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
+    await incrementSelectedStockCount(
+      stockDetails.ticker_id,
+      stockDetails.ticker,
+      await generateRandomPrice(1000, 6000)
+    );
     return successResponse(
       res,
       201,
@@ -161,6 +168,7 @@ const addStockInSstbl = async (req, res) => {
     handleError(res, error);
   }
 };
+
 const removeStockInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
@@ -184,7 +192,7 @@ const removeStockInSstbl = async (req, res) => {
         where: { ss_reg_id: userId, ss_ticker_id: tickerId },
       }
     );
-    await decrementSelectedStockCount(tickerId)
+    await decrementSelectedStockCount(tickerId);
     return successResponse(res, 200, "Stock removed successfully", isSsRemoved);
   } catch (error) {
     errorResponse(res, 500);
@@ -194,15 +202,15 @@ const fetchStocksInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
     const userId = Number(req.params.id);
-    const sSList = await dd_selected_stocks.findAll({
-      attributes: { exclude: ["ss_created_at", "ss_ltp_provided_by_broker"] },
-      where: { ss_reg_id: userId, ss_removed: 0 },
+    const userStocksUsedList = await dd_user_stock.findAll({
+      attributes: { exclude: ["us_updated_at", "us_created_at"] },
+      where: { user_id: userId },
       raw: true,
     });
-    if (sSList.length <= 0) {
-      return successResponse(res, 200, "No Stock Found", sSList);
+    if (userStocksUsedList.length <= 0) {
+      return successResponse(res, 200, "No Stock Found", userStocksUsedList);
     }
-    return successResponse(res, 200, "Success", sSList);
+    return successResponse(res, 200, "Success", userStocksUsedList);
   } catch (error) {
     errorResponse(res, 500);
   }

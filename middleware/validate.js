@@ -1,7 +1,7 @@
 const { errorResponse, successResponse } = require("../controllers/errorhandler/responseHandler");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ladders_implementation } = require("../models/ladder/ladderModels");
-const { ladderSchema, updateLadderStatusSchema, ladderUpdateSchema,addCashToLadderSchema,withdrawCashToLadderSchema, updateAllLadderStatusSchema } = require("../schemas/ladderSchema");
+const { ladderSchema, updateLadderStatusSchema, ladderUpdateSchema, addCashToLadderSchema, withdrawCashToLadderSchema, updateAllLadderStatusSchema } = require("../schemas/ladderSchema");
 const { dd_selected_stocks, dd_registrations } = require("../util/associations");
 const querystring = require("querystring")
 const Joi = require('joi');
@@ -61,6 +61,7 @@ const isDuplicateLadder = async (req, res, next) => {
 const { Op } = require("sequelize");
 const { dd_ticker_list } = require('../models/symbolModels/symbolModel');
 const { addFundsSchema } = require("../schemas/accountSchema");
+const { dd_user_stock } = require("../models/stock/userStocksModel");
 
 
 
@@ -100,27 +101,27 @@ const validateUpdateLadder = async (req, res, next) => {
         return errorResponse(res, 500)
     }
 }
-const validateWithdrawCashToLadder = async (req,res,next) => {
-    try{
+const validateWithdrawCashToLadder = async (req, res, next) => {
+    try {
         const { error } = withdrawCashToLadderSchema.validate(req.body)
         console.log(error, "error")
         if (error) {
             return errorResponse(res, 400, error.details[0].message)
         }
         next();
-    }catch{
+    } catch {
         errorResponse(res, 500)
     }
 }
-const validateAddCashToLadder = async (req,res,next) => {
-    try{
+const validateAddCashToLadder = async (req, res, next) => {
+    try {
         const { error } = addCashToLadderSchema.validate(req.body)
         console.log(error, "error")
         if (error) {
             return errorResponse(res, 400, error.details[0].message)
         }
         next();
-    }catch{
+    } catch {
         errorResponse(res, 500)
     }
 }
@@ -249,9 +250,9 @@ const validateAddStockInSstbl = (req, res, next) => {
 const validateMaxStockLimit = async (req, res, next) => {
 
     const userId = convertToUnits(req.params.id)
-    const selectedStockCount = await dd_selected_stocks.count({ where: { ss_reg_id: userId, ss_removed: 0 } })
-    console.log("selectedStockCount", selectedStockCount)
-    if (selectedStockCount >= 12) {
+    const stockInUsedCount = await dd_user_stock.count({ where: { user_id: userId } })
+    console.log("stockInUsedCount", stockInUsedCount)
+    if (stockInUsedCount >= 12) {
         errorResponse(res, 400, "Limit error", {
             description: "User cannot add more than the allowed limit i.e(12).",
             suggestion: "Please try again later or contact support if the issue persists.",
@@ -286,4 +287,4 @@ const validateTradingIsEnable = async (req, res, next) => {
 
 
 
-module.exports = { validateCountry,validateAddCashToLadder,validateWithdrawCashToLadder, validateCreateLadderdata, validateMaxStockLimit, isUserStockInSelectedStockList, validateAddFunds, isDuplicateLadder, validateAndSearchticker, validateUpdateLadStatus, validateUpdateLadder, validateUpdateAllLadderStatus, validateAddStockInSstbl, validateTradingIsEnable }
+module.exports = { validateCountry, validateAddCashToLadder, validateWithdrawCashToLadder, validateCreateLadderdata, validateMaxStockLimit, isUserStockInSelectedStockList, validateAddFunds, isDuplicateLadder, validateAndSearchticker, validateUpdateLadStatus, validateUpdateLadder, validateUpdateAllLadderStatus, validateAddStockInSstbl, validateTradingIsEnable }

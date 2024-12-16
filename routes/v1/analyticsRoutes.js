@@ -3,7 +3,13 @@ const {
   fetchUserVisitedTicker,
   getExtraCashVsPrice,
   getAverageCostVsPrice,
-  getAverageCostVsNumberOfStocks
+  getAverageCostVsNumberOfStocks,
+  getPriceVsValue,
+  downloadProfitVsPriceCsv,
+  downloadExtraCashVsPrice,
+  downloadAverageCostVsPrice,
+  downloadAverageCostVsNumberOfStocks,
+  downloadPriceVsValue
 } = require("../../controllers/analytics/analyticsController");
 const express = require("express");
 const analyticsRoutes = express.Router();
@@ -29,6 +35,38 @@ analyticsRoutes.post(
   "/user/:id/analytics/getAverageCostVsNumberOfStocks",
   auth,
   getAverageCostVsNumberOfStocks
+);
+
+analyticsRoutes.post(
+  "/user/:id/analytics/priceVsValue",
+  auth,
+  getPriceVsValue
+);
+
+analyticsRoutes.post(
+  "/user/:id/analytics/profit-vs-price/downloadCsv",
+  auth,
+  downloadProfitVsPriceCsv
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/extraCash-vs-price/downloadCsv",
+  auth,
+  downloadExtraCashVsPrice
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/averageCost-vs-price/downloadCsv",
+  auth,
+  downloadAverageCostVsPrice
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/averageCost-vs-numberOfStocks/downloadCsv",
+  auth,
+  downloadAverageCostVsNumberOfStocks
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/price-vs-value/downloadCsv",
+  auth,
+  downloadPriceVsValue
 );
 
 analyticsRoutes.get("/user/:id/analytics", auth, fetchUserVisitedTicker);

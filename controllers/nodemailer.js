@@ -118,8 +118,8 @@ module.exports.nodemailer = async (
     transporter.use("compile", hbs(handlebarOptions));
 
     transporter.sendMail(mailOptions, function (err, info) {
-      if (err) console.log(err);
-      else console.log(info);
+      if (err) console.log("nodemailer error", err);
+      else console.log("info", info);
 
       fs.unlink(`${fileName}${i}.csv`, function (err) {
         if (err) throw err;
