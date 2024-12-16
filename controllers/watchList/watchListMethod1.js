@@ -74,7 +74,7 @@ const incrementWatchListCount = async (
         where: { us_ticker_id: tickerId, user_id: userId },
       });
       
-      console.log("userStockFind", userStockFind);
+      
       
   
       if (userStockFind) {
@@ -83,7 +83,7 @@ const incrementWatchListCount = async (
           by: 1,
           where: { us_ticker_id: tickerId, user_id: userId },
         });
-  
+        await userStockFind.reload();
         // Check if both counts are zero
         if (
           userStockFind.us_number_of_ladder == 0 &&
@@ -117,11 +117,11 @@ const incrementWatchListCount = async (
           by: 1,
           where: { ticker_id: tickerId },
         });
-  
+        await watchListFind.reload();
         // Check if both counts are zero
         if (
-          watchListFind.number_of_ladder == 0 &&
-          watchListFind.number_of_watchlist == 0
+          watchListFind?.number_of_ladder == 0 &&
+          watchListFind?.number_of_watchlist == 0
         ) {
           await watchListFind.destroy();
           console.log(
