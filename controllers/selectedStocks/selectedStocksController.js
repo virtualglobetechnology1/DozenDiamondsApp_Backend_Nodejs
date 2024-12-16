@@ -74,10 +74,10 @@ const addStockInSstbl = async (req, res) => {
         "Stock added to selected stock successfully."
       );
     }
-    if (stockDetails.ticker_security_code == null) {
-      const tickerDetails = await getLtpStockListByTokenSymbols([
-        stockDetails.ticker_security_code,
-      ]);
+    // if (stockDetails.ticker_exchange == "NSE") {
+    //   const tickerDetails = await getLtpStockListByTokenSymbols([
+    //     stockDetails.ticker_security_code,
+    //   ]);
 
       console.log("tickerDetails", tickerDetails);
       await dd_selected_stocks.create({
@@ -150,8 +150,8 @@ const addStockInSstbl = async (req, res) => {
       ss_ticker: stockDetails.ticker,
       ss_isin_no: stockDetails.ticker_isin_no,
       ss_exchange: stockDetails.ticker_exchange,
-      ss_simulated_price: tickerDetails.fetched[0].ltp,
-      ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp,
+      ss_simulated_price: tickerDetails.fetched[0].ltp||'',
+      ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp||'',
     });
 
     await incrementSelectedStockCount(

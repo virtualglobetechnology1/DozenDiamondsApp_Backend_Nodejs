@@ -53,7 +53,7 @@ router.use("/", positionRouter);
 router.use("/", simulationRouter);
 router.use("/", activityRouter);
 router.use("/", whatsAppRouter);
-// router.use("/", watchListRouter);
+router.use("/", watchListRouter);
 
 //
 router.use("/", contanctSupportRouter);
