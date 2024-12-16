@@ -39,7 +39,7 @@ const { dd_watchlist } = require("../../models/stock/watchListModel");
 const {
   decrementSelectedStockCount,
 } = require("../selectedStocks/selectedStockMethods");
-const { decrementWatchlistCount } = require("../watchlist/watchlistMethod");
+const { decrementWatchlistCount } = require("../watchList/watchListMethods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
