@@ -202,15 +202,16 @@ const fetchStocksInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
     const userId = Number(req.params.id);
-    const userStocksUsedList = await dd_user_stock.findAll({
-      attributes: { exclude: ["us_updated_at", "us_created_at"] },
-      where: { user_id: userId },
+    const selectedStockList = await dd_selected_stocks.findAll({
+      where: { ss_reg_id: userId, ss_removed: 0 },
       raw: true,
     });
-    if (userStocksUsedList.length <= 0) {
-      return successResponse(res, 200, "No Stock Found", userStocksUsedList);
+
+    console.log("selectedStockList", selectedStockList);
+    if (selectedStockList.length <= 0) {
+      return successResponse(res, 200, "No Stock Found", selectedStockList);
     }
-    return successResponse(res, 200, "Success", userStocksUsedList);
+    return successResponse(res, 200, "Success", selectedStockList);
   } catch (error) {
     errorResponse(res, 500);
   }
