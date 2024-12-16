@@ -11,8 +11,10 @@ const {
 const { convertToUnits } = require("../reuse/conversion");
 
 const axios = require("axios");
-const { incrementWatchListCount, decrementWatchlistCount } = require("./watchListMethod1");
-
+const {
+  incrementWatchlistCount,
+  decrementWatchlistCount,
+} = require("./watchListMethods");
 
 
 
