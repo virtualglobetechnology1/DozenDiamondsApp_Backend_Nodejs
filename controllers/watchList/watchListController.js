@@ -16,123 +16,65 @@ const {
   decrementWatchlistCount,
 } = require("./watchListMethods");
 
-// const addStockInWatchList = async (req, res) => {
-//     try {
-//       const userId = Number(req.params.id);
-//       const { data } = req.body;
 
-//       for (const stock of data) {
-//         const { ss_id } = stock;
-
-//        const selectedStocks = await dd_selected_stocks.findOne({
-//         where: { ss_id: ss_id },
-//         raw: true,
-//        })
-
-//        const alreadyExists = await dd_watchlist.findOne({
-//         where: { wl_reg_id: userId, wl_ticker_id: selectedStocks?.ss_ticker_id , wl_security_code: selectedStocks?.ss_security_code ,wl_removed:0},
-//         raw: true,
-//        })
-
-//        if(alreadyExists){
-//         return successResponse(res, 400, "Stock already added in WatchList", {
-//           description: "The Stock was already added in WatchList.",
-//           suggestion:
-//             "Check the stock you already selected or not. or contact support for assistance.",
-//         });
-//        }else{
-//         await dd_watchlist.create({
-//           wl_reg_id: userId,
-//           wl_ticker_id: selectedStocks?.ss_ticker_id,
-//           wl_security_code: selectedStocks?.ss_security_code,
-//           wl_ticker: selectedStocks?.ss_ticker,
-//           wl_isin_no: selectedStocks?.ss_isin_no,
-//           wl_exchange: selectedStocks?.ss_exchange,
-//           wl_simulated_price:selectedStocks?.ss_simulated_price ,
-//           wl_ltp_provided_by_broker: selectedStocks?.ss_ltp_provided_by_broker,
-//         });
-//       }
-//     }
-
-//       return successResponse(res, 200, "Stocks added to watchlist successfully.");
-//     } catch (error) {
-//       console.error("Error adding stock to watchlist:", error);
-//       errorResponse(res, 500, "Internal Server Error", { error: error.message });
-//     }
-//   };
 
 const addStockInWatchList = async (req, res) => {
   try {
     const userId = Number(req.params.id);
-    const { ss_id: stockIds } = req.body; // Destructure ss_id array from request body
+    const { ss_id } = req.body;
 
-    if (!Array.isArray(stockIds) || stockIds.length === 0) {
-      return errorResponse(res, 400, "Invalid input", {
-        description: "ss_id must be a non-empty array of stock IDs.",
-      });
-    }
+    const alreadyExistsList = [];
+    const successfullyAddedList = [];
 
-    let stockAlreadyAdded = false;
-    let selectedStock;
-    for (const stockId of stockIds) {
-      // Fetch selected stock details
-      selectedStock = await dd_selected_stocks.findOne({
-        where: { ss_id: stockId },
+    for (const stock of ss_id) {
+      const selectedStocks = await dd_selected_stocks.findOne({
+        where: { ss_ticker_id: stock },
         raw: true,
       });
-      console.log("here is your selectedStock ", stockId, selectedStock);
-      // If no stock is found, continue to the next iteration
-      if (!selectedStock) continue;
 
-      // Check if the stock already exists in the user's watchlist
+      if (!selectedStocks) {
+        return errorResponse(res, 400,"Please select the stocks before adding them to the watchlist.", {}); // Skip this stock if not found in `dd_selected_stocks`
+      }
+
       const alreadyExists = await dd_watchlist.findOne({
         where: {
           wl_reg_id: userId,
-          wl_ticker_id: selectedStock.ss_ticker_id,
-          wl_security_code: selectedStock.ss_security_code,
+          wl_ticker_id: selectedStocks.ss_ticker_id,
+          wl_security_code: selectedStocks.ss_security_code,
           wl_removed: 0,
         },
         raw: true,
       });
 
-      // If the stock already exists, set the flag and continue
       if (alreadyExists) {
-        stockAlreadyAdded = true;
-        continue;
+        alreadyExistsList.push(stock);
+
+        
+      } else {
+        await dd_watchlist.create({
+          wl_reg_id: userId,
+          wl_ticker_id: selectedStocks.ss_ticker_id,
+          wl_security_code: selectedStocks.ss_security_code,
+          wl_ticker: selectedStocks.ss_ticker,
+          wl_isin_no: selectedStocks.ss_isin_no,
+          wl_exchange: selectedStocks.ss_exchange,
+          wl_simulated_price: selectedStocks.ss_simulated_price,
+          wl_ltp_provided_by_broker: selectedStocks.ss_ltp_provided_by_broker,
+        });
+        successfullyAddedList.push(stock);
+    await incrementWatchListCount(selectedStocks?.ss_ticker_id, selectedStocks?.ss_ticker, selectedStocks?.ss_simulated_price,userId,selectedStocks.ss_security_code,selectedStocks.ss_isin_no,selectedStocks.ss_exchange)
+      
       }
-
-      // Add the stock to the watchlist
-      await dd_watchlist.create({
-        wl_reg_id: userId,
-        wl_ticker_id: selectedStock.ss_ticker_id,
-        wl_security_code: selectedStock.ss_security_code,
-        wl_ticker: selectedStock.ss_ticker,
-        wl_isin_no: selectedStock.ss_isin_no,
-        wl_exchange: selectedStock.ss_exchange,
-        wl_simulated_price: selectedStock.ss_simulated_price,
-        wl_ltp_provided_by_broker: selectedStock.ss_ltp_provided_by_broker,
-      });
     }
-    await incrementWatchlistCount(
-      selectedStock.ss_ticker_id,
-      selectedStock.ss_ticker,
-      selectedStock.ss_simulated_price
+
+    // Prepare response message
+   
+    return successResponse(
+      res,
+      200,
+      alreadyExistsList.length > 0 ? successfullyAddedList.length > 0 ? "Stocks added to watchlist successfully, Some Stocks were already added to the watchlist" : "Already Stock Exist in WatchList." : "Stocks added to watchlist successfully.",
+      null
     );
-    // Send response after processing all stocks
-    if (stockAlreadyAdded) {
-      return successResponse(
-        res,
-        400,
-        "Some stocks were already added to the watchlist",
-        {
-          description: "Some stocks were already in the WatchList.",
-          suggestion:
-            "Check the stocks you already selected, or contact support for assistance.",
-        }
-      );
-    }
-
-    return successResponse(res, 200, "Stocks added to watchlist successfully.");
   } catch (error) {
     console.error("Error adding stock to watchlist:", error);
     return errorResponse(res, 500, "Internal Server Error", {
@@ -141,53 +83,6 @@ const addStockInWatchList = async (req, res) => {
   }
 };
 
-// const fetchStocksInWatchList = async (req, res) => {
-//   try {
-//     const userId = Number(req.params.id);
-//     console.log("userId", userId);
-
-//     // Fetch trading mode for the user
-//     const tradingMode = await dd_user_configurations.findOne({
-//       attributes: ["trading_mode"],
-//       where: { reg_id: userId },
-//       raw: true,
-//     });
-
-//     // If the stock already exists, set the flag and continue
-//     if (alreadyExists) {
-//       stockAlreadyAdded = true; // Mark that a stock is already in the watchlist
-//       continue; // Continue with the next iteration without stopping the loop
-//     }
-
-//     // If stock doesn't exist, add it to the watchlist
-//     await dd_watchlist.create({
-//       wl_reg_id: userId,
-//       wl_ticker_id: selectedStocks?.ss_ticker_id,
-//       wl_security_code: selectedStocks?.ss_security_code,
-//       wl_ticker: selectedStocks?.ss_ticker,
-//       wl_isin_no: selectedStocks?.ss_isin_no,
-//       wl_exchange: selectedStocks?.ss_exchange,
-//       wl_simulated_price: selectedStocks?.ss_simulated_price,
-//       wl_ltp_provided_by_broker: selectedStocks?.ss_ltp_provided_by_broker,
-//     });
-
-//     //add in dd_ticker_with_ladder table
-//     await incrementWatchlistCount(selectedStocks.ss_ticker_id, selectedStocks.ss_ticker, selectedStocks.ss_simulated_price)
-//   }
-
-//     // Send response after processing all stocks
-//     if (stockAlreadyAdded) {
-//     return successResponse(res, 400, "Some stocks were already added to the watchlist", {
-//       description: "Some stocks were already added in the WatchList.",
-//       suggestion: "Check the stock you already selected or not, or contact support for assistance.",
-//     });
-//   }
-
-//   return successResponse(res, 200, "Stocks added to watchlist successfully.");
-// } catch (error) {
-//   console.error("Error adding stock to watchlist:", error);
-//   errorResponse(res, 500, "Internal Server Error", { error: error.message });
-// }
 
 const fetchStocksInWatchList = async (req, res) => {
   try {
@@ -269,29 +164,19 @@ const fetchStocksInWatchList = async (req, res) => {
   }
 };
 
-//   const fetchBrokerPrice = async (securityCode) => {
-//     try {
-//       const response = await axios.get(`https://broker-api.com/prices/${securityCode}`);
-//       if (response.data && response.data.price) {
-//         return response.data.price;
-//       }
-//       return null;
-//     } catch (error) {
-//       console.error(`Error fetching broker price for ${securityCode}:`, error);
-//       return null;
-//     }
-//   };
 const removeStockInWatchList = async (req, res) => {
   try {
     const requestData = req.body;
     const userId = convertToUnits(req.params.id);
 
     const wl_id = requestData.wl_id;
-    const tickerId = requestData.tickerId;
+    // const tickerId = requestData.tickerId;
     const istickerIdPresentInWatchList = await dd_watchlist.findOne({
-      where: { wl_reg_id: userId, wl_ticker_id: tickerId },
+      where: { wl_id: wl_id  },
       raw: true,
     });
+
+  
 
     if (istickerIdPresentInWatchList == null) {
       return errorResponse(res, 404, "Ticker not found", {
@@ -305,7 +190,7 @@ const removeStockInWatchList = async (req, res) => {
     );
 
     //remove dd_ticker_with_ladder
-    await decrementWatchlistCount(tickerId);
+    await decrementWatchlistCount(istickerIdPresentInWatchList?.wl_ticker_id, userId);
 
     return successResponse(
       res,
