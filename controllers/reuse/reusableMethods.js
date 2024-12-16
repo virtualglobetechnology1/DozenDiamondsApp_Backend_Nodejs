@@ -1,5 +1,5 @@
 const { dd_user_activity } = require("../../models/Activity/activityModel");
-const { deleteInSelectedStock } = require("../../db_query/selectStocksQuery");
+const { deleteSelectedStock } = require("../../db_query/selectStocksQuery");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
@@ -40,6 +40,8 @@ const {
   decrementSelectedStockCount,
 } = require("../selectedStocks/selectedStockMethods");
 const { decrementWatchlistCount } = require("../watchlist/watchlistMethod");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_stock } = require("../../models/stock/stockModel");
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
   let total = 0;
   let reverse = isinWithoutCheckDigit.split("").reverse().join("");
@@ -243,10 +245,13 @@ const resetUserAccountData = async (req, res) => {
     //delete user activity
     await dd_user_activity.destroy({ where: { act_user_id: userId } });
     //delete selected stocks
-    // await dd_selected_stocks.destroy({
-    //   where: { ss_reg_id: userId },
-    // });
-    await deleteInSelectedStock({ ss_reg_id: userId });
+
+    // Example usage
+    await decrementLaddersAndWatchlistForUserStocks(userId);
+
+    await dd_user_stock.destroy({ where: { user_id: userId } });
+
+    await deleteSelectedStock({ ss_reg_id: userId });
     //update trading status
     await dd_registrations.update(
       { reg_trading_status: false },
@@ -277,6 +282,103 @@ const resetUserAccountData = async (req, res) => {
   } catch (error) {
     console.log("error", error);
     return errorResponse(res, 500);
+  }
+};
+const decrementLaddersAndWatchlistForUserStocks = async (userId) => {
+  try {
+    // Step 1: Fetch the number of ladders and watchlists grouped by stock for the user
+    const numberOfLaddersAndWatchlistsByStock = await dd_user_stock.findAll({
+      attributes: [
+        "us_ticker_id", // Replace with your actual stock identifier column
+        [
+          Sequelize.fn("COUNT", Sequelize.col("us_number_of_ladder")),
+          "number_of_ladder",
+        ],
+        [
+          Sequelize.fn("COUNT", Sequelize.col("us_number_of_watchlist")),
+          "number_of_watchlist",
+        ],
+      ],
+      where: { user_id: userId }, // Filtering by user ID
+      group: ["us_ticker_id"], // Grouping by stock
+      raw: true, // Optional: to return plain objects
+    });
+
+    console.log(
+      "Number of ladders and watchlists grouped by stock:",
+      numberOfLaddersAndWatchlistsByStock
+    );
+
+    // Step 2: Decrement the ladders and watchlists in the dd_stock table for each stock
+    for (const stock of numberOfLaddersAndWatchlistsByStock) {
+      const { us_ticker_id, number_of_ladder, number_of_watchlist } = stock;
+
+      console.log(
+        `Decrementing ${number_of_ladder} ladders and ${number_of_watchlist} watchlists for stock_id: ${us_ticker_id}`
+      );
+
+      // Decrement ladders
+      const decrementLaddersResult = await dd_stock.decrement(
+        "number_of_ladder",
+        {
+          by: number_of_ladder,
+          where: {
+            ticker_id: us_ticker_id,
+            number_of_ladder: { [Sequelize.Op.gt]: 0 }, // Check that number_of_ladder > 0
+          },
+        }
+      );
+
+      console.log(
+        `Decrement ladders result for stock_id ${us_ticker_id}:`,
+        decrementLaddersResult
+      );
+
+      // Decrement watchlists
+      const decrementWatchlistsResult = await dd_stock.decrement(
+        "number_of_watchlist",
+        {
+          by: number_of_watchlist,
+          where: {
+            ticker_id: us_ticker_id,
+            number_of_watchlist: { [Sequelize.Op.gt]: 0 },
+          },
+        }
+      );
+
+      console.log(
+        `Decrement watchlists result for stock_id ${us_ticker_id}:`,
+        decrementWatchlistsResult
+      );
+
+      // Step 3: Check if the row has both `number_of_ladder` and `number_of_watchlist` as 0
+      const stockData = await dd_stock.findOne({
+        attributes: ["number_of_ladder", "number_of_watchlist"],
+        where: { ticker_id: us_ticker_id },
+        raw: true,
+      });
+
+      if (
+        stockData &&
+        stockData.number_of_ladder === 0 &&
+        stockData.number_of_watchlist === 0
+      ) {
+        console.log(
+          `Deleting row for stock_id ${us_ticker_id} as ladders and watchlists are both 0.`
+        );
+
+        await dd_stock.destroy({
+          where: { ticker_id: us_ticker_id },
+        });
+
+        console.log(`Row for stock_id ${us_ticker_id} deleted.`);
+      }
+    }
+
+    console.log("Ladder and watchlist decrements completed for all stocks.");
+  } catch (error) {
+    console.error("Error in decrementing ladders and watchlists:", error);
+    throw error;
   }
 };
 
