@@ -43,6 +43,7 @@ router.use("/", selectedStockRouter);
 router.use("/", userStockInUsedRouter);
 // router.use("/", watchListRouter);
 router.use("/", accountRouter);
+router.use("/", smartApiRouters);
 //midleware
 
 router.use("/", ladderRouter);
@@ -53,7 +54,7 @@ router.use("/", positionRouter);
 router.use("/", simulationRouter);
 router.use("/", activityRouter);
 router.use("/", whatsAppRouter);
-// router.use("/", watchListRouter);
+router.use("/", watchListRouter);
 
 //
 router.use("/", contanctSupportRouter);
