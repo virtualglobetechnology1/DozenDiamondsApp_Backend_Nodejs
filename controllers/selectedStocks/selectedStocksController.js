@@ -18,7 +18,10 @@ const {
   generateRandomNumericCode,
   generateDummyUSAISIN,
 } = require("../reuse/reusableMethods");
-const { incrementSelectedStockCount, decrementSelectedStockCount } = require("./selectedStockMethods");
+const {
+  incrementSelectedStockCount,
+  decrementSelectedStockCount,
+} = require("./selectedStockMethods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
 const addStockInSstbl = async (req, res) => {
@@ -30,8 +33,8 @@ const addStockInSstbl = async (req, res) => {
     const selectedBrokerId = req.current_selected_broker_id;
     const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
 
-    console.log("selectedBroker", selectedBroker)
-    console.log("selectedBrokerId", selectedBrokerId)
+    console.log("selectedBroker", selectedBroker);
+    console.log("selectedBrokerId", selectedBrokerId);
     console.log("stockDetails", stockDetails);
 
     if (stockDetails == null) {
@@ -76,7 +79,7 @@ const addStockInSstbl = async (req, res) => {
         stockDetails.ticker_security_code,
       ]);
 
-      console.log("tickerDetails", tickerDetails)
+      console.log("tickerDetails", tickerDetails);
       await dd_selected_stocks.create({
         ss_reg_id: userId,
         ss_ticker_id: stockDetails.ticker_id,
@@ -88,23 +91,28 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
       });
 
-      await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
+      await incrementSelectedStockCount(
+        stockDetails.ticker_id,
+        stockDetails.ticker,
+        await generateRandomPrice(1000, 6000)
+      );
       return successResponse(
         res,
         201,
         "Stock added but random price is placed in selected stock successfully bcz of no ticker_security_code."
       );
-
     }
-    let nseTokenSymbolList = null
-    let bseTokenSymbolList = null
+    let nseTokenSymbolList = null;
+    let bseTokenSymbolList = null;
     if (stockDetails.ticker_exchange == "NSE") {
-      nseTokenSymbolList = stockDetails.ticker_security_code
+      nseTokenSymbolList = stockDetails.ticker_security_code;
+    } else if (stockDetails.ticker_exchange == "BSE") {
+      bseTokenSymbolList = stockDetails.ticker_security_code;
     }
-    else if (stockDetails.ticker_exchange == "BSE") {
-      bseTokenSymbolList = stockDetails.ticker_security_code
-    }
-    const tickerDetails = await getLtpStockListByTokenSymbols([bseTokenSymbolList], [nseTokenSymbolList]);
+    const tickerDetails = await getLtpStockListByTokenSymbols(
+      [bseTokenSymbolList],
+      [nseTokenSymbolList]
+    );
 
     console.log("tickerDetails", tickerDetails);
     if (tickerDetails.success == false) {
@@ -124,7 +132,11 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: 5000,
       });
 
-      await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
+      await incrementSelectedStockCount(
+        stockDetails.ticker_id,
+        stockDetails.ticker,
+        await generateRandomPrice(1000, 6000)
+      );
       return successResponse(
         res,
         201,
@@ -142,7 +154,11 @@ const addStockInSstbl = async (req, res) => {
       ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp,
     });
 
-    await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
+    await incrementSelectedStockCount(
+      stockDetails.ticker_id,
+      stockDetails.ticker,
+      await generateRandomPrice(1000, 6000)
+    );
     return successResponse(
       res,
       201,
@@ -152,8 +168,6 @@ const addStockInSstbl = async (req, res) => {
     handleError(res, error);
   }
 };
-
-
 
 const removeStockInSstbl = async (req, res) => {
   try {
@@ -178,7 +192,7 @@ const removeStockInSstbl = async (req, res) => {
         where: { ss_reg_id: userId, ss_ticker_id: tickerId },
       }
     );
-    await decrementSelectedStockCount(tickerId)
+    await decrementSelectedStockCount(tickerId);
     return successResponse(res, 200, "Stock removed successfully", isSsRemoved);
   } catch (error) {
     errorResponse(res, 500);
