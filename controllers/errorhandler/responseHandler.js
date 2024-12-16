@@ -38,4 +38,14 @@ class InternalServerError extends Error {
   }
 }
 
-module.exports = { errorResponse, successResponse, BadRequestError, InternalServerError };
+class NotFoundError extends Error {
+  constructor(message = "Resource not found", statusCode = 404) {
+    super(message);
+    this.name = "NotFoundError";
+    this.statusCode = statusCode;
+  }
+}
+
+
+
+module.exports = { errorResponse, successResponse, BadRequestError, InternalServerError, NotFoundError };
