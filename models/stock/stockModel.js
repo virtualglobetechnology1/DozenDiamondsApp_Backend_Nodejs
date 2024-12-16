@@ -1,65 +1,57 @@
-// const { sequelizeInstance } = require('../../util/database');
-// const { Sequelize, DataTypes, Model, Op } = require('sequelize');
+const { sequelizeInstance } = require("../../util/database");
+const { Sequelize, DataTypes, Model, Op } = require("sequelize");
+// Adjust the path as per your project structure
 
-// const dd_ticker_list = sequelizeInstance.define('dd_ticker_list', {
-//     ticker_id: {
-//         type: DataTypes.INTEGER,
-//         primaryKey: true,
-//         autoIncrement: true
-//     },
-//     ticker_security_code: {
-//         type: DataTypes.INTEGER,
-//     },
-//     ticker_exchange: {
-//         type: DataTypes.STRING(10),
-//     },
-//     ticker_issuer_name: {
-//         type: DataTypes.STRING(50),
-//     },
-//     ticker: {
-//         type: DataTypes.STRING(30),
-//     },
-//     ticker_security_name: {
-//         type: DataTypes.STRING(50),
-//     },
-//     ticker_status: {
-//         type: DataTypes.STRING(15),
-//     },
-//     ticker_group: {
-//         type: DataTypes.STRING(5),
-//     },
-//     ticker_face_value: {
-//         type: DataTypes.INTEGER,
-//     },
-//     ticker_isin_no: {
-//         type: DataTypes.STRING(30),
-//     },
-//     ticker_industry: {
-//         type: DataTypes.STRING(50),
-//     },
-//     ticker_instrument: {
-//         type: DataTypes.STRING(20),
-//     },
-//     ticker_sector_name: {
-//         type: DataTypes.STRING(60),
-//     },
-//     ticker_industry_new_name: {
-//         type: DataTypes.STRING(60),
-//     },
-//     ticker_igroup_name: {
-//         type: DataTypes.STRING(60),
-//     },
-//     ticker_isubgroup_name: {
-//         type: DataTypes.STRING(60),
-//     },
-//     ltp_angle_one_present: {
-//         type: DataTypes.BOOLEAN(),
-//         default: true
-//     },
-// }, {
-//     tableName: 'dd_ticker_list',
-//     timestamps: false
-// }
-// );
+const dd_stock = sequelizeInstance.define(
+  "dd_stock",
+  {
+    dd_stock_id: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true,
+      allowNull: false,
+    },
+    ticker_id: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "dd_ticker_lists", // Replace with the name of the referenced table
+        key: "ticker_id", // Replace with the name of the referenced column
+      },
+    },
+    ticker_name: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    ticker_price: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false,
+    },
+    created_at: {
+      type: DataTypes.DATE,
+      allowNull: false,
+      defaultValue: DataTypes.NOW,
+    },
+    updated_at: {
+      type: DataTypes.DATE,
+      allowNull: false,
+      defaultValue: DataTypes.NOW,
+    },
+    number_of_ladder: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+    number_of_watchlist: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+  },
+  {
+    tableName: "dd_stock",
+    timestamps: false, // Disable Sequelize's automatic `createdAt` and `updatedAt` columns
+  }
+);
 
-// module.exports = { dd_ticker_list };
+module.exports = { dd_stock };
