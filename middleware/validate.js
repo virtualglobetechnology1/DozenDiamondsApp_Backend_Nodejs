@@ -250,7 +250,7 @@ const validateAddStockInSstbl = (req, res, next) => {
 const validateMaxStockLimit = async (req, res, next) => {
 
     const userId = convertToUnits(req.params.id)
-    const stockInUsedCount = await dd_user_stock.count({ where: { user_id: userId } })
+    const stockInUsedCount = await dd_selected_stocks.count({ where: { ss_reg_id: userId ,ss_removed: 0} })
     console.log("stockInUsedCount", stockInUsedCount)
     if (stockInUsedCount >= 12) {
         errorResponse(res, 400, "Limit error", {

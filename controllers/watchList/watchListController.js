@@ -25,20 +25,23 @@ const addStockInWatchList = async (req, res) => {
     const successfullyAddedList = [];
 
     for (const stock of ss_id) {
+      // Check if the stock exists in `dd_selected_stocks`
       const selectedStocks = await dd_selected_stocks.findOne({
-        where: { ss_id: stock },
+        where: { ss_id: stock, ss_removed: 0 },
         raw: true,
       });
 
       if (!selectedStocks) {
+        // If stock not found, throw an error and stop further processing
         return errorResponse(
           res,
           400,
-          "Please select the stocks before adding them to the watchlist.",
+          `Stock with ID ${stock} is not selected. Please select it before adding to the watchlist.`,
           {}
-        ); // Skip this stock if not found in `dd_selected_stocks`
+        );
       }
 
+      // Check if the stock already exists in the watchlist
       const alreadyExists = await dd_watchlist.findOne({
         where: {
           wl_reg_id: userId,
@@ -52,6 +55,7 @@ const addStockInWatchList = async (req, res) => {
       if (alreadyExists) {
         alreadyExistsList.push(stock);
       } else {
+        // Add the stock to the watchlist
         await dd_watchlist.create({
           wl_reg_id: userId,
           wl_ticker_id: selectedStocks.ss_ticker_id,
@@ -62,8 +66,12 @@ const addStockInWatchList = async (req, res) => {
           wl_simulated_price: selectedStocks.ss_simulated_price,
           wl_ltp_provided_by_broker: selectedStocks.ss_ltp_provided_by_broker,
         });
+
+        // Add stock ID to the successfully added list
         successfullyAddedList.push(stock);
-        await incrementWatchlistCount(
+
+        // Increment the watchlist count
+        await incrementWatchListCount(
           selectedStocks?.ss_ticker_id,
           selectedStocks?.ss_ticker,
           selectedStocks?.ss_simulated_price,
@@ -76,17 +84,14 @@ const addStockInWatchList = async (req, res) => {
     }
 
     // Prepare response message
-
-    return successResponse(
-      res,
-      200,
+    const message =
       alreadyExistsList.length > 0
         ? successfullyAddedList.length > 0
-          ? "Stocks added to watchlist successfully, Some Stocks were already added to the watchlist"
-          : "Already Stock Exist in WatchList."
-        : "Stocks added to watchlist successfully.",
-      null
-    );
+          ? "Stocks added to watchlist successfully. Some stocks were already in the watchlist."
+          : "All stocks are already in the watchlist."
+        : "Stocks added to watchlist successfully.";
+
+    return successResponse(res, 200, message, null);
   } catch (error) {
     console.error("Error adding stock to watchlist:", error);
     return errorResponse(res, 500, "Internal Server Error", {
