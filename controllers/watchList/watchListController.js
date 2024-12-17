@@ -15,8 +15,6 @@ const axios = require("axios");
 const { incrementWatchListCount,decrementWatchlistCount } = require("./watchListMethod1");
 const { processGrammarFixes } = require("../reuse/textCorrectionService");
 
-
-
 const addStockInWatchList = async (req, res) => {
   try {
     const userId = Number(req.params.id);
@@ -101,7 +99,6 @@ const addStockInWatchList = async (req, res) => {
     });
   }
 };
-
 
 const fetchStocksInWatchList = async (req, res) => {
   try {
@@ -191,11 +188,9 @@ const removeStockInWatchList = async (req, res) => {
     const wl_id = requestData.wl_id;
     // const tickerId = requestData.tickerId;
     const istickerIdPresentInWatchList = await dd_watchlist.findOne({
-      where: { wl_id: wl_id  },
+      where: { wl_id: wl_id },
       raw: true,
     });
-
-  
 
     if (istickerIdPresentInWatchList == null) {
       return errorResponse(res, 404, "Ticker not found", {
@@ -209,7 +204,10 @@ const removeStockInWatchList = async (req, res) => {
     );
 
     //remove dd_ticker_with_ladder
-    await decrementWatchlistCount(istickerIdPresentInWatchList?.wl_ticker_id, userId);
+    await decrementWatchlistCount(
+      istickerIdPresentInWatchList?.wl_ticker_id,
+      userId
+    );
 
     return successResponse(
       res,
