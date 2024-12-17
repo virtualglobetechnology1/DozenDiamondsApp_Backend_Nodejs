@@ -39,7 +39,7 @@ const { dd_watchlist } = require("../../models/stock/watchListModel");
 const {
   decrementSelectedStockCount,
 } = require("../selectedStocks/selectedStockMethods");
-const { decrementWatchlistCount } = require("../watchList/watchListMethods");
+const { decrementWatchlistCount } = require("../watchList/watchListMethod");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
@@ -226,7 +226,7 @@ const resetUserAccountData = async (req, res) => {
       await decrementSelectedStockCount(ssCount[i].ss_ticker_id);
     }
     for (let i = 0; i < watchListCount.length; i++) {
-      await decrementWatchlistCount(watchListCount[i].wl_ticker_id);
+      await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId);
     }
     // delete ladder data
     await dd_ladders_implementation.destroy({ where: { lad_user_id: userId } });
