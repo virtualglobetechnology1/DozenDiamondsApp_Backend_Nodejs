@@ -255,7 +255,7 @@ const resetUserAccountData = async (req, res) => {
       await decrementSelectedStockCount(ssCount[i].ss_ticker_id);
     }
     for (let i = 0; i < watchListCount.length; i++) {
-      await decrementWatchlistCount(watchListCount[i].wl_ticker_id);
+      await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId);
     }
     // delete ladder data
     await dd_ladders_implementation.destroy({ where: { lad_user_id: userId } });
