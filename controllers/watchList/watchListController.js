@@ -12,9 +12,9 @@ const { convertToUnits } = require("../reuse/conversion");
 
 const axios = require("axios");
 const {
-  incrementWatchlistCount,
+  incrementWatchListCount,
   decrementWatchlistCount,
-} = require("./watchListMethods");
+} = require("./watchListMethod");
 
 const addStockInWatchList = async (req, res) => {
   try {

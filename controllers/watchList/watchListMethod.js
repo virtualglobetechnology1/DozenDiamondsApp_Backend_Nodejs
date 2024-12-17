@@ -1,7 +1,7 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
-const incrementWatchlistCount = async (
+const incrementWatchListCount = async (
   tickerId,
   tickerName,
   price,
@@ -75,15 +75,13 @@ const decrementWatchlistCount = async (tickerId, userId) => {
       where: { us_ticker_id: tickerId, user_id: userId },
     });
 
-    console.log("userStockFind", userStockFind);
-
     if (userStockFind) {
       // Decrement user watchlist count
       await dd_user_stock.decrement("us_number_of_watchlist", {
         by: 1,
         where: { us_ticker_id: tickerId, user_id: userId },
       });
-
+      await userStockFind.reload();
       // Check if both counts are zero
       if (
         userStockFind.us_number_of_ladder == 0 &&
@@ -117,11 +115,11 @@ const decrementWatchlistCount = async (tickerId, userId) => {
         by: 1,
         where: { ticker_id: tickerId },
       });
-
+      await watchListFind.reload();
       // Check if both counts are zero
       if (
-        watchListFind.number_of_ladder == 0 &&
-        watchListFind.number_of_watchlist == 0
+        watchListFind?.number_of_ladder == 0 &&
+        watchListFind?.number_of_watchlist == 0
       ) {
         await watchListFind.destroy();
         console.log(
@@ -146,4 +144,4 @@ const decrementWatchlistCount = async (tickerId, userId) => {
   }
 };
 
-module.exports = { incrementWatchlistCount, decrementWatchlistCount };
+module.exports = { incrementWatchListCount, decrementWatchlistCount };
