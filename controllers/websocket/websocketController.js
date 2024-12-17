@@ -24,28 +24,35 @@ let smart_api = new SmartAPI({
   // refresh_token: "YOUR_REFRESH_TOKEN"
 });
 const webSocket = require("ws");
+const { dd_stock } = require("../../models/stock/stockModel");
+
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
-  const userSelectedStocks = await dd_selected_stocks.findAll({
+  const userSelectedStocks = await dd_stock.findAll({
     attributes: [
-      "ss_ticker",
-      "ss_ticker_id",
-      "ss_security_code",
-      "ss_isin_no",
-      "ss_exchange",
+      "ticker_name",
+      "ticker_id",
+      "stock_security_code",
+      "stock_isin_no",
+      "ticker_exchange",
       "ss_ltp_provided_by_broker",
     ],
-    where: { ss_removed: 0 },
-    group: ["ss_security_code"],
+    where: {
+      [Op.or]: [
+        { number_of_ladder: { [Op.gt]: 0 } },
+        { number_of_watchlist: { [Op.gt]: 0 } },
+      ],
+    },
+    group: ["ticker_security_code"],
     raw: true,
   });
   // console.log("userSelectedStocks", userSelectedStocks.length)
   //filter nse and bse stocks
   const bseSecurityCodeList = userSelectedStocks
-    .filter((ticker) => ticker.ss_exchange == "BSE")
-    .map((tickerId) => tickerId.ss_security_code);
+    .filter((ticker) => ticker.ticker_exchange == "BSE")
+    .map((tickerId) => tickerId.ticker_security_code);
   const nseSecurityCodeList = userSelectedStocks
-    .filter((ticker) => ticker.ss_exchange == "NSE")
-    .map((tickerId) => tickerId.ss_security_code);
+    .filter((ticker) => ticker.ticker_exchange == "NSE")
+    .map((tickerId) => tickerId.ticker_security_code);
   console.log(
     "bseSecurityCodeList",
     bseSecurityCodeList,
