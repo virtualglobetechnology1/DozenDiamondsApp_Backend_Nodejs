@@ -118,11 +118,17 @@ const closePosition = async (req, res) => {
         raw: true,
       });
 
+      const realMarketPrice = await dd_stock.findOne({
+        attributes: ["ticker_price"],
+        where: { ticker_id: tickerId },
+        raw: true,
+      });
+
       // console.log("currentPrice................", currentPrice);
 
       return trading_mode == "SIMULATION-PAPER"
         ? currentPrice.ss_simulated_price
-        : currentPrice.ss_ltp_provided_by_broker;
+        : realMarketPrice.ticker_price;
     };
 
     let simulatedOrMarketPrice = null;

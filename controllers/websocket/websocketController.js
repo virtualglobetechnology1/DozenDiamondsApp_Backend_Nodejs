@@ -105,27 +105,39 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             convertToCurrency(data.last_traded_price) / 100;
           const stock = await dd_selected_stocks.findOne({
             where: { ss_security_code: tokenInt, ss_removed: 0 },
-            attributes: ["ss_ltp_provided_by_broker", "ss_security_code"],
+            attributes: ["ss_ltp_provided_by_broker", "ss_security_code","ss_ticker_id"],
             raw: true,
           });
+
+          const ltpStock = await dd_stock.findOne({
+            where: { ticker_id: stock.ss_ticker_id },
+            attributes: ["ticker_price"],
+            raw: true,
+          })
           console.log("stock-->", stock);
           console.log(
             "isPriceChange",
-            stock.ss_ltp_provided_by_broker,
+            ltpStock.ticker_price,
             lastTradedPrice,
             convertToCurrency(stock.ss_ltp_provided_by_broker) !=
               lastTradedPrice
           );
           if (
             stock &&
-            convertToCurrency(stock.ss_ltp_provided_by_broker) !=
+            convertToCurrency(ltpStock.ticker_price)  !=
               lastTradedPrice
           ) {
             const isPriceUpdatedInDb = await dd_selected_stocks.update(
               { ss_ltp_provided_by_broker: lastTradedPrice },
               { where: { ss_security_code: tokenInt, ss_removed: 0 } }
             );
-            console.log("isPriceUpdatedInDb:", isPriceUpdatedInDb);
+
+
+            const isRealPriceUpdatedInDb = await dd_stock.update(
+              { ticker_price: lastTradedPrice },
+              { where: { ticker_id: stock.ss_ticker_id } }
+            )
+            console.log("isPriceUpdatedInDb:", isPriceUpdatedInDb,isRealPriceUpdatedInDb);
             console.log("Price updated to:", lastTradedPrice);
 
             // Prepare log entry
