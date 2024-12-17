@@ -591,7 +591,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     });
   } catch (err) {
     // console.log(err)
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(res, 500, err.message, err);
   }
 };
 const downloadExtraCashVsPrice = async (req, res) => {
@@ -658,7 +658,8 @@ const downloadExtraCashVsPrice = async (req, res) => {
       },
     });
   } catch (err) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(res, 500, err.message, err);
+
   }
 };
 
@@ -746,7 +747,8 @@ const downloadAverageCostVsPrice = async (req, res) => {
     });
   } catch (err) {
     console.log(err)
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(res, 500, err.message, err);
+
   }
 };
 const downloadAverageCostVsNumberOfStocks = async (req, res) => {
@@ -829,7 +831,8 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
       },
     });
   } catch (err) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(res, 500, err.message, err);
+
   }
 };
 const downloadPriceVsValue = async (req, res) => {
@@ -907,7 +910,8 @@ const downloadPriceVsValue = async (req, res) => {
       },
     });
   } catch (err) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(res, 500, err.message, err);
+
   }
 };
 const downloadNumberOfStocksVsValue = async (req, res) => {
@@ -985,7 +989,7 @@ const downloadNumberOfStocksVsValue = async (req, res) => {
       },
     });
   } catch (err) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(res, 500, err.message, err);
   }
 };
 const downloadPriceVsLaddersValue = async (req, res) => {
