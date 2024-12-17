@@ -11,9 +11,10 @@ const {
 const { convertToUnits } = require("../reuse/conversion");
 
 const axios = require("axios");
-
-const { incrementWatchListCount,decrementWatchlistCount } = require("./watchListMethod1");
-const { processGrammarFixes } = require("../reuse/textCorrectionService");
+const {
+  incrementWatchlistCount,
+  decrementWatchlistCount,
+} = require("./watchListMethods");
 
 const addStockInWatchList = async (req, res) => {
   try {
