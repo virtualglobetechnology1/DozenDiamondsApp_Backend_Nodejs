@@ -185,14 +185,18 @@ const getAverageCostVsPrice = async (req, res) => {
     }
 
     let incrementalAverageCost = convertToCurrency(averageCost);
+    let incrementalCahGain = convertToCurrency(cumulativeCashGain);
+    let stock_own = cumulativeClosedUnits;
     const responseData = filteredOrders.map((order, index) => {
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
+      incrementalCahGain = convertToCurrency(order.order_cash_gain) + incrementalCahGain;
+      stock_own = stock_own + order.order_closed_units;
+      incrementalAverageCost = - (incrementalCahGain / stock_own)
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         price: convertToCurrency(order.order_execution_price),
-        number_of_stocks: convertToCurrency(order.order_closed_units),
+        number_of_stocks: convertToCurrency(stock_own),
       }
       return averageCostVsPrice;
     });
@@ -263,13 +267,17 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
     }
 
     let incrementalAverageCost = convertToCurrency(averageCost);
+    let incrementalCahGain = convertToCurrency(cumulativeCashGain);
+    let stock_own = cumulativeClosedUnits;
     const responseData = filteredOrders.map((order, index) => {
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
+      incrementalCahGain = convertToCurrency(order.order_cash_gain) + incrementalCahGain;
+      stock_own = stock_own + order.order_closed_units;
+      incrementalAverageCost = - (incrementalCahGain / stock_own);
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
-        number_of_stocks: convertToCurrency(order.order_closed_units),
+        number_of_stocks: convertToCurrency(stock_own),
       }
       return averageCostVsPrice;
     });
@@ -284,7 +292,7 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
     }
     return res.status(200).json({
       status: true,
-      message: "Average cost vs Price graph data retrieved successfully",
+      message: "Average cost vs Number of stocks graph data retrieved successfully",
       success: {
         description: "Graph data fetched successfully",
         suggestion: "No further action required",
@@ -406,7 +414,7 @@ const getPriceVsLaddersValue = async (req, res) => {
 
     let sumOfCashNeeded = 0
     await Promise.all(
-      previousOrders.map(async(order,index) => {
+      previousOrders.map(async (order, index) => {
         const ladder = await dd_ladders_implementation.findByPk(order.order_ladder_id);
         const cashNeeded = (convertToCurrency(order.order_execution_price) / 2) * Math.floor(convertToCurrency(order.order_execution_price) / convertToCurrency(ladder.lad_step_size)) * ladder.lad_default_buy_sell_quantity;
         sumOfCashNeeded += sumOfCashNeeded + cashNeeded;
@@ -430,7 +438,7 @@ const getPriceVsLaddersValue = async (req, res) => {
     let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated)
     let responseData = []
     await Promise.all(
-      filteredOrders.map(async(order, index) => {
+      filteredOrders.map(async (order, index) => {
         stock_own = stock_own + order.order_closed_units
         const currPositionValue = stock_own * convertToCurrency(order.order_execution_price);
         incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated);
@@ -438,12 +446,12 @@ const getPriceVsLaddersValue = async (req, res) => {
 
         const cashNeeded = (convertToCurrency(order.order_execution_price) / 2) * Math.floor(convertToCurrency(order.order_execution_price) / ladder.lad_step_size) * ladder.lad_default_buy_sell_quantity;
 
-        let accountValue = cashNeeded + convertToCurrency(incrementalExtraCash) + currPositionValue
+        let laddersValue = cashNeeded + convertToCurrency(incrementalExtraCash) + currPositionValue
         const priceVsValue = {
           trade_number: index + 1,
           stock_name: order.order_stock_name,
           "price": convertToCurrency(order.order_execution_price),
-          accountValue: accountValue
+          ladders_value: laddersValue
         }
         responseData.push(priceVsValue);
       })
@@ -454,14 +462,14 @@ const getPriceVsLaddersValue = async (req, res) => {
         trade_number: 0,
         stock_name: stock_name,
         "price": convertToCurrency(previousOrderLastExecutionPrice),
-        accountValue: sumOfCashNeeded + convertToCurrency(cumulativeExtraCashGenerated) + convertToCurrency(positionValue)
+        ladders_value: sumOfCashNeeded + convertToCurrency(cumulativeExtraCashGenerated) + convertToCurrency(positionValue)
 
       });
     }
 
     return res.status(200).json({
       status: true,
-      message: "Price vs Account value graph data retrieved successfully",
+      message: "Price vs Ladders value graph data retrieved successfully",
       success: {
         description: "Graph data fetched successfully",
         suggestion: "No further action required",
@@ -697,15 +705,19 @@ const downloadAverageCostVsPrice = async (req, res) => {
       });
     }
 
-    let incrementalAverageCost = convertToCurrency(averageCost)
+    let incrementalAverageCost = convertToCurrency(averageCost);
+    let incrementalCahGain = convertToCurrency(cumulativeCashGain);
+    let stock_own = cumulativeClosedUnits;
     const responseData = filteredOrders.map((order, index) => {
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
+      incrementalCahGain = convertToCurrency(order.order_cash_gain) + incrementalCahGain;
+      stock_own = stock_own + order.order_closed_units;
+      incrementalAverageCost = - (incrementalCahGain / stock_own)
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         price: convertToCurrency(order.order_execution_price),
-        number_of_stocks: convertToCurrency(order.order_closed_units),
+        number_of_stocks: convertToCurrency(stock_own),
       }
       return averageCostVsPrice;
     });
@@ -927,7 +939,7 @@ const downloadPriceVsLaddersValue = async (req, res) => {
 
     let sumOfCashNeeded = 0
     await Promise.all(
-      previousOrders.map(async(order,index) => {
+      previousOrders.map(async (order, index) => {
         const ladder = await dd_ladders_implementation.findByPk(order.order_ladder_id);
         const cashNeeded = (convertToCurrency(order.order_execution_price) / 2) * Math.floor(convertToCurrency(order.order_execution_price) / convertToCurrency(ladder.lad_step_size)) * ladder.lad_default_buy_sell_quantity;
         sumOfCashNeeded += sumOfCashNeeded + cashNeeded;
@@ -951,7 +963,7 @@ const downloadPriceVsLaddersValue = async (req, res) => {
     let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated)
     let responseData = []
     await Promise.all(
-      filteredOrders.map(async(order, index) => {
+      filteredOrders.map(async (order, index) => {
         stock_own = stock_own + order.order_closed_units
         const currPositionValue = stock_own * convertToCurrency(order.order_execution_price);
         incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated);
@@ -959,12 +971,12 @@ const downloadPriceVsLaddersValue = async (req, res) => {
 
         const cashNeeded = (convertToCurrency(order.order_execution_price) / 2) * Math.floor(convertToCurrency(order.order_execution_price) / ladder.lad_step_size) * ladder.lad_default_buy_sell_quantity;
 
-        let accountValue = cashNeeded + convertToCurrency(incrementalExtraCash) + currPositionValue
+        let laddersValue = cashNeeded + convertToCurrency(incrementalExtraCash) + currPositionValue
         const priceVsValue = {
           trade_number: index + 1,
           stock_name: order.order_stock_name,
           "price": convertToCurrency(order.order_execution_price),
-          accountValue: accountValue
+          ladders_value: laddersValue
         }
         responseData.push(priceVsValue);
       })
@@ -975,7 +987,7 @@ const downloadPriceVsLaddersValue = async (req, res) => {
         trade_number: 0,
         stock_name: stock_name,
         "price": convertToCurrency(previousOrderLastExecutionPrice),
-        accountValue: sumOfCashNeeded + convertToCurrency(cumulativeExtraCashGenerated) + convertToCurrency(positionValue)
+        ladders_value: sumOfCashNeeded + convertToCurrency(cumulativeExtraCashGenerated) + convertToCurrency(positionValue)
 
       });
     }
@@ -998,4 +1010,4 @@ const downloadPriceVsLaddersValue = async (req, res) => {
   }
 };
 
-module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker, getExtraCashVsPrice, getAverageCostVsPrice, getAverageCostVsNumberOfStocks, getPriceVsValue, getPriceVsLaddersValue, downloadProfitVsPriceCsv, downloadExtraCashVsPrice, downloadAverageCostVsPrice, downloadAverageCostVsNumberOfStocks, downloadPriceVsValue,downloadPriceVsLaddersValue };
+module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker, getExtraCashVsPrice, getAverageCostVsPrice, getAverageCostVsNumberOfStocks, getPriceVsValue, getPriceVsLaddersValue, downloadProfitVsPriceCsv, downloadExtraCashVsPrice, downloadAverageCostVsPrice, downloadAverageCostVsNumberOfStocks, downloadPriceVsValue, downloadPriceVsLaddersValue };

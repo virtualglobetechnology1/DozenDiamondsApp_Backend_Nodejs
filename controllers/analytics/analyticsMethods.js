@@ -53,9 +53,9 @@ const customCsvFunction = async (finalResult, userID, csv_name, res) => {
         },
       ];
       let emailSubject = `User-${csv_name.split('').join('')}-CSV`;
-      let fileName = `${userDetails.reg_username}-ProfitVsPrice`;
+      let fileName = `${userDetails.reg_username}-${csv_name.split('').join('')}`;
       let selectedTemplate = "analytics";
-      console.log("finalResult", finalResult);
+      // console.log("finalResult", finalResult);
   
       if (finalResult.length == 0) {
         return errorResponse(res, 400, `No ${csv_name.toLowerCase()} data found`, {
