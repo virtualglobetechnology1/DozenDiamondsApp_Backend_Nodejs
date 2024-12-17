@@ -548,7 +548,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
         description: "",
       },
     });
-  } catch (err) {
+  } catch (error) {
     return errorResponse(res, 500, error.message, error);
   }
 };
@@ -631,8 +631,8 @@ const downloadAverageCostVsPrice = async (req, res) => {
         description: "",
       },
     });
-  } catch (err) {
-    console.log(err)
+  } catch (error) {
+    console.log(error)
     return errorResponse(res, 500, error.message, error);
   }
 };
@@ -711,7 +711,7 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
         description: "",
       },
     });
-  } catch (err) {
+  } catch (error) {
     return errorResponse(res, 500, error.message, error);
   }
 };
@@ -789,7 +789,7 @@ const downloadPriceVsValue = async (req, res) => {
         description: "",
       },
     });
-  } catch (err) {
+  } catch (error) {
     return errorResponse(res, 500, error.message, error);
   }
 };
