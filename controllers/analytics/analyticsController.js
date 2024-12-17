@@ -792,13 +792,17 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
     }
 
     let incrementalAverageCost = convertToCurrency(averageCost);
+    let incrementalCahGain = convertToCurrency(cumulativeCashGain);
+    let stock_own = cumulativeClosedUnits;
     const responseData = filteredOrders.map((order, index) => {
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
+      incrementalCahGain = convertToCurrency(order.order_cash_gain) + incrementalCahGain;
+      stock_own = stock_own + order.order_closed_units;
+      incrementalAverageCost = - (incrementalCahGain / stock_own)
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
-        number_of_stocks: convertToCurrency(order.order_closed_units),
+        number_of_stocks: convertToCurrency(stock_own),
       }
       return averageCostVsPrice;
     });
