@@ -107,7 +107,10 @@ const {
 } = require("../reuse/reuseable2Methods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
-const { openAngelOneWebSocket } = require("../websocket/websocketController");
+const {
+  openAngelOneWebSocket,
+  handleWebsocket,
+} = require("../websocket/websocketController");
 
 const implementTheLadder = async (req, res, next) => {
   try {
@@ -239,7 +242,7 @@ const implementTheLadder = async (req, res, next) => {
         ladderImplementationDetails.dataValues.lad_cash_left
       ),
     };
-
+    await handleWebsocket(userId, tradingMode);
     await create_user_activity(
       `${ladderImplementationDetails.dataValues.lad_ticker} ${ladderImplementationDetails.dataValues.lad_name} Created.`,
       ladderImplementationDetails.dataValues.lad_user_id,
