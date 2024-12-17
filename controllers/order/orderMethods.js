@@ -71,6 +71,7 @@ const { Op, Sequelize } = require("sequelize");
 const { updateTradeforReduce } = require("../trade/tradeMethods.js");
 const { scheduleCronJob } = require("../corn-scheduler/cronMethods.js");
 const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods.js");
+const { dd_stock } = require("../../models/stock/stockModel.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -719,10 +720,14 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             },
             raw: true,
           });
-
+          const getLtpRealMarketPrice = await dd_stock.findOne({
+            attributes: ["ticker_price"],
+            where: { ticker_id: tickerId },
+            raw: true,
+          })
           return trading_mode == "SIMULATION-PAPER"
             ? currentPrice.ss_simulated_price
-            : currentPrice.ss_ltp_provided_by_broker;
+            : getLtpRealMarketPrice.ticker_price;
         };
 
         let simulatedOrMarketPrice = null;
@@ -2880,11 +2885,17 @@ const executeOrderForSimulation = async (
       raw: true,
     });
 
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: orderObject.order_ticker_id,
+      },attributes: ["ticker_price"],raw: true
+    })
+
     let price;
 
     // Determine which price to use based on the trading mode
     if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-      price = stockData.ss_ltp_provided_by_broker; // Use the broker-provided price
+      price = ltpStockPrice.ticker_price; // Use the broker-provided price
     } else if (tradingMode === "SIMULATION-PAPER") {
       price = stockData.ss_simulated_price; // Use the simulated price
     }

@@ -23,7 +23,6 @@ const {
   decrementSelectedStockCount,
 } = require("./selectedStockMethods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-
 const addStockInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
@@ -117,8 +116,8 @@ const addStockInSstbl = async (req, res) => {
     console.log("tickerDetails", tickerDetails);
     if (tickerDetails.success == false) {
       // return errorResponse(res, 500, tickerDetails.message, {
-      //     description: `${tickerDetails.message}`,
-      //     code: `${tickerDetails.errorcode}`,
+      //     description: ${tickerDetails.message},
+      //     code: ${tickerDetails.errorcode},
       // })
       console.log("in the if statement");
       await dd_selected_stocks.create({
@@ -168,6 +167,150 @@ const addStockInSstbl = async (req, res) => {
     handleError(res, error);
   }
 };
+// const addStockInSstbl = async (req, res) => {
+//   try {
+//     const requestData = req.body;
+//     const userId = Number(req.params.id);
+//     const tickerId = requestData.tickerId;
+//     const selectedBroker = req.current_selected_broker;
+//     const selectedBrokerId = req.current_selected_broker_id;
+//     const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
+
+//     console.log("selectedBroker", selectedBroker);
+//     console.log("selectedBrokerId", selectedBrokerId);
+//     console.log("stockDetails", stockDetails);
+
+//     if (stockDetails == null) {
+//       errorResponse(res, 404, "Stock not found.");
+//     }
+//     console.log("stockDetails", stockDetails);
+
+//     const isAlreadyAdded = await dd_selected_stocks.findOne({
+//       where: { ss_ticker_id: tickerId, ss_reg_id: userId, ss_removed: 0 },
+//       raw: true,
+//     });
+//     if (isAlreadyAdded) {
+//       return successResponse(res, 208, "Stock already added", {
+//         description: "The Stock was already added.",
+//         suggestion:
+//           "Check the stock you already selected or not. or contact support for assistance.",
+//       });
+//     }
+
+//     //doing below dummy thing for USA stock after remove it
+//     if (stockDetails.ticker_country == "USA") {
+//       await dd_selected_stocks.create({
+//         ss_reg_id: userId,
+//         ss_ticker_id: stockDetails.ticker_id,
+//         ss_security_code: await generateRandomNumericCode(6),
+//         ss_ticker: stockDetails.ticker,
+//         ss_isin_no: await generateDummyUSAISIN(),
+//         ss_exchange: stockDetails.ticker_exchange,
+//         ss_simulated_price: await generateRandomPrice(1000, 6000),
+//         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
+//       });
+
+//       // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
+//       return successResponse(
+//         res,
+//         201,
+//         "Stock added to selected stock successfully."
+//       );
+//     }
+//     // if (stockDetails.ticker_exchange == "NSE") {
+//       // const tickerDetails = await getLtpStockListByTokenSymbols([
+//       //   stockDetails.ticker_security_code,
+//       // ]);
+
+//       console.log("tickerDetails", tickerDetails);
+//     //   await dd_selected_stocks.create({
+//     //     ss_reg_id: userId,
+//     //     ss_ticker_id: stockDetails.ticker_id,
+//     //     ss_security_code: await generateRandomNumericCode(6),
+//     //     ss_ticker: stockDetails.ticker,
+//     //     ss_isin_no: stockDetails.ticker_isin_no,
+//     //     ss_exchange: stockDetails.ticker_exchange,
+//     //     ss_simulated_price: await generateRandomPrice(1000, 6000),
+//     //     ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
+//     //   });
+
+//     //   await incrementSelectedStockCount(
+//     //     stockDetails.ticker_id,
+//     //     stockDetails.ticker,
+//     //     await generateRandomPrice(1000, 6000)
+//     //   );
+//     //   return successResponse(
+//     //     res,
+//     //     201,
+//     //     "Stock added but random price is placed in selected stock successfully bcz of no ticker_security_code."
+//     //   );
+//     // }
+//     let nseTokenSymbolList = null;
+//     let bseTokenSymbolList = null;
+//     if (stockDetails.ticker_exchange == "NSE") {
+//       nseTokenSymbolList = stockDetails.ticker_security_code;
+//     } else if (stockDetails.ticker_exchange == "BSE") {
+//       bseTokenSymbolList = stockDetails.ticker_security_code;
+//     }
+//     const tickerDetails = await getLtpStockListByTokenSymbols(
+//       [bseTokenSymbolList],
+//       [nseTokenSymbolList]
+//     );
+
+//     console.log("tickerDetails", tickerDetails);
+//     if (tickerDetails.success == false) {
+//       // return errorResponse(res, 500, tickerDetails.message, {
+//       //     description: `${tickerDetails.message}`,
+//       //     code: `${tickerDetails.errorcode}`,
+//       // })
+//       console.log("in the if statement");
+//       await dd_selected_stocks.create({
+//         ss_reg_id: userId,
+//         ss_ticker_id: stockDetails.ticker_id,
+//         ss_security_code: stockDetails.ticker_security_code,
+//         ss_ticker: stockDetails.ticker,
+//         ss_isin_no: stockDetails.ticker_isin_no,
+//         ss_exchange: stockDetails.ticker_exchange,
+//         ss_simulated_price: 5000,
+//         ss_ltp_provided_by_broker: 5000,
+//       });
+
+//       await incrementSelectedStockCount(
+//         stockDetails.ticker_id,
+//         stockDetails.ticker,
+//         await generateRandomPrice(1000, 6000)
+//       );
+//       return successResponse(
+//         res,
+//         201,
+//         "Stock added to selected stock successfully(not by ltp from angelOne)."
+//       );
+//     }
+//     await dd_selected_stocks.create({
+//       ss_reg_id: userId,
+//       ss_ticker_id: stockDetails.ticker_id,
+//       ss_security_code: stockDetails.ticker_security_code,
+//       ss_ticker: stockDetails.ticker,
+//       ss_isin_no: stockDetails.ticker_isin_no,
+//       ss_exchange: stockDetails.ticker_exchange,
+//       ss_simulated_price: tickerDetails.fetched[0].ltp||'',
+//       ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp||'',
+//     });
+
+//     await incrementSelectedStockCount(
+//       stockDetails.ticker_id,
+//       stockDetails.ticker,
+//       await generateRandomPrice(1000, 6000)
+//     );
+//     return successResponse(
+//       res,
+//       201,
+//       "Stock added to selected stock successfully."
+//     );
+//   } catch (error) {
+//     handleError(res, error);
+//   }
+// };
 
 const removeStockInSstbl = async (req, res) => {
   try {

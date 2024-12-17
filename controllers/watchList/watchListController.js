@@ -91,7 +91,8 @@ const addStockInWatchList = async (req, res) => {
           : "All stocks are already in the watchlist."
         : "Stocks added to watchlist successfully.";
 
-    return successResponse(res, 200, message, null);
+        const mss = processGrammarFixes(message);
+    return successResponse(res, 200, mss, null);
   } catch (error) {
     console.error("Error adding stock to watchlist:", error);
     return errorResponse(res, 500, "Internal Server Error", {
