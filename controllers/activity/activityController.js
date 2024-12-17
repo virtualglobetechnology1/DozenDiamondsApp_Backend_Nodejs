@@ -118,9 +118,9 @@ const downloadActivityCsv = async (req, res) => {
     let userData = {};
     userData.email = userDetails.reg_email;
     userData.name = userDetails.reg_username;
-    userData.message = `A CSV document is attached containing user Activity records.
+    userData.message = processGrammarFixes(`A CSV document is attached containing user Activity records.
                 Thank you for choosing our services. If you have any questions or require further assistance, please do
-                not hesitate to contact us.`;
+                not hesitate to contact us.`);
     // console.log(userEmail)
     console.log(userData);
     const otherAttachments = [
@@ -247,4 +247,4 @@ const fetchAllActivityList = async (req, res) => {
 
 module.exports = { fetchAllActivityList, downloadActivityCsv };
 
-module.exports = { fetchAllActivityList, downloadActivityCsv };
+

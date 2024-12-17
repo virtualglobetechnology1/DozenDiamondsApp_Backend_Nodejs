@@ -21,6 +21,12 @@ const simulatedBroker = async (order) => {
         raw: true
     });
 
+    const ltpPriceData = await dd_stock.findOne({
+        attributes: ["ticker_price"],
+        where: { ticker_id: tickerId },
+        raw: true
+    });
+
     let selectedPrice = null;
 
     console.log("tradingMode__", tradingMode)
@@ -29,7 +35,7 @@ const simulatedBroker = async (order) => {
     if (tradingMode === "SIMULATION-PAPER") {
         selectedPrice = priceData ? convertToCurrency(priceData.ss_simulated_price) : null;
     } else if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-        selectedPrice = priceData ? convertToCurrency(priceData.ss_ltp_provided_by_broker) : null;
+        selectedPrice = ltpPriceData ? convertToCurrency(ltpPriceData.ticker_price) : null;
     } else {
         throw new Error("Invalid trading mode specified");
     }

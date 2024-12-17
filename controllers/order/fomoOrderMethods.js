@@ -62,6 +62,7 @@ const {
   handleLimitOrdersValidations,
 } = require("../order/orderValidationMethods");
 const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods.js");
+const { dd_stock } = require("../../models/stock/stockModel.js");
 
 const executePartialSellOrder = async (
   cashWithdrawn,
@@ -405,13 +406,20 @@ const executeOrderForFomoBuySellOrder = async (
         raw: true,
       });
 
+      const ltpPriceData = await dd_stock.findOne({
+        where: {
+          ticker_id: orderObject.order_ticker_id,
+        },attributes: ['ticker_price'],
+        raw: true,
+      })
+
       let price;
       console.log("In _price", orderObject);
       console.log("tradingMode", tradingMode);
 
       // Determine which price to use based on the trading mode
       if (tradingMode === "PRACTICEMARKET" || tradingMode === "REALMARKET") {
-        price = stockData.ss_ltp_provided_by_broker; // Use the broker-provided price
+        price = ltpPriceData.ticker_price; // Use the broker-provided price
       } else if (tradingMode === "SIMULATION-PAPER") {
         price = stockData.ss_simulated_price; // Use the simulated price
       }
