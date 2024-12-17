@@ -910,6 +910,84 @@ const downloadPriceVsValue = async (req, res) => {
     return errorResponse(res, 500, error.message, error);
   }
 };
+const downloadNumberOfStocksVsValue = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+
+    const { stock_name, startDate, endDate } = req.body;
+
+    if (!user_id || !stock_name || !startDate || !endDate) {
+      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+
+    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+
+    const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
+      sum + convertToCurrency(order.order_closed_units || 0), 0);
+
+    const previousOrderLastExecutionPrice = previousOrders.length > 0 ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
+    const positionValue = cumulativeClosedUnits * previousOrderLastExecutionPrice;
+
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+
+    if (!filteredOrders || filteredOrders.length === 0) {
+      return res.status(200).json({
+        status: true,
+        message: "No orders found in the specified date range.",
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      });
+    }
+
+    let stock_own = cumulativeClosedUnits
+    const responseData = filteredOrders.map((order, index) => {
+      stock_own = stock_own + order.order_closed_units
+      const currPositionValue = stock_own * convertToCurrency(order.order_execution_price);
+      const numberOfStocksVsValue = {
+        trade_number: index + 1,
+        stock_name: order.order_stock_name,
+        number_of_stocks: convertToCurrency(order.order_closed_units),
+        value: convertToCurrency(currPositionValue),
+      }
+      return numberOfStocksVsValue;
+    });
+
+    if (cumulativeClosedUnits > 0) {
+      responseData.unshift({
+        trade_number: 0,
+        stock_name: stock_name,
+        number_of_stocks: convertToCurrency(cumulativeClosedUnits),
+        value: convertToCurrency(positionValue),
+      });
+    }
+    const finalResult = responseData;
+    const csv_name = "Price Vs Value"
+    await customCsvFunction(finalResult, user_id, csv_name, res);
+
+    return res.status(200).send({
+      status: true,
+      message:
+        "The price vs value of stocks CSV file has been generated and sent to your email.",
+      success: {
+        suggestion: "",
+        description: "",
+      },
+    });
+  } catch (err) {
+    return errorResponse(res, 500, error.message, error);
+  }
+};
 const downloadPriceVsLaddersValue = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
@@ -1014,4 +1092,4 @@ const downloadPriceVsLaddersValue = async (req, res) => {
   }
 };
 
-module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker, getExtraCashVsPrice, getAverageCostVsPrice, getAverageCostVsNumberOfStocks, getPriceVsValue, getPriceVsLaddersValue, downloadProfitVsPriceCsv, downloadExtraCashVsPrice, downloadAverageCostVsPrice, downloadAverageCostVsNumberOfStocks, downloadPriceVsValue, downloadPriceVsLaddersValue };
+module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker, getExtraCashVsPrice, getAverageCostVsPrice, getAverageCostVsNumberOfStocks, getPriceVsValue, getPriceVsLaddersValue, downloadProfitVsPriceCsv, downloadExtraCashVsPrice, downloadAverageCostVsPrice, downloadAverageCostVsNumberOfStocks, downloadPriceVsValue, downloadPriceVsLaddersValue,downloadNumberOfStocksVsValue };
