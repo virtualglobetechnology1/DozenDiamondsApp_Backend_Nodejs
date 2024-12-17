@@ -9,7 +9,10 @@ const {
   downloadExtraCashVsPrice,
   downloadAverageCostVsPrice,
   downloadAverageCostVsNumberOfStocks,
-  downloadPriceVsValue
+  downloadPriceVsValue,
+  getPriceVsLaddersValue,
+  downloadPriceVsLaddersValue,
+  downloadNumberOfStocksVsValue
 } = require("../../controllers/analytics/analyticsController");
 const express = require("express");
 const analyticsRoutes = express.Router();
@@ -42,6 +45,11 @@ analyticsRoutes.post(
   auth,
   getPriceVsValue
 );
+analyticsRoutes.post(
+  "/user/:id/analytics/price-vs-laddersValue",
+  auth,
+  getPriceVsLaddersValue
+);
 
 analyticsRoutes.post(
   "/user/:id/analytics/profit-vs-price/downloadCsv",
@@ -64,9 +72,20 @@ analyticsRoutes.post(
   downloadAverageCostVsNumberOfStocks
 );
 analyticsRoutes.post(
-  "/user/:id/analytics/price-vs-value/downloadCsv",
+  "/user/:id/analytics/stockValue-vs-price/downloadCsv",
   auth,
   downloadPriceVsValue
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/numberOfStocks-vs-stockValue/downloadCsv",
+  auth,
+  downloadNumberOfStocksVsValue
+);
+
+analyticsRoutes.post(
+  "/user/:id/analytics/laddersValue-vs-price/downloadCsv",
+  auth,
+  downloadPriceVsLaddersValue
 );
 
 analyticsRoutes.get("/user/:id/analytics", auth, fetchUserVisitedTicker);
