@@ -12,22 +12,24 @@ const { convertToUnits } = require("../reuse/conversion");
 
 const axios = require("axios");
 const {
-  incrementWatchlistCount,
+  incrementWatchListCount,
   decrementWatchlistCount,
 } = require("./watchListMethod");
+const { processGrammarFixes } = require("../reuse/textCorrectionService");
+
 
 const addStockInWatchList = async (req, res) => {
   try {
     const userId = Number(req.params.id);
-    const { ss_id } = req.body;
+    const { ticker_id } = req.body;
 
     const alreadyExistsList = [];
     const successfullyAddedList = [];
 
-    for (const stock of ss_id) {
+    for (const stock of ticker_id) {
       // Check if the stock exists in `dd_selected_stocks`
       const selectedStocks = await dd_selected_stocks.findOne({
-        where: { ss_id: stock, ss_removed: 0 },
+        where: { ss_ticker_id: stock, ss_removed: 0 },
         raw: true,
       });
 
@@ -91,7 +93,7 @@ const addStockInWatchList = async (req, res) => {
           : "All stocks are already in the watchlist."
         : "Stocks added to watchlist successfully.";
 
-        const mss = processGrammarFixes(message);
+    const mss = processGrammarFixes(message);
     return successResponse(res, 200, mss, null);
   } catch (error) {
     console.error("Error adding stock to watchlist:", error);

@@ -204,8 +204,29 @@ const implementTheLadder = async (req, res, next) => {
         ticker_name: ticker,
         ticker_id: lad_ticker_id,
         ticker_price: lad_initial_buy_price,
+        ticker_exchange: stockExchange,
+        stock_security_code: stockDetails.ticker_security_code,
+        stock_isin_no: stockDetails.ticker_isin_no,
       });
     }
+    await dd_stock.update(
+      {
+        ticker_exchange: stockExchange,
+        stock_security_code: stockDetails.ticker_security_code,
+        stock_isin_no: stockDetails.ticker_isin_no,
+      },
+      {
+        where: {
+          ticker_id: lad_ticker_id,
+          [Op.or]: [
+            { ticker_exchange: null },
+            { stock_security_code: null },
+            { stock_isin_no: null },
+          ],
+        },
+      }
+    );
+
     const addInDd_stock = await dd_stock.increment("number_of_ladder", {
       by: 1,
       where: { ticker_id: lad_ticker_id },
