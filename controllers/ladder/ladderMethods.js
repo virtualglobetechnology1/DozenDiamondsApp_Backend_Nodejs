@@ -27,6 +27,7 @@ const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const { checkOrderCreated } = require("../corn-scheduler/cronController");
 const { dd_watchlist } = require("../../models/stock/watchListModel");
 const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
+const { dd_stock } = require("../../models/stock/stockModel");
 
 const updateLadderParameters = async (
   ladId,
@@ -91,12 +92,12 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
       // const tickerCurrentPrice = await getLtpStockListByTokenSymbols([tickerDetails.ticker_security_code])
       // return tickerCurrentPrice.fetched[0].ltp
 
-      const tickerCurrentPrice = await dd_selected_stocks.findOne({
-        attributes: ["ss_ltp_provided_by_broker"],
-        where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+      const tickerCurrentPrice = await dd_stock.findOne({
+        attributes: ["ticker_price"],
+        where: { ticker_id: tickerId },
       });
 
-      return tickerCurrentPrice.ss_ltp_provided_by_broker;
+      return tickerCurrentPrice.ticker_price;
     }
   } catch (error) {
     return { status: false, error: error };

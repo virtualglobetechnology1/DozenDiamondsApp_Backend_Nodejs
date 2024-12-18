@@ -39,7 +39,7 @@ const { dd_watchlist } = require("../../models/stock/watchListModel");
 const {
   decrementSelectedStockCount,
 } = require("../selectedStocks/selectedStockMethods");
-
+const { decrementWatchlistCount } = require("../watchList/watchListMethods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { decrementWatchlistCount } = require("../watchlist/watchListMethod1");
@@ -146,9 +146,21 @@ const updateLtpViaBroker = async (req, res, next) => {
         code: `${tickerLtpDetails.errorCode}`,
       });
     }
+
+    const getltpPrice = await dd_stock.findAll({
+      attributes: ["ticker_id", "ticker_price"],
+      where: { ticker_id: securityCodeList },
+      raw: true,
+    });
+
+    const priceMap = getltpPrice.reduce((acc, priceItem) => {
+      acc[priceItem.ticker_id] = priceItem.ticker_price;
+      return acc;
+    }, {});
     tickerLtpDetails.fetched.map(async (ele) => {
+      const matchingPrice = priceMap[ele.symbolToken];
       await dd_selected_stocks.update(
-        { ss_ltp_provided_by_broker: ele.ltp },
+        { ss_ltp_provided_by_broker: matchingPrice },
         { where: { ss_reg_id: userId, ss_security_code: ele.symbolToken } }
       );
     });
@@ -174,9 +186,28 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
         where: { ss_ticker_id: tickerIdList, ss_reg_id: userId },
         raw: true,
       });
-    // console.log("AllRequiredSimulatedValueParameterList", AllRequiredSimulatedValueParameterList)
 
-    return AllRequiredSimulatedValueParameterList;
+    const getltpPrice = await dd_stock.findAll({
+      attributes: ["ticker_id", "ticker_price"],
+      where: { ticker_id: tickerIdList },
+      raw: true,
+    });
+    const priceMap = getltpPrice.reduce((acc, priceItem) => {
+      acc[priceItem.ticker_id] = priceItem.ticker_price;
+      return acc;
+    }, {});
+
+    // Combine the results
+    const combinedResults = AllRequiredSimulatedValueParameterList.map(
+      (item) => {
+        // Access the ticker_price directly from the priceMap
+        return {
+          ...item, // Spread the properties from the first query
+          ticker_price: priceMap[item.ss_ticker_id] || null, // Use the map for matching
+        };
+      }
+    );
+    return combinedResults;
   } catch (error) {
     console.log("error", error);
   }
@@ -228,8 +259,7 @@ const resetUserAccountData = async (req, res) => {
       await decrementSelectedStockCount(ssCount[i].ss_ticker_id);
     }
     for (let i = 0; i < watchListCount.length; i++) {
-      await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId)
-      // await decrementWatchlistCount(watchListCount[i].wl_ticker_id);
+      await decrementWatchlistCount(watchListCount[i].wl_ticker_id);
     }
     // delete ladder data
     await dd_ladders_implementation.destroy({ where: { lad_user_id: userId } });
@@ -253,6 +283,7 @@ const resetUserAccountData = async (req, res) => {
     await decrementLaddersAndWatchlistForUserStocks(userId);
 
     await dd_user_stock.destroy({ where: { user_id: userId } });
+    await dd_watchlist.destroy({ where: { wl_reg_id: userId } });
 
     await deleteSelectedStock({ ss_reg_id: userId });
     //update trading status
@@ -442,13 +473,17 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
       // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })
       // const tickerCurrentPrice = await getLtpStockListByTokenSymbols([tickerDetails.ticker_security_code])
       // return tickerCurrentPrice.fetched[0].ltp
-
-      const tickerCurrentPrice = await dd_selected_stocks.findOne({
-        attributes: ["ss_ltp_provided_by_broker"],
-        where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+      const tickerCurrentPrice = await dd_stock.findOne({
+        attributes: ["ticker_price"],
+        where: { ticker_id: tickerId },
       });
 
-      return tickerCurrentPrice.ss_ltp_provided_by_broker;
+      // const tickerCurrentPrice = await dd_selected_stocks.findOne({
+      //   attributes: ["ss_ltp_provided_by_broker"],
+      //   where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+      // });
+
+      return tickerCurrentPrice.ticker_price;
     }
   } catch (error) {
     return { status: false, error: error };

@@ -76,6 +76,8 @@ const { router } = require("./routes/v1/route");
 const { errorResponse } = require("./controllers/errorhandler/responseHandler");
 const { handleSimulationPaper } = require("./controllers/ladder/ladderPracticeMarketMethods");
 const { handleWebsocket } = require("./controllers/websocket/websocketController");
+const { dd_stock } = require("./models/stock/stockModel");
+const { dd_selected_stocks } = require("./util/associations");
 
 app.use("/api/v1", router);
 app.use("/user", userRoute);
@@ -210,9 +212,11 @@ wss.on('connection', (socket, req, res) => {
         const lastTradedPrice = convertToCurrency(messageObj.last_traded_price) / 100;
         const stock = await dd_selected_stocks.findOne({
           where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 },
-          attributes: ['ss_ltp_provided_by_broker', "ss_security_code"],
+          attributes: ['ss_ltp_provided_by_broker', "ss_security_code","ss_ticker_id"],
           raw: true,
         });
+
+        
 
         console.log('stock-->', stock);
         console.log('isPriceChange', stock.ss_ltp_provided_by_broker, lastTradedPrice, convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice);
@@ -223,7 +227,12 @@ wss.on('connection', (socket, req, res) => {
             { where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 } },
           );
 
-          console.log('isPriceUpdatedInDb:', isPriceUpdatedInDb);
+          const isRealPriceUpdatedInDb = await dd_stock.update(
+            { ticker_price: lastTradedPrice },
+            { where: { ticker_id: stock.ss_ticker_id } },
+          );
+
+          console.log('isPriceUpdatedInDb:', isPriceUpdatedInDb,isRealPriceUpdatedInDb);
           console.log('Price updated to:', lastTradedPrice);
 
           // Logging changes

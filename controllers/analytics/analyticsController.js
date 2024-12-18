@@ -1,12 +1,22 @@
 const { dd_orders } = require("../../models/order/orderModel");
 const { Op } = require("sequelize");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
-const { dd_selected_stocks, dd_registrations } = require("../../util/associations");
+const {
+  dd_selected_stocks,
+  dd_registrations,
+} = require("../../util/associations");
 const { testProfitVsPriceOrders } = require("./testAnalytics");
 const moment = require("moment");
-const { errorResponse, BadRequestError } = require("../errorhandler/responseHandler");
+const {
+  errorResponse,
+  BadRequestError,
+} = require("../errorhandler/responseHandler");
 const nodemailer = require("../nodemailer.js");
-const { customCsvFunction, getPreviousOrderByStartDate, getFilteredOrderFromStartDateToEndDate } = require("./analyticsMethods.js");
+const {
+  customCsvFunction,
+  getPreviousOrderByStartDate,
+  getFilteredOrderFromStartDateToEndDate,
+} = require("./analyticsMethods.js");
 
 const getProfitVsPriceOrders = async (req, res) => {
   try {
@@ -15,7 +25,9 @@ const getProfitVsPriceOrders = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -27,7 +39,11 @@ const getProfitVsPriceOrders = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id)
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
 
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
@@ -38,7 +54,15 @@ const getProfitVsPriceOrders = async (req, res) => {
       0
     );
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       console.log("No orders found in the specified date range.");
@@ -83,7 +107,9 @@ const getExtraCashVsPrice = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -95,12 +121,27 @@ const getExtraCashVsPrice = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
 
-    const cumulativeExtraCashGenerated = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_extra_cash_generated || 0), 0);
+    const cumulativeExtraCashGenerated = previousOrders.reduce(
+      (sum, order) =>
+        sum + convertToCurrency(order.order_extra_cash_generated || 0),
+      0
+    );
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       return res.status(200).json({
@@ -113,16 +154,18 @@ const getExtraCashVsPrice = async (req, res) => {
       });
     }
 
-    let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated)
+    let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated);
     const responseData = filteredOrders.map((order, index) => {
-      incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated);
+      incrementalExtraCash =
+        convertToCurrency(incrementalExtraCash) +
+        convertToCurrency(order.order_extra_cash_generated);
       const updatedExtraCashGenerated = {
         trade_number: index,
         stock_name: order.order_stock_name,
         "extra cash": convertToCurrency(incrementalExtraCash),
         price: convertToCurrency(order.order_execution_price),
         number_of_stocks: convertToCurrency(order.order_closed_units),
-      }
+      };
       return updatedExtraCashGenerated;
     });
 
@@ -135,7 +178,6 @@ const getExtraCashVsPrice = async (req, res) => {
       },
       data: responseData,
     });
-
   } catch (error) {
     return errorResponse(res, 500, error.message, error);
   }
@@ -147,7 +189,9 @@ const getAverageCostVsPrice = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -159,18 +203,40 @@ const getAverageCostVsPrice = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id)
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
 
-    const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_closed_units || 0), 0);
+    const cumulativeClosedUnits = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
 
-    const cumulativeCashGain = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_cash_gain || 0), 0);
+    const cumulativeCashGain = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
+      0
+    );
 
-    const averageCost = (cumulativeCashGain === 0 || cumulativeClosedUnits === 0) ? 0 : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
-    const previousOrderLastExecutionPrice = previousOrders.length > 0 ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
+    const averageCost =
+      cumulativeCashGain === 0 || cumulativeClosedUnits === 0
+        ? 0
+        : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
+    const previousOrderLastExecutionPrice =
+      previousOrders.length > 0
+        ? previousOrders[previousOrders.length - 1].order_execution_price
+        : 0;
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       return res.status(200).json({
@@ -185,14 +251,17 @@ const getAverageCostVsPrice = async (req, res) => {
 
     let incrementalAverageCost = convertToCurrency(averageCost);
     const responseData = filteredOrders.map((order, index) => {
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
+      incrementalAverageCost =
+        convertToCurrency(incrementalAverageCost) +
+        convertToCurrency(order.order_cash_gain) /
+          convertToCurrency(order.order_closed_units);
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         price: convertToCurrency(order.order_execution_price),
         number_of_stocks: convertToCurrency(order.order_closed_units),
-      }
+      };
       return averageCostVsPrice;
     });
 
@@ -214,9 +283,8 @@ const getAverageCostVsPrice = async (req, res) => {
       },
       data: responseData,
     });
-
   } catch (error) {
-    return errorResponse(res, 500, error.message, error)
+    return errorResponse(res, 500, error.message, error);
   }
 };
 const getAverageCostVsNumberOfStocks = async (req, res) => {
@@ -226,7 +294,9 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -238,17 +308,36 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
 
-    const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_closed_units || 0), 0);
+    const cumulativeClosedUnits = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
 
-    const cumulativeCashGain = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_cash_gain || 0), 0);
+    const cumulativeCashGain = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
+      0
+    );
 
-    const averageCost = (cumulativeCashGain === 0 || cumulativeClosedUnits === 0) ? 0 : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
+    const averageCost =
+      cumulativeCashGain === 0 || cumulativeClosedUnits === 0
+        ? 0
+        : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       return res.status(200).json({
@@ -263,13 +352,16 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
 
     let incrementalAverageCost = convertToCurrency(averageCost);
     const responseData = filteredOrders.map((order, index) => {
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
+      incrementalAverageCost =
+        convertToCurrency(incrementalAverageCost) +
+        convertToCurrency(order.order_cash_gain) /
+          convertToCurrency(order.order_closed_units);
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         number_of_stocks: convertToCurrency(order.order_closed_units),
-      }
+      };
       return averageCostVsPrice;
     });
 
@@ -290,9 +382,8 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
       },
       data: responseData,
     });
-
   } catch (error) {
-    return errorResponse(res, 500, error.message, error)
+    return errorResponse(res, 500, error.message, error);
   }
 };
 
@@ -303,7 +394,9 @@ const getPriceVsValue = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -315,15 +408,33 @@ const getPriceVsValue = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
 
-    const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_closed_units || 0), 0);
+    const cumulativeClosedUnits = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
 
-    const previousOrderLastExecutionPrice = previousOrders.length > 0 ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
-    const positionValue = cumulativeClosedUnits * previousOrderLastExecutionPrice;
+    const previousOrderLastExecutionPrice =
+      previousOrders.length > 0
+        ? previousOrders[previousOrders.length - 1].order_execution_price
+        : 0;
+    const positionValue =
+      cumulativeClosedUnits * previousOrderLastExecutionPrice;
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       return res.status(200).json({
@@ -338,14 +449,15 @@ const getPriceVsValue = async (req, res) => {
 
     let stock_own = cumulativeClosedUnits;
     const responseData = filteredOrders.map((order, index) => {
-      stock_own = stock_own + order.order_closed_units
-      const currPositionValue = stock_own * convertToCurrency(order.order_execution_price);
+      stock_own = stock_own + order.order_closed_units;
+      const currPositionValue =
+        stock_own * convertToCurrency(order.order_execution_price);
       const priceVsValue = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
-        "price": convertToCurrency(order.order_execution_price),
+        price: convertToCurrency(order.order_execution_price),
         value: convertToCurrency(currPositionValue),
-      }
+      };
       return priceVsValue;
     });
 
@@ -353,7 +465,7 @@ const getPriceVsValue = async (req, res) => {
       responseData.unshift({
         trade_number: 0,
         stock_name: stock_name,
-        "price": convertToCurrency(previousOrderLastExecutionPrice),
+        price: convertToCurrency(previousOrderLastExecutionPrice),
         value: convertToCurrency(positionValue),
       });
     }
@@ -367,9 +479,8 @@ const getPriceVsValue = async (req, res) => {
       },
       data: responseData,
     });
-
   } catch (error) {
-    return errorResponse(res, 500, error.message, error)
+    return errorResponse(res, 500, error.message, error);
   }
 };
 
@@ -421,7 +532,9 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -433,7 +546,11 @@ const downloadProfitVsPriceCsv = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
       0
@@ -443,7 +560,15 @@ const downloadProfitVsPriceCsv = async (req, res) => {
       0
     );
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       console.log("No orders found in the specified date range.");
@@ -468,7 +593,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
       });
     }
     const finalResult = responseData;
-    const csv_name = "Profit Vs Price"
+    const csv_name = "Profit Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
@@ -492,7 +617,9 @@ const downloadExtraCashVsPrice = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -504,12 +631,27 @@ const downloadExtraCashVsPrice = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
 
-    const cumulativeExtraCashGenerated = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_extra_cash_generated || 0), 0);
+    const cumulativeExtraCashGenerated = previousOrders.reduce(
+      (sum, order) =>
+        sum + convertToCurrency(order.order_extra_cash_generated || 0),
+      0
+    );
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       return res.status(200).json({
@@ -522,21 +664,25 @@ const downloadExtraCashVsPrice = async (req, res) => {
       });
     }
 
-    let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated)
+    let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated);
     const responseData = filteredOrders.map((order, index) => {
-      incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated);
+      incrementalExtraCash =
+        convertToCurrency(incrementalExtraCash) +
+        convertToCurrency(order.order_extra_cash_generated);
       const updatedExtraCashGenerated = {
         trade_number: index,
         stock_name: order.order_stock_name,
         "extra cash": convertToCurrency(incrementalExtraCash),
         price: convertToCurrency(order.order_execution_price),
         number_of_stocks: convertToCurrency(order.order_closed_units),
-      }
-      incrementalExtraCash = convertToCurrency(incrementalExtraCash) + convertToCurrency(order.order_extra_cash_generated)
+      };
+      incrementalExtraCash =
+        convertToCurrency(incrementalExtraCash) +
+        convertToCurrency(order.order_extra_cash_generated);
       return updatedExtraCashGenerated;
     });
     const finalResult = responseData;
-    const csv_name = "Extra Cash Vs Price"
+    const csv_name = "Extra Cash Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
@@ -560,7 +706,9 @@ const downloadAverageCostVsPrice = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -572,100 +720,40 @@ const downloadAverageCostVsPrice = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id)
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
 
-    const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_closed_units || 0), 0);
+    const cumulativeClosedUnits = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
 
-    const cumulativeCashGain = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_cash_gain || 0), 0);
+    const cumulativeCashGain = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
+      0
+    );
 
-    const averageCost = (cumulativeCashGain === 0 || cumulativeClosedUnits === 0) ? 0 : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
-    const previousOrderLastExecutionPrice = previousOrders.length > 0 ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
+    const averageCost =
+      cumulativeCashGain === 0 || cumulativeClosedUnits === 0
+        ? 0
+        : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
+    const previousOrderLastExecutionPrice =
+      previousOrders.length > 0
+        ? previousOrders[previousOrders.length - 1].order_execution_price
+        : 0;
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
-
-    if (!filteredOrders || filteredOrders.length === 0) {
-      return res.status(200).json({
-        status: true,
-        message: "No orders found in the specified date range.",
-        success: {
-          description: "Graph data fetched successfully",
-          suggestion: "No further action required",
-        },
-      });
-    }
-
-    let incrementalAverageCost = convertToCurrency(averageCost)
-    const responseData = filteredOrders.map((order, index) => {
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
-      const averageCostVsPrice = {
-        trade_number: index + 1,
-        stock_name: order.order_stock_name,
-        "average cost": convertToCurrency(incrementalAverageCost),
-        price: convertToCurrency(order.order_execution_price),
-        number_of_stocks: convertToCurrency(order.order_closed_units),
-      }
-      return averageCostVsPrice;
-    });
-
-    if (cumulativeCashGain > 0 || cumulativeClosedUnits > 0) {
-      responseData.unshift({
-        trade_number: 0,
-        stock_name: stock_name,
-        "average cost": convertToCurrency(averageCost),
-        price: convertToCurrency(previousOrderLastExecutionPrice),
-        number_of_stocks: convertToCurrency(cumulativeClosedUnits),
-      });
-    }
-    const finalResult = responseData;
-    const csv_name = "Average Cost Vs Price"
-    await customCsvFunction(finalResult, user_id, csv_name, res);
-
-    return res.status(200).send({
-      status: true,
-      message:
-        "The average cost vs price CSV file has been generated and sent to your email.",
-      success: {
-        suggestion: "",
-        description: "",
-      },
-    });
-  } catch (err) {
-    console.log(err)
-    return errorResponse(res, 500, error.message, error);
-  }
-};
-const downloadAverageCostVsNumberOfStocks = async (req, res) => {
-  try {
-    const user_id = convertToUnits(req.params.id);
-
-    const { stock_name, startDate, endDate } = req.body;
-
-    if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
-    }
-
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-
-    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
-    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
-
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
-
-    const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_closed_units || 0), 0);
-
-    const cumulativeCashGain = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_cash_gain || 0), 0);
-
-    const averageCost = (cumulativeCashGain === 0 || cumulativeClosedUnits === 0) ? 0 : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
-
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       return res.status(200).json({
@@ -680,13 +768,122 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
 
     let incrementalAverageCost = convertToCurrency(averageCost);
     const responseData = filteredOrders.map((order, index) => {
-      incrementalAverageCost = convertToCurrency(incrementalAverageCost) + (convertToCurrency(order.order_cash_gain) / convertToCurrency(order.order_closed_units))
+      incrementalAverageCost =
+        convertToCurrency(incrementalAverageCost) +
+        convertToCurrency(order.order_cash_gain) /
+          convertToCurrency(order.order_closed_units);
+      const averageCostVsPrice = {
+        trade_number: index + 1,
+        stock_name: order.order_stock_name,
+        "average cost": convertToCurrency(incrementalAverageCost),
+        price: convertToCurrency(order.order_execution_price),
+        number_of_stocks: convertToCurrency(order.order_closed_units),
+      };
+      return averageCostVsPrice;
+    });
+
+    if (cumulativeCashGain > 0 || cumulativeClosedUnits > 0) {
+      responseData.unshift({
+        trade_number: 0,
+        stock_name: stock_name,
+        "average cost": convertToCurrency(averageCost),
+        price: convertToCurrency(previousOrderLastExecutionPrice),
+        number_of_stocks: convertToCurrency(cumulativeClosedUnits),
+      });
+    }
+    const finalResult = responseData;
+    const csv_name = "Average Cost Vs Price";
+    await customCsvFunction(finalResult, user_id, csv_name, res);
+
+    return res.status(200).send({
+      status: true,
+      message:
+        "The average cost vs price CSV file has been generated and sent to your email.",
+      success: {
+        suggestion: "",
+        description: "",
+      },
+    });
+  } catch (err) {
+    console.log(err);
+    return errorResponse(res, 500, error.message, error);
+  }
+};
+const downloadAverageCostVsNumberOfStocks = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+
+    const { stock_name, startDate, endDate } = req.body;
+
+    if (!user_id || !stock_name || !startDate || !endDate) {
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
+
+    const cumulativeClosedUnits = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
+
+    const cumulativeCashGain = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
+      0
+    );
+
+    const averageCost =
+      cumulativeCashGain === 0 || cumulativeClosedUnits === 0
+        ? 0
+        : convertToCurrency(cumulativeCashGain / cumulativeClosedUnits);
+
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
+
+    if (!filteredOrders || filteredOrders.length === 0) {
+      return res.status(200).json({
+        status: true,
+        message: "No orders found in the specified date range.",
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      });
+    }
+
+    let incrementalAverageCost = convertToCurrency(averageCost);
+    const responseData = filteredOrders.map((order, index) => {
+      incrementalAverageCost =
+        convertToCurrency(incrementalAverageCost) +
+        convertToCurrency(order.order_cash_gain) /
+          convertToCurrency(order.order_closed_units);
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
         "average cost": convertToCurrency(incrementalAverageCost),
         number_of_stocks: convertToCurrency(order.order_closed_units),
-      }
+      };
       return averageCostVsPrice;
     });
 
@@ -699,7 +896,7 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
       });
     }
     const finalResult = responseData;
-    const csv_name = "Average Cost Vs Number of Stocks"
+    const csv_name = "Average Cost Vs Number of Stocks";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
@@ -722,7 +919,9 @@ const downloadPriceVsValue = async (req, res) => {
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
-      throw new BadRequestError("Missing required parameters: user_id, stock_name, startDate, or endDate");
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
     }
 
     const start = new Date(startDate);
@@ -734,15 +933,33 @@ const downloadPriceVsValue = async (req, res) => {
       .subtract(5, "hour")
       .subtract(30, "minute");
 
-    const previousOrders = await getPreviousOrderByStartDate(start, stock_name, user_id);
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
 
-    const cumulativeClosedUnits = previousOrders.reduce((sum, order) =>
-      sum + convertToCurrency(order.order_closed_units || 0), 0);
+    const cumulativeClosedUnits = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
 
-    const previousOrderLastExecutionPrice = previousOrders.length > 0 ? previousOrders[previousOrders.length - 1].order_execution_price : 0;
-    const positionValue = cumulativeClosedUnits * previousOrderLastExecutionPrice;
+    const previousOrderLastExecutionPrice =
+      previousOrders.length > 0
+        ? previousOrders[previousOrders.length - 1].order_execution_price
+        : 0;
+    const positionValue =
+      cumulativeClosedUnits * previousOrderLastExecutionPrice;
 
-    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(today, start, end, momentEndDate, currentDate, stock_name, user_id);
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
 
     if (!filteredOrders || filteredOrders.length === 0) {
       return res.status(200).json({
@@ -755,16 +972,17 @@ const downloadPriceVsValue = async (req, res) => {
       });
     }
 
-    let stock_own = cumulativeClosedUnits
+    let stock_own = cumulativeClosedUnits;
     const responseData = filteredOrders.map((order, index) => {
-      stock_own = stock_own + order.order_closed_units
-      const currPositionValue = stock_own * convertToCurrency(order.order_execution_price);
+      stock_own = stock_own + order.order_closed_units;
+      const currPositionValue =
+        stock_own * convertToCurrency(order.order_execution_price);
       const priceVsValue = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
-        "price": convertToCurrency(order.order_execution_price),
+        price: convertToCurrency(order.order_execution_price),
         value: convertToCurrency(currPositionValue),
-      }
+      };
       return priceVsValue;
     });
 
@@ -772,12 +990,12 @@ const downloadPriceVsValue = async (req, res) => {
       responseData.unshift({
         trade_number: 0,
         stock_name: stock_name,
-        "price": convertToCurrency(previousOrderLastExecutionPrice),
+        price: convertToCurrency(previousOrderLastExecutionPrice),
         value: convertToCurrency(positionValue),
       });
     }
     const finalResult = responseData;
-    const csv_name = "Price Vs Value"
+    const csv_name = "Price Vs Value";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return res.status(200).send({
@@ -794,4 +1012,16 @@ const downloadPriceVsValue = async (req, res) => {
   }
 };
 
-module.exports = { getProfitVsPriceOrders, fetchUserVisitedTicker, getExtraCashVsPrice, getAverageCostVsPrice, getAverageCostVsNumberOfStocks, getPriceVsValue, downloadProfitVsPriceCsv, downloadExtraCashVsPrice, downloadAverageCostVsPrice, downloadAverageCostVsNumberOfStocks, downloadPriceVsValue };
+module.exports = {
+  getProfitVsPriceOrders,
+  fetchUserVisitedTicker,
+  getExtraCashVsPrice,
+  getAverageCostVsPrice,
+  getAverageCostVsNumberOfStocks,
+  getPriceVsValue,
+  downloadProfitVsPriceCsv,
+  downloadExtraCashVsPrice,
+  downloadAverageCostVsPrice,
+  downloadAverageCostVsNumberOfStocks,
+  downloadPriceVsValue,
+};

@@ -1,7 +1,8 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { findNameAndExchange } = require("../ladder/ladderMethods");
 
-const incrementWatchlistCount = async (
+const incrementWatchListCount = async (
   tickerId,
   tickerName,
   price,
@@ -40,17 +41,37 @@ const incrementWatchlistCount = async (
     let watchListFind = await dd_stock.findOne({
       where: { ticker_id: tickerId },
     });
-
+    const stockDetails = await findNameAndExchange(tickerId);
     if (!watchListFind) {
       // If stock does not exist, create a new record
       watchListFind = await dd_stock.create({
         ticker_name: tickerName,
         ticker_id: tickerId,
         ticker_price: price,
+        ticker_exchange: stockDetails.ticker_exchange,
+        stock_security_code: stockDetails.ticker_security_code,
+        stock_isin_no: stockDetails.ticker_isin_no,
         number_of_watchlist: 1, // Initial value
       });
     } else {
       // Increment watchlist count if the record exists
+      await dd_stock.update(
+        {
+          ticker_exchange: stockExchange,
+          stock_security_code: stockDetails.ticker_security_code,
+          stock_isin_no: stockDetails.ticker_isin_no,
+        },
+        {
+          where: {
+            ticker_id: tickerId,
+            [Op.or]: [
+              { ticker_exchange: null },
+              { stock_security_code: null },
+              { stock_isin_no: null },
+            ],
+          },
+        }
+      );
       await dd_stock.increment("number_of_watchlist", {
         by: 1,
         where: { ticker_id: tickerId },
@@ -75,15 +96,13 @@ const decrementWatchlistCount = async (tickerId, userId) => {
       where: { us_ticker_id: tickerId, user_id: userId },
     });
 
-    console.log("userStockFind", userStockFind);
-
     if (userStockFind) {
       // Decrement user watchlist count
       await dd_user_stock.decrement("us_number_of_watchlist", {
         by: 1,
         where: { us_ticker_id: tickerId, user_id: userId },
       });
-
+      await userStockFind.reload();
       // Check if both counts are zero
       if (
         userStockFind.us_number_of_ladder == 0 &&
@@ -117,11 +136,11 @@ const decrementWatchlistCount = async (tickerId, userId) => {
         by: 1,
         where: { ticker_id: tickerId },
       });
-
+      await watchListFind.reload();
       // Check if both counts are zero
       if (
-        watchListFind.number_of_ladder == 0 &&
-        watchListFind.number_of_watchlist == 0
+        watchListFind?.number_of_ladder == 0 &&
+        watchListFind?.number_of_watchlist == 0
       ) {
         await watchListFind.destroy();
         console.log(
@@ -146,4 +165,5 @@ const decrementWatchlistCount = async (tickerId, userId) => {
   }
 };
 
-module.exports = { incrementWatchlistCount, decrementWatchlistCount };
+module.exports = { incrementWatchListCount, decrementWatchlistCount };
+//new code

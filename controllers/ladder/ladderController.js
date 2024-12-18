@@ -107,7 +107,10 @@ const {
 } = require("../reuse/reuseable2Methods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
-const { openAngelOneWebSocket } = require("../websocket/websocketController");
+const {
+  openAngelOneWebSocket,
+  handleWebsocket,
+} = require("../websocket/websocketController");
 
 const implementTheLadder = async (req, res, next) => {
   try {
@@ -201,8 +204,29 @@ const implementTheLadder = async (req, res, next) => {
         ticker_name: ticker,
         ticker_id: lad_ticker_id,
         ticker_price: lad_initial_buy_price,
+        ticker_exchange: stockExchange,
+        stock_security_code: stockDetails.ticker_security_code,
+        stock_isin_no: stockDetails.ticker_isin_no,
       });
     }
+    await dd_stock.update(
+      {
+        ticker_exchange: stockExchange,
+        stock_security_code: stockDetails.ticker_security_code,
+        stock_isin_no: stockDetails.ticker_isin_no,
+      },
+      {
+        where: {
+          ticker_id: lad_ticker_id,
+          [Op.or]: [
+            { ticker_exchange: null },
+            { stock_security_code: null },
+            { stock_isin_no: null },
+          ],
+        },
+      }
+    );
+
     const addInDd_stock = await dd_stock.increment("number_of_ladder", {
       by: 1,
       where: { ticker_id: lad_ticker_id },
@@ -239,7 +263,7 @@ const implementTheLadder = async (req, res, next) => {
         ladderImplementationDetails.dataValues.lad_cash_left
       ),
     };
-
+    await handleWebsocket(userId, tradingMode);
     await create_user_activity(
       `${ladderImplementationDetails.dataValues.lad_ticker} ${ladderImplementationDetails.dataValues.lad_name} Created.`,
       ladderImplementationDetails.dataValues.lad_user_id,

@@ -23,7 +23,7 @@ const createOrderExecuteActivity = async (orderId, orderType, res) => {
       res
     );
   } catch (error) {
-    console.log("createOrderExecuteActivity", createOrderExecuteActivity);
+    // console.log("createOrderExecuteActivity", createOrderExecuteActivity);
     return errorResponse(res, 500);
   }
 };
