@@ -14,7 +14,9 @@ const axios = require("axios");
 const {
   incrementWatchlistCount,
   decrementWatchlistCount,
-} = require("./watchListMethods");
+  incrementWatchListCount,
+} = require("./watchListMethod");
+const { handleWebsocket } = require("../websocket/websocketController");
 
 const addStockInWatchList = async (req, res) => {
   try {
@@ -91,8 +93,8 @@ const addStockInWatchList = async (req, res) => {
           : "All stocks are already in the watchlist."
         : "Stocks added to watchlist successfully.";
 
-        const mss = processGrammarFixes(message);
-    return successResponse(res, 200, mss, null);
+        // const mss = processGrammarFixes(message);
+    return successResponse(res, 200, message, null);
   } catch (error) {
     console.error("Error adding stock to watchlist:", error);
     return errorResponse(res, 500, "Internal Server Error", {
@@ -163,7 +165,12 @@ const fetchStocksInWatchList = async (req, res) => {
           raw: true,
         });
         console.log("tickerDetails", tickerDetails);
-
+        try {
+          await handleWebsocket(tradingMode?.trading_mode, userId);
+          console.log("WebSocket data sent successfully");
+        } catch (wsError) {
+          console.error("Error sending data via WebSocket:", wsError);
+        }
         return {
           ...stock,
           exchange: tickerDetails?.ticker_exchange || "Not Found",

@@ -1,7 +1,7 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
-const incrementWatchlistCount = async (
+const incrementWatchListCount = async (
   tickerId,
   tickerName,
   price,
@@ -56,7 +56,8 @@ const incrementWatchlistCount = async (
         where: { ticker_id: tickerId },
       });
     }
-
+   
+    
     console.log(
       `Watchlist count for ticker ${tickerName} updated successfully!`
     );
@@ -146,4 +147,4 @@ const decrementWatchlistCount = async (tickerId, userId) => {
   }
 };
 
-module.exports = { incrementWatchlistCount, decrementWatchlistCount };
+module.exports = { incrementWatchListCount, decrementWatchlistCount };
