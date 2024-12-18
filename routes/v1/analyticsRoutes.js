@@ -40,11 +40,7 @@ analyticsRoutes.post(
   getAverageCostVsNumberOfStocks
 );
 
-analyticsRoutes.post(
-  "/user/:id/analytics/priceVsValue",
-  auth,
-  getPriceVsValue
-);
+analyticsRoutes.post("/user/:id/analytics/priceVsValue", auth, getPriceVsValue);
 // analyticsRoutes.post(
 //   "/user/:id/analytics/price-vs-laddersValue",
 //   auth,
