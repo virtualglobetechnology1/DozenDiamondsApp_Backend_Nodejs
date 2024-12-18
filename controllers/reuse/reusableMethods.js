@@ -39,9 +39,11 @@ const { dd_watchlist } = require("../../models/stock/watchListModel");
 const {
   decrementSelectedStockCount,
 } = require("../selectedStocks/selectedStockMethods");
-const { decrementWatchlistCount } = require("../watchList/watchListMethods");
+
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
+const { decrementWatchlistCount } = require("../watchlist/watchListMethod1");
+
 function calculateISINCheckDigit(isinWithoutCheckDigit) {
   let total = 0;
   let reverse = isinWithoutCheckDigit.split("").reverse().join("");
@@ -119,7 +121,7 @@ const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
       selectedTickerDetails.ss_simulated_price
     );
     return currentPrice;
-  } catch (err) {}
+  } catch (err) { }
 };
 const updateLtpViaBroker = async (req, res, next) => {
   try {
@@ -226,7 +228,8 @@ const resetUserAccountData = async (req, res) => {
       await decrementSelectedStockCount(ssCount[i].ss_ticker_id);
     }
     for (let i = 0; i < watchListCount.length; i++) {
-      await decrementWatchlistCount(watchListCount[i].wl_ticker_id);
+      await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId)
+      // await decrementWatchlistCount(watchListCount[i].wl_ticker_id);
     }
     // delete ladder data
     await dd_ladders_implementation.destroy({ where: { lad_user_id: userId } });
