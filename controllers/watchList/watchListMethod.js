@@ -1,5 +1,6 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { findNameAndExchange } = require("../ladder/ladderMethods");
 
 const incrementWatchListCount = async (
   tickerId,
@@ -40,17 +41,37 @@ const incrementWatchListCount = async (
     let watchListFind = await dd_stock.findOne({
       where: { ticker_id: tickerId },
     });
-
+    const stockDetails = await findNameAndExchange(tickerId);
     if (!watchListFind) {
       // If stock does not exist, create a new record
       watchListFind = await dd_stock.create({
         ticker_name: tickerName,
         ticker_id: tickerId,
         ticker_price: price,
+        ticker_exchange: stockDetails.ticker_exchange,
+        stock_security_code: stockDetails.ticker_security_code,
+        stock_isin_no: stockDetails.ticker_isin_no,
         number_of_watchlist: 1, // Initial value
       });
     } else {
       // Increment watchlist count if the record exists
+      await dd_stock.update(
+        {
+          ticker_exchange: stockExchange,
+          stock_security_code: stockDetails.ticker_security_code,
+          stock_isin_no: stockDetails.ticker_isin_no,
+        },
+        {
+          where: {
+            ticker_id: tickerId,
+            [Op.or]: [
+              { ticker_exchange: null },
+              { stock_security_code: null },
+              { stock_isin_no: null },
+            ],
+          },
+        }
+      );
       await dd_stock.increment("number_of_watchlist", {
         by: 1,
         where: { ticker_id: tickerId },

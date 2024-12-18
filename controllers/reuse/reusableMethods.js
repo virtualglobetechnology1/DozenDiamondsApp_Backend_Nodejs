@@ -158,7 +158,7 @@ const updateLtpViaBroker = async (req, res, next) => {
     tickerLtpDetails.fetched.map(async (ele) => {
       const matchingPrice = priceMap[ele.symbolToken];
       await dd_selected_stocks.update(
-        { ss_ltp_provided_by_broker:matchingPrice},
+        { ss_ltp_provided_by_broker: matchingPrice },
         { where: { ss_reg_id: userId, ss_security_code: ele.symbolToken } }
       );
     });
@@ -185,25 +185,27 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
         raw: true,
       });
 
-      const getltpPrice = await dd_stock.findAll({
-        attributes: ["ticker_id", "ticker_price"],
-        where: { ticker_id: tickerIdList },
-        raw: true
-      })
-      const priceMap = getltpPrice.reduce((acc, priceItem) => {
-        acc[priceItem.ticker_id] = priceItem.ticker_price;
-        return acc;
-      }, {});
-      
-      // Combine the results
-      const combinedResults = AllRequiredSimulatedValueParameterList.map((item) => {
+    const getltpPrice = await dd_stock.findAll({
+      attributes: ["ticker_id", "ticker_price"],
+      where: { ticker_id: tickerIdList },
+      raw: true,
+    });
+    const priceMap = getltpPrice.reduce((acc, priceItem) => {
+      acc[priceItem.ticker_id] = priceItem.ticker_price;
+      return acc;
+    }, {});
+
+    // Combine the results
+    const combinedResults = AllRequiredSimulatedValueParameterList.map(
+      (item) => {
         // Access the ticker_price directly from the priceMap
         return {
           ...item, // Spread the properties from the first query
           ticker_price: priceMap[item.ss_ticker_id] || null, // Use the map for matching
         };
-      });
-      return combinedResults;
+      }
+    );
+    return combinedResults;
   } catch (error) {
     console.log("error", error);
   }
@@ -279,6 +281,7 @@ const resetUserAccountData = async (req, res) => {
     await decrementLaddersAndWatchlistForUserStocks(userId);
 
     await dd_user_stock.destroy({ where: { user_id: userId } });
+    await dd_watchlist.destroy({ where: { wl_reg_id: userId } });
 
     await deleteSelectedStock({ ss_reg_id: userId });
     //update trading status
@@ -472,7 +475,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
         attributes: ["ticker_price"],
         where: { ticker_id: tickerId },
       });
-    
+
       // const tickerCurrentPrice = await dd_selected_stocks.findOne({
       //   attributes: ["ss_ltp_provided_by_broker"],
       //   where: { ss_ticker_id: tickerId, ss_reg_id: userId },

@@ -25,6 +25,7 @@ let smart_api = new SmartAPI({
 });
 const webSocket = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
+const { Op } = require("sequelize");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   const userSelectedStocks = await dd_stock.findAll({
@@ -34,7 +35,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
       "stock_security_code",
       "stock_isin_no",
       "ticker_exchange",
-      "ss_ltp_provided_by_broker",
+      "ticker_price",
     ],
     where: {
       [Op.or]: [
@@ -42,17 +43,20 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
         { number_of_watchlist: { [Op.gt]: 0 } },
       ],
     },
-    group: ["ticker_security_code"],
+    group: ["stock_security_code"],
     raw: true,
   });
   // console.log("userSelectedStocks", userSelectedStocks.length)
   //filter nse and bse stocks
   const bseSecurityCodeList = userSelectedStocks
-    .filter((ticker) => ticker.ticker_exchange == "BSE")
-    .map((tickerId) => tickerId.ticker_security_code);
+    .filter(
+      (ticker) =>
+        ticker.ticker_exchange === "BSE" || ticker.ticker_exchange === null
+    )
+    .map((ticker) => ticker.stock_security_code);
   const nseSecurityCodeList = userSelectedStocks
     .filter((ticker) => ticker.ticker_exchange == "NSE")
-    .map((tickerId) => tickerId.ticker_security_code);
+    .map((tickerId) => tickerId.stock_security_code);
   console.log(
     "bseSecurityCodeList",
     bseSecurityCodeList,
@@ -112,7 +116,11 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             convertToCurrency(data.last_traded_price) / 100;
           const stock = await dd_selected_stocks.findOne({
             where: { ss_security_code: tokenInt, ss_removed: 0 },
-            attributes: ["ss_ltp_provided_by_broker", "ss_security_code","ss_ticker_id"],
+            attributes: [
+              "ss_ltp_provided_by_broker",
+              "ss_security_code",
+              "ss_ticker_id",
+            ],
             raw: true,
           });
 
@@ -120,7 +128,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             where: { ticker_id: stock.ss_ticker_id },
             attributes: ["ticker_price"],
             raw: true,
-          })
+          });
           console.log("stock-->", stock);
           console.log(
             "isPriceChange",
@@ -131,20 +139,22 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
           );
           if (
             stock &&
-            convertToCurrency(ltpStock.ticker_price)  !=
-              lastTradedPrice
+            convertToCurrency(ltpStock.ticker_price) != lastTradedPrice
           ) {
             const isPriceUpdatedInDb = await dd_selected_stocks.update(
               { ss_ltp_provided_by_broker: lastTradedPrice },
               { where: { ss_security_code: tokenInt, ss_removed: 0 } }
             );
 
-
             const isRealPriceUpdatedInDb = await dd_stock.update(
               { ticker_price: lastTradedPrice },
               { where: { ticker_id: stock.ss_ticker_id } }
-            )
-            console.log("isPriceUpdatedInDb:", isPriceUpdatedInDb,isRealPriceUpdatedInDb);
+            );
+            console.log(
+              "isPriceUpdatedInDb:",
+              isPriceUpdatedInDb,
+              isRealPriceUpdatedInDb
+            );
             console.log("Price updated to:", lastTradedPrice);
 
             // Prepare log entry
