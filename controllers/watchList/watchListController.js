@@ -16,6 +16,8 @@ const {
   decrementWatchlistCount,
 } = require("./watchListMethod");
 const { processGrammarFixes } = require("../reuse/textCorrectionService");
+const { handleWebsocket } = require("../websocket/websocketController");
+const { dd_stock } = require("../../models/stock/stockModel");
 
 const addStockInWatchList = async (req, res) => {
   try {
@@ -26,6 +28,7 @@ const addStockInWatchList = async (req, res) => {
     const successfullyAddedList = [];
 
     for (const stock of ticker_id) {
+      console.log("stock", stock);
       // Check if the stock exists in `dd_selected_stocks`
       const selectedStocks = await dd_selected_stocks.findOne({
         where: { ss_ticker_id: stock, ss_removed: 0 },
@@ -163,10 +166,16 @@ const fetchStocksInWatchList = async (req, res) => {
           where: { ticker_security_code: wl_security_code },
           raw: true,
         });
-        console.log("tickerDetails", tickerDetails);
+
+        const tickerPrice = await dd_stock.findOne({
+          attributes: ["ticker_price"],
+          where: { ticker_id: tickerDetails?.ticker_id },
+          raw: true,
+        });
+        console.log("tickerDetails", tickerDetails,tickerPrice);
         try {
-          await handleWebsocket(tradingMode?.trading_mode, userId);
-          console.log("WebSocket data sent successfully");
+          await handleWebsocket( userId,tradingMode?.trading_mode);
+         
         } catch (wsError) {
           console.error("Error sending data via WebSocket:", wsError);
         }
@@ -175,6 +184,7 @@ const fetchStocksInWatchList = async (req, res) => {
           exchange: tickerDetails?.ticker_exchange || "Not Found",
           issuer_name: tickerDetails?.ticker_issuer_name || "Not Found",
           wl_ticker: tickerDetails?.ticker || "Not Found",
+          ticker_price: tickerPrice?.ticker_price || "Not Found",
           tradingMode: tradingMode?.trading_mode,
         };
       })

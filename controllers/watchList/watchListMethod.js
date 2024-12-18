@@ -57,7 +57,7 @@ const incrementWatchListCount = async (
       // Increment watchlist count if the record exists
       await dd_stock.update(
         {
-          ticker_exchange: stockExchange,
+          ticker_exchange: stockDetails.ticker_exchange,
           stock_security_code: stockDetails.ticker_security_code,
           stock_isin_no: stockDetails.ticker_isin_no,
         },
