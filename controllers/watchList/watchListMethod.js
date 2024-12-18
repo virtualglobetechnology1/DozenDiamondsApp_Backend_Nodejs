@@ -1,151 +1,169 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { findNameAndExchange } = require("../ladder/ladderMethods");
 
 const incrementWatchListCount = async (
-    tickerId,
-    tickerName,
-    price,
-    userId,
-    securityCode,
-    ss_isin_no,
-    ss_exchange
-  ) => {
-    try {
-      // Check for the stock in the dd_user_stock table
-      let userStockFind = await dd_user_stock.findOne({
+  tickerId,
+  tickerName,
+  price,
+  userId,
+  securityCode,
+  ss_isin_no,
+  ss_exchange
+) => {
+  try {
+    // Check for the stock in the dd_user_stock table
+    let userStockFind = await dd_user_stock.findOne({
+      where: { us_ticker_id: tickerId, user_id: userId },
+    });
+
+    if (!userStockFind) {
+      // If user stock does not exist, create a new record
+      userStockFind = await dd_user_stock.create({
+        us_ticker_id: tickerId,
+        us_ticker: tickerName,
+        user_id: userId,
+        us_ticker_security_code: securityCode,
+        us_ticker_isin_no: ss_isin_no,
+        us_ticker_exchange: ss_exchange,
+        us_simulated_price: price,
+        us_number_of_watchlist: 1, // Initial value
+      });
+    } else {
+      // Increment watchlist count if the record exists
+      await dd_user_stock.increment("us_number_of_watchlist", {
+        by: 1,
         where: { us_ticker_id: tickerId, user_id: userId },
       });
-  
-      if (!userStockFind) {
-        // If user stock does not exist, create a new record
-        userStockFind = await dd_user_stock.create({
-          us_ticker_id: tickerId,
-          us_ticker: tickerName,
-          user_id: userId,
-          us_ticker_security_code: securityCode,
-          us_ticker_isin_no: ss_isin_no,
-          us_ticker_exchange: ss_exchange,
-          us_simulated_price: price,
-          us_number_of_watchlist: 1, // Initial value
-        });
-      } else {
-        // Increment watchlist count if the record exists
-        await dd_user_stock.increment("us_number_of_watchlist", {
-          by: 1,
-          where: { us_ticker_id: tickerId, user_id: userId },
-        });
-      }
-  
-      // Check for the stock in the dd_stock table
-      let watchListFind = await dd_stock.findOne({
-        where: { ticker_id: tickerId },
-      });
-  
-      if (!watchListFind) {
-        // If stock does not exist, create a new record
-        watchListFind = await dd_stock.create({
-          ticker_name: tickerName,
-          ticker_id: tickerId,
-          ticker_price: price,
-          number_of_watchlist: 1, // Initial value
-        });
-      } else {
-        // Increment watchlist count if the record exists
-        await dd_stock.increment("number_of_watchlist", {
-          by: 1,
-          where: { ticker_id: tickerId },
-        });
-      }
-  
-      console.log(`Watchlist count for ticker ${tickerName} updated successfully!`);
-    } catch (error) {
-      console.error("Error in incrementWatchListCount:", error);
-      throw error;
     }
-  };
 
-
-  const decrementWatchlistCount = async (tickerId, userId) => {
-    console.log("Ticker ID and User ID:", tickerId, userId);
-  
-    try {
-      // Handle user-specific stock (dd_user_stock)
-      const userStockFind = await dd_user_stock.findOne({
-        where: { us_ticker_id: tickerId, user_id: userId },
+    // Check for the stock in the dd_stock table
+    let watchListFind = await dd_stock.findOne({
+      where: { ticker_id: tickerId },
+    });
+    const stockDetails = await findNameAndExchange(tickerId);
+    if (!watchListFind) {
+      // If stock does not exist, create a new record
+      watchListFind = await dd_stock.create({
+        ticker_name: tickerName,
+        ticker_id: tickerId,
+        ticker_price: price,
+        ticker_exchange: stockDetails.ticker_exchange,
+        stock_security_code: stockDetails.ticker_security_code,
+        stock_isin_no: stockDetails.ticker_isin_no,
+        number_of_watchlist: 1, // Initial value
       });
-      
-      
-      
-  
-      if (userStockFind) {
-        // Decrement user watchlist count
-        await dd_user_stock.decrement("us_number_of_watchlist", {
-          by: 1,
-          where: { us_ticker_id: tickerId, user_id: userId },
-        });
-        await userStockFind.reload();
-        // Check if both counts are zero
-        if (
-          userStockFind.us_number_of_ladder == 0 &&
-          userStockFind.us_number_of_watchlist == 0
-        ) {
-          await userStockFind.destroy();
-          console.log(
-            `User-specific stock for ticker ${tickerId} removed as all counts reached zero.`
-          );
-        } else {
-          // Ensure watchlist count doesn't go below zero
-          if (userStockFind.us_number_of_watchlist < 0) {
-            userStockFind.us_number_of_watchlist = 0;
-          }
-          await userStockFind.save();
-          console.log(
-            `User-specific stock updated: us_number_of_watchlist = ${userStockFind.us_number_of_watchlist}.`
-          );
+    } else {
+      // Increment watchlist count if the record exists
+      await dd_stock.update(
+        {
+          ticker_exchange: stockExchange,
+          stock_security_code: stockDetails.ticker_security_code,
+          stock_isin_no: stockDetails.ticker_isin_no,
+        },
+        {
+          where: {
+            ticker_id: tickerId,
+            [Op.or]: [
+              { ticker_exchange: null },
+              { stock_security_code: null },
+              { stock_isin_no: null },
+            ],
+          },
         }
-      }
-  
-      // Handle global stock (dd_stock)
-      const watchListFind = await dd_stock.findOne({
+      );
+      await dd_stock.increment("number_of_watchlist", {
+        by: 1,
         where: { ticker_id: tickerId },
       });
+    }
+
+    console.log(
+     ` Watchlist count for ticker ${tickerName} updated successfully!`
+    );
+  } catch (error) {
+    console.error("Error in incrementWatchListCount:", error);
+    throw error;
+  }
+};
+
+const decrementWatchlistCount = async (tickerId, userId) => {
+  console.log("Ticker ID and User ID:", tickerId, userId);
+
+  try {
+    // Handle user-specific stock (dd_user_stock)
+    const userStockFind = await dd_user_stock.findOne({
+      where: { us_ticker_id: tickerId, user_id: userId },
+    });
+
+    if (userStockFind) {
+      // Decrement user watchlist count
+      await dd_user_stock.decrement("us_number_of_watchlist", {
+        by: 1,
+        where: { us_ticker_id: tickerId, user_id: userId },
+      });
+      await userStockFind.reload();
+      // Check if both counts are zero
+      if (
+        userStockFind.us_number_of_ladder == 0 &&
+        userStockFind.us_number_of_watchlist == 0
+      ) {
+        await userStockFind.destroy();
+        console.log(
+        `  User-specific stock for ticker ${tickerId} removed as all counts reached zero.`
+        );
+      } else {
+        // Ensure watchlist count doesn't go below zero
+        if (userStockFind.us_number_of_watchlist < 0) {
+          userStockFind.us_number_of_watchlist = 0;
+        }
+        await userStockFind.save();
+        console.log(
+         ` User-specific stock updated: us_number_of_watchlist = ${userStockFind.us_number_of_watchlist}.`
+        );
+      }
+    }
+
+    // Handle global stock (dd_stock)
+    const watchListFind = await dd_stock.findOne({
+      where: { ticker_id: tickerId },
+    });
     console.log("watchListFind", watchListFind);
-    
-      if (watchListFind) {
-        // Decrement global watchlist count
-        await dd_stock.decrement("number_of_watchlist", {
-          by: 1,
-          where: { ticker_id: tickerId },
-        });
-        await watchListFind.reload();
-        // Check if both counts are zero
-        if (
-          watchListFind?.number_of_ladder == 0 &&
-          watchListFind?.number_of_watchlist == 0
-        ) {
-          await watchListFind.destroy();
-          console.log(
-            `Global stock ${watchListFind.ticker_name} removed as all counts reached zero.`
-          );
-        } else {
-          // Ensure watchlist count doesn't go below zero
-          if (watchListFind.number_of_watchlist < 0) {
-            watchListFind.number_of_watchlist = 0;
-          }
-          await watchListFind.save();
-          console.log(
-            `Global stock updated: number_of_watchlist = ${watchListFind.number_of_watchlist}.`
-          );
-        }
-      }
-  
-      console.log(`Watchlist count for ticker ${tickerId} updated successfully.`);
-    } catch (error) {
-      console.error("Error in decrementWatchlistCount:", error);
-      throw error;
-    }
-  };
-  
-  
 
-module.exports = { incrementWatchListCount ,decrementWatchlistCount}
+    if (watchListFind) {
+      // Decrement global watchlist count
+      await dd_stock.decrement("number_of_watchlist", {
+        by: 1,
+        where: { ticker_id: tickerId },
+      });
+      await watchListFind.reload();
+      // Check if both counts are zero
+      if (
+        watchListFind?.number_of_ladder == 0 &&
+        watchListFind?.number_of_watchlist == 0
+      ) {
+        await watchListFind.destroy();
+        console.log(
+          `Global stock ${watchListFind.ticker_name} removed as all counts reached zero.`
+        );
+      } else {
+        // Ensure watchlist count doesn't go below zero
+        if (watchListFind.number_of_watchlist < 0) {
+          watchListFind.number_of_watchlist = 0;
+        }
+        await watchListFind.save();
+        console.log(
+         `Global stock updated: number_of_watchlist = ${watchListFind.number_of_watchlist}.`
+        );
+      }
+    }
+
+    console.log('Watchlist count for ticker ${tickerId} updated successfully.');
+  } catch (error) {
+    console.error("Error in decrementWatchlistCount:", error);
+    throw error;
+  }
+};
+
+module.exports = { incrementWatchListCount, decrementWatchlistCount };
+//new code
