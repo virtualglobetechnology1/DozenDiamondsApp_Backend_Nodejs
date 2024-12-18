@@ -166,3 +166,4 @@ const decrementWatchlistCount = async (tickerId, userId) => {
 };
 
 module.exports = { incrementWatchListCount, decrementWatchlistCount };
+//new code
