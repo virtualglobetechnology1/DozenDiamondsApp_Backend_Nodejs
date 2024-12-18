@@ -1,6 +1,7 @@
 const { sequelizeInstance } = require("../../util/database");
 const { Sequelize, DataTypes, Model, Op } = require("sequelize");
 // Adjust the path as per your project structure
+const { dd_ticker_list } = require("../symbolModels/symbolModel");
 
 const dd_stock = sequelizeInstance.define(
   "dd_stock",
@@ -19,9 +20,29 @@ const dd_stock = sequelizeInstance.define(
         key: "ticker_id", // Replace with the name of the referenced column
       },
     },
+    stock_security_code: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: dd_ticker_list,
+        key: "ticker_security_code",
+      },
+    },
     ticker_name: {
       type: DataTypes.STRING,
       allowNull: false,
+      references: {
+        model: dd_ticker_list,
+        key: "ticker",
+      },
+    },
+    stock_isin_no: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      references: {
+        model: dd_ticker_list,
+        key: "ticker_isin_no",
+      },
     },
     ticker_price: {
       type: DataTypes.DECIMAL(10, 2),
@@ -45,6 +66,11 @@ const dd_stock = sequelizeInstance.define(
     number_of_watchlist: {
       type: DataTypes.INTEGER,
       allowNull: false,
+      defaultValue: 0,
+    },
+    ticker_exchange: {
+      type: DataTypes.ENUM("NSE", "BSE", "NASDAQ", "NYSE"),
+      allowNull: true,
       defaultValue: 0,
     },
   },
