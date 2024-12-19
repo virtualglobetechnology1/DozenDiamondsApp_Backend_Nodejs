@@ -12,7 +12,9 @@ const {
   downloadPriceVsValue,
   getPriceVsLaddersValue,
   downloadPriceVsLaddersValue,
-  downloadNumberOfStocksVsValue
+  downloadNumberOfStocksVsValue,
+  getDifferentialSellingPriceVsPrice,
+  downloadDifferentialSellingPriceVsPrice
 } = require("../../controllers/analytics/analyticsController");
 const express = require("express");
 const analyticsRoutes = express.Router();
@@ -45,11 +47,16 @@ analyticsRoutes.post(
   auth,
   getPriceVsValue
 );
-// analyticsRoutes.post(
-//   "/user/:id/analytics/price-vs-laddersValue",
-//   auth,
-//   getPriceVsLaddersValue
-// );
+analyticsRoutes.post(
+  "/user/:id/analytics/price-vs-laddersValue",
+  auth,
+  getPriceVsLaddersValue
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/differentialSellingPrice-vs-openOrderPrice",
+  auth,
+  getDifferentialSellingPriceVsPrice
+);
 
 analyticsRoutes.post(
   "/user/:id/analytics/profit-vs-price/downloadCsv",
@@ -82,11 +89,16 @@ analyticsRoutes.post(
 //   downloadNumberOfStocksVsValue
 // );
 
-// analyticsRoutes.post(
-//   "/user/:id/analytics/laddersValue-vs-price/downloadCsv",
-//   auth,
-//   downloadPriceVsLaddersValue
-// );
+analyticsRoutes.post(
+  "/user/:id/analytics/laddersValue-vs-price/downloadCsv",
+  auth,
+  downloadPriceVsLaddersValue
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/differentialSelling-vs-price/downloadCsv",
+  auth,
+  downloadDifferentialSellingPriceVsPrice
+);
 
 analyticsRoutes.get("/user/:id/analytics", auth, fetchUserVisitedTicker);
 
