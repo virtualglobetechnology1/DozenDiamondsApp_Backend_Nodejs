@@ -299,7 +299,7 @@ const userLogin = async (req, res) => {
       { transaction }
     );
     await transaction.commit();
-    res.json({
+   return  res.json({
       status: true,
       data: {
         reg_id: user.reg_id,
@@ -311,8 +311,8 @@ const userLogin = async (req, res) => {
     });
 
     }
-
-    res.json({
+    await transaction.commit();
+  return  res.json({
       status: true,
       data: {
         reg_id: user.reg_id,
