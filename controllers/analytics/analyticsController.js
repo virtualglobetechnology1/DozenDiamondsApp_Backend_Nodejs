@@ -9,6 +9,8 @@ const {
   customCsvFunction,
   getPreviousOrderByStartDate,
   getFilteredOrderFromStartDateToEndDate,
+  getClosestBuyOrder,
+  getPreviousClosestSellOrder,
 } = require("./analyticsMethods.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 const {
@@ -732,6 +734,127 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
         "Differential Selling Price vs Open Order Price graph data retrieved successfully",
       success: {
         description: "Graph data fetched successfully",
+        suggestion: "No further action required",
+      },
+      data: responseData,
+    });
+  } catch (error) {
+    return errorResponse(res, 500, error.message, error);
+  }
+};
+
+const getUnsettledClosedBuys = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+
+    const { stock_name, startDate, endDate } = req.body;
+
+    if (!user_id || !stock_name || !startDate || !endDate) {
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+
+    const orderDetails = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
+
+    const cumulativeClosedUnits = orderDetails.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
+
+    const ladder = await dd_ladders_implementation.findByPk(
+      orderDetails[0].order_ladder_id
+    );
+    const order_size = ladder.lad_default_buy_sell_quantity;
+
+    orderDetails.sort((a, b) => {
+      const priceA = a.order_execution_price;
+      const priceB = b.order_execution_price;
+      return priceB - priceA;
+    });
+
+    if (cumulativeClosedUnits > 0) {
+      let buyOrder = getClosestBuyOrder(orderDetails, order_size);
+      let closestBuyOrderUnits = buyOrder.units;
+      let closestBuyOrderIndex = buyOrder.index;
+
+      while (buyOrder) {
+        const sellOrder = getPreviousClosestSellOrder(
+          orderDetails,
+          closestBuyOrderIndex
+        );
+        let closestSellOrderUnits = sellOrder.units;
+        let closestSellOrderIndex = sellOrder.index;
+        if (sellOrder) {
+          if (closestBuyOrderUnits >= closestSellOrderUnits) {
+            if (closestBuyOrderUnits + closestSellOrderUnits == 0) {
+              orderDetails.splice(closestBuyOrderIndex, 1);
+              orderDetails.splice(closestSellOrderIndex, 1);
+              buyOrder = getClosestBuyOrder(orderDetails, order_size);
+              closestBuyOrderUnits = buyOrder.units;
+              closestBuyOrderIndex = buyOrder.index;
+            } else {
+              orderDetails[closestBuyOrderIndex].order_closed_units =
+                closestBuyOrderUnits + closestSellOrderUnits;
+              orderDetails.splice(closestSellOrderIndex, 1);
+              buyOrder = getClosestBuyOrder(orderDetails, order_size);
+              closestBuyOrderUnits = buyOrder.units;
+              closestBuyOrderIndex = buyOrder.index;
+            }
+          } else {
+            orderDetails[closestSellOrderIndex].order_closed_units =
+              closestSellOrderUnits + closestBuyOrderUnits;
+            orderDetails.splice(closestBuyOrderIndex, 1);
+            buyOrder = getClosestBuyOrder(orderDetails, order_size);
+            closestBuyOrderUnits = buyOrder.units;
+            closestBuyOrderIndex = buyOrder.index;
+          }
+        } else {
+          orderDetails.sort(
+            (a, b) =>
+              convertToCurrency(b.order_execution_price) -
+              convertToCurrency(a.order_execution_price)
+          );
+          buyOrder = getClosestBuyOrder(orderDetails, order_size);
+          closestBuyOrderUnits = buyOrder.units;
+          closestBuyOrderIndex = buyOrder.index;
+        }
+      }
+    }
+
+    const responseData = orderDetails.map((order, index) => {
+      const date = moment(order.createdAt, "YYYY-MM-DD").format("DD-MM-YYYY");
+      return {
+        trade_number: index + 1,
+        stock_name: order.order_stock_name,
+        price: convertToCurrency(order.order_execution_price),
+        units: order.order_closed_units,
+        timestamp: date,
+      };
+    });
+
+    return res.status(200).json({
+      status: true,
+      message: "Unsettled (Table) Closest buys data retrieved successfully",
+      success: {
+        description: "Data fetched successfully",
         suggestion: "No further action required",
       },
       data: responseData,
@@ -1594,6 +1717,128 @@ const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
     return errorResponse(res, 500, error.message, error);
   }
 };
+const downloadUnsettledClosedBuys = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+
+    const { stock_name, startDate, endDate } = req.body;
+
+    if (!user_id || !stock_name || !startDate || !endDate) {
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+
+    const orderDetails = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
+
+    const cumulativeClosedUnits = orderDetails.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
+
+    const ladder = await dd_ladders_implementation.findByPk(
+      orderDetails[0].order_ladder_id
+    );
+    const order_size = ladder.lad_default_buy_sell_quantity;
+
+    orderDetails.sort((a, b) => {
+      const priceA = a.order_execution_price;
+      const priceB = b.order_execution_price;
+      return priceB - priceA;
+    });
+
+    if (cumulativeClosedUnits > 0) {
+      let buyOrder = getClosestBuyOrder(orderDetails, order_size);
+      let closestBuyOrderUnits = buyOrder.units;
+      let closestBuyOrderIndex = buyOrder.index;
+
+      while (buyOrder) {
+        const sellOrder = getPreviousClosestSellOrder(
+          orderDetails,
+          closestBuyOrderIndex
+        );
+        let closestSellOrderUnits = sellOrder.units;
+        let closestSellOrderIndex = sellOrder.index;
+        if (sellOrder) {
+          if (closestBuyOrderUnits >= closestSellOrderUnits) {
+            if (closestBuyOrderUnits + closestSellOrderUnits == 0) {
+              orderDetails.splice(closestBuyOrderIndex, 1);
+              orderDetails.splice(closestSellOrderIndex, 1);
+              buyOrder = getClosestBuyOrder(orderDetails, order_size);
+              closestBuyOrderUnits = buyOrder.units;
+              closestBuyOrderIndex = buyOrder.index;
+            } else {
+              orderDetails[closestBuyOrderIndex].order_closed_units =
+                closestBuyOrderUnits + closestSellOrderUnits;
+              orderDetails.splice(closestSellOrderIndex, 1);
+              buyOrder = getClosestBuyOrder(orderDetails, order_size);
+              closestBuyOrderUnits = buyOrder.units;
+              closestBuyOrderIndex = buyOrder.index;
+            }
+          } else {
+            orderDetails[closestSellOrderIndex].order_closed_units =
+              closestSellOrderUnits + closestBuyOrderUnits;
+            orderDetails.splice(closestBuyOrderIndex, 1);
+            buyOrder = getClosestBuyOrder(orderDetails, order_size);
+            closestBuyOrderUnits = buyOrder.units;
+            closestBuyOrderIndex = buyOrder.index;
+          }
+        } else {
+          orderDetails.sort(
+            (a, b) =>
+              convertToCurrency(b.order_execution_price) -
+              convertToCurrency(a.order_execution_price)
+          );
+          buyOrder = getClosestBuyOrder(orderDetails, order_size);
+          closestBuyOrderUnits = buyOrder.units;
+          closestBuyOrderIndex = buyOrder.index;
+        }
+      }
+    }
+
+    const responseData = orderDetails.map((order, index) => {
+      const date = moment(order.createdAt, "YYYY-MM-DD").format("DD-MM-YYYY");
+      return {
+        trade_number: index + 1,
+        stock_name: order.order_stock_name,
+        price: convertToCurrency(order.order_execution_price),
+        units: order.order_closed_units,
+        timestamp: date,
+      };
+    });
+
+    const finalResult = responseData;
+    const csv_name = "Unsettled (Table) Closest buys";
+    await customCsvFunction(finalResult, user_id, csv_name, res);
+    return res.status(200).send({
+      status: true,
+      message: "Unsettled (Table) Closest buys data retrieved successfully",
+      success: {
+        description: "Data fetched successfully",
+        suggestion: "No further action required",
+      },
+    });
+  } catch (error) {
+    return errorResponse(res, 500, error.message, error);
+  }
+};
 
 module.exports = {
   getProfitVsPriceOrders,
@@ -1602,6 +1847,7 @@ module.exports = {
   getAverageCostVsPrice,
   getAverageCostVsNumberOfStocks,
   getPriceVsValue,
+  getUnsettledClosedBuys,
   downloadProfitVsPriceCsv,
   downloadExtraCashVsPrice,
   downloadAverageCostVsPrice,
@@ -1612,4 +1858,5 @@ module.exports = {
   downloadNumberOfStocksVsValue,
   getDifferentialSellingPriceVsPrice,
   downloadDifferentialSellingPriceVsPrice,
+  downloadUnsettledClosedBuys,
 };
