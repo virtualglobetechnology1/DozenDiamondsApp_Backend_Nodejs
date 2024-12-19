@@ -280,8 +280,9 @@ const userLogin = async (req, res) => {
    })
     console.log("checkDetails", checkDetails?.dataValues);
     
-    if(checkDetails?.account_funds_in_play == 0 && checkDetails?.account_cash_left == 0 && checkDetails?.account_cash_deposit == 0 && checkDetails?.account_unallocated_cash == 0 && checkDetails?.account_cash_for_new_ladders == 0){ 
-   const accountDetails =  await dd_user_account_details.update(
+   if(!checkDetails){
+   
+    await dd_user_account_details.create(
       {
         account_user_id: userRegistered.reg_id,
         account_funds_in_play: 1000000,
@@ -291,10 +292,24 @@ const userLogin = async (req, res) => {
         account_cash_for_new_ladders: 1000000,
         account_trading_mode: "SIMULATION-PAPER"
       },
-      { where: { account_user_id: user.reg_id } }
+      { transaction }
     );
-    
-    console.log("accountDetails", accountDetails)
+    await dd_user_configurations.create(
+      { reg_id:  user.reg_id },
+      { transaction }
+    );
+    await transaction.commit();
+    res.json({
+      status: true,
+      data: {
+        reg_id: user.reg_id,
+        reg_username: user.reg_username,
+        reg_email: user.reg_email,
+        reg_mpin_exist: !!user.reg_mpin,
+      },
+      message: "User has been logged in successfully.",
+    });
+
     }
 
     res.json({
