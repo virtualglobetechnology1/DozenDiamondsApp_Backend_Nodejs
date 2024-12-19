@@ -33,6 +33,7 @@ const angelOneRouter = require("./angelOneRoutes.js");
 const { watch } = require("fs");
 const watchListRouter = require("./watchListRoutes.js");
 const userStockInUsedRouter = require("./userStockInUsedRoutes.js");
+const latestPriceRouter = require("./latestPriceRoutes.js");
 
 const router = express.Router();
 
@@ -41,9 +42,10 @@ router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
 router.use("/", userStockInUsedRouter);
-// router.use("/", watchListRouter);
+router.use("/", watchListRouter);
 router.use("/", accountRouter);
 router.use("/", smartApiRouters);
+router.use("/", latestPriceRouter);
 //midleware
 
 router.use("/", ladderRouter);
