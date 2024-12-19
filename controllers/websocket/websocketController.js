@@ -121,7 +121,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
           });
 
           const ltpStock = await dd_stock.findOne({
-            where: { ticker_id: stock.ss_ticker_id },
+            where: { stock_security_code: tokenInt },
             attributes: ["ticker_price"],
             raw: true,
           });
