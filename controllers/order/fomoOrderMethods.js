@@ -63,6 +63,7 @@ const {
 } = require("../order/orderValidationMethods");
 const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
+const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 
 const executePartialSellOrder = async (
   cashWithdrawn,
@@ -398,13 +399,22 @@ const executeOrderForFomoBuySellOrder = async (
 
       console.log("In _stockData", orderObject);
 
-      const stockData = await dd_selected_stocks.findOne({
+      // const stockData = await dd_selected_stocks.findOne({
+      //   where: {
+      //     ss_reg_id: orderObject.order_user_id,
+      //     ss_ticker_id: orderObject.order_ticker_id,
+      //   },
+      //   raw: true,
+      // });
+
+      const stockData = await dd_user_stock.findOne({
         where: {
-          ss_reg_id: orderObject.order_user_id,
-          ss_ticker_id: orderObject.order_ticker_id,
+          user_id: orderObject.order_user_id,
+          us_ticker_id: orderObject.order_ticker_id,
         },
         raw: true,
       });
+
 
       const ltpPriceData = await dd_stock.findOne({
         where: {
@@ -421,7 +431,7 @@ const executeOrderForFomoBuySellOrder = async (
       if (tradingMode === "PRACTICEMARKET" || tradingMode === "REALMARKET") {
         price = ltpPriceData.ticker_price; // Use the broker-provided price
       } else if (tradingMode === "SIMULATION-PAPER") {
-        price = stockData.ss_simulated_price; // Use the simulated price
+        price = stockData.us_simulated_price; // Use the simulated price
       }
 
       console.log("Selected Price:", price);

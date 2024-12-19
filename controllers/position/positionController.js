@@ -29,6 +29,7 @@ const {
 const { getPositionValueRequiredParameterList } = require("./positionMethods");
 const nodemailer = require("../nodemailer");
 const { dd_stock } = require("../../models/stock/stockModel");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -111,10 +112,18 @@ const closePosition = async (req, res) => {
     let ladDefaultBuySellQuantity = null;
 
     const getMarketOrSimulatedPrice = async (trading_mode) => {
+      // const currentPrice = await dd_selected_stocks.findOne({
+      //   where: {
+      //     ss_reg_id: userId,
+      //     ss_ticker_id: tickerId,
+      //   },
+      //   raw: true,
+      // });
+
       const currentPrice = await dd_selected_stocks.findOne({
         where: {
-          ss_reg_id: userId,
-          ss_ticker_id: tickerId,
+          user_id: userId,
+          us_ticker_id : tickerId,
         },
         raw: true,
       });
@@ -128,7 +137,7 @@ const closePosition = async (req, res) => {
       // console.log("currentPrice................", currentPrice);
 
       return trading_mode == "SIMULATION-PAPER"
-        ? currentPrice.ss_simulated_price
+        ? currentPrice.us_simulated_price
         : realMarketPrice.ticker_price;
     };
 
@@ -428,12 +437,21 @@ const downloadPositionCsv = async (req, res) => {
       let tempObj = {};
 
       // Fetch current price using ticker_id directly
-      let currentPrice = await dd_selected_stocks.findOne({
+      // let currentPrice = await dd_selected_stocks.findOne({
+      //   where: {
+      //     ss_ticker_id: position.postn_ticker_id,
+      //     ss_reg_id: parseInt(req.params.id),
+      //   },
+      //   attributes: ["ss_simulated_price"],
+      //   raw: true,
+      // });
+
+      let currentPrice = await dd_user_stock.findOne({
         where: {
-          ss_ticker_id: position.postn_ticker_id,
-          ss_reg_id: parseInt(req.params.id),
+          us_ticker_id: position.postn_ticker_id,
+          user_id: parseInt(req.params.id),
         },
-        attributes: ["ss_simulated_price"],
+        attributes: ["us_simulated_price"],
         raw: true,
       });
 
@@ -452,7 +470,7 @@ const downloadPositionCsv = async (req, res) => {
       // Calculate total profit/loss
       let totalProfitLoss =
         parseInt(position.pos_total_buy_qty) *
-        parseFloat(currentPrice.ss_simulated_price) -
+        parseFloat(currentPrice.us_simulated_price) -
         parseFloat(ladderDetails.lad_initial_purchase_price) *
         parseInt(ladderDetails.lad_initial_buy_quantity);
 
@@ -464,7 +482,7 @@ const downloadPositionCsv = async (req, res) => {
       tempObj.average_purchase_price = (
         -Number(position.cash_gain) / Number(position.pos_total_buy_qty)
       ).toFixed(2);
-      tempObj.current_price = parseFloat(currentPrice.ss_simulated_price);
+      tempObj.current_price = parseFloat(currentPrice.us_simulated_price);
       filteredPositions.push(tempObj);
     }
 

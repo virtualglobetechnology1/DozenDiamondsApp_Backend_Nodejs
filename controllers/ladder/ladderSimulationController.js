@@ -16,6 +16,7 @@ const { Op } = require("sequelize");
 const {
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
 } = require("./ladderMethods.js");
+const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 
 // const { messaging } = require("firebase-admin");
 const simualteTickerPrice = async (req, res) => {
@@ -32,10 +33,15 @@ const simualteTickerPrice = async (req, res) => {
       raw: true,
     });
     // console.log("tickerDetails", tickerDetails);
-    const selectedTickerDetails = await dd_selected_stocks.findOne({
-      where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+    // const selectedTickerDetails = await dd_selected_stocks.findOne({
+    //   where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+    //   raw: true,
+    // });
+
+    const selectedTickerDetails = await dd_user_stock.findOne({
+      where: { us_ticker_id: tickerId, us_reg_id: userId },
       raw: true,
-    });
+    })
     // console.log("selectedTickerDetails", selectedTickerDetails);
 
     //find all active ladders bcz in simulation from smallest step size i have to simulate
@@ -59,7 +65,7 @@ const simualteTickerPrice = async (req, res) => {
       });
     }
     const currentPrice = convertToCurrency(
-      selectedTickerDetails.ss_simulated_price
+      selectedTickerDetails.us_simulated_price
     );
 
     const smallestStepSizeObject = allActiveLadderList.reduce(
@@ -106,6 +112,18 @@ const simualteTickerPrice = async (req, res) => {
         },
       }
     );
+    const isPriceUpdatedInUS = await dd_user_stock.update(
+      { us_simulated_price: newPrice },
+      {
+        where: {
+          [Op.and]: [
+            { user_id: userId },
+            { us_ticker_id: selectedTickerDetails.ss_ticker_id },
+          ],
+        },
+      }
+    );
+   
 
     // console.log("is-price updated in ss", isPriceUpdatedInSS)
     //find open order of ladder whose initial buy is executed and send it to handle executeOrderForSimulation

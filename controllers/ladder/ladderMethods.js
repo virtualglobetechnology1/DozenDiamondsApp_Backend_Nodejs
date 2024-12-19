@@ -28,6 +28,7 @@ const { checkOrderCreated } = require("../corn-scheduler/cronController");
 const { dd_watchlist } = require("../../models/stock/watchListModel");
 const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 const { dd_stock } = require("../../models/stock/stockModel");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
 const updateLadderParameters = async (
   ladId,
@@ -80,12 +81,18 @@ const createLadderName = async (userId, tickerId) => {
 const findCurrentPrice = async (tickerId, userId, tradingMode) => {
   try {
     if (tradingMode == "SIMULATION-PAPER") {
-      const tickerCurrentPrice = await dd_selected_stocks.findOne({
-        attributes: ["ss_simulated_price"],
-        where: { ss_ticker_id: tickerId, ss_reg_id: userId },
-      });
+      // const tickerCurrentPrice = await dd_selected_stocks.findOne({
+      //   attributes: ["ss_simulated_price"],
+      //   where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+      // });
 
-      return tickerCurrentPrice.ss_simulated_price;
+      const tickerCurrentPrice = await dd_user_stock.findOne({
+         attributes: ["us_simulated_price"],
+         where: { us_ticker_id: tickerId, user_id: userId },
+
+      })
+
+      return tickerCurrentPrice.us_simulated_price;
     } else {
       //for angle one
       // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })

@@ -733,14 +733,16 @@ const softDeleteLadderApi = async (req, res) => {
     //sell stocks at market price , after sell add stockQty*marketPrice in account_unallocated_cash
 
     //fetch market price
-    const simulatedPriceData = await dd_selected_stocks.findOne({
-      attributes: ["ss_simulated_price"],
-      where: { ss_ticker_id: ladderDetails.lad_ticker_id, ss_reg_id: userId },
+    
+
+    const simulatedPriceData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: { us_ticker_id: ladderDetails.lad_ticker_id, user_id: userId },
       raw: true,
     });
 
     const simulatedPrice = simulatedPriceData
-      ? convertToCurrency(simulatedPriceData.ss_simulated_price)
+      ? convertToCurrency(simulatedPriceData.us_simulated_price)
       : null;
      
 
@@ -1193,16 +1195,24 @@ const mergeLadders = async (req, res) => {
         .json({ message: "At least two ladder IDs are required to merge." });
     }
 
-    const selectedTickerDetails = await dd_selected_stocks.findOne({
+    // const selectedTickerDetails = await dd_selected_stocks.findOne({
+    //   where: {
+    //     ss_ticker_id: merge_ladder_data.lad_ticker_id,
+    //     ss_reg_id: user_id,
+    //   },
+    //   raw: true,
+    // });
+
+    const selectedTickerDetails = await dd_user_stock.findOne({
       where: {
-        ss_ticker_id: merge_ladder_data.lad_ticker_id,
-        ss_reg_id: user_id,
-      },
+        us_ticker_id: merge_ladder_data.lad_ticker_id,
+        user_id: user_id,
+      },attributes: ['us_simulated_price'],
       raw: true,
     });
 
     const currentPrice = convertToCurrency(
-      selectedTickerDetails.ss_simulated_price
+      selectedTickerDetails.us_simulated_price
     );
 
     const fetchLadders = await dd_ladders_implementation.findAll({

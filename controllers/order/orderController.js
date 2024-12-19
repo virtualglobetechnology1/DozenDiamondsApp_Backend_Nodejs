@@ -128,10 +128,12 @@ const downloadOrdersCsv = async (req, res) => {
       let tempObj = {};
 
       // Find current price based on ticker ID
-      let currentPriceData = await dd_selected_stocks.findOne({
+     
+
+      let currentPriceData = await dd_user_stock.findOne({
         where: {
-          ss_ticker_id: order.order_ticker_id,
-          ss_reg_id: parseInt(order.order_user_id),
+          us_ticker_id: order.order_ticker_id,
+          user_id: parseInt(order.order_user_id),
         },
         raw: true,
       });
@@ -142,7 +144,7 @@ const downloadOrdersCsv = async (req, res) => {
       tempObj.order_type = order.order_type;
       tempObj.order_Execution_price = order.order_open_price;
       tempObj.current_price = currentPriceData
-        ? currentPriceData.ss_simulated_price
+        ? currentPriceData.us_simulated_price
         : "N/A";
       tempObj.order_cost_return =
         order.order_type === "BUY"
