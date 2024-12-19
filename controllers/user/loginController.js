@@ -278,13 +278,13 @@ const userLogin = async (req, res) => {
    const checkDetails = await dd_user_account_details.findOne({
       where: { account_user_id: user.reg_id }
    })
-    console.log("checkDetails", checkDetails?.dataValues);
+   
     
    if(!checkDetails){
    
     await dd_user_account_details.create(
       {
-        account_user_id: userRegistered.reg_id,
+        account_user_id: user.reg_id,
         account_funds_in_play: 1000000,
         account_cash_left: 1000000,
         account_cash_deposit: 1000000,
