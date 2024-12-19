@@ -14,6 +14,8 @@ const nodemailer = require("../nodemailer");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
+const { dd_stock } = require("../../models/stock/stockModel");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
 const fetchAllOpenOrder = async (req, res) => {
   try {
@@ -250,14 +252,24 @@ const createPartialOrder = async function (req, res) {
         .send({ status: false, message: "ladderDetails not found" });
     }
 
-    const selectedStocksPrice = await dd_selected_stocks.findOne({
+    // const selectedStocksPrice = await dd_selected_stocks.findOne({
+    //   where: {
+    //     ss_reg_id: ladderDetails?.dataValues?.lad_user_id,
+    //     ss_ticker: ladderDetails?.dataValues?.lad_ticker,
+    //   },
+    //   attributes: ["ss_simulated_price", "ss_ltp_provided_by_broker"],
+    // });
+
+    const selectedStocksPrice = await dd_user_stock.findOne({
       where: {
-        ss_reg_id: ladderDetails?.dataValues?.lad_user_id,
-        ss_ticker: ladderDetails?.dataValues?.lad_ticker,
+        user_id: ladderDetails?.dataValues?.lad_user_id,
+        us_ticker_id: ladderDetails?.dataValues?.lad_ticker,
       },
-      attributes: ["ss_simulated_price", "ss_ltp_provided_by_broker"],
+      attributes: ["us_simulated_price"],
     });
 
+    
+   
     if (!selectedStocksPrice) {
       return res
         .status(400)

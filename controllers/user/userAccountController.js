@@ -1,5 +1,4 @@
 const { position } = require("../../models/position/positionModel");
-const { dd_selected_stocks } = require("../../util/associations.js");
 const { dd_ticker_list } = require("../../models/stock/stockModel");
 const { user_exe_trade } = require("../../models/trade/exeTradeModel.js");
 const { open_order_buy } = require("../../models/openOrder/openOrderBuyModel");

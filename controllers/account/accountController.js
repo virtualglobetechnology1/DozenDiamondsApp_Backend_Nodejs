@@ -20,10 +20,11 @@ const {
 } = require("../reuse/reusableMethods");
 const { generateSmartApiToken } = require("../corn-scheduler/corn");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
-const { Sequelize } = require("sequelize");
+const { Sequelize, Op } = require("sequelize");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_selected_stocks } = require("../../util/associations");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
 const getAccountDetailsApi = async (req, res) => {
   try {
@@ -152,6 +153,9 @@ const getUserAccountDetails = async (req, res) => {
       raw: true,
     });
 
+    console.log("ladderDetails", ladderDetails);
+    
+
     const activeTradesCount = await dd_trades.count({
       where: {
         trade_user_id: userId,
@@ -168,13 +172,15 @@ const getUserAccountDetails = async (req, res) => {
       raw: true,
     });
 
-    const sSList = await dd_selected_stocks.findAll({
-      attributes: ["ss_ticker"],
-      where: { ss_reg_id: userId },
+    const sSList = await dd_user_stock.findAll({
+      attributes: ["us_ticker"],
+      where: { user_id: userId, us_number_of_ladder: { [Op.gt]: 0 } },
       raw: true,
     });
 
-    const visitedTickers = [...new Set(sSList.map((ss) => ss.ss_ticker))];
+    console.log("sSList", sSList);
+    
+    const visitedTickers = [...new Set(sSList.map((ss) => ss.us_ticker))];
 
     accountDetails.account_active_ladders_count = convertToCurrency(ladderDetails.active_count);
     accountDetails.account_inactive_ladders_count = convertToCurrency(ladderDetails.inactive_count);

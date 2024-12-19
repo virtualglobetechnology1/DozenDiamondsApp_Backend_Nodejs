@@ -435,6 +435,12 @@ const checkSellOrderForLadder = async (userId, res) => {
         where: { ss_ticker_id: ladderDetails.lad_ticker_id, ss_reg_id: userId },
         raw: true,
       });
+
+
+      console.log("simulatedPriceData", simulatedPriceData);
+      
+
+
       const simulatedPrice = simulatedPriceData
         ? convertToCurrency(simulatedPriceData.ss_simulated_price)
         : null;
@@ -709,7 +715,6 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
 
           const latestPrice = await dd_stock.findOne({
             where: { ticker_id: tickerId },
-            attributes: ["ticker_price"],
             raw: true,
           });
 

@@ -742,6 +742,7 @@ const softDeleteLadderApi = async (req, res) => {
     const simulatedPrice = simulatedPriceData
       ? convertToCurrency(simulatedPriceData.ss_simulated_price)
       : null;
+     
 
     // console.log("simulatedPrice", simulatedPrice);
     //create order
@@ -1716,10 +1717,17 @@ const updateLadderTargetPrice = async (req, res) => {
         },
       });
 
-      const currentPrice = await dd_selected_stocks.findOne({
+      // const currentPrice = await dd_selected_stocks.findOne({
+      //   where: {
+      //     ss_reg_id: id,
+      //     ss_ticker_id: ladderDetails.lad_ticker_id,
+      //   },
+      //   raw: true,
+      // });
+
+      const currentPrice = await dd_stock.findOne({
         where: {
-          ss_reg_id: id,
-          ss_ticker_id: ladderDetails.lad_ticker_id,
+          ticker_id: ladderDetails.lad_ticker_id,
         },
         raw: true,
       });
@@ -1733,7 +1741,7 @@ const updateLadderTargetPrice = async (req, res) => {
           order_user_id: id,
           order_position_id: ladderDetails.lad_position_id,
           order_automated: true,
-          order_open_price: currentPrice.ss_simulated_price,
+          order_open_price: currentPrice.ticker_price,
           order_trading_mode: ladderDetails.lad_trading_mode,
           order_units: stock_to_be_bought,
           order_closed_units: 0,
@@ -2022,7 +2030,7 @@ const updateLadderTargetPrice = async (req, res) => {
           order_user_id: id,
           order_position_id: ladderDetails.lad_position_id,
           order_automated: true,
-          order_open_price: currentPrice.ss_simulated_price,
+          order_open_price: currentPrice.ticker_price,
           order_trading_mode: ladderDetails.lad_trading_mode,
           order_units: stock_to_be_bought,
           order_closed_units: 0,

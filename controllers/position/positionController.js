@@ -28,6 +28,7 @@ const {
 
 const { getPositionValueRequiredParameterList } = require("./positionMethods");
 const nodemailer = require("../nodemailer");
+const { dd_stock } = require("../../models/stock/stockModel");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -436,6 +437,7 @@ const downloadPositionCsv = async (req, res) => {
         raw: true,
       });
 
+      
       console.log("currentPrice", currentPrice);
 
       // Fetch ladder details

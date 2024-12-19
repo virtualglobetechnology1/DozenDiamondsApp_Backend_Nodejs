@@ -482,6 +482,8 @@ const checkSellOrderForLadder = async (userId, res) => {
         where: { ss_ticker_id: ladderDetails.lad_ticker_id, ss_reg_id: userId },
         raw: true,
       });
+
+     
       const simulatedPrice = simulatedPriceData
         ? convertToCurrency(simulatedPriceData.ss_simulated_price)
         : null;
@@ -1012,6 +1014,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         where: { ss_ticker_id: ladderDetails.lad_ticker_id, ss_reg_id: userId },
         raw: true,
       });
+
 
       const simulatedPrice = simulatedPriceData
         ? convertToCurrency(simulatedPriceData.ss_simulated_price)

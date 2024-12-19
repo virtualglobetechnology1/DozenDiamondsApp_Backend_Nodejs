@@ -1,10 +1,7 @@
 const { dd_orders } = require("../../models/order/orderModel");
 const { Op } = require("sequelize");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
-const {
-  dd_selected_stocks,
-  dd_registrations,
-} = require("../../util/associations");
+
 const { testProfitVsPriceOrders } = require("./testAnalytics");
 const moment = require("moment");
 const {
@@ -17,6 +14,7 @@ const {
   getPreviousOrderByStartDate,
   getFilteredOrderFromStartDateToEndDate,
 } = require("./analyticsMethods.js");
+const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 
 const getProfitVsPriceOrders = async (req, res) => {
   try {
@@ -487,13 +485,15 @@ const getPriceVsValue = async (req, res) => {
 const fetchUserVisitedTicker = async (req, res) => {
   try {
     const userId = Number(req.params.id);
-    const sSList = await dd_selected_stocks.findAll({
-      attributes: ["ss_ticker"],
-      where: { ss_reg_id: userId },
+   
+    
+    const sSList = await dd_user_stock.findAll({
+      attributes: ["us_ticker"],
+      where: { user_id: userId, us_number_of_ladder: { [Op.gt]: 0 } },
       raw: true,
     });
-
-    const visitedTickers = [...new Set(sSList.map((ss) => ss.ss_ticker))];
+    
+    const visitedTickers = [...new Set(sSList.map((ss) => ss.us_ticker))];
 
     if (sSList.length <= 0) {
       res.status(200).json({

@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { findNameAndExchange } = require("../ladder/ladderMethods");

@@ -108,15 +108,22 @@ const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
         lad_id: lad_id,
       },
     });
-    const selectedTickerDetails = await dd_selected_stocks.findOne({
+    // const selectedTickerDetails = await dd_selected_stocks.findOne({
+    //   where: {
+    //     ss_ticker_id: ladderDetails.lad_ticker_id,
+    //     ss_reg_id: lad_user_id,
+    //   },
+    //   raw: true,
+    // });
+
+    const selectedTickerDetails = await dd_stock.findOne({
       where: {
-        ss_ticker_id: ladderDetails.lad_ticker_id,
-        ss_reg_id: lad_user_id,
+        ticker_id: ladderDetails.lad_ticker_id
       },
       raw: true,
     });
     const currentPrice = convertToCurrency(
-      selectedTickerDetails.ss_simulated_price
+      selectedTickerDetails.ticker_price
     );
     return currentPrice;
   } catch (err) {}
@@ -124,13 +131,19 @@ const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
 const updateLtpViaBroker = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
-    const securityCodeArrayOfObject = await dd_selected_stocks.findAll({
-      attributes: ["ss_security_code"],
-      where: { ss_reg_id: userId, ss_removed: 0 },
+    // const securityCodeArrayOfObject = await dd_selected_stocks.findAll({
+    //   attributes: ["ss_security_code"],
+    //   where: { ss_reg_id: userId, ss_removed: 0 },
+    //   raw: true,
+    // });
+
+    const securityCodeArrayOfObject = await dd_user_stock.findAll({
+      attributes: ["us_ticker_security_code"],
+      where: { user_id: userId },
       raw: true,
     });
     let securityCodeList = securityCodeArrayOfObject.map((ele) => {
-      return ele.ss_security_code;
+      return ele.us_ticker_security_code;
     });
     const tickerLtpDetails = await getLtpStockListByTokenSymbols(
       securityCodeList
@@ -161,6 +174,11 @@ const updateLtpViaBroker = async (req, res, next) => {
         { ss_ltp_provided_by_broker: matchingPrice },
         { where: { ss_reg_id: userId, ss_security_code: ele.symbolToken } }
       );
+
+      await dd_stock.update(
+        { ticker_price: matchingPrice },
+        { where: { ticker_id: ele.ticker_id , stock_security_code: ele.symbolToken } }
+      )
     });
     next();
   } catch (error) {
@@ -239,9 +257,15 @@ const resetUserAccountData = async (req, res) => {
       where: { lad_user_id: userId },
       raw: true,
     });
-    const ssCount = await dd_selected_stocks.findAll({
-      attributes: ["ss_ticker_id"],
-      where: { ss_reg_id: userId },
+    // const ssCount = await dd_selected_stocks.findAll({
+    //   attributes: ["ss_ticker_id"],
+    //   where: { ss_reg_id: userId },
+    //   raw: true,
+    // });
+
+    const ssCount = await dd_user_stock.findAll({
+      attributes: ["us_ticker_id"],
+      where: { user_id: userId },
       raw: true,
     });
     const watchListCount = await dd_watchlist.findAll({

@@ -1,3 +1,4 @@
+const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_selected_stocks } = require("../../util/associations");
 const { convertToCurrency } = require("../reuse/conversion");
 
@@ -16,8 +17,8 @@ const simulatedBroker = async (order) => {
 
     // Determine if the order should be executed based on the order type
     const priceData = await dd_selected_stocks.findOne({
-        attributes: ["ss_simulated_price", "ss_ltp_provided_by_broker"],
-        where: { ss_ticker_id: tickerId, ss_reg_id: userId },
+        attributes: ["ss_simulated_price"],
+        where: { ss_ticker_id: tickerId , ss_reg_id: userId },
         raw: true
     });
 

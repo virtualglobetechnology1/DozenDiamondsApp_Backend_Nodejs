@@ -1,3 +1,5 @@
+import { dd_selected_stocks } from "../../util/associations";
+
 const createAndExecuteOrderForAddOrWithdrawCash = async (
   ladderId,
   userId,

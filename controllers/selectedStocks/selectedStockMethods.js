@@ -1,3 +1,4 @@
+const { dd_user_stock } = require("../../models/stock/userStocksModel")
 const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel")
 const { dd_selected_stocks } = require("../../util/associations")
 const { errorResponse } = require("../errorhandler/responseHandler")
@@ -10,9 +11,16 @@ const getLadderCreationTickers = async (userId) => {
             attributes: ["ss_id", "ss_reg_id", "ss_ticker_id", "ss_ticker", ["ss_simulated_price", "ss_current_price"], "ss_exchange",]
             , where: { ss_reg_id: userId, ss_removed: 0 }, raw: true
         })
+
+        const ladderCreationTickerIdList = await dd_user_stock.findAll({
+            attributes: ["us_ticker_id","us_id","us_ticker","us_ticker_security_code", "us_ticker_isin_no", "us_ticker_exchange","us_number_of_ladder","us_simulated_price"],
+            where: { user_id: userId }, raw: true
+        })
+            
+        
         // const currentTradingMode = await checkCurrentSimulationMode(userId)
         // console.log("ladderCreationTickerList", ladderCreationTickerList)
-        return { status: true, messsage: "Success", statusCode: 200, data: { ladder_creation_ticker_list: ladderCreationTickerList } }
+        return { status: true, messsage: "Success", statusCode: 200, data: { ladder_creation_ticker_list:ladderCreationTickerList } }
     }
     catch (error) {
         console.log("error", error)

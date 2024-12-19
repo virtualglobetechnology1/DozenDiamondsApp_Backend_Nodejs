@@ -29,6 +29,14 @@ const { Op } = require("sequelize");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   const userSelectedStocks = await dd_stock.findAll({
+    // attributes: [
+    //   "ticker_name",
+    //   "ticker_id",
+    //   "stock_security_code",
+    //   "stock_isin_no",
+    //   "ticker_exchange",
+    //   "ticker_price",
+    // ],
     attributes: [
       "ticker_name",
       "ticker_id",
@@ -46,12 +54,14 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     group: ["stock_security_code"],
     raw: true,
   });
-  // console.log("userSelectedStocks", userSelectedStocks.length)
+
+
+  console.log("userSelectedStocks", userSelectedStocks.length)
   //filter nse and bse stocks
   const bseSecurityCodeList = userSelectedStocks
     .filter(
       (ticker) =>
-        ticker.ticker_exchange === "BSE" || ticker.ticker_exchange === null
+        ticker.ticker_exchange === "BSE" 
     )
     .map((ticker) => ticker.stock_security_code);
   const nseSecurityCodeList = userSelectedStocks
@@ -79,6 +89,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     clientcode: "P481181",
     feedtype: `${feedToken}`,
   });
+
   // for mode, action and exchangeTypes , can use values from constants file.
   web_socket
     .connect()
@@ -102,6 +113,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
 
       web_socket.fetchData(nse_json_req);
       web_socket.on("tick", receiveTick); //
+
 
       async function receiveTick(data) {
         console.log("receiveTick:::::", data);
@@ -129,12 +141,12 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             attributes: ["ticker_price"],
             raw: true,
           });
-          console.log("stock-->", stock);
+          console.log("stock-->", stock,ltpStock);
           console.log(
             "isPriceChange",
-            ltpStock.ticker_price,
+            ltpStock?.ticker_price,
             lastTradedPrice,
-            convertToCurrency(stock.ss_ltp_provided_by_broker) !=
+            convertToCurrency(ltpStock.ticker_price) !=
               lastTradedPrice
           );
           if (
@@ -277,6 +289,8 @@ const handleWebsocketStartStop = async (req, res) => {
 };
 const handleWebsocket = async (userId, tradingStatus, socket) => {
   try {
+    console.log("userId", userId,tradingStatus);
+    
     // const userId = convertToUnits(req.params.id)
     // const tradingStatus = req.body.websocket
     const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
