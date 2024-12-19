@@ -14,7 +14,9 @@ const {
   downloadPriceVsLaddersValue,
   downloadNumberOfStocksVsValue,
   getDifferentialSellingPriceVsPrice,
-  downloadDifferentialSellingPriceVsPrice
+  downloadDifferentialSellingPriceVsPrice,
+  getUnsettledClosedBuys,
+  downloadUnsettledClosedBuys
 } = require("../../controllers/analytics/analyticsController");
 const express = require("express");
 const analyticsRoutes = express.Router();
@@ -57,6 +59,11 @@ analyticsRoutes.post(
   auth,
   getDifferentialSellingPriceVsPrice
 );
+analyticsRoutes.post(
+  "/user/:id/analytics/unsettled-closed-buys",
+  auth,
+  getUnsettledClosedBuys
+);
 
 analyticsRoutes.post(
   "/user/:id/analytics/profit-vs-price/downloadCsv",
@@ -98,6 +105,11 @@ analyticsRoutes.post(
   "/user/:id/analytics/differentialSelling-vs-price/downloadCsv",
   auth,
   downloadDifferentialSellingPriceVsPrice
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/unsettled-closed-buys/downloadCsv",
+  auth,
+  downloadUnsettledClosedBuys
 );
 
 analyticsRoutes.get("/user/:id/analytics", auth, fetchUserVisitedTicker);

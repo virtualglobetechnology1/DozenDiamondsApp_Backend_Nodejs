@@ -4,7 +4,7 @@ const { dd_registrations } = require("../../util/associations.js");
 const { errorResponse } = require("../errorhandler/responseHandler.js");
 const nodemailer = require("../nodemailer.js");
 
-const getPreviousOrderByStartDate = async(start, stock_name, user_id)=>{
+const getPreviousOrderByStartDate = async (start, stock_name, user_id) => {
   return await dd_orders.findAll({
     where: {
       order_user_id: user_id,
@@ -18,7 +18,7 @@ const getPreviousOrderByStartDate = async(start, stock_name, user_id)=>{
   });
 }
 
-const getFilteredOrderFromStartDateToEndDate = async(today, start, end, momentEndDate, currentDate, stock_name, user_id)=>{
+const getFilteredOrderFromStartDateToEndDate = async (today, start, end, momentEndDate, currentDate, stock_name, user_id) => {
   return await dd_orders.findAll({
     where: {
       order_user_id: user_id,
@@ -34,64 +34,122 @@ const getFilteredOrderFromStartDateToEndDate = async(today, start, end, momentEn
 }
 
 const customCsvFunction = async (finalResult, userID, csv_name, res) => {
-    try {
-      const userDetails = await dd_registrations.findOne({
-        where: { reg_id: parseInt(userID) },
-      });
-      let userData = {};
-      userData.email = userDetails.reg_email;
-      userData.name = userDetails.reg_username;
-      userData.message = `A CSV document is attached containing user ${csv_name} records.
+  try {
+    const userDetails = await dd_registrations.findOne({
+      where: { reg_id: parseInt(userID) },
+    });
+    let userData = {};
+    userData.email = userDetails.reg_email;
+    userData.name = userDetails.reg_username;
+    userData.message = `A CSV document is attached containing user ${csv_name} records.
                   Thank you for choosing our services. If you have any questions or require further assistance, please do
                   not hesitate to contact us.`;
-      console.log(userData);
-      const otherAttachments = [
-        {
-          filename: "csvLogo.png",
-          path: global.__basedir + "/assets/csvLogo.png",
-          cid: "csvLogo@123",
-        },
-      ];
-      let emailSubject = `User-${csv_name.split('').join('')}-CSV`;
-      let fileName = `${userDetails.reg_username}-${csv_name.split('').join('')}`;
-      let selectedTemplate = "analytics";
-      // console.log("finalResult", finalResult);
-  
-      if (finalResult.length == 0) {
-        return errorResponse(res, 400, `No ${csv_name.toLowerCase()} data found`, {
-          code: "NO_DATA_FOUND",
-          description: `We could not find any ${csv_name.toLowerCase()} data matching your request.`,
-          suggestion: "Please contact support for further assistance."
-        });
-  
-      }
-      nodemailer.nodemailer(
-        finalResult,
-        emailSubject,
-        userData,
-        fileName,
-        selectedTemplate,
-        otherAttachments
-      );
-      
-    } catch (err) {
-      console.log(err)
-      res.status(500).send({
-        status: false,
-        message: "Internal Server Error",
-        error: {
-          code: "SERVER_ERROR",
-          description: "An unexpected error occurred on the server.",
-          suggestion:
-            "Please try again later or contact support if the issue persists.",
-        },
-        err: err.message,
+    console.log(userData);
+    const otherAttachments = [
+      {
+        filename: "csvLogo.png",
+        path: global.__basedir + "/assets/csvLogo.png",
+        cid: "csvLogo@123",
+      },
+    ];
+    let emailSubject = `User-${csv_name.split('').join('')}-CSV`;
+    let fileName = `${userDetails.reg_username}-${csv_name.split('').join('')}`;
+    let selectedTemplate = "analytics";
+    // console.log("finalResult", finalResult);
+
+    if (finalResult.length == 0) {
+      return errorResponse(res, 400, `No ${csv_name.toLowerCase()} data found`, {
+        code: "NO_DATA_FOUND",
+        description: `We could not find any ${csv_name.toLowerCase()} data matching your request.`,
+        suggestion: "Please contact support for further assistance."
       });
+
     }
+    nodemailer.nodemailer(
+      finalResult,
+      emailSubject,
+      userData,
+      fileName,
+      selectedTemplate,
+      otherAttachments
+    );
+
+  } catch (err) {
+    console.log(err)
+    res.status(500).send({
+      status: false,
+      message: "Internal Server Error",
+      error: {
+        code: "SERVER_ERROR",
+        description: "An unexpected error occurred on the server.",
+        suggestion:
+          "Please try again later or contact support if the issue persists.",
+      },
+      err: err.message,
+    });
+  }
 };
 
+const getNextClosestSellOrder = (orderDetails, currentIndex) => {
+  for (let i = currentIndex + 1; i < orderDetails.length; i++) { // Start from the next index
+    if (orderDetails[i].order_closed_units < 0) {
+      // return { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
+      return true;
+    }
+  }
+  return false; // If no next sell order is found
+}
+
+
+const getClosestBuyOrder = (orderDetails, order_size) => {
+  const index = orderDetails.findIndex(order => order.order_closed_units > 0);
+  if (index !== -1) {
+    if (orderDetails[index].order_closed_units > order_size) {
+      if(getNextClosestSellOrder(orderDetails,index)){
+        for (let i = index + 1; i < orderDetails.length; i++) {
+          if (orderDetails[i].order_closed_units > 0) {
+            return {
+              units: orderDetails[i].order_closed_units,
+              index: i,
+              price: orderDetails[i].order_execution_price,
+            };
+          }
+        }
+      }else {
+        return false;
+      }
+    }
+    return {
+      units: orderDetails[index].order_closed_units,
+      index,
+      price: orderDetails[index].order_execution_price,
+    };
+  }
+  return false; 
+}
+
+const getPreviousClosestSellOrder = (orderDetails, currentIndex) => {
+  for (let i = currentIndex - 1; i >= 0; i--) { 
+    if (orderDetails[i].order_closed_units < 0) {
+      return { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
+    }
+  }
+  return false; 
+}
+
+const isSellOrderExist = (orderDetails) => {
+  const index = orderDetails.findIndex(order => order.order_closed_units < 0);
+  if (index !== -1) {
+    return true
+  }
+  return false;
+}
+
 module.exports = {
-    customCsvFunction,
-    getPreviousOrderByStartDate,
-    getFilteredOrderFromStartDateToEndDate
+  customCsvFunction,
+  getPreviousOrderByStartDate,
+  getFilteredOrderFromStartDateToEndDate,
+  getClosestBuyOrder,
+  getPreviousClosestSellOrder,
+  isSellOrderExist
 }
