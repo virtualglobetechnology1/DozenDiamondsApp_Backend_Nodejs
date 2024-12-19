@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { findNameAndExchange } = require("../ladder/ladderMethods");
@@ -79,7 +80,7 @@ const incrementWatchListCount = async (
     }
 
     console.log(
-     ` Watchlist count for ticker ${tickerName} updated successfully!`
+      ` Watchlist count for ticker ${tickerName} updated successfully!`
     );
   } catch (error) {
     console.error("Error in incrementWatchListCount:", error);
@@ -110,7 +111,7 @@ const decrementWatchlistCount = async (tickerId, userId) => {
       ) {
         await userStockFind.destroy();
         console.log(
-        `  User-specific stock for ticker ${tickerId} removed as all counts reached zero.`
+          `  User-specific stock for ticker ${tickerId} removed as all counts reached zero.`
         );
       } else {
         // Ensure watchlist count doesn't go below zero
@@ -119,7 +120,7 @@ const decrementWatchlistCount = async (tickerId, userId) => {
         }
         await userStockFind.save();
         console.log(
-         ` User-specific stock updated: us_number_of_watchlist = ${userStockFind.us_number_of_watchlist}.`
+          ` User-specific stock updated: us_number_of_watchlist = ${userStockFind.us_number_of_watchlist}.`
         );
       }
     }
@@ -153,12 +154,12 @@ const decrementWatchlistCount = async (tickerId, userId) => {
         }
         await watchListFind.save();
         console.log(
-         `Global stock updated: number_of_watchlist = ${watchListFind.number_of_watchlist}.`
+          `Global stock updated: number_of_watchlist = ${watchListFind.number_of_watchlist}.`
         );
       }
     }
 
-    console.log('Watchlist count for ticker ${tickerId} updated successfully.');
+    console.log("Watchlist count for ticker ${tickerId} updated successfully.");
   } catch (error) {
     console.error("Error in decrementWatchlistCount:", error);
     throw error;

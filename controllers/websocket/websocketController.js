@@ -49,10 +49,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   // console.log("userSelectedStocks", userSelectedStocks.length)
   //filter nse and bse stocks
   const bseSecurityCodeList = userSelectedStocks
-    .filter(
-      (ticker) =>
-        ticker.ticker_exchange === "BSE" || ticker.ticker_exchange === null
-    )
+    .filter((ticker) => ticker.ticker_exchange === "BSE")
     .map((ticker) => ticker.stock_security_code);
   const nseSecurityCodeList = userSelectedStocks
     .filter((ticker) => ticker.ticker_exchange == "NSE")
@@ -80,6 +77,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     feedtype: `${feedToken}`,
   });
   // for mode, action and exchangeTypes , can use values from constants file.
+  // web_socket.close();
   web_socket
     .connect()
     .then((res) => {
@@ -90,7 +88,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
         exchangeType: 3,
         tokens: bseSecurityCodeList,
       };
-
       web_socket.fetchData(bse_json_req);
       let nse_json_req = {
         correlationID: "nse_correlation_id",
@@ -99,7 +96,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
         exchangeType: 1,
         tokens: nseSecurityCodeList,
       };
-
       web_socket.fetchData(nse_json_req);
       web_socket.on("tick", receiveTick); //
 
@@ -286,7 +282,7 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
         console.error("Session generation error:", err);
         return null;
       });
-    // console.log("sessionData", sessionData)
+    console.log("sessionData", sessionData);
     if (sessionData) {
       const { jwtToken, feedToken } = sessionData.data;
 
