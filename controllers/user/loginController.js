@@ -204,7 +204,7 @@ const userLogin = async (req, res) => {
   try {
     const { useremail, password } = req.body;
     const isEmailValid = emailRegex.test(useremail);
-
+    const transaction = await sequelizeInstance.transaction();
     if (!isEmailValid) {
       return res.status(400).json({
         status: false,
