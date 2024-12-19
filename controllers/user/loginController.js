@@ -275,6 +275,28 @@ const userLogin = async (req, res) => {
       });
     }
 
+   const checkDetails = await dd_user_account_details.findOne({
+      where: { account_user_id: user.reg_id }
+   })
+    console.log("checkDetails", checkDetails?.dataValues);
+    
+    if(checkDetails?.account_funds_in_play == 0 && checkDetails?.account_cash_left == 0 && checkDetails?.account_cash_deposit == 0 && checkDetails?.account_unallocated_cash == 0 && checkDetails?.account_cash_for_new_ladders == 0){ 
+   const accountDetails =  await dd_user_account_details.update(
+      {
+        account_user_id: userRegistered.reg_id,
+        account_funds_in_play: 1000000,
+        account_cash_left: 1000000,
+        account_cash_deposit: 1000000,
+        account_unallocated_cash: 1000000,
+        account_cash_for_new_ladders: 1000000,
+        account_trading_mode: "SIMULATION-PAPER"
+      },
+      { where: { account_user_id: user.reg_id } }
+    );
+    
+    console.log("accountDetails", accountDetails)
+    }
+
     res.json({
       status: true,
       data: {
