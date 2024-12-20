@@ -127,7 +127,7 @@ const angelOneCustomerProfile = async(req, res) => {
         });
         const data = await response.json();
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+           return res.status(200).send({  data: data });
         } else {
             return errorResponse(res, 400, data?.message, data?.status)
         }
@@ -176,7 +176,7 @@ const angelOneLogout = async(req, res) => {
         });
         const data = await response.json();
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+           return res.status(200).send({ data: data})
         } else {
             return errorResponse(res, 400, data?.message, data?.status)
         }
@@ -220,7 +220,7 @@ const angelOneFundsAndMargins = async(req, res) => {
         const data = await response.json();
         console.log("data", data);
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            return res.status(200).send({data: data})
         } else {
             return errorResponse(res, 400, data?.message, data?.status)
         }
@@ -262,7 +262,7 @@ const angelOneCustomerProtflioGetHoldings = async(req, res) => {
         console.log("data", data);
         
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            res.status(200).send({data: data });
         } else {
             return errorResponse(res, 400, "Failed", data?.status)
         }
@@ -313,7 +313,7 @@ const getangelOneCustomerProtflioGetAllHoldings = async (req, res) => {
         console.log("data", data);
         
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            return res.status(200).send({ data: data });
         } else {
             return errorResponse(res, 400, "Failed", data?.status)
         }
@@ -359,7 +359,7 @@ const getangelOneCustomerProtflioGetPosition = async (req, res) => {
         console.log("data", data);
         
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            return res.status(200).send({data:data}); // Return the response data; data)
         } else {
             return errorResponse(res, 400, "Failed", data?.status)
         }
@@ -431,7 +431,7 @@ const convertPositionangelOneCustomerProtflio = async( req ,res ) => {
         console.log("data", data);
 
   if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            return res.status(200).send({ data: data})
         } else {
             return errorResponse(res, 400, data?.message, data?.status)
         }
@@ -508,7 +508,7 @@ const getAngelOnePlaceOrder = async (req, res) => {
 
         const data = await response.json();
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            return res.status(200).send({  data: data})
         } else {
             return errorResponse(res, 400, data?.message, data?.status)
         }
@@ -571,7 +571,7 @@ const getAngelOneModifyOrder = async (req, res) => {
         const data = await response.json();
         console.log("data", data)
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            return res.status(200).send({  data: data})
         } else {
             return errorResponse(res, 400, data?.message, data?.status)
         }
@@ -624,7 +624,7 @@ const angelOneCancelOrder = async (req, res) => {
 
         const data = await response.json();
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            return res.status(200).send({data: data})
         } else {
             return errorResponse(res, 400, data?.message, data?.status)
         }
@@ -673,7 +673,7 @@ const angelOneOrderBook = async (req, res) => {
 
         const data = await response.json();
         if (data?.message == "SUCCESS") {
-            return successResponse(res, 200, "Success", data)
+            return res.status(200).send({data: data})
         } else {
             return errorResponse(res, 400, data?.message, data?.status)
         }
@@ -721,7 +721,7 @@ const getAngelOneTradeBook = async (req, res) => {
 
     const data = await response.json();
     if (data?.message == "SUCCESS") {
-        return successResponse(res, 200, "Success", data)
+        return res.status(200).send({  data: data });
     } else {
         return errorResponse(res, 400, data?.message, data?.status)
     }
