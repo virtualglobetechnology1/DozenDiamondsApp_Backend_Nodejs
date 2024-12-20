@@ -114,13 +114,20 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
         console.log("receiveTick:::::", data);
         if (socket.readyState === webSocket.OPEN) {
           let tickerId;
-          if (data) {
-            const token = data.token.replace(/['"]+/g, "");
+          if (data != "pong") {
+           
+            
+            // const token = data?.token?.replace(/['"]+/g, "");
+            const token = data?.token?.replace(/^["']|["']$/g, "");
+         
             tickerId = await dd_ticker_list.findOne({
               attributes: ["ticker_id"],
               where: { ticker_security_code: token },
             });
           }
+
+        console.log("tickerId", tickerId);
+          
           if (tickerId) {
             data.ticker_id = tickerId.ticker_id;
           }
