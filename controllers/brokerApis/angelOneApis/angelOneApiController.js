@@ -234,7 +234,7 @@ const angelOneFundsAndMargins = async(req, res) => {
     }
 }
 
-const angelOneCustomerProtflioGetHoldings = async(req, res) => {
+const angelOneCustomerPortflioGetHoldings = async(req, res) => {
     try {
         const userId = req.params.id;
         const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true });
@@ -282,7 +282,7 @@ const angelOneCustomerProtflioGetHoldings = async(req, res) => {
 }
 
 
-const getangelOneCustomerProtflioGetAllHoldings = async (req, res) => {
+const getangelOneCustomerPortflioGetAllHoldings = async (req, res) => {
     try {
         const userID = req.params.id
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
@@ -329,7 +329,7 @@ const getangelOneCustomerProtflioGetAllHoldings = async (req, res) => {
     }
 }
 
-const getangelOneCustomerProtflioGetPosition = async (req, res) => {
+const getangelOneCustomerPortflioGetPosition = async (req, res) => {
     try {
         const userID = req.params.id
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
@@ -375,7 +375,7 @@ const getangelOneCustomerProtflioGetPosition = async (req, res) => {
     }
 }
 
-const convertPositionangelOneCustomerProtflio = async( req ,res ) => {
+const convertPositionangelOneCustomerPortflio = async( req ,res ) => {
     try {
         const userID = req.params.id
         const { exchange ,symboltoken,oldproducttype,newproducttype,tradingsymbol,symbolname,instrumenttype,priceden,pricenum,genden,gennum,precision,multiplier,boardlotsize,buyqty,sellqty,buyamount,sellamount,transactiontype,quantity,type} = req.body
@@ -905,7 +905,7 @@ const getAngelOneLiveMarketData = async (req, res) => {
 
 
 
-module.exports = { angelOneCustomerLogin , angelOneCustomerProtflioGetHoldings ,
-    getangelOneCustomerProtflioGetAllHoldings ,getangelOneCustomerProtflioGetPosition ,angelOneCustomerProfile,
-    convertPositionangelOneCustomerProtflio ,getAngelOnePlaceOrder,getAngelOneModifyOrder,angelOneFundsAndMargins ,angelOneLogout,
+module.exports = { angelOneCustomerLogin , angelOneCustomerPortflioGetHoldings ,
+    getangelOneCustomerPortflioGetAllHoldings ,getangelOneCustomerPortflioGetPosition ,angelOneCustomerProfile,
+    convertPositionangelOneCustomerPortflio ,getAngelOnePlaceOrder,getAngelOneModifyOrder,angelOneFundsAndMargins ,angelOneLogout,
     angelOneCancelOrder,angelOneOrderBook,getAngelOneTradeBook ,getAngelOneLTPData ,getAngelOneIndividualOrderStatus,getAngelOneLiveMarketData};
