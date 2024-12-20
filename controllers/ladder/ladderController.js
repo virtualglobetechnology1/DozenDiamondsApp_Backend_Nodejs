@@ -214,6 +214,7 @@ const implementTheLadder = async (req, res, next) => {
     if (!findDdStock) {
       findDdStock = await dd_stock.create({
         ticker_name: ticker,
+        ticker_price: lad_initial_buy_price,
         ticker_id: lad_ticker_id,
         ticker_exchange: stockExchange,
         stock_security_code: stockDetails.ticker_security_code,
