@@ -17,17 +17,15 @@ const session = require("express-session");
 const compression = require("compression");
 const { generateSmartApiToken } = require("./controllers/corn-scheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
-const WebSocket = require('ws');
+const WebSocket = require("ws");
 // Add this logging code here
-const fs = require('fs');
-const path = require('path');
-const util = require('util');
+const fs = require("fs");
+const path = require("path");
+const util = require("util");
 dotenv.config();
 const app = express();
 // app.set('trust proxy', true);
-const server = http.createServer(
-  app
-);
+const server = http.createServer(app);
 const wss = new WebSocket.Server({ noServer: true }); // Main WebSocket ("/")
 const selectedStocksWss = new WebSocket.Server({ noServer: true }); // "/selected-stocks"
 const { useTreblle } = require("treblle");
@@ -74,8 +72,12 @@ app.use((req, res, next) => {
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
 const { errorResponse } = require("./controllers/errorhandler/responseHandler");
-const { handleSimulationPaper } = require("./controllers/ladder/ladderPracticeMarketMethods");
-const { handleWebsocket } = require("./controllers/websocket/websocketController");
+const {
+  handleSimulationPaper,
+} = require("./controllers/ladder/ladderPracticeMarketMethods");
+const {
+  handleWebsocket,
+} = require("./controllers/websocket/websocketController");
 const { dd_stock } = require("./models/stock/stockModel");
 const { dd_selected_stocks } = require("./util/associations");
 
@@ -108,7 +110,6 @@ app.use(
     extended: true,
   })
 );
-
 
 // // Define the file where logs will be stored
 // const logFile = path.join(__dirname, 'application.log');
@@ -164,15 +165,15 @@ app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
 
-wss.on('connection', (socket, req, res) => {
-  console.log('WebSocket client connected.');
+wss.on("connection", (socket, req, res) => {
+  console.log("WebSocket client connected.");
 
   // Parse the URL to extract query parameters
   const queryParams = url.parse(req.url, true).query;
 
   // Access the userId parameter
   const userId = queryParams.userId;
-  console.log("userId", userId)
+  console.log("userId", userId);
   // Example data for continuous updates
   // const generateRandomData = () => ({
   //   subscription_mode: '1',
@@ -185,55 +186,82 @@ wss.on('connection', (socket, req, res) => {
 
   // Send updates continuously every 2 seconds
   // const intervalId = setInterval(() => {
-  //   if (socket.readyState === WebSocket.OPEN) {
-  //     const data = generateRandomData();
-  //     socket.send(JSON.stringify(data));
-  //   }
+  // if (socket.readyState === WebSocket.OPEN) {
+  //   // const data = generateRandomData();
+  //   socket.send(JSON.stringify(data));
+  // }
   // }, 2000);
 
   // Handle incoming messages from WebSocket clients
-  socket.on('message', async (message) => {
+  socket.on("message", async (message) => {
     const messageStr = message.toString();
-    console.log('Received:', messageStr);
+    console.log("Received:", messageStr);
 
     if (messageStr !== "pong") {
       try {
         // Preprocess the message to fix single quotes and extra quotes
-        const sanitizedMessageStr = messageStr.replace(/'/g, '"').replace(/"\s*"/g, '');
+        const sanitizedMessageStr = messageStr
+          .replace(/'/g, '"')
+          .replace(/"\s*"/g, "");
 
         // Parse the sanitized JSON string
         const messageObj = JSON.parse(sanitizedMessageStr);
-        console.log('messageObj:', messageObj);
+        console.log("messageObj:", messageObj);
 
         const tokenInt = parseInt(messageObj.token);
-        console.log('token-id:', tokenInt);
+        console.log("token-id:", tokenInt);
 
         // Your remaining logic here...
-        const lastTradedPrice = convertToCurrency(messageObj.last_traded_price) / 100;
+        const lastTradedPrice =
+          convertToCurrency(messageObj.last_traded_price) / 100;
         const stock = await dd_selected_stocks.findOne({
-          where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 },
-          attributes: ['ss_ltp_provided_by_broker', "ss_security_code","ss_ticker_id"],
+          where: {
+            ss_reg_id: userId,
+            ss_security_code: tokenInt,
+            ss_removed: 0,
+          },
+          attributes: [
+            "ss_ltp_provided_by_broker",
+            "ss_security_code",
+            "ss_ticker_id",
+          ],
           raw: true,
         });
 
-        
+        console.log("stock-->", stock);
+        console.log(
+          "isPriceChange",
+          stock.ss_ltp_provided_by_broker,
+          lastTradedPrice,
+          convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice
+        );
 
-        console.log('stock-->', stock);
-        console.log('isPriceChange', stock.ss_ltp_provided_by_broker, lastTradedPrice, convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice);
-
-        if (stock && convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice) {
+        if (
+          stock &&
+          convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice
+        ) {
           const isPriceUpdatedInDb = await dd_selected_stocks.update(
             { ss_ltp_provided_by_broker: lastTradedPrice },
-            { where: { ss_reg_id: userId, ss_security_code: tokenInt, ss_removed: 0 } },
+            {
+              where: {
+                ss_reg_id: userId,
+                ss_security_code: tokenInt,
+                ss_removed: 0,
+              },
+            }
           );
 
           const isRealPriceUpdatedInDb = await dd_stock.update(
             { ticker_price: lastTradedPrice },
-            { where: { ticker_id: stock.ss_ticker_id } },
+            { where: { ticker_id: stock.ss_ticker_id } }
           );
 
-          console.log('isPriceUpdatedInDb:', isPriceUpdatedInDb,isRealPriceUpdatedInDb);
-          console.log('Price updated to:', lastTradedPrice);
+          console.log(
+            "isPriceUpdatedInDb:",
+            isPriceUpdatedInDb,
+            isRealPriceUpdatedInDb
+          );
+          console.log("Price updated to:", lastTradedPrice);
 
           // Logging changes
           const logEntry = {
@@ -246,76 +274,83 @@ wss.on('connection', (socket, req, res) => {
             last_traded_price: lastTradedPrice,
           };
 
-          const logFilePath = path.join(__dirname, 'price_change_logs.log');
-          fs.appendFileSync(logFilePath, JSON.stringify(logEntry, null, 2) + ',\n', 'utf8');
-          console.log('Logged price change:', logEntry);
+          const logFilePath = path.join(__dirname, "price_change_logs.log");
+          fs.appendFileSync(
+            logFilePath,
+            JSON.stringify(logEntry, null, 2) + ",\n",
+            "utf8"
+          );
+          console.log("Logged price change:", logEntry);
 
           // Call your function
           await handleSimulationPaper(userId, "REALTIME-PAPER", tokenInt, res);
         } else {
-          console.log('No price change detected.');
+          console.log("No price change detected.");
         }
       } catch (err) {
-        console.error('Failed to process message:', messageStr, err);
+        console.error("Failed to process message:", messageStr, err);
       }
     }
   });
 
   // Handle WebSocket disconnection
-  socket.on('close', () => {
-    console.log('WebSocket client disconnected.');
+  socket.on("close", () => {
+    console.log("WebSocket client disconnected.");
     // clearInterval(intervalId);
   });
 });
 // Configure `/selected-stocks` WebSocket
-selectedStocksWss.on('connection', async (socket, req) => {
-  const params = new URLSearchParams(req.url.split('?')[1]);
-  const userId = params.get('userId');
+selectedStocksWss.on("connection", async (socket, req) => {
+  const params = new URLSearchParams(req.url.split("?")[1]);
 
-  if (!userId) {
-    socket.send(JSON.stringify({
-      status: false, message: "userId is required",
-      error: {
-        description: "userId is required in params",
-        suggestion:
-          "Ensure that the userId includes trade information or contact support for assistance.",
-      }, error: ''
-    }));
-    socket.close();
-    return;
-  }
-
+  // if (!userId) {
+  //   socket.send(
+  //     JSON.stringify({
+  //       status: false,
+  //       message: "userId is required",
+  //       error: {
+  //         description: "userId is required in params",
+  //         suggestion:
+  //           "Ensure that the userId includes trade information or contact support for assistance.",
+  //       },
+  //       error: "",
+  //     })
+  //   );
+  //   socket.close();
+  //   return;
+  // }
 
   //hit angel one broker websocket
-  await handleWebsocket(userId, true, socket)
+  await handleWebsocket(null, true, socket);
 
+  console.log(`WebSocket client connected to /selected-stocks with userId:`);
 
-  console.log(`WebSocket client connected to /selected-stocks with userId: ${userId}`);
-
-  socket.on('message', (message) => {
+  socket.on("message", (message) => {
     console.log(`Received message on /selected-stocks: ${message}`);
     socket.send(`Echo from /selected-stocks: ${message}`);
   });
 
-  socket.on('close', async () => {
-    await handleWebsocket(userId, false)
-    console.log(`WebSocket client disconnected from /selected-stocks with userId: ${userId}`);
-
+  socket.on("close", async () => {
+    await handleWebsocket(null, false);
+    console.log(
+      `WebSocket client disconnected from /selected-stocks with userId:`
+    );
   });
 });
 
 // Handle HTTP server upgrade for WebSocket connections
 // HTTP server upgrade handler
-server.on('upgrade', (request, socket, head) => {
-  const pathname = new URL(request.url, `http://${request.headers.host}`).pathname;
+server.on("upgrade", (request, socket, head) => {
+  const pathname = new URL(request.url, `http://${request.headers.host}`)
+    .pathname;
 
-  if (pathname === '/') {
+  if (pathname === "/") {
     wss.handleUpgrade(request, socket, head, (ws) => {
-      wss.emit('connection', ws, request);
+      wss.emit("connection", ws, request);
     });
-  } else if (pathname === '/selected-stocks') {
+  } else if (pathname === "/selected-stocks") {
     selectedStocksWss.handleUpgrade(request, socket, head, (ws) => {
-      selectedStocksWss.emit('connection', ws, request);
+      selectedStocksWss.emit("connection", ws, request);
     });
   } else {
     // Destroy the socket for unmatched paths

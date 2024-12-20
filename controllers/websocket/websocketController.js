@@ -26,6 +26,7 @@ let smart_api = new SmartAPI({
 const webSocket = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { Op } = require("sequelize");
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   const userSelectedStocks = await dd_stock.findAll({
@@ -111,10 +112,20 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
 
       async function receiveTick(data) {
         console.log("receiveTick:::::", data);
-        // if (socket.readyState === webSocket.OPEN) {
-        //   data.hello = data.last_traded_price / 100;
-        //   socket.send(JSON.stringify(data));
-        // }
+        if (socket.readyState === webSocket.OPEN) {
+          let tickerId;
+          if (data) {
+            const token = data.token.replace(/['"]+/g, "");
+            tickerId = await dd_ticker_list.findOne({
+              attributes: ["ticker_id"],
+              where: { ticker_security_code: token },
+            });
+          }
+          if (tickerId) {
+            data.ticker_id = tickerId.ticker_id;
+          }
+          socket.send(JSON.stringify(data));
+        }
         if (data != "pong") {
           const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
           console.log("token-id", tokenInt);
@@ -185,12 +196,14 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             //find out how many user created ladder of this ticker
             // await findHowManyUserCreatedLadderOfGivenTicker(tokenInt)
             //call our function
-            await handleSimulationPaper(
-              userId,
-              "REALTIME-PAPER",
-              tokenInt,
-              res
-            );
+            if (userId) {
+              await handleSimulationPaper(
+                userId,
+                "REALTIME-PAPER",
+                tokenInt,
+                res
+              );
+            }
           } else {
             console.log("No price change detected.");
           }
