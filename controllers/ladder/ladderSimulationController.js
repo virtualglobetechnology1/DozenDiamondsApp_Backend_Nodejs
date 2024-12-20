@@ -39,10 +39,10 @@ const simualteTickerPrice = async (req, res) => {
     // });
 
     const selectedTickerDetails = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, us_reg_id: userId },
+      where: { us_ticker_id: tickerId, user_id: userId },
       raw: true,
-    })
-    // console.log("selectedTickerDetails", selectedTickerDetails);
+    });
+    console.log("selectedTickerDetails", selectedTickerDetails);
 
     //find all active ladders bcz in simulation from smallest step size i have to simulate
     let allActiveLadderList = await dd_ladders_implementation.findAll({
@@ -107,7 +107,7 @@ const simualteTickerPrice = async (req, res) => {
         where: {
           [Op.and]: [
             { ss_reg_id: userId },
-            { ss_ticker_id: selectedTickerDetails.ss_ticker_id },
+            { ss_ticker_id: selectedTickerDetails.us_ticker_id },
           ],
         },
       }
@@ -118,12 +118,11 @@ const simualteTickerPrice = async (req, res) => {
         where: {
           [Op.and]: [
             { user_id: userId },
-            { us_ticker_id: selectedTickerDetails.ss_ticker_id },
+            { us_ticker_id: selectedTickerDetails.us_ticker_id },
           ],
         },
       }
     );
-   
 
     // console.log("is-price updated in ss", isPriceUpdatedInSS)
     //find open order of ladder whose initial buy is executed and send it to handle executeOrderForSimulation

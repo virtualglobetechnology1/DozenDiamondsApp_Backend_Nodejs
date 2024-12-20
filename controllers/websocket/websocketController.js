@@ -55,8 +55,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     raw: true,
   });
 
-
-  console.log("userSelectedStocks", userSelectedStocks.length)
+  console.log("userSelectedStocks", userSelectedStocks.length);
   //filter nse and bse stocks
   const bseSecurityCodeList = userSelectedStocks
     .filter((ticker) => ticker.ticker_exchange === "BSE")
@@ -110,11 +109,11 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
       web_socket.fetchData(nse_json_req);
       web_socket.on("tick", receiveTick); //
 
-
       async function receiveTick(data) {
         console.log("receiveTick:::::", data);
         // if (socket.readyState === webSocket.OPEN) {
-        //     socket.send(JSON.stringify(data));
+        //   data.hello = data.last_traded_price / 100;
+        //   socket.send(JSON.stringify(data));
         // }
         if (data != "pong") {
           const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
@@ -137,13 +136,12 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             attributes: ["ticker_price"],
             raw: true,
           });
-          console.log("stock-->", stock,ltpStock);
+          console.log("stock-->", stock, ltpStock);
           console.log(
             "isPriceChange",
             ltpStock?.ticker_price,
             lastTradedPrice,
-            convertToCurrency(ltpStock.ticker_price) !=
-              lastTradedPrice
+            convertToCurrency(ltpStock.ticker_price) != lastTradedPrice
           );
           if (
             stock &&
@@ -285,8 +283,8 @@ const handleWebsocketStartStop = async (req, res) => {
 };
 const handleWebsocket = async (userId, tradingStatus, socket) => {
   try {
-    console.log("userId", userId,tradingStatus);
-    
+    console.log("userId", userId, tradingStatus);
+
     // const userId = convertToUnits(req.params.id)
     // const tradingStatus = req.body.websocket
     const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");

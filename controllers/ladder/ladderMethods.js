@@ -26,7 +26,9 @@ const { createTrade } = require("../trade/tradeMethods");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const { checkOrderCreated } = require("../corn-scheduler/cronController");
 const { dd_watchlist } = require("../../models/stock/watchListModel");
-const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
+const {
+  dd_ticker_with_ladder,
+} = require("../../models/tickerWithLadder/tickerWithLadderModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
@@ -87,11 +89,13 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
       // });
 
       const tickerCurrentPrice = await dd_user_stock.findOne({
-         attributes: ["us_simulated_price"],
-         where: { us_ticker_id: tickerId, user_id: userId },
-
-      })
-
+        attributes: ["us_simulated_price"],
+        where: { us_ticker_id: tickerId, user_id: userId },
+      });
+      console.log(
+        "here is the current price ",
+        tickerCurrentPrice.us_simulated_price
+      );
       return tickerCurrentPrice.us_simulated_price;
     } else {
       //for angle one
@@ -433,7 +437,6 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
   }
 };
 
-
 const checkAndStoreLadderTicker = async (tickerId, tickerName, price) => {
   try {
     // Parallel queries to gather required data
@@ -460,20 +463,18 @@ const checkAndStoreLadderTicker = async (tickerId, tickerName, price) => {
       },
     });
 
-    console.log("create", created)
+    console.log("create", created);
     if (!created) {
       // Increment the ladder_count dynamically
       tickerRecord.ladder_count += 1; // Update to 2
       await tickerRecord.save(); // Save the updated record
-
     }
     console.log(`Ticker ${tickerName} processed successfully!`);
   } catch (error) {
-    console.error('Error in checkAndStoreLadderTicker:', error);
-    throw error
+    console.error("Error in checkAndStoreLadderTicker:", error);
+    throw error;
   }
-}
-
+};
 
 const decrementLadderCount = async (tickerId) => {
   try {
@@ -517,7 +518,6 @@ const decrementLadderCount = async (tickerId) => {
   }
 };
 
-
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -529,5 +529,5 @@ module.exports = {
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
   modifyLadder,
   checkAndStoreLadderTicker,
-  decrementLadderCount
+  decrementLadderCount,
 };

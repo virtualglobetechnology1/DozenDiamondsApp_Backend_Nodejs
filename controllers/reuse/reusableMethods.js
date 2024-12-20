@@ -196,15 +196,13 @@ const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
 
     const selectedTickerDetails = await dd_stock.findOne({
       where: {
-        ticker_id: ladderDetails.lad_ticker_id
+        ticker_id: ladderDetails.lad_ticker_id,
       },
       raw: true,
     });
-    const currentPrice = convertToCurrency(
-      selectedTickerDetails.ticker_price
-    );
+    const currentPrice = convertToCurrency(selectedTickerDetails.ticker_price);
     return currentPrice;
-  } catch (err) { }
+  } catch (err) {}
 };
 const updateLtpViaBroker = async (req, res, next) => {
   try {
@@ -255,8 +253,13 @@ const updateLtpViaBroker = async (req, res, next) => {
 
       await dd_stock.update(
         { ticker_price: matchingPrice },
-        { where: { ticker_id: ele.ticker_id , stock_security_code: ele.symbolToken } }
-      )
+        {
+          where: {
+            ticker_id: ele.ticker_id,
+            stock_security_code: ele.symbolToken,
+          },
+        }
+      );
     });
     next();
   } catch (error) {
@@ -356,7 +359,7 @@ const resetUserAccountData = async (req, res) => {
       await decrementLadderCount(ladderCount[i].lad_ticker_id);
     }
     for (let i = 0; i < ssCount.length; i++) {
-      await decrementSelectedStockCount(ssCount[i].ss_ticker_id);
+      await decrementSelectedStockCount(ssCount[i].us_ticker_id);
     }
     for (let i = 0; i < watchListCount.length; i++) {
       await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId);
@@ -562,11 +565,10 @@ const generateDummyUSAISIN = async () => {
 const getCurrentPrice = async (tickerId, userId, tradingMode) => {
   try {
     if (tradingMode == "SIMULATION-PAPER") {
-      
       const tickerCurrentPrice = await dd_user_stock.findOne({
         attributes: ["us_simulated_price"],
-        where: { us_ticker_id: tickerId, user_id: userId }, 
-      })
+        where: { us_ticker_id: tickerId, user_id: userId },
+      });
 
       return tickerCurrentPrice.us_simulated_price;
     } else {

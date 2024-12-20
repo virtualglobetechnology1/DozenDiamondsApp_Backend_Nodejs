@@ -186,7 +186,19 @@ const implementTheLadder = async (req, res, next) => {
       });
       console.log("New row created for userId:", userId);
     }
-
+    if (userStock.us_number_of_ladder == 0) {
+      await dd_user_stock.update(
+        {
+          us_simulated_price: lad_initial_buy_price, // Values to update
+        },
+        {
+          where: {
+            user_id: userId, // Conditions
+            us_ticker: ticker,
+          },
+        }
+      );
+    }
     const createLadderInDD_user_stock = await dd_user_stock.increment(
       "us_number_of_ladder",
       {
@@ -203,7 +215,6 @@ const implementTheLadder = async (req, res, next) => {
       findDdStock = await dd_stock.create({
         ticker_name: ticker,
         ticker_id: lad_ticker_id,
-        ticker_price: lad_initial_buy_price,
         ticker_exchange: stockExchange,
         stock_security_code: stockDetails.ticker_security_code,
         stock_isin_no: stockDetails.ticker_isin_no,
@@ -733,7 +744,6 @@ const softDeleteLadderApi = async (req, res) => {
     //sell stocks at market price , after sell add stockQty*marketPrice in account_unallocated_cash
 
     //fetch market price
-    
 
     const simulatedPriceData = await dd_user_stock.findOne({
       attributes: ["us_simulated_price"],
@@ -744,7 +754,6 @@ const softDeleteLadderApi = async (req, res) => {
     const simulatedPrice = simulatedPriceData
       ? convertToCurrency(simulatedPriceData.us_simulated_price)
       : null;
-     
 
     // console.log("simulatedPrice", simulatedPrice);
     //create order
@@ -1207,7 +1216,8 @@ const mergeLadders = async (req, res) => {
       where: {
         us_ticker_id: merge_ladder_data.lad_ticker_id,
         user_id: user_id,
-      },attributes: ['us_simulated_price'],
+      },
+      attributes: ["us_simulated_price"],
       raw: true,
     });
 
