@@ -112,27 +112,25 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
 
       async function receiveTick(data) {
         console.log("receiveTick:::::", data);
-        if (socket.readyState === webSocket.OPEN) {
-          let tickerId;
-          if (data != "pong") {
-           
-            
-            // const token = data?.token?.replace(/['"]+/g, "");
-            const token = data?.token?.replace(/^["']|["']$/g, "");
-         
-            tickerId = await dd_ticker_list.findOne({
-              attributes: ["ticker_id"],
-              where: { ticker_security_code: token },
-            });
-          }
+        // if (socket.readyState === webSocket.OPEN) {
+        //   let tickerId;
+        //   if (data != "pong") {
+        //     // const token = data?.token?.replace(/['"]+/g, "");
+        //     const token = data?.token?.replace(/^["']|["']$/g, "");
 
-        console.log("tickerId", tickerId);
-          
-          if (tickerId) {
-            data.ticker_id = tickerId.ticker_id;
-          }
-          socket.send(JSON.stringify(data));
-        }
+        //     tickerId = await dd_ticker_list.findOne({
+        //       attributes: ["ticker_id"],
+        //       where: { ticker_security_code: token },
+        //     });
+
+        //     console.log("tickerId", tickerId);
+
+        //     if (tickerId) {
+        //       data.ticker_id = tickerId.ticker_id;
+        //     }
+        //     socket.send(JSON.stringify(data));
+        //   }
+        // }
         if (data != "pong") {
           const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
           console.log("token-id", tokenInt);
