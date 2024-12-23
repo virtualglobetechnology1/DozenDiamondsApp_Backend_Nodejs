@@ -16,7 +16,15 @@ const {
   getDifferentialSellingPriceVsPrice,
   downloadDifferentialSellingPriceVsPrice,
   getUnsettledClosedBuys,
-  downloadUnsettledClosedBuys
+  downloadUnsettledClosedBuys,
+  getSettledClosedBuys,
+  downloadSettledClosedBuys,
+  getUnsettledRecentBuys,
+  getSettledRecentBuys,
+  downloadUnsettledRecentBuys,
+  downloadSettledRecentBuys,
+  getAllTrade,
+  downloadAllTrade
 } = require("../../controllers/analytics/analyticsController");
 const express = require("express");
 const analyticsRoutes = express.Router();
@@ -66,6 +74,27 @@ analyticsRoutes.post(
 );
 
 analyticsRoutes.post(
+  "/user/:id/analytics/settled-closed-buys",
+  auth,
+  getSettledClosedBuys
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/unsettled-recent-buys",
+  auth,
+  getUnsettledRecentBuys
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/settled-recent-buys",
+  auth,
+  getSettledRecentBuys
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/all-trade",
+  auth,
+  getAllTrade
+);
+
+analyticsRoutes.post(
   "/user/:id/analytics/profit-vs-price/downloadCsv",
   auth,
   downloadProfitVsPriceCsv
@@ -90,11 +119,11 @@ analyticsRoutes.post(
   auth,
   downloadPriceVsValue
 );
-// analyticsRoutes.post(
-//   "/user/:id/analytics/numberOfStocks-vs-stockValue/downloadCsv",
-//   auth,
-//   downloadNumberOfStocksVsValue
-// );
+analyticsRoutes.post(
+  "/user/:id/analytics/numberOfStocks-vs-stockValue/downloadCsv",
+  auth,
+  downloadNumberOfStocksVsValue
+);
 
 analyticsRoutes.post(
   "/user/:id/analytics/laddersValue-vs-price/downloadCsv",
@@ -110,6 +139,26 @@ analyticsRoutes.post(
   "/user/:id/analytics/unsettled-closed-buys/downloadCsv",
   auth,
   downloadUnsettledClosedBuys
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/settled-closed-buys/downloadCsv",
+  auth,
+  downloadSettledClosedBuys
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/unsettled-recent-buys/downloadCsv",
+  auth,
+  downloadUnsettledRecentBuys
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/settled-recent-buys/downloadCsv",
+  auth,
+  downloadSettledRecentBuys
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/all-trade/downloadCsv",
+  auth,
+  downloadAllTrade
 );
 
 analyticsRoutes.get("/user/:id/analytics", auth, fetchUserVisitedTicker);
