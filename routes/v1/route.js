@@ -34,6 +34,7 @@ const { watch } = require("fs");
 const watchListRouter = require("./watchListRoutes.js");
 const userStockInUsedRouter = require("./userStockInUsedRoutes.js");
 const latestPriceRouter = require("./latestPriceRoutes.js");
+const cron = require("../cron/cronRoutes.js");
 
 const router = express.Router();
 
@@ -72,6 +73,7 @@ router.use("/", iciciBreezeRouter);
 router.use("/", sharkhanRouter);
 router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
+router.use("/", cron);
 // =======
 // router.use("/", upstocksRouter);
 // router.use("/", iiflRouter);

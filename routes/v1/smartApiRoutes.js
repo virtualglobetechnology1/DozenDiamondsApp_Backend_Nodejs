@@ -1,6 +1,6 @@
 const {
   generateSmartApiToken,
-} = require("../../controllers/corn-scheduler/corn");
+} = require("../../controllers/cronScheduler/corn");
 const express = require("express");
 const smartApiRouters = express.Router();
 
