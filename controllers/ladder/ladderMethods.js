@@ -24,7 +24,7 @@ const {
 } = require("../orderTrade/orderTradeMethods");
 const { createTrade } = require("../trade/tradeMethods");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
-const { checkOrderCreated } = require("../corn-scheduler/cronController");
+const { checkOrderCreated } = require("../cronScheduler/cronController");
 const { dd_watchlist } = require("../../models/stock/watchListModel");
 const {
   dd_ticker_with_ladder,
