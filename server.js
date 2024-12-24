@@ -3,7 +3,7 @@ url = require("url");
 const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
-// const admin = require("firebase-admin");
+
 const helmet = require("helmet");
 const morgan = require("morgan");
 const dotenv = require("dotenv");
@@ -15,19 +15,20 @@ global.__basedir = __dirname;
 const { swagerSpecs, swaggerUIExpress } = require("./swagger");
 const session = require("express-session");
 const compression = require("compression");
-const { generateSmartApiToken } = require("./controllers/corn-scheduler/corn");
+const { generateSmartApiToken } = require("./controllers/cronScheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
 const WebSocket = require("ws");
-// Add this logging code here
+
 const fs = require("fs");
 const path = require("path");
 const util = require("util");
 dotenv.config();
 const app = express();
-// app.set('trust proxy', true);
+
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ noServer: true }); // Main WebSocket ("/")
-const selectedStocksWss = new WebSocket.Server({ noServer: true }); // "/selected-stocks"
+const wss = new WebSocket.Server({ noServer: true });
+const selectedStocksWss = new WebSocket.Server({ noServer: true });
+const ddStockTableWs = new WebSocket.Server({ noServer: true });
 const { useTreblle } = require("treblle");
 const { cronScheduler } = require("./helpers/crone");
 app.use(express.json());
@@ -41,9 +42,6 @@ app.use(
 const upload = multer();
 app.use(
   cors({
-    //    origin: ["https://uatddweb.virtualglobetechnology.com","https://dozendiamonds.com"],
-    //    origin: "http://localhost:54026",
-    //    origin: "https://dozendiamonds.com",
     origin: "*",
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
   })
@@ -62,8 +60,7 @@ app.use(
   swaggerUIExpress.serve,
   swaggerUIExpress.setup(swagerSpecs)
 );
-// console.log(JSON.stringify(swagerSpecs, null, 2));
-//middleware for incoming request handler
+
 app.use((req, res, next) => {
   errorLogger.info(`Incoming request: ${req.method} ${req.url}`);
   next();
@@ -80,11 +77,16 @@ const {
 } = require("./controllers/websocket/websocketController");
 const { dd_stock } = require("./models/stock/stockModel");
 const { dd_selected_stocks } = require("./util/associations");
+const { workflows } = require("googleapis/build/src/apis/workflows");
+const {
+  ddStockWebSocket,
+} = require("./controllers/websocket/internalWebSocketController");
+
+const port = process.env.PORT || 3000;
 
 app.use("/api/v1", router);
 app.use("/user", userRoute);
 
-// Error-handling middleware
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
@@ -93,15 +95,12 @@ app.use((req, res, next) => {
   return res.status(429).send("To Many Requests");
 });
 
-// adding Helmet to enhance your Rest API's security
 app.use(helmet());
 setInterval(() => {
   cronScheduler();
   console.log("1-hour completed");
 }, 1 * 60 * 60 * 1000);
-// using bodyParser to parse JSON bodies into JS objects
 
-// adding morgan to log HTTP requests
 app.use(morgan("combined"));
 
 app.use(bodyParser.json());
@@ -111,52 +110,15 @@ app.use(
   })
 );
 
-// // Define the file where logs will be stored
-// const logFile = path.join(__dirname, 'application.log');
-
-// // Create a writable stream
-// const logStream = fs.createWriteStream(logFile, { flags: 'a' }); // 'a' appends to the file
-
-// // Save references to the original console methods
-// const originalLog = console.log;
-// const originalError = console.error;
-
-// // Function to format arguments for logging
-// function formatArgs(args) {
-//   return args.map(arg =>
-//     typeof arg === 'object' ? JSON.stringify(arg, null, 2) : arg
-//   ).join(' ');
-// }
-
-// // Override console.log
-// console.log = function (...args) {
-//   const logMessage = `[LOG] ${new Date().toISOString()} - ${formatArgs(args)}\n`;
-//   logStream.write(logMessage); // Write to file
-//   originalLog.apply(console, args); // Optionally log to terminal
-// };
-
-// // Override console.error
-// console.error = function (...args) {
-//   const errorMessage = `[ERROR] ${new Date().toISOString()} - ${formatArgs(args)}\n`;
-//   logStream.write(errorMessage); // Write to file
-//   originalError.apply(console, args); // Optionally log to terminal
-// };
-
-// // Example usage
-// console.log('currentTradingMode', { trading_mode: 'SIMULATION-PAPER' });
-// console.error('An error occurred', { errorCode: 123, description: 'Invalid input' });
-
 setInterval(async () => {
   let newToken = await generateSmartApiToken();
 
-  //write in file
   if (newToken == false) {
     newToken = await generateSmartApiToken();
   }
   if (newToken == "undefined") {
     newToken = await generateSmartApiToken();
   }
-  // console.log("1-hour completed");
 }, 1 * 60 * 60 * 10000);
 
 app.set("view engine", "ejs");
@@ -168,50 +130,27 @@ app.get("/", function (req, res) {
 wss.on("connection", (socket, req, res) => {
   console.log("WebSocket client connected.");
 
-  // Parse the URL to extract query parameters
   const queryParams = url.parse(req.url, true).query;
 
-  // Access the userId parameter
   const userId = queryParams.userId;
   console.log("userId", userId);
-  // Example data for continuous updates
-  // const generateRandomData = () => ({
-  //   subscription_mode: '1',
-  //   exchange_type: '3',
-  //   token: '543320',
-  //   sequence_number: Math.floor(Math.random() * 10000000).toString(),
-  //   exchange_timestamp: Date.now().toString(),
-  //   last_traded_price: (Math.random() * 100000).toFixed(2).toString(), // Random price in paisa
-  // });
 
-  // Send updates continuously every 2 seconds
-  // const intervalId = setInterval(() => {
-  // if (socket.readyState === WebSocket.OPEN) {
-  //   // const data = generateRandomData();
-  //   socket.send(JSON.stringify(data));
-  // }
-  // }, 2000);
-
-  // Handle incoming messages from WebSocket clients
   socket.on("message", async (message) => {
     const messageStr = message.toString();
     console.log("Received:", messageStr);
 
     if (messageStr !== "pong") {
       try {
-        // Preprocess the message to fix single quotes and extra quotes
         const sanitizedMessageStr = messageStr
           .replace(/'/g, '"')
           .replace(/"\s*"/g, "");
 
-        // Parse the sanitized JSON string
         const messageObj = JSON.parse(sanitizedMessageStr);
         console.log("messageObj:", messageObj);
 
         const tokenInt = parseInt(messageObj.token);
         console.log("token-id:", tokenInt);
 
-        // Your remaining logic here...
         const lastTradedPrice =
           convertToCurrency(messageObj.last_traded_price) / 100;
         const stock = await dd_selected_stocks.findOne({
@@ -263,7 +202,6 @@ wss.on("connection", (socket, req, res) => {
           );
           console.log("Price updated to:", lastTradedPrice);
 
-          // Logging changes
           const logEntry = {
             timestamp: new Date().toISOString(),
             subscription_mode: messageObj.subscription_mode,
@@ -282,7 +220,6 @@ wss.on("connection", (socket, req, res) => {
           );
           console.log("Logged price change:", logEntry);
 
-          // Call your function
           await handleSimulationPaper(userId, "REALTIME-PAPER", tokenInt, res);
         } else {
           console.log("No price change detected.");
@@ -293,35 +230,45 @@ wss.on("connection", (socket, req, res) => {
     }
   });
 
-  // Handle WebSocket disconnection
   socket.on("close", () => {
     console.log("WebSocket client disconnected.");
-    // clearInterval(intervalId);
   });
 });
-// Configure `/selected-stocks` WebSocket
+
+ddStockTableWs.on("connection", async (socket, req) => {
+  const params = new URLSearchParams(req.url.split("?")[1]);
+  const userId = params.get("userId");
+  ddStockWebSocket(userId, ddStockTableWs);
+  const intervalId = setInterval(() => {
+    ddStockWebSocket(userId, ddStockTableWs);
+  }, 1000);
+  // Handle messages received from the client
+  socket.on("message", (message, isBinary) => {
+    ddStockTableWs.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(message, { binary: isBinary });
+      }
+    });
+    console.log(`Received message from userId ${userId}: ${message}`);
+    socket.send(`Echo from server: ${message}`);
+  });
+
+  // Handle socket disconnection
+  socket.on("close", () => {
+    console.log(`Client with userId ${userId} disconnected.`);
+  });
+
+  // Handle socket errors
+  socket.on("error", (error) => {
+    console.error(`WebSocket error for userId ${userId}: ${error}`);
+  });
+});
+
 selectedStocksWss.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
-
-  // if (!userId) {
-  //   socket.send(
-  //     JSON.stringify({
-  //       status: false,
-  //       message: "userId is required",
-  //       error: {
-  //         description: "userId is required in params",
-  //         suggestion:
-  //           "Ensure that the userId includes trade information or contact support for assistance.",
-  //       },
-  //       error: "",
-  //     })
-  //   );
-  //   socket.close();
-  //   return;
-  // }
-
-  //hit angel one broker websocket
-  await handleWebsocket(null, true, socket);
+  console.log(`here is the params ${params}`);
+  const userId = params.get("userId");
+  console.log(`here is the id ${userId}`);
 
   console.log(`WebSocket client connected to /selected-stocks with userId:`);
 
@@ -338,8 +285,6 @@ selectedStocksWss.on("connection", async (socket, req) => {
   });
 });
 
-// Handle HTTP server upgrade for WebSocket connections
-// HTTP server upgrade handler
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)
     .pathname;
@@ -352,15 +297,17 @@ server.on("upgrade", (request, socket, head) => {
     selectedStocksWss.handleUpgrade(request, socket, head, (ws) => {
       selectedStocksWss.emit("connection", ws, request);
     });
+  } else if (pathname == "/ddStockTable") {
+    ddStockTableWs.handleUpgrade(request, socket, head, (ws) => {
+      ddStockTableWs.emit("connection", ws, request);
+    });
   } else {
-    // Destroy the socket for unmatched paths
     socket.destroy();
   }
 });
 
-// set port
-server.listen(3000, "0.0.0.0", function () {
-  console.log("Node app is running on port 3000");
+server.listen(port, "0.0.0.0", function () {
+  console.log(`Node app is running on ${port}`);
 });
 
 module.exports = app;
