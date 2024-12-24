@@ -95,10 +95,20 @@ const simualteTickerPrice = async (req, res) => {
     //     : convertToCurrency(currentPrice - stepSize)
 
     // console.log("newPrice-->", newPrice);
-    //if price getting in -minus newPrice zero
+    // if price getting in -minus newPrice zero
     // if (newPrice === 0 || newPrice <= 0) {
     //     newPrice = currentPrice;
-    //     // newPrice=newPrice+stepSize
+        if (newPrice <= 0) { // Includes both zero and negative checks
+          newPrice = currentPrice; // Fallback to the current price
+          return errorResponse(res, 400, "Stock new price cannot be negative or zero", {
+              description:
+                  "Stock price cannot be zero or negative. At least one ladder should be active to perform the simulation.",
+              suggestion:
+                  "Ensure that the new price is a positive value and there is at least one active ladder available. Check your settings and try again.",
+          });
+      }
+      
+        // newPrice=newPrice+stepSize
     // }
     //update simulated price of ticker
     const isPriceUpdatedInSS = await dd_selected_stocks.update(
