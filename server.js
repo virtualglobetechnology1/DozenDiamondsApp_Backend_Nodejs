@@ -29,6 +29,7 @@ const server = http.createServer(app);
 const wss = new WebSocket.Server({ noServer: true });
 const selectedStocksWss = new WebSocket.Server({ noServer: true });
 const ddStockTableWs = new WebSocket.Server({ noServer: true });
+const genericWs = new WebSocket.Server({ noServer: true });
 const { useTreblle } = require("treblle");
 const { cronScheduler } = require("./helpers/crone");
 app.use(express.json());
@@ -80,6 +81,7 @@ const { dd_selected_stocks } = require("./util/associations");
 const { workflows } = require("googleapis/build/src/apis/workflows");
 const {
   ddStockWebSocket,
+  genericWebSocket,
 } = require("./controllers/websocket/internalWebSocketController");
 
 const port = process.env.PORT || 3000;
@@ -285,6 +287,12 @@ selectedStocksWss.on("connection", async (socket, req) => {
   });
 });
 
+genericWs.on("connection", async (socket, req) => {
+  const params = new URLSearchParams(req.url.split("?")[1]);
+  const userId = params.get("userId");
+
+  genericWebSocket(userId, genericWs);
+});
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)
     .pathname;
@@ -301,6 +309,10 @@ server.on("upgrade", (request, socket, head) => {
     ddStockTableWs.handleUpgrade(request, socket, head, (ws) => {
       ddStockTableWs.emit("connection", ws, request);
     });
+  } else if (pathname == "/generic") {
+    genericWs.handleUpgrade(request, socket, head, (ws) => {
+      genericWs.emit("connection", ws, request);
+    });
   } else {
     socket.destroy();
   }
@@ -310,4 +322,4 @@ server.listen(port, "0.0.0.0", function () {
   console.log(`Node app is running on ${port}`);
 });
 
-module.exports = app;
+module.exports = { app, genericWs };

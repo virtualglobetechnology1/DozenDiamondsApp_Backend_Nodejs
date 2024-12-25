@@ -24,6 +24,9 @@ const {
   checkCurrentSimulationMode,
 } = require("../../controllers/reuse/reusableMethods");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
+const {
+  blockingAccount,
+} = require("../../controllers/account/accountInspection");
 // const { createLadder, getImplementedLadders, updateLadder, updateLadderImplementationStatus, softDeleteLadderApi, handleLadderStartStopStatus } = require("../../controllers/v1/ladder/ladderController");
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
 
@@ -55,6 +58,12 @@ accountRouter.delete(
   auth,
   isAuthenticated,
   resetUserAccountData
+);
+accountRouter.post(
+  "/user/:id/account/block",
+  auth,
+  isAuthenticated,
+  blockingAccount
 );
 
 module.exports = accountRouter;

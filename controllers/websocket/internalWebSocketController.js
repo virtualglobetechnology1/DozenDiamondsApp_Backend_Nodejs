@@ -1,6 +1,7 @@
 const { WebSocket } = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_registrations } = require("../../util/associations");
 
 const ddStockWebSocket = async (userId, ddStockTableWs) => {
   try {
@@ -27,4 +28,26 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
     console.error(`error in the ddStockWebSocket ${err}`);
   }
 };
-module.exports = { ddStockWebSocket };
+
+const genericWebSocket = async (userId, genericWs) => {
+  try {
+    const accountStatus = await dd_registrations.findAll({
+      where: { reg_id: userId, reg_account_status: "BLOCKED" },
+    });
+    console.log("here is the accountStatus", accountStatus);
+    let initialMessage;
+    if (accountStatus && accountStatus.length > 0) {
+      initialMessage = JSON.stringify({
+        isBlocked: true,
+      });
+      genericWs.clients.forEach((client) => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(initialMessage);
+        }
+      });
+    }
+  } catch (err) {
+    console.error(`error in the genericWebSocket ${err}`);
+  }
+};
+module.exports = { ddStockWebSocket, genericWebSocket };
