@@ -830,12 +830,10 @@ const getUnsettledClosedBuys = async (req, res) => {
     }, 0)
 
     let total = {};
-    if (net_stock_bought > 0) {
-      total = {
-        net_cash_gain: net_cash_gain,
-        net_stock_bought: net_stock_bought,
-        net_stock_sold: net_stock_sold,
-      }
+    total = {
+      net_cash_gain: net_cash_gain ? net_cash_gain : 0,
+      net_stock_bought: net_stock_bought ? net_stock_bought : 0,
+      net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     }
 
     return res.status(200).json({
@@ -896,7 +894,7 @@ const getSettledClosedBuys = async (req, res) => {
     const ladder = await dd_ladders_implementation.findByPk(orderDetails[0].order_ladder_id);
     const order_size = ladder.lad_default_buy_sell_quantity
 
-    orderDetails.sort((a, b) =>  b.order_execution_price - a.order_execution_price);
+    orderDetails.sort((a, b) => b.order_execution_price - a.order_execution_price);
 
     let settledClosedBuysData = [];
 
@@ -974,12 +972,10 @@ const getSettledClosedBuys = async (req, res) => {
     }, 0)
 
     let total = {};
-    if (net_stock_bought > 0) {
-      total = {
-        net_cash_gain: net_cash_gain,
-        net_stock_bought: net_stock_bought,
-        net_stock_sold: net_stock_sold,
-      }
+    total = {
+      net_cash_gain: net_cash_gain ? net_cash_gain : 0,
+      net_stock_bought: net_stock_bought ? net_stock_bought : 0,
+      net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     }
 
     return res.status(200).json({
@@ -1050,11 +1046,6 @@ const getUnsettledRecentBuys = async (req, res) => {
     orderDetails.sort((a, b) => {
       return b.createdAt - a.createdAt;
     });
-
-
-    orderDetails.map((order, index) => {
-      console.log("index price units timestamp", index + 1, order.order_execution_price, order.order_closed_units, order.createdAt);
-    })
 
     if (cumulativeClosedUnits > 0) {
       let buyOrder = getRecentBuyOrder(orderDetails, order_size);
@@ -1132,12 +1123,10 @@ const getUnsettledRecentBuys = async (req, res) => {
     }, 0)
 
     let total = {};
-    if (net_stock_bought > 0) {
-      total = {
-        net_cash_gain: net_cash_gain,
-        net_stock_bought: net_stock_bought,
-        net_stock_sold: net_stock_sold,
-      }
+    total = {
+      net_cash_gain: net_cash_gain ? net_cash_gain : 0,
+      net_stock_bought: net_stock_bought ? net_stock_bought : 0,
+      net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     }
 
     return res.status(200).json({
@@ -1201,14 +1190,10 @@ const getSettledRecentBuys = async (req, res) => {
     const order_size = ladder.lad_default_buy_sell_quantity;
 
     orderDetails.sort((a, b) => {
-      const priceA = a.order_execution_price;
-      const priceB = b.order_execution_price;
       return b.order_execution_price - a.order_execution_price;
     });
 
     orderDetails.sort((a, b) => {
-      const priceA = a.order_execution_price;
-      const priceB = b.order_execution_price;
       return b.createdAt - a.createdAt;
     });
 
@@ -1294,12 +1279,10 @@ const getSettledRecentBuys = async (req, res) => {
     }, 0)
 
     let total = {};
-    if (net_stock_bought > 0) {
-      total = {
-        net_cash_gain: net_cash_gain,
-        net_stock_bought: net_stock_bought,
-        net_stock_sold: net_stock_sold,
-      }
+    total = {
+      net_cash_gain: net_cash_gain ? net_cash_gain : 0,
+      net_stock_bought: net_stock_bought ? net_stock_bought : 0,
+      net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     }
 
     return res.status(200).json({
@@ -1382,12 +1365,10 @@ const getAllTrade = async (req, res) => {
     }, 0)
 
     let total = {};
-    if (net_stock_bought > 0) {
-      total = {
-        net_cash_gain: net_cash_gain,
-        net_stock_bought: net_stock_bought,
-        net_stock_sold: net_stock_sold,
-      }
+    total = {
+      net_cash_gain: net_cash_gain ? net_cash_gain : 0,
+      net_stock_bought: net_stock_bought ? net_stock_bought : 0,
+      net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     }
 
     return res.status(200).json({
@@ -1471,7 +1452,7 @@ const getAlphaVsPrice = async (req, res) => {
       priceVsAlpha = filteredOrder.map((order, index) => {
         return getAlpha5AndAlpha10Value(alpha5space, alpha10space, filteredOrder, order, index);
       }).filter((order, index) => {
-        if (index >= 4)return true
+        if (index >= 4) return true
         else return false
       })
     }
@@ -3065,7 +3046,7 @@ const downloadPriceVsAlpha = async (req, res) => {
       priceVsAlpha = filteredOrder.map((order, index) => {
         return getAlpha5AndAlpha10Value(alpha5space, alpha10space, filteredOrder, order, index);
       }).filter((order, index) => {
-        if (index >= 4)return true
+        if (index >= 4) return true
         else return false
       })
     }
