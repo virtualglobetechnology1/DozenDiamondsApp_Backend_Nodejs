@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const {
   dd_registrations,
   dd_user_configurations,
+ 
 } = require("../../util/associations.js");
 
 const { Op } = require("sequelize");
@@ -10,6 +11,8 @@ const { dd_user_investment } = require("../../models/dd_user_investment.js");
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel.js");
+
+const { dd_login_audit } = require("../../models/user/configurationModel.js");
 const {
   createDDLogger,
 } = require("../../controllers/logs/ddLogsController.js");
@@ -42,6 +45,7 @@ const {
 const { sequelizeInstance } = require("../../util/database.js");
 const { isEmptyOrSpaces } = require("../../helpers/generalHelper.js");
 const { error } = require("console");
+
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
@@ -299,6 +303,24 @@ const userLogin = async (req, res) => {
       { transaction }
     );
     await transaction.commit();
+
+    try {
+      await dd_login_audit.create({
+        type: "Password Login",
+        email: user.reg_email
+      });
+    } catch (auditError) {
+      console.error("Audit creation failed:", auditError.message);
+      return res.status(500).send({
+        status: false,
+        message: "Internal Server Error",
+        error: {
+          description: "Failed to create audit log.",
+          suggestion: "Please try again later.",
+        },
+      });
+    }
+
    return  res.json({
       status: true,
       data: {
@@ -310,6 +332,22 @@ const userLogin = async (req, res) => {
       message: "User has been logged in successfully.",
     });
 
+    }
+    try {
+      await dd_login_audit.create({
+        type: "Password Login",
+        email: user.reg_email,
+      });
+    } catch (auditError) {
+      console.error("Audit creation failed:", auditError.message);
+      return res.status(500).send({
+        status: false,
+        message: "Internal Server Error",
+        error: {
+          description: "Failed to create audit log.",
+          suggestion: "Please try again later.",
+        },
+      });
     }
     await transaction.commit();
   return  res.json({
@@ -488,9 +526,28 @@ const validateMpin = async (req, res) => {
           reg_mpin: mPinNo,
           reg_id: userId,
         },
+        
       });
-
+     
+       
       if (mpinExist) {
+       
+        try {
+          await dd_login_audit.create({
+            type: "M-PIN Login",
+            email: mpinExist?.dataValues?.reg_email,
+          });
+        } catch (auditError) {
+          console.error("Audit creation failed:", auditError.message);
+          return res.status(500).send({
+            status: false,
+            message: "Internal Server Error",
+            error: {
+              description: "Failed to create audit log.",
+              suggestion: "Please try again later.",
+            },
+          });
+        }
         return res.status(200).send({
           status: true,
           message: "M-PIN is validated successfully!",

@@ -3,7 +3,7 @@ const angelOneRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
-const { angelOneCustomerLogin, angelOneCustomerProtflioGetHoldings, getangelOneCustomerProtflioGetAllHoldings, getangelOneCustomerProtflioGetPosition, convertPositionangelOneCustomerProtflio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneFundsAndMargins, angelOneCustomerProfile, angelOneLogout } = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
+const { angelOneCustomerLogin, angelOneCustomerPortflioGetHoldings, getangelOneCustomerPortflioGetAllHoldings, getangelOneCustomerPortflioGetPosition, convertPositionangelOneCustomerPortflio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneFundsAndMargins, angelOneCustomerProfile, angelOneLogout } = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
 angelOneRouter.use(
     "/user/:id",
@@ -22,21 +22,21 @@ angelOneRouter.use(
 
   //Protflio and Holdings
 
-  angelOneRouter.get('/user/:id/angelOneCustomerProtflioGetHoldings',angelOneCustomerProtflioGetHoldings)
+  angelOneRouter.get('/user/:id/angelOneCustomerPortflioGetHoldings',angelOneCustomerPortflioGetHoldings)
 
-  angelOneRouter.get('/user/:id/angelOneCustomerProtflioGetAllHoldings',getangelOneCustomerProtflioGetAllHoldings)
+  angelOneRouter.get('/user/:id/angelOneCustomerPortflioGetAllHoldings',getangelOneCustomerPortflioGetAllHoldings)
 
-  angelOneRouter.get('/user/:id/angelOneCustomerProtflioGetPosition',getangelOneCustomerProtflioGetPosition)
+  angelOneRouter.get('/user/:id/angelOneCustomerPortflioGetPosition',getangelOneCustomerPortflioGetPosition)
 
-  angelOneRouter.post('/user/:id/angelOneCustomerProtflioConvertPosition',convertPositionangelOneCustomerProtflio)
+  angelOneRouter.post('/user/:id/angelOneCustomerPortflioConvertPosition',convertPositionangelOneCustomerPortflio)
 
   // Orders
 
-  angelOneRouter.post('/user/:id/angelOneCustomerProtflioPlaceOrder',getAngelOnePlaceOrder)
+  angelOneRouter.post('/user/:id/angelOneCustomerPortflioPlaceOrder',getAngelOnePlaceOrder)
 
-  angelOneRouter.post('/user/:id/angelOneCustomerProtflioModifyOrder',getAngelOneModifyOrder)
+  angelOneRouter.post('/user/:id/angelOneCustomerPortflioModifyOrder',getAngelOneModifyOrder)
 
-  angelOneRouter.post('/user/:id/angelOneCustomerProtflioCancelOrder',angelOneCancelOrder)
+  angelOneRouter.post('/user/:id/angelOneCustomerPortflioCancelOrder',angelOneCancelOrder)
 
   angelOneRouter.get('/user/:id/angelOneCustomerOrderbook',angelOneOrderBook)
 

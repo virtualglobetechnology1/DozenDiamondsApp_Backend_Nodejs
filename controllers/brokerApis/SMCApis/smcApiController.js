@@ -35,7 +35,7 @@ const fetchSmcTradeToken = async (req, res) => {
         };
         const data = await fetchFromAPI('POST', url, headers, requestBody);
 
-
+       console.log("data", data);
         if (data?.status == 'success') {
 
             const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SMC" }, raw: true })
@@ -296,3 +296,20 @@ const updateSmcTradePosition = async (req, res) => {
 
 module.exports = { fetchSmcTradeToken, fetchSmcverfiyOTP, generateSmcAccessToken, fetchSmcTradeHolding, fetchSmcTradePosition, updateSmcTradePosition }
 
+
+// {
+//     "message": "Please enter TOTP",
+//     "status": "success",
+//     "data": {
+//         "token": "0cbc36962099a17e05918969401b39786e0cef84dd1a747a2878b426dcee0b94",
+//         "is_change_mpin_required": false,
+//         "is_2fa_enabled": true
+//     }
+// }
+
+// "platform":"web","data":{"client_id":"YPZ0518","password":"123#Aquib"}}: 
+
+// https://openapi.smctradeonline.com/auth/login
+// https://openapi.smctradeonline.com/auth/twofa/verify
+
+// {"platform":"web","data":{"client_id":"YPZ0518","token":"0cbc36962099a17e05918969401b39786e0cef84dd1a747a2878b426dcee0b94","action":"login","otp":"899434"}}: 

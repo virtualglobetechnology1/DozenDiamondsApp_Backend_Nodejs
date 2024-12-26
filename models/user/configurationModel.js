@@ -32,4 +32,31 @@ const dd_user_configurations = sequelizeInstance.define('dd_user_configurations'
     collate: 'utf8mb4_0900_ai_ci',
 });
 
-module.exports = { dd_user_configurations };
+const dd_login_audit = sequelizeInstance.define('dd_login_audit', {
+    login_audit_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        autoIncrement: true,
+        primaryKey: true,
+    },
+    type: {
+        type: DataTypes.STRING(25),
+    },
+    email: {
+        type: DataTypes.STRING(255),
+        allowNull: false
+    },
+    timestamp: {
+        type: DataTypes.DATE,
+        allowNull: false,
+        defaultValue: DataTypes.NOW
+      }
+    }, {
+    tableName: 'dd_login_audit',
+    timestamps: false,  
+    charset: 'utf8mb4',
+    collate: 'utf8mb4_0900_ai_ci',
+   
+})
+
+module.exports = { dd_user_configurations,dd_login_audit };

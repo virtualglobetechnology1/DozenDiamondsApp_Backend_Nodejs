@@ -176,7 +176,7 @@ const KotakGenerateSessionTokenStep3 = async (req, res) => {
         const otp = requestedData.otp
 
         const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "KOTAK" }, raw: true })
-        console.log("brokerDetails", brokerDetails)
+        console.log("brokerDetails", brokerDetails?.broker_other_details)
         // console.log("otp", otp)
         // console.log("subId", subId)
         // return successResponse(res, 200, "Success", requestedData)

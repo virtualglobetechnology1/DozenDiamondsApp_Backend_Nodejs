@@ -341,7 +341,7 @@ module.exports.sendEmailToContact = async (
   ];
   const mailOptions = {
     from: `social.media@dozendiamonds.com`, // sender address
-    to: [`khomesshgajbhiye@gmail.com`, 'abdul.shadaab@dozendiamonds.com'], // list of receivers
+    to: ['contact@dozendiamonds.com'], // list of receivers
     subject: emailSubject, // Subject line
     // attachments :[ {path: `${fileName}${i}.csv`}],
     attachments: attachment,
