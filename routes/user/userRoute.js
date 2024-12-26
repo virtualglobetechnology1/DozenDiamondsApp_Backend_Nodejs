@@ -33,7 +33,7 @@ const { generateToken } = require("../../auth/jwtJweEncryption");
 
 const {
   getComponentStatus,
-} = require("../../controllers/component-status/component");
+} = require("../../controllers/componentStatus/component");
 
 const logInLimiter = rateLimit({
   windowMs: 2 * 60 * 1000,

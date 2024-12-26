@@ -12,7 +12,7 @@ const { errorResponse } = require("../errorhandler/responseHandler");
 const calculateCashGain = async (units, executionPrice) => {
   return -(units * executionPrice);
 };
-const calculateCashNeededForCurrentOrder = async (
+const oldCalculateCashNeededForCurrentOrder = async (
   orderDetails,
   ladderDetails
 ) => {
@@ -25,7 +25,21 @@ const calculateCashNeededForCurrentOrder = async (
 
   return cashNeededForCurrentOrder;
 };
-const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
+const calculateCashNeededForCurrentOrder = async (
+  orderDetails,
+  ladderDetails
+) => {
+  let numberOfStepsBelow = Math.floor(
+    convertToCurrency(orderDetails.order_open_price) /
+      convertToCurrency(ladderDetails.lad_step_size)
+  );
+  let cashNeededForCurrentOrder =
+    (convertToCurrency(orderDetails.order_open_price) / 2) *
+    numberOfStepsBelow *
+    convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
+  return cashNeededForCurrentOrder;
+};
+const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
   let cashNeededOfPreviousOrder =
     (Math.pow(convertToCurrency(ladderDetails.lad_last_trade_order_price), 2) *
       convertToUnits(ladderDetails.lad_default_buy_sell_quantity)) /
@@ -34,12 +48,24 @@ const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
   console.log("cash needed for previous order", cashNeededOfPreviousOrder);
   return cashNeededOfPreviousOrder;
 };
+
+const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
+  let numberOfStepsBelow = Math.floor(
+    convertToCurrency(ladderDetails.lad_last_trade_order_price) /
+      convertToCurrency(ladderDetails.lad_step_size)
+  );
+  let cashNeededOfPreviousOrder =
+    (convertToCurrency(ladderDetails.lad_last_trade_order_price) / 2) *
+    numberOfStepsBelow *
+    convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
+  return cashNeededOfPreviousOrder;
+};
+
 const calculateExtraCashGenerated = async (
   cashGainForCurrentOrder,
   orderId,
   ladderId
 ) => {
-  // console.log(cashGainForCurrentOrder ,orderId, ladderId)
   const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
     attributes: [
       "lad_last_trade_order_price",
@@ -81,7 +107,6 @@ const calculateExtraCashGenerated = async (
   return extraCashGeneratedForCurrentOrder;
 };
 
-//for buy only
 const calculateRealizedProfitAndUnsoldStocksCashGain = async (
   soldUnits,
   orderExecutionPrice,
@@ -89,33 +114,26 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
   totalExtraCashGenerated,
   res
 ) => {
-  // console.log("paneer", soldUnits, orderExecutionPrice, ladderId, totalExtraCashGenerated);
   let unitsSoldInThisOrder = -soldUnits;
   const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
     attributes: ["lad_current_quantity", "lad_recent_trade_id"],
     raw: true,
   });
   if (ladderDetails.lad_current_quantity >= unitsSoldInThisOrder) {
-    // Initialize variables for trade settlement
-    let remainingQtyToSettle = unitsSoldInThisOrder; //15,5
+    let remainingQtyToSettle = unitsSoldInThisOrder;
 
-    // Start with the most recent trade (lad_recent_trade_id)
-    let currentTradeId = ladderDetails.lad_recent_trade_id; //2,1
+    let currentTradeId = ladderDetails.lad_recent_trade_id;
     let totalRealizedProfit = 0;
     let totalUnsoldStockCashGain = 0;
     while (remainingQtyToSettle > 0 && currentTradeId) {
-      // Fetch trade details
       const tradeDetails = await dd_trades.findByPk(currentTradeId, {
         raw: true,
         order: [["createdAt", "DESC"]],
       });
 
-      // Check if the current trade can settle the remaining quantity
-      let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units; //10,10
+      let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units;
 
       if (availableQtyInTrade > 0) {
-        //   let tradeStatus = "SETTLED";
-        // Calculate how much of the remainingQtyToSettle can be settled with this trade
         let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle);
 
         let currentRealizedProfitOfTrade = convertToCurrency(
@@ -129,17 +147,12 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
           currentRealizedProfitOfTrade + realizedProfitForThisTrade;
 
         totalRealizedProfit += realizedProfitForThisTrade;
-        //   let newSettledTradeUnits = tradeDetails.trade_settled_trade_units + qtyToSettle;
-        //   let newUnSettledTradeUnits = tradeDetails.trade_unsettled_trade_units - qtyToSettle;
+
         let extraCashGeneratedForThisTrade =
-          totalExtraCashGenerated * (qtyToSettle / unitsSoldInThisOrder); // Proportion of whole sold order
+          totalExtraCashGenerated * (qtyToSettle / unitsSoldInThisOrder);
         let newExtraCashGeneratedForTheTrade =
           convertToCurrency(tradeDetails.trade_extra_cash_generated) +
           extraCashGeneratedForThisTrade;
-        // Add this trade to the list of trades to settle
-        //   if(qtyToSettle === tradeDetails.trade_unsettled_trade_units){
-        //     tradeStatus = "UNSETTLED";
-        //   }
 
         let test = await dd_trades.update(
           {
@@ -152,12 +165,9 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
         totalUnsoldStockCashGain +=
           convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle;
 
-        // console.log("gajar", convertToCurrency(tradeDetails.trade_realized_profit), tradeDetails);
-        // Update remaining quantity to settle
-        remainingQtyToSettle -= qtyToSettle; //5
+        remainingQtyToSettle -= qtyToSettle;
       }
 
-      // Move to the previous trade (if any) to continue settling
       currentTradeId = tradeDetails.trade_previous_trade_id;
     }
     return { totalRealizedProfit, totalUnsoldStockCashGain };
@@ -166,7 +176,7 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
   }
 };
 const calculateLadderNumberOfStepsBelow = async (lastTradePrice, stepSize) => {
-  return lastTradePrice / stepSize;
+  return Math.floor(lastTradePrice / stepSize);
 };
 
 module.exports = {

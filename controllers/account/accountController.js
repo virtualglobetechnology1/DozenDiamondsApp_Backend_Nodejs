@@ -18,8 +18,10 @@ const {
 const {
   getSimulatedCurrentPriceWithTickerAndTickerId,
 } = require("../reuse/reusableMethods");
-const { generateSmartApiToken } = require("../corn-scheduler/corn");
-const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
+const { generateSmartApiToken } = require("../cronScheduler/corn");
+const {
+  dd_ladders_implementation,
+} = require("../../models/ladder/ladderModels");
 const { Sequelize, Op } = require("sequelize");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { dd_orders } = require("../../models/order/orderModel");
@@ -143,9 +145,27 @@ const getUserAccountDetails = async (req, res) => {
 
     const ladderDetails = await dd_ladders_implementation.findOne({
       attributes: [
-        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "ACTIVE")), "active_count"],
-        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "INACTIVE")), "inactive_count"],
-        [Sequelize.fn("SUM", Sequelize.where(Sequelize.col("lad_status"), "CASH-EMPTY")), "cash_empty_count"],
+        [
+          Sequelize.fn(
+            "SUM",
+            Sequelize.where(Sequelize.col("lad_status"), "ACTIVE")
+          ),
+          "active_count",
+        ],
+        [
+          Sequelize.fn(
+            "SUM",
+            Sequelize.where(Sequelize.col("lad_status"), "INACTIVE")
+          ),
+          "inactive_count",
+        ],
+        [
+          Sequelize.fn(
+            "SUM",
+            Sequelize.where(Sequelize.col("lad_status"), "CASH-EMPTY")
+          ),
+          "cash_empty_count",
+        ],
       ],
       where: {
         lad_user_id: userId,
@@ -154,12 +174,11 @@ const getUserAccountDetails = async (req, res) => {
     });
 
     console.log("ladderDetails", ladderDetails);
-    
 
     const activeTradesCount = await dd_trades.count({
       where: {
         trade_user_id: userId,
-        trade_status: "UNSETTLED"
+        trade_status: "UNSETTLED",
       },
       raw: true,
     });
@@ -167,7 +186,7 @@ const getUserAccountDetails = async (req, res) => {
     const activeOpenOrdersCount = await dd_orders.count({
       where: {
         order_user_id: userId,
-        order_status: "OPEN"
+        order_status: "OPEN",
       },
       raw: true,
     });
@@ -179,15 +198,26 @@ const getUserAccountDetails = async (req, res) => {
     });
 
     console.log("sSList", sSList);
-    
+
     const visitedTickers = [...new Set(sSList.map((ss) => ss.us_ticker))];
 
-    accountDetails.account_active_ladders_count = convertToCurrency(ladderDetails.active_count);
-    accountDetails.account_inactive_ladders_count = convertToCurrency(ladderDetails.inactive_count);
-    accountDetails.account_cash_empty_count = convertToCurrency(ladderDetails.cash_empty_count);
-    accountDetails.account_unsettled_trades_count = convertToCurrency(activeTradesCount);
-    accountDetails.account_open_orders_count = convertToCurrency(activeOpenOrdersCount);
-    accountDetails.account_selected_tickers_count = convertToCurrency(visitedTickers.length);
+    accountDetails.account_active_ladders_count = convertToCurrency(
+      ladderDetails.active_count
+    );
+    accountDetails.account_inactive_ladders_count = convertToCurrency(
+      ladderDetails.inactive_count
+    );
+    accountDetails.account_cash_empty_count = convertToCurrency(
+      ladderDetails.cash_empty_count
+    );
+    accountDetails.account_unsettled_trades_count =
+      convertToCurrency(activeTradesCount);
+    accountDetails.account_open_orders_count = convertToCurrency(
+      activeOpenOrdersCount
+    );
+    accountDetails.account_selected_tickers_count = convertToCurrency(
+      visitedTickers.length
+    );
 
     //find CurrentPrice According to trading mode
     let currenPriceParameterList = [];

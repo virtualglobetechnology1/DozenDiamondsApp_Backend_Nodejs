@@ -1,24 +1,28 @@
-const { dd_orders } = require("../../models/order/orderModel");
+const { dd_orders } = require("../../models/order/orderModel.js");
 const {
   dd_orders_trades,
-} = require("../../models/ordersTrades/ordersTradesModel");
-const { dd_trades } = require("../../models/trade/tradeModels");
+} = require("../../models/ordersTrades/ordersTradesModel.js");
+const { dd_trades } = require("../../models/trade/tradeModels.js");
 const {
   dd_user_account_details,
-} = require("../../models/userAcount/userAccountModel");
+} = require("../../models/userAcount/userAccountModel.js");
 const { create_user_activity } = require("../activity/activityMethods.js");
 const {
   dd_ladders_implementation,
-} = require("../../models/ladder/ladderModels");
+} = require("../../models/ladder/ladderModels.js");
 const {
   errorResponse,
   successResponse,
-} = require("../errorhandler/responseHandler");
+} = require("../errorhandler/responseHandler.js");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion.js");
-const { createOrUpdatePosition } = require("../position/positionMethods");
-const { updateCountFieldsInAccountTbl } = require("../account/accountMethods");
-const { createOrderExecuteActivity } = require("../activity/activityMethods");
-const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
+const { createOrUpdatePosition } = require("../position/positionMethods.js");
+const {
+  updateCountFieldsInAccountTbl,
+} = require("../account/accountMethods.js");
+const {
+  createOrderExecuteActivity,
+} = require("../activity/activityMethods.js");
+const { simulatedBroker } = require("../broker/simulatedBrokerMethods.js");
 const {
   calculateCashGain,
   calculateExtraCashGenerated,
@@ -26,15 +30,15 @@ const {
   calculateCashNeededForPreviousOrder,
   calculateCashNeededForCurrentOrder,
   calculateLadderNumberOfStepsBelow,
-} = require("../calculations/calculations");
-const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
+} = require("../calculations/calculations.js");
+const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy.js");
 
 const {
   updateLadderStatusParameters,
   updateLadderRelationParameters,
   updateLadderPerformanceParameters,
   updateLadderCalculatedParameters,
-} = require("../ladder/ladderUpdateMethods");
+} = require("../ladder/ladderUpdateMethods.js");
 // const { fetchLadderDetailsByLadderId } = require("../ladder/ladderMethods.js");
 
 const {
@@ -46,33 +50,36 @@ const {
   updateOrdersTradePerformanceParameters,
   updateOrdersTradeRelationParameters,
   createOrderTrades,
-} = require("../orderTrade/orderTradeMethods");
+} = require("../orderTrade/orderTradeMethods.js");
 const {
   updateOrdersTradeStatusParameters,
   updateOrderTradesParameters,
-} = require("../orderTrade/orderUpdateMethods");
+} = require("../orderTrade/orderUpdateMethods.js");
 const {
   fetchLadderQuantity,
   getSimulatedCurrentPriceWithTickerAndTickerId,
-} = require("../reuse/reusableMethods");
+} = require("../reuse/reusableMethods.js");
 const {
   createTrade,
   updateTradeRelationParameters,
   updateTradesToSettled,
   updateTradesUnits,
   findPreviousTradeId,
-} = require("../trade/tradeMethods");
-const { checkWithPrice } = require("./orderGenerationMethods");
-const { handleLimitOrdersValidations } = require("./orderValidationMethods");
+} = require("../trade/tradeMethods.js");
+const { checkWithPrice } = require("./orderGenerationMethods.js");
+const { handleLimitOrdersValidations } = require("./orderValidationMethods.js");
 const { dd_selected_stocks } = require("../../util/associations.js");
 const {
   addLadderCashNeededInAccountUnallocatedCash,
-} = require("../account/accountUpdateMethods");
-const { dd_positions } = require("../../models/position/positionModels");
+} = require("../account/accountUpdateMethods.js");
+const { dd_positions } = require("../../models/position/positionModels.js");
 const { Op } = require("sequelize");
 // examplefunction
-const { examplefunction } = require("../ladder/ladderHighLevelFunctions");
-const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods.js");
+const { examplefunction } = require("../ladder/ladderHighLevelFunctions.js");
+const {
+  fetchDefaultBuySellQtyOfLadder,
+  fetchLadderStepSize,
+} = require("../reuse/reuseable2Methods.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
 
 const createOrder = async (orderObject, tradingMode) => {
@@ -436,10 +443,7 @@ const checkSellOrderForLadder = async (userId, res) => {
         raw: true,
       });
 
-
       console.log("simulatedPriceData", simulatedPriceData);
-      
-
 
       const simulatedPrice = simulatedPriceData
         ? convertToCurrency(simulatedPriceData.ss_simulated_price)
@@ -720,7 +724,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
 
           return trading_mode == "SIMULATION-PAPER"
             ? currentPrice.ss_simulated_price
-            : latestPrice?.ticker_price ;
+            : latestPrice?.ticker_price;
         };
 
         let simulatedOrMarketPrice = null;
@@ -1099,7 +1103,7 @@ const executeOrderForSimulation = async (
       where: { ticker_id: orderObject.order_ticker_id },
       attributes: ["ticker_price"],
       raw: true,
-    })
+    });
 
     let price;
 
@@ -1579,15 +1583,13 @@ const executeOrderForSimulation = async (
           res
         );
 
-        let price = null
+        let price = null;
         if (tradingMode == "SIMULATION-PAPER") {
-          price = tickerActualPrice[0].ss_simulated_price
-        }
-        else if (tradingMode == "REALTIME-PAPER") {
-          price = tickerActualPrice[0].ss_ltp_provided_by_broker
-        }
-        else if (tradingMode == "REAL") {
-          price = tickerActualPrice[0].ss_ltp_provided_by_broker
+          price = tickerActualPrice[0].ss_simulated_price;
+        } else if (tradingMode == "REALTIME-PAPER") {
+          price = tickerActualPrice[0].ss_ltp_provided_by_broker;
+        } else if (tradingMode == "REAL") {
+          price = tickerActualPrice[0].ss_ltp_provided_by_broker;
         }
         const result = await checkWithPrice(
           convertToCurrency(price),
@@ -2178,7 +2180,7 @@ const executeOrderForSimulation = async (
           console.log(
             "here is the currentPrice and ladTargetPrice",
             convertToCurrency(ladderDetails.lad_target_price) -
-            convertToCurrency(ladderDetails.lad_step_size),
+              convertToCurrency(ladderDetails.lad_step_size),
             convertToCurrency(ladderDetails.lad_target_price),
             convertToCurrency(ladderDetails.lad_step_size),
             currentPrice
@@ -2220,7 +2222,6 @@ const executeOrderForSimulation = async (
   }
   return { rejectedOrdersList: rejectedOrders };
 };
-
 
 const handleOrderExecution = async () => {
   try {

@@ -97,7 +97,7 @@ const {
 const { Op } = require("sequelize");
 const {
   checkBlockEmailListAndSendEmail,
-} = require("../corn-scheduler/cronMethods");
+} = require("../cronScheduler/cronMethods");
 const {
   dd_ticker_with_ladder,
 } = require("../../models/tickerWithLadder/tickerWithLadderModel");

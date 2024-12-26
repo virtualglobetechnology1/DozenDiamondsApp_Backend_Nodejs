@@ -3,6 +3,8 @@ const { dd_orders } = require("../../models/order/orderModel.js");
 const { dd_registrations } = require("../../util/associations.js");
 const { errorResponse } = require("../errorhandler/responseHandler.js");
 const nodemailer = require("../nodemailer.js");
+const moment = require("moment");
+const { convertToCurrency } = require("../reuse/conversion.js");
 
 const getPreviousOrderByStartDate = async (start, stock_name, user_id) => {
   return await dd_orders.findAll({
@@ -105,7 +107,8 @@ const getClosestBuyOrder = (orderDetails, order_size) => {
   const index = orderDetails.findIndex(order => order.order_closed_units > 0);
   if (index !== -1) {
     if (orderDetails[index].order_closed_units > order_size) {
-      if(getNextClosestSellOrder(orderDetails,index)){
+      if (getNextClosestSellOrder(orderDetails, index)) {
+        console.log("I came orderDetails[index].order_closed_units", orderDetails[index].order_closed_units)
         for (let i = index + 1; i < orderDetails.length; i++) {
           if (orderDetails[i].order_closed_units > 0) {
             return {
@@ -115,7 +118,7 @@ const getClosestBuyOrder = (orderDetails, order_size) => {
             };
           }
         }
-      }else {
+      } else {
         return false;
       }
     }
@@ -125,16 +128,87 @@ const getClosestBuyOrder = (orderDetails, order_size) => {
       price: orderDetails[index].order_execution_price,
     };
   }
-  return false; 
+  return false;
 }
 
+const getNextBuyOrder = (orderDetails, index) => {
+  for (let i = index + 1; i < orderDetails.length; i++) {
+    if (orderDetails[i].order_closed_units > 0) {
+      return {
+        units: orderDetails[i].order_closed_units,
+        index: i,
+        price: orderDetails[i].order_execution_price,
+      };
+    }
+  }
+  return false
+}
+
+
+
 const getPreviousClosestSellOrder = (orderDetails, currentIndex) => {
-  for (let i = currentIndex - 1; i >= 0; i--) { 
+  for (let i = currentIndex - 1; i >= 0; i--) {
     if (orderDetails[i].order_closed_units < 0) {
       return { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
     }
   }
-  return false; 
+  return false;
+}
+
+const getClosestSellOrderAccordingToTime = (orderDetails, currentIndex) => {
+  let sellOrder = null;
+
+  for (let i = currentIndex - 1; i >= 0; i--) {
+    if (orderDetails[i].order_closed_units < 0) {
+      if (convertToCurrency(orderDetails[i].order_execution_price) >= convertToCurrency(orderDetails[currentIndex].order_execution_price)) {
+        sellOrder = { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
+        console.log("sellOrder___", sellOrder)
+        console.log("buyOrder___", orderDetails[currentIndex].order_closed_units, currentIndex, orderDetails[currentIndex].order_execution_price)
+        return sellOrder
+      }
+    }
+  }
+
+  if (!sellOrder) {
+    for (let i = currentIndex + 1; i < orderDetails.length; i++) {
+      if (orderDetails[i].order_closed_units < 0) {
+        if (convertToCurrency(orderDetails[i].order_execution_price) >= convertToCurrency(orderDetails[currentIndex].order_execution_price)) {
+          sellOrder = { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
+          return sellOrder
+        }
+      }
+    }
+  }
+
+  return sellOrder;
+}
+
+const getRecentBuyOrder = (orderDetails, order_size) => {
+  const index = orderDetails.findIndex(order => order.order_closed_units > 0);
+  if (index !== -1) {
+    if (orderDetails[index].order_closed_units > order_size) {
+      if (getClosestSellOrderAccordingToTime(orderDetails, index)) {
+        for (let i = index + 1; i < orderDetails.length; i++) {
+          if (orderDetails[i].order_closed_units > 0) {
+            return {
+              units: orderDetails[i].order_closed_units,
+              index: i,
+              price: orderDetails[i].order_execution_price,
+            };
+          }
+        }
+        return false
+      } else {
+        return false;
+      }
+    }
+    return {
+      units: orderDetails[index].order_closed_units,
+      index,
+      price: orderDetails[index].order_execution_price,
+    };
+  }
+  return false;
 }
 
 const isSellOrderExist = (orderDetails) => {
@@ -150,6 +224,8 @@ module.exports = {
   getPreviousOrderByStartDate,
   getFilteredOrderFromStartDateToEndDate,
   getClosestBuyOrder,
+  getRecentBuyOrder,
   getPreviousClosestSellOrder,
+  getClosestSellOrderAccordingToTime,
   isSellOrderExist
 }

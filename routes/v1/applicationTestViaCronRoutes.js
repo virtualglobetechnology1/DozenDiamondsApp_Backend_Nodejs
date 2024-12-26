@@ -5,13 +5,15 @@ const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
   checkOrderCreated,
-} = require("../../controllers/corn-scheduler/cronController");
+} = require("../../controllers/cronScheduler/cronController");
 const { convertToUnits } = require("../../controllers/reuse/conversion");
 const {
   successResponse,
 } = require("../../controllers/errorhandler/responseHandler");
 const { dd_registrations } = require("../../util/associations");
-const { storeTickerPricesInDb } = require("../../controllers/storeTickerRealPrice/storeRealPriceController");
+const {
+  storeTickerPricesInDb,
+} = require("../../controllers/storeTickerRealPrice/storeRealPriceController");
 
 // applicationTestViaCronRouter.post("/user/:id/check-order-created", checkCurrentTradingMode, checkOrderCreated)
 applicationTestViaCronRouter.post(
