@@ -174,7 +174,7 @@ const getUserAccountDetails = async (req, res) => {
 
     const sSList = await dd_user_stock.findAll({
       attributes: ["us_ticker"],
-      where: { user_id: userId, us_number_of_ladder: { [Op.gt]: 0 } },
+      where: { user_id: userId} ,
       raw: true,
     });
 
