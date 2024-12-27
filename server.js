@@ -290,8 +290,9 @@ selectedStocksWss.on("connection", async (socket, req) => {
 genericWs.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
-
-  genericWebSocket(userId, genericWs);
+  const intervalId = setInterval(() => {
+    genericWebSocket(userId, genericWs);
+  }, 5000);
 });
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)
