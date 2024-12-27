@@ -131,20 +131,6 @@ const getClosestBuyOrder = (orderDetails, order_size) => {
   return false;
 }
 
-const getNextBuyOrder = (orderDetails, index) => {
-  for (let i = index + 1; i < orderDetails.length; i++) {
-    if (orderDetails[i].order_closed_units > 0) {
-      return {
-        units: orderDetails[i].order_closed_units,
-        index: i,
-        price: orderDetails[i].order_execution_price,
-      };
-    }
-  }
-  return false
-}
-
-
 
 const getPreviousClosestSellOrder = (orderDetails, currentIndex) => {
   for (let i = currentIndex - 1; i >= 0; i--) {
@@ -162,8 +148,6 @@ const getClosestSellOrderAccordingToTime = (orderDetails, currentIndex) => {
     if (orderDetails[i].order_closed_units < 0) {
       if (convertToCurrency(orderDetails[i].order_execution_price) >= convertToCurrency(orderDetails[currentIndex].order_execution_price)) {
         sellOrder = { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
-        console.log("sellOrder___", sellOrder)
-        console.log("buyOrder___", orderDetails[currentIndex].order_closed_units, currentIndex, orderDetails[currentIndex].order_execution_price)
         return sellOrder
       }
     }
@@ -219,6 +203,32 @@ const isSellOrderExist = (orderDetails) => {
   return false;
 }
 
+const getAlpha5AndAlpha10Value = (alpha5space, alpha10space, filteredOrder, order, index) => {
+  if (index >= 4) {
+    const previousOrder = filteredOrder[alpha5space++];
+    const alpha5Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price);
+    order.alpha5 = alpha5Value;
+
+    const responseOrder = {
+      price: order.price,
+      stock_own: order.stock_own,
+      alpha5: alpha5Value,
+      alpha10: null
+    }
+    if (index >= 9) {
+      const previousOrder = filteredOrder[alpha10space++];
+      const alpha10Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price)
+      responseOrder.alpha10 = alpha10Value
+    }
+    return responseOrder;
+  }
+
+  else {
+    return null;
+  }
+}
+
+
 module.exports = {
   customCsvFunction,
   getPreviousOrderByStartDate,
@@ -227,5 +237,6 @@ module.exports = {
   getRecentBuyOrder,
   getPreviousClosestSellOrder,
   getClosestSellOrderAccordingToTime,
-  isSellOrderExist
+  isSellOrderExist,
+  getAlpha5AndAlpha10Value
 }
