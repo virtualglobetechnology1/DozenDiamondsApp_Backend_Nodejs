@@ -143,6 +143,7 @@ const handleLimitOrders = async (
       order_exchange: orderDetails.order_exchange,
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
+      previous_ladder_order_id: orderId
     };
 
     const sellOrderDetails = await createOrder(
@@ -206,6 +207,8 @@ const handleLimitOrders = async (
       order_exchange: orderDetails.order_exchange,
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
+      previous_ladder_order_id: orderId
+
     };
 
     const buyorderDetails = await createOrder(
@@ -1605,7 +1608,7 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
 ) => {
   const ladderDetails = await dd_ladders_implementation.findByPk(ladderId);
 
-  if (ladderDetails != null) {
+  if (ladderDetails.lad_recent_order_id != null) {
     const updateOrderData = {};
     updateOrderData.previous_ladder_order_id =
       ladderDetails.lad_recent_order_id;
@@ -1613,6 +1616,15 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
 
     await dd_orders.update(updateOrderData, {
       where: { order_id: orderId },
+    });
+
+    await dd_orders.update(updateOrderData, {
+      where: { order_id: orderId },
+    });
+    await dd_orders.update({
+      next_ladder_order_id: orderId
+    }, {
+      where: { order_id: ladderDetails.lad_recent_order_id },
     });
 
     const updateData = {};
@@ -1629,6 +1641,12 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
     await dd_orders.update(updateOrderData, {
       where: { order_id: orderId },
     });
+
+    // await dd_orders.update({
+    //   next_ladder_order_id: orderId
+    // }, {
+    //   where: { order_id: ladderDetails.lad_recent_order_id },
+    // });
 
     const updateData = {};
     updateData.lad_recent_order_id = orderId;
@@ -2990,6 +3008,8 @@ const executeOrderForSimulation = async (
         brokerOrderDetails.status == "Executed" &&
         brokerOrderDetails.orderType == "BUY"
       ) {
+        await scheduleCronJob(userId, orderObject.order_ladder_id, res, orderObject.order_id);
+
         let type = `BUY Trade Execute`;
         let jsonData = {};
 
@@ -3114,6 +3134,7 @@ const executeOrderForSimulation = async (
           orderObject.order_id
         );
 
+
         const positionDetails = await createOrUpdatePosition(
           cashGain,
           brokerOrderDetails.executedUnits,
@@ -3188,13 +3209,14 @@ const executeOrderForSimulation = async (
             res
           );
 
-          await scheduleCronJob(userId, orderObject.order_ladder_id, res);
         }
       } else if (
         isInitialBuy == false &&
         brokerOrderDetails.status == "Executed" &&
         brokerOrderDetails.orderType == "BUY"
       ) {
+        await scheduleCronJob(userId, orderObject.order_ladder_id, res, orderObject.order_id);
+
         let type = `BUY Trade Execute`;
         let jsonData = {};
 
@@ -3435,8 +3457,6 @@ const executeOrderForSimulation = async (
               res
             );
 
-            await scheduleCronJob(userId, orderObject.order_ladder_id);
-
             const orderRejectedList = await executeOrderForSimulation(
               orderListCreated,
               false,
@@ -3462,6 +3482,8 @@ const executeOrderForSimulation = async (
         brokerOrderDetails.status == "Executed" &&
         brokerOrderDetails.orderType == "SELL"
       ) {
+        await scheduleCronJob(userId, orderObject.order_ladder_id, res, orderObject.order_id);
+
         let type = `SELL Trade Execute`;
         let jsonData = {};
 
@@ -3705,8 +3727,6 @@ const executeOrderForSimulation = async (
             orderValidationDetails.tradesToSettle,
             res
           );
-
-          await scheduleCronJob(userId, orderObject.order_ladder_id);
 
           let orderRejectedList;
           if (orderListCreated.length > 0) {
