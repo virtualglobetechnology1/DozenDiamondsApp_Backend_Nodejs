@@ -6,7 +6,7 @@ const { dd_registrations } = require("../../util/associations");
 const { sendEmailToDevelopers } = require("../../helpers/emailHelper");
 const { currentTime } = require("../../helpers/moment");
 
-const scheduleCronJob = async (userId, ladId, res) => {
+const scheduleCronJob = async (userId, ladId, res, executedOrderId) => {
   try {
     // cron.schedule('* * * * *', async () => {
     //     console.log('Cron job triggered for', userId, ladId);
@@ -18,8 +18,7 @@ const scheduleCronJob = async (userId, ladId, res) => {
     // });
 
     const blockEmailList = [
-      'khomesh.gajbhiye@dozendiamonds.com',
-      'khomesh.g@virtualglobetechnology.com',
+      'saif.rahman@dozendiamonds.com',
       'harshal.maheshram@dozendiamonds.com'
     ];
 
@@ -36,12 +35,13 @@ const scheduleCronJob = async (userId, ladId, res) => {
       if (user && blockEmailList.includes(user.reg_email)) {
         console.log(`Email ${user.reg_email} is in the block list. Timeout skipped.`);
       } else {
+        // 
         setTimeout(async () => {
-          await checkOrderCreated(userId, ladId);
-        }, 300000); // 5 minutes
+          await checkOrderCreated(userId, ladId, "", executedOrderId);
+        }, 10000); // 1 minutes
 
         console.log(
-          `Cron job scheduled for userId: ${userId} to execute after 5 minutes`
+          `Cron job scheduled for userId: ${userId} to execute after 1 minutes`
         );
       }
     }
@@ -130,8 +130,7 @@ const sendEmailNotification = (userDetails, actionType, additionalDetails) => {
 const checkBlockEmailListAndSendEmail = async (userId, ladId, actionType, res) => {
   try {
     const blockEmailList = [
-      'khomesh.gajbhiye@dozendiamonds.com',
-      // 'khomesh.g@virtualglobetechnology.com',
+      'saif.rahman@dozendiamonds.com',
       'harshal.maheshram@dozendiamonds.com'
     ];
 

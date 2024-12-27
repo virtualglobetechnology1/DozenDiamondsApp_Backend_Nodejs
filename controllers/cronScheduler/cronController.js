@@ -14,7 +14,7 @@ const { convertToUnits } = require("../reuse/conversion");
 
 const fs = require("fs");
 const path = require("path");
-const checkOrderCreated = async (userId, executedladderId, requestUrl) => {
+const checkOrderCreated = async (userId, executedladderId, requestUrl, executedOrderId) => {
   try {
     // console.log("userId, executedladderId", userId, executedladderId)
     // const requestUrl = req.base_url
@@ -34,13 +34,16 @@ const checkOrderCreated = async (userId, executedladderId, requestUrl) => {
     const orderList = await dd_orders.findAll({
       where: {
         order_ladder_id: executedladderId,
-        order_status: "OPEN",
+        // order_status: "OPEN",
+        previous_ladder_order_id: executedOrderId,
         order_user_id: userId,
       },
       raw: true,
     });
-    console.log("orderList", orderList);
     if (orderList.length == 2) {
+      const buyOrderDetails = orderList.filter(order => order.order_type == "BUY")
+      const sellOrderDetails = orderList.filter(order => order.order_type == "SELL")
+
       const attachments = [
         {
           filename: "emailVerificationIcon.png",
@@ -58,7 +61,7 @@ const checkOrderCreated = async (userId, executedladderId, requestUrl) => {
       sendEmailToDevelopers(
         userDetails.reg_email,
         "cronErrorTemplat",
-        `System Notification: No Errors on ${requestUrl}`,
+        `System Notification: No Errors`,
         {
           user: userDetails.reg_username,
           email: userDetails.reg_email,
@@ -68,11 +71,16 @@ const checkOrderCreated = async (userId, executedladderId, requestUrl) => {
           paragaraphMessage0: paragaraphMessage0,
           headerMessage: headerMessage,
           additionalDetails: isLadderIdPresent,
+          buyOrderDetails: buyOrderDetails.length > 0 ? buyOrderDetails[0]: [],
+          sellOrderDetails: sellOrderDetails.length > 0 ? sellOrderDetails[0] : [],
         },
         attachments
       );
       // return successResponse(res, 200, "Everything is working fine",)
     } else {
+
+      const buyOrderDetails = orderList.filter(order => order.order_type == "BUY")
+      const sellOrderDetails = orderList.filter(order => order.order_type == "SELL")
       //first check which order is not created
       const hasBuyOrder = orderList.some((order) => order.order_type === "BUY");
       // Check if "SELL" order exists
@@ -105,7 +113,7 @@ const checkOrderCreated = async (userId, executedladderId, requestUrl) => {
       sendEmailToDevelopers(
         userDetails.reg_email,
         "cronErrorTemplat",
-        `Critical Error: Order Not Created on ${requestUrl}`,
+        `Critical Error: Order Not Created`,
         {
           user: userDetails.reg_username,
           email: userDetails.reg_email,
@@ -115,6 +123,8 @@ const checkOrderCreated = async (userId, executedladderId, requestUrl) => {
           paragaraphMessage0: paragaraphMessage0,
           headerMessage: headerMessage,
           additionalDetails: isLadderIdPresent,
+          buyOrderDetails: buyOrderDetails.length > 0 ? buyOrderDetails[0]: [],
+          sellOrderDetails: sellOrderDetails.length > 0 ? sellOrderDetails[0] : [],
         },
         attachments
       );
