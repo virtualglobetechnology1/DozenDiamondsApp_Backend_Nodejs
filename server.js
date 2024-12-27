@@ -243,7 +243,7 @@ ddStockTableWs.on("connection", async (socket, req) => {
   ddStockWebSocket(userId, ddStockTableWs);
   const intervalId = setInterval(() => {
     ddStockWebSocket(userId, ddStockTableWs);
-  }, 1000);
+  }, 5000);
   // Handle messages received from the client
   socket.on("message", (message, isBinary) => {
     ddStockTableWs.clients.forEach((client) => {
