@@ -168,8 +168,13 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
               { where: { ss_security_code: tokenInt, ss_removed: 0 } }
             );
 
+            // const isRealPriceUpdatedInDb = await dd_stock.update(
+            //   { ticker_price: lastTradedPrice },
+            //   { where: { ticker_id: stock.ss_ticker_id } }
+            // );
+
             const isRealPriceUpdatedInDb = await dd_stock.update(
-              { ticker_price: lastTradedPrice },
+              { angelonenewclosedprice: lastTradedPrice , timestamp: new Date() },
               { where: { ticker_id: stock.ss_ticker_id } }
             );
             console.log(
