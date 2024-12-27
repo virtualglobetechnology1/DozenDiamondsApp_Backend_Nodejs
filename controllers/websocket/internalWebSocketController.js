@@ -31,21 +31,25 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
 
 const genericWebSocket = async (userId, genericWs) => {
   try {
+    if (!genericWs || !genericWs.clients) {
+      console.error("WebSocket server is not initialized or invalid.");
+      return;
+    }
+
     const accountStatus = await dd_registrations.findAll({
       where: { reg_id: userId, reg_account_status: "BLOCKED" },
     });
     console.log("here is the accountStatus", accountStatus);
-    let initialMessage;
-    if (accountStatus && accountStatus.length > 0) {
-      initialMessage = JSON.stringify({
-        isBlocked: true,
-      });
-      genericWs.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(initialMessage);
-        }
-      });
-    }
+
+    const initialMessage = JSON.stringify({
+      isBlocked: accountStatus && accountStatus.length > 0,
+    });
+
+    genericWs.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN && client.userId === userId) {
+        client.send(initialMessage);
+      }
+    });
   } catch (err) {
     console.error(`error in the genericWebSocket ${err}`);
   }
