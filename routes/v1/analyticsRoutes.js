@@ -24,7 +24,11 @@ const {
   downloadUnsettledRecentBuys,
   downloadSettledRecentBuys,
   getAllTrade,
-  downloadAllTrade
+  downloadAllTrade,
+  downloadPriceVsAlpha,
+  getAlphaGainVsPrice,
+  downloadAlphaGainVsPrice,
+  getAlphaVsPrice
 } = require("../../controllers/analytics/analyticsController");
 const express = require("express");
 const analyticsRoutes = express.Router();
@@ -93,6 +97,16 @@ analyticsRoutes.post(
   auth,
   getAllTrade
 );
+analyticsRoutes.post(
+  "/user/:id/analytics/price-vs-alpha",
+  auth,
+  getAlphaVsPrice
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/alphaGain-vs-price",
+  auth,
+  getAlphaGainVsPrice
+);
 
 analyticsRoutes.post(
   "/user/:id/analytics/profit-vs-price/downloadCsv",
@@ -159,6 +173,16 @@ analyticsRoutes.post(
   "/user/:id/analytics/all-trade/downloadCsv",
   auth,
   downloadAllTrade
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/alpha-vs-price/downloadCsv",
+  auth,
+  downloadPriceVsAlpha
+);
+analyticsRoutes.post(
+  "/user/:id/analytics/alphaGain-vs-price/downloadCsv",
+  auth,
+  downloadAlphaGainVsPrice
 );
 
 analyticsRoutes.get("/user/:id/analytics", auth, fetchUserVisitedTicker);
