@@ -3,7 +3,6 @@ const bcrypt = require("bcrypt");
 const {
   dd_registrations,
   dd_user_configurations,
- 
 } = require("../../util/associations.js");
 
 const { Op } = require("sequelize");
@@ -45,7 +44,6 @@ const {
 const { sequelizeInstance } = require("../../util/database.js");
 const { isEmptyOrSpaces } = require("../../helpers/generalHelper.js");
 const { error } = require("console");
-
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
@@ -153,7 +151,7 @@ const registerUser = async (req, res) => {
         account_cash_deposit: 1000000,
         account_unallocated_cash: 1000000,
         account_cash_for_new_ladders: 1000000,
-        account_trading_mode: "SIMULATION-PAPER"
+        account_trading_mode: "SIMULATION-PAPER",
       },
       { transaction }
     );
@@ -228,6 +226,7 @@ const userLogin = async (req, res) => {
         "reg_mpin",
         "reg_email_verify",
         "reg_email",
+        "reg_account_status",
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE" },
       raw: true,
@@ -279,59 +278,57 @@ const userLogin = async (req, res) => {
       });
     }
 
-   const checkDetails = await dd_user_account_details.findOne({
-      where: { account_user_id: user.reg_id }
-   })
-   
-    
-   if(!checkDetails){
-   
-    await dd_user_account_details.create(
-      {
-        account_user_id: user.reg_id,
-        account_funds_in_play: 1000000,
-        account_cash_left: 1000000,
-        account_cash_deposit: 1000000,
-        account_unallocated_cash: 1000000,
-        account_cash_for_new_ladders: 1000000,
-        account_trading_mode: "SIMULATION-PAPER"
-      },
-      { transaction }
-    );
-    await dd_user_configurations.create(
-      { reg_id:  user.reg_id },
-      { transaction }
-    );
-    await transaction.commit();
-
-    try {
-      await dd_login_audit.create({
-        type: "Password Login",
-        email: user.reg_email
-      });
-    } catch (auditError) {
-      console.error("Audit creation failed:", auditError.message);
-      return res.status(500).send({
-        status: false,
-        message: "Internal Server Error",
-        error: {
-          description: "Failed to create audit log.",
-          suggestion: "Please try again later.",
-        },
-      });
-    }
-
-   return  res.json({
-      status: true,
-      data: {
-        reg_id: user.reg_id,
-        reg_username: user.reg_username,
-        reg_email: user.reg_email,
-        reg_mpin_exist: !!user.reg_mpin,
-      },
-      message: "User has been logged in successfully.",
+    const checkDetails = await dd_user_account_details.findOne({
+      where: { account_user_id: user.reg_id },
     });
 
+    if (!checkDetails) {
+      await dd_user_account_details.create(
+        {
+          account_user_id: user.reg_id,
+          account_funds_in_play: 1000000,
+          account_cash_left: 1000000,
+          account_cash_deposit: 1000000,
+          account_unallocated_cash: 1000000,
+          account_cash_for_new_ladders: 1000000,
+          account_trading_mode: "SIMULATION-PAPER",
+        },
+        { transaction }
+      );
+      await dd_user_configurations.create(
+        { reg_id: user.reg_id },
+        { transaction }
+      );
+      await transaction.commit();
+
+      try {
+        await dd_login_audit.create({
+          type: "Password Login",
+          email: user.reg_email,
+        });
+      } catch (auditError) {
+        console.error("Audit creation failed:", auditError.message);
+        return res.status(500).send({
+          status: false,
+          message: "Internal Server Error",
+          error: {
+            description: "Failed to create audit log.",
+            suggestion: "Please try again later.",
+          },
+        });
+      }
+
+      return res.json({
+        status: true,
+        data: {
+          reg_id: user.reg_id,
+          reg_username: user.reg_username,
+          reg_email: user.reg_email,
+          reg_mpin_exist: !!user.reg_mpin,
+          reg_account_status: user.reg_account_status,
+        },
+        message: "User has been logged in successfully.",
+      });
     }
     try {
       await dd_login_audit.create({
@@ -350,13 +347,14 @@ const userLogin = async (req, res) => {
       });
     }
     await transaction.commit();
-  return  res.json({
+    return res.json({
       status: true,
       data: {
         reg_id: user.reg_id,
         reg_username: user.reg_username,
         reg_email: user.reg_email,
         reg_mpin_exist: !!user.reg_mpin,
+        reg_account_status: user.reg_account_status,
       },
       message: "User has been logged in successfully.",
     });
@@ -526,12 +524,9 @@ const validateMpin = async (req, res) => {
           reg_mpin: mPinNo,
           reg_id: userId,
         },
-        
       });
-     
-       
+
       if (mpinExist) {
-       
         try {
           await dd_login_audit.create({
             type: "M-PIN Login",
