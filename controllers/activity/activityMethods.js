@@ -61,7 +61,11 @@ const create_user_activity = async (
 
     if(!webPersonnelData){
 
-    let userActivityData = await dd_user_activity.create(data);
+      let userActivityData = await dd_user_activity.create({
+        ...data,
+        act_email_id: email
+      });
+      
 
     let result = userActivityData.get({ plain: true });
 
