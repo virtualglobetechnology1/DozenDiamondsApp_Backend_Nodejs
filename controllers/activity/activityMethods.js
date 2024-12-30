@@ -4,6 +4,7 @@ const { dd_user_activity } = require("../../models/Activity/activityModel");
 const { errorResponse } = require("../errorhandler/responseHandler");
 const { currentTime } = require("../../helpers/moment");
 const { dd_registrations } = require("../../util/associations");
+const { web_personal } = require("../../models/web/webNotifyAboutModel");
 
 const createOrderExecuteActivity = async (orderId, orderType, res) => {
   try {
@@ -54,7 +55,7 @@ const create_user_activity = async (
       return res.status(404).json({ message: "User not found in registrations." });
     }
     const email = registrationData.dataValues?.reg_email;
-    const webPersonnelData = await dd_web_Personnel.findOne({
+    const webPersonnelData = await web_personal.findOne({
       where: { CompanyEmail: email }, // Assuming 'CompanyEmail' is the email field in dd_web_Personnel
     });
 
