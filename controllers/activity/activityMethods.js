@@ -3,6 +3,7 @@ const { dd_orders } = require("../../models/order/orderModel");
 const { dd_user_activity } = require("../../models/Activity/activityModel");
 const { errorResponse } = require("../errorhandler/responseHandler");
 const { currentTime } = require("../../helpers/moment");
+const { dd_registrations } = require("../../util/associations");
 
 const createOrderExecuteActivity = async (orderId, orderType, res) => {
   try {
@@ -45,13 +46,27 @@ const create_user_activity = async (
     data.act_type = actType;
     data.act_lad_id = ladId;
 
+
+    const registrationData = await dd_registrations.findOne({
+      where: { reg_id: userID }, // Assuming 'reg_id' is the identifier for users in the dd_registrations table
+    });
+    if (!registrationData) {
+      return res.status(404).json({ message: "User not found in registrations." });
+    }
+    const email = registrationData.dataValues?.reg_email;
+    const webPersonnelData = await dd_web_Personnel.findOne({
+      where: { CompanyEmail: email }, // Assuming 'CompanyEmail' is the email field in dd_web_Personnel
+    });
+
+    if(!webPersonnelData){
+
     let userActivityData = await dd_user_activity.create(data);
 
     let result = userActivityData.get({ plain: true });
 
     result.createdAt = currentTime();
     result.updatedAt = currentTime();
-  } catch (error) {
+  }} catch (error) {
     console.log("error-inside activity methods", error.message);
     return errorResponse(res, 500, error);
   }
