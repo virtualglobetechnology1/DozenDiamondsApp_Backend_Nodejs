@@ -20,20 +20,31 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
 
 
     // Ticker prize
-    const ddStock = await dd_stock.findAll({ });
-
-    const unequalRows = ddStock.filter(
-      (stock) => stock.ticker_price !== stock.angelonenewclosprice
+    const ddStock = await dd_stock.findAll({attributes:[  
+      "ticker_id",
+      "ticker_price",
+      "angelonenewclosedprice",
+    ]});
+    console.log("ddStock", ddStock.dataValues);
+    
+    const unequalRows = ddStock?.filter(
+      (stock) => { console.log(stock.dataValues?.ticker_price, stock.dataValues?.angelonenewclosedprice , "stock.dataValues?.ticker_price !== stock.dataValues?.angelonenewclosprice");
+      
+       return stock.dataValues?.ticker_price !== stock.dataValues?.angelonenewclosedprice == "null" ? 0 : stock.dataValues?.ticker_price !== stock.dataValues?.angelonenewclosedprice; }
     );
-
-    const unequalTickerIds = unequalRows.map((row) => row.ticker_id);
-
+    console.log("Filtered unequalRows:", JSON.stringify(unequalRows, null, 2));
+    const unequalTickerIds = unequalRows.map((row) =>{ console.log(row);return row.dataValues?.ticker_id});
+           
+           
     await Promise.all(
-      unequalRows.map((row) =>
+      unequalRows.map((row) =>{
+           console.log(row.dataValues?.ticker_id, row.dataValues?.ticker_price,"123456789")
+           
         dd_stock.update(
-          { ticker_price: row.angelonenewclosprice },
-          { where: { ticker_id: row.ticker_id } }
+          { angelonenewclosedprice: row.dataValues?.ticker_price , Timestamp: new Date() },
+          { where: { ticker_id: row.dataValues?.ticker_id } }
         )
+      }
       )
     );
 
@@ -41,7 +52,7 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
       where: { us_ticker_id: unequalTickerIds },
     });
 
-    const affectedUserIds = [...new Set(affectedUsers.map((user) => user.user_id))];
+    const affectedUserIds = [...new Set(affectedUsers.map((user) => user.dataValues?.user_id))];
 
 
     // const ddStock = await dd_stock.findAll({
@@ -52,6 +63,8 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
       ddStock,
       unequalRows,
     })
+
+   
     ddStockTableWs.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN &&  client.userId === userId) {
         client.send(initialMessage);
