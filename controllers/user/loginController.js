@@ -45,6 +45,7 @@ const {
 const { sequelizeInstance } = require("../../util/database.js");
 const { isEmptyOrSpaces } = require("../../helpers/generalHelper.js");
 const { error } = require("console");
+const { web_personal } = require("../../models/web/webNotifyAboutModel.js");
 
 
 const registerUser = async (req, res) => {
@@ -303,7 +304,11 @@ const userLogin = async (req, res) => {
       { transaction }
     );
     await transaction.commit();
-
+    const emailExists = await web_personal.findOne({
+      where: { CompanyEmail: user.reg_email },attributes: ['CompanyEmail']
+    });
+    
+    if (!emailExists) {  
     try {
       await dd_login_audit.create({
         type: "Password Login",
@@ -320,6 +325,7 @@ const userLogin = async (req, res) => {
         },
       });
     }
+  }
 
    return  res.json({
       status: true,
@@ -333,6 +339,12 @@ const userLogin = async (req, res) => {
     });
 
     }
+
+      
+    const emailExists = await web_personal.findOne({
+      where: { CompanyEmail: user.reg_email },
+    });
+    if (!emailExists) {  
     try {
       await dd_login_audit.create({
         type: "Password Login",
@@ -349,6 +361,7 @@ const userLogin = async (req, res) => {
         },
       });
     }
+  }
     await transaction.commit();
   return  res.json({
       status: true,
@@ -531,7 +544,10 @@ const validateMpin = async (req, res) => {
      
        
       if (mpinExist) {
-       
+        const emailExists = await web_personal.findOne({
+          where: { CompanyEmail:  mpinExist?.dataValues?.reg_email},
+        });
+        if (!emailExists) {  
         try {
           await dd_login_audit.create({
             type: "M-PIN Login",
@@ -548,6 +564,7 @@ const validateMpin = async (req, res) => {
             },
           });
         }
+      }
         return res.status(200).send({
           status: true,
           message: "M-PIN is validated successfully!",

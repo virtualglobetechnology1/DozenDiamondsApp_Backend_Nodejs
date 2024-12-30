@@ -290,6 +290,7 @@ selectedStocksWss.on("connection", async (socket, req) => {
 genericWs.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
+  socket.userId = userId;
   const intervalId = setInterval(() => {
     genericWebSocket(userId, genericWs);
   }, 5000);
