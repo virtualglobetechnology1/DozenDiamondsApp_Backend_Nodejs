@@ -35,6 +35,7 @@ const watchListRouter = require("./watchListRoutes.js");
 const userStockInUsedRouter = require("./userStockInUsedRoutes.js");
 const latestPriceRouter = require("./latestPriceRoutes.js");
 const cron = require("../cron/cronRoutes.js");
+const appConfigRouter = require("./appConfigRoutes.js");
 
 const router = express.Router();
 
@@ -82,7 +83,7 @@ router.use("/", cron);
 // >>>>>>> master
 
 //payment gateway for subscription
-
+router.use("/", appConfigRouter);
 router.use("/", subscriptionRouter);
 
 router.use("/", historicalDataRoutes);
