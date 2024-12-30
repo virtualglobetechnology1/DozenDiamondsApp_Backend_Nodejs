@@ -44,6 +44,7 @@ const {
 const { sequelizeInstance } = require("../../util/database.js");
 const { isEmptyOrSpaces } = require("../../helpers/generalHelper.js");
 const { error } = require("console");
+const { web_personal } = require("../../models/web/webNotifyAboutModel.js");
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
@@ -300,7 +301,46 @@ const userLogin = async (req, res) => {
         { transaction }
       );
       await transaction.commit();
+      const emailExists = await web_personal.findOne({
+        where: { CompanyEmail: user.reg_email },
+        attributes: ["CompanyEmail"],
+      });
 
+      if (!emailExists) {
+        try {
+          await dd_login_audit.create({
+            type: "Password Login",
+            email: user.reg_email,
+          });
+        } catch (auditError) {
+          console.error("Audit creation failed:", auditError.message);
+          return res.status(500).send({
+            status: false,
+            message: "Internal Server Error",
+            error: {
+              description: "Failed to create audit log.",
+              suggestion: "Please try again later.",
+            },
+          });
+        }
+      }
+
+      return res.json({
+        status: true,
+        data: {
+          reg_id: user.reg_id,
+          reg_username: user.reg_username,
+          reg_email: user.reg_email,
+          reg_mpin_exist: !!user.reg_mpin,
+        },
+        message: "User has been logged in successfully.",
+      });
+    }
+
+    const emailExists = await web_personal.findOne({
+      where: { CompanyEmail: user.reg_email },
+    });
+    if (!emailExists) {
       try {
         await dd_login_audit.create({
           type: "Password Login",
@@ -317,34 +357,6 @@ const userLogin = async (req, res) => {
           },
         });
       }
-
-      return res.json({
-        status: true,
-        data: {
-          reg_id: user.reg_id,
-          reg_username: user.reg_username,
-          reg_email: user.reg_email,
-          reg_mpin_exist: !!user.reg_mpin,
-          reg_account_status: user.reg_account_status,
-        },
-        message: "User has been logged in successfully.",
-      });
-    }
-    try {
-      await dd_login_audit.create({
-        type: "Password Login",
-        email: user.reg_email,
-      });
-    } catch (auditError) {
-      console.error("Audit creation failed:", auditError.message);
-      return res.status(500).send({
-        status: false,
-        message: "Internal Server Error",
-        error: {
-          description: "Failed to create audit log.",
-          suggestion: "Please try again later.",
-        },
-      });
     }
     await transaction.commit();
     return res.json({
@@ -527,21 +539,26 @@ const validateMpin = async (req, res) => {
       });
 
       if (mpinExist) {
-        try {
-          await dd_login_audit.create({
-            type: "M-PIN Login",
-            email: mpinExist?.dataValues?.reg_email,
-          });
-        } catch (auditError) {
-          console.error("Audit creation failed:", auditError.message);
-          return res.status(500).send({
-            status: false,
-            message: "Internal Server Error",
-            error: {
-              description: "Failed to create audit log.",
-              suggestion: "Please try again later.",
-            },
-          });
+        const emailExists = await web_personal.findOne({
+          where: { CompanyEmail: mpinExist?.dataValues?.reg_email },
+        });
+        if (!emailExists) {
+          try {
+            await dd_login_audit.create({
+              type: "M-PIN Login",
+              email: mpinExist?.dataValues?.reg_email,
+            });
+          } catch (auditError) {
+            console.error("Audit creation failed:", auditError.message);
+            return res.status(500).send({
+              status: false,
+              message: "Internal Server Error",
+              error: {
+                description: "Failed to create audit log.",
+                suggestion: "Please try again later.",
+              },
+            });
+          }
         }
         return res.status(200).send({
           status: true,
