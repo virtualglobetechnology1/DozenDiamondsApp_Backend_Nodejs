@@ -123,4 +123,18 @@ const genericWebSocket = async (userId, genericWs) => {
     console.error(`error in the genericWebSocket ${err}`);
   }
 };
-module.exports = { ddStockWebSocket, genericWebSocket };
+
+const   ddUserActivityWebSocket = async (userId, userActivityWs) => {
+  try {
+    userActivityWs.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN && client.userId === userId) {
+        client.send(JSON.stringify({ message: "New user activity added" }));
+        console.log(`Notification sent to userId: ${userId}`);
+      }
+    });
+  } catch (err) {
+    console.error(`Error in ddUserActivityWebSocket: ${err}`);
+  }
+};
+
+module.exports = { ddStockWebSocket, genericWebSocket ,ddUserActivityWebSocket };
