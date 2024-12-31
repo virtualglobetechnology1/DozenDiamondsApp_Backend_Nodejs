@@ -27,15 +27,23 @@ const {
   updateAccountAndLadderCash,
   mergeLadders,
   moveFundsToLadder,
-  makeCashEmpty
+  makeCashEmpty,
+  updateLadderTargetPrice,
+  updateLadderStepSize,
+  updateLadderOrderSize,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
   addFomoCash,
   withdrawFomoCash,
 } = require("../../controllers/ladder/ladderHighLevelFunctions");
-const { dd_ticker_with_ladder } = require("../../models/tickerWithLadder/tickerWithLadderModel");
-const { successResponse } = require("../../controllers/errorhandler/responseHandler");
+const {
+  dd_ticker_with_ladder,
+} = require("../../models/tickerWithLadder/tickerWithLadderModel");
+const {
+  successResponse,
+} = require("../../controllers/errorhandler/responseHandler");
+const ladder = require("../../validation/ladder");
 // const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
@@ -126,29 +134,64 @@ ladderRouter.patch(
   makeCashEmpty
 );
 
+ladderRouter.post(
+  "/user/:id/ladder/add-cash",
+  auth,
+  isAuthenticated,
+  addFomoCash
+);
+
+ladderRouter.post(
+  "/user/:id/ladder/withdraw-cash",
+  auth,
+  isAuthenticated,
+  withdrawFomoCash
+);
+
+ladderRouter.patch(
+  "/user/:id/ladder/update/ladder-target-price",
+  auth,
+  isAuthenticated,
+  updateLadderTargetPrice
+);
+
+ladderRouter.patch(
+  "/user/:id/ladder/update/ladder-orderSize",
+  auth,
+  isAuthenticated,
+  updateLadderOrderSize
+);
+
+ladderRouter.patch(
+  "/user/:id/ladder/update/ladder-stepSize",
+  auth,
+  isAuthenticated,
+  updateLadderStepSize
+);
+
 ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
   try {
     const tickerList = await dd_ticker_with_ladder.findAll({
       attributes: [
-        'id',
-        'ladder_ticker_id',
-        'ladder_ticker_name',
-        'price',
-        'ladder_count',
-        'created_at',
-        'updated_at',
-        'watchlist_count',
-        'selected_ticker_count'
+        "id",
+        "ladder_ticker_id",
+        "ladder_ticker_name",
+        "price",
+        "ladder_count",
+        "created_at",
+        "updated_at",
+        "watchlist_count",
+        "selected_ticker_count",
       ],
-      order: [['created_at', 'DESC']],
-      raw: true // Sort by newest first
+      order: [["created_at", "DESC"]],
+      raw: true, // Sort by newest first
     });
 
     // console.log('Fetched Ticker List:', tickerList);
     return successResponse(res, 200, "Suceess", tickerList);
   } catch (error) {
-    console.error('Error in fetchAllTickerWithLadderList:', error);
+    console.error("Error in fetchAllTickerWithLadderList:", error);
     throw error;
   }
-})
+});
 module.exports = ladderRouter;
