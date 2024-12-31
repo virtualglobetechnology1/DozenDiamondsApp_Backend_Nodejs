@@ -240,6 +240,7 @@ wss.on("connection", (socket, req, res) => {
 ddStockTableWs.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
+  socket.userId = userId;
   console.log(`Client with userId ${userId} connected.`);
   ddStockWebSocket(userId, ddStockTableWs);
   const intervalId = setInterval(() => {
@@ -299,9 +300,6 @@ genericWs.on("connection", async (socket, req) => {
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)
     .pathname;
-
-   
-    
 
   if (pathname === "/") {
     wss.handleUpgrade(request, socket, head, (ws) => {
