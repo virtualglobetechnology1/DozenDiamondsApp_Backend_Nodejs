@@ -27,6 +27,8 @@ const webSocket = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { Op } = require("sequelize");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
+const { ddStockTableWs } = require("../websocket/webSocketInitializer");
+const { ddStockWebSocket } = require("./internalWebSocketController");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   const userSelectedStocks = await dd_stock.findAll({
@@ -174,7 +176,10 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             // );
 
             const isRealPriceUpdatedInDb = await dd_stock.update(
-              { angelonenewclosedprice: lastTradedPrice , timestamp: new Date() },
+              {
+                angelonenewclosedprice: lastTradedPrice,
+                timestamp: new Date(),
+              },
               { where: { ticker_id: stock.ss_ticker_id } }
             );
             console.log(
@@ -203,9 +208,8 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
               "utf8"
             );
             console.log("Logged price change:", logEntry);
-            //find out how many user created ladder of this ticker
-            // await findHowManyUserCreatedLadderOfGivenTicker(tokenInt)
-            //call our function
+
+            ddStockWebSocket(userId, ddStockTableWs);
             if (userId) {
               await handleSimulationPaper(
                 userId,

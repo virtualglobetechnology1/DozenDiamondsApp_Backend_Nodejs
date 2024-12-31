@@ -124,12 +124,11 @@ const genericWebSocket = async (userId, genericWs) => {
   }
 };
 
-const   ddUserActivityWebSocket = async (userId, userActivityWs) => {
+const ddUserActivityWebSocket = async (userActivityWs) => {
   try {
     userActivityWs.clients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN && client.userId === userId) {
+      if (client.readyState === WebSocket.OPEN) {
         client.send(JSON.stringify({ message: "New user activity added" }));
-        console.log(`Notification sent to userId: ${userId}`);
       }
     });
   } catch (err) {
@@ -137,4 +136,8 @@ const   ddUserActivityWebSocket = async (userId, userActivityWs) => {
   }
 };
 
-module.exports = { ddStockWebSocket, genericWebSocket ,ddUserActivityWebSocket };
+module.exports = {
+  ddStockWebSocket,
+  genericWebSocket,
+  ddUserActivityWebSocket,
+};

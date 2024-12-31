@@ -5,19 +5,10 @@ const { errorResponse } = require("../errorhandler/responseHandler");
 const { currentTime } = require("../../helpers/moment");
 const { dd_registrations } = require("../../util/associations");
 const { web_personal } = require("../../models/web/webNotifyAboutModel");
-const { ddUserActivityWebSocket } = require("../websocket/internalWebSocketController");
-const { WebSocket } = require("ws");
-const userActivityWs = new WebSocket({noServer: true});
-  
-
-  userActivityWs.on("open", () => {
-    console.log("Connected to the WebSocket server.");
-
-});
-
-
-
-
+const {
+  ddUserActivityWebSocket,
+} = require("../websocket/internalWebSocketController");
+const { userActivityWs } = require("../websocket/webSocketInitializer");
 const createOrderExecuteActivity = async (orderId, orderType, res) => {
   try {
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
@@ -44,7 +35,6 @@ const createOrderExecuteActivity = async (orderId, orderType, res) => {
 
 const create_user_activity = async (
   title,
-  
   userID,
   ladId,
   jsonData,
@@ -61,11 +51,10 @@ const create_user_activity = async (
     data.act_lad_id = ladId;
 
     let userActivityData = await dd_user_activity.create(data);
-       //  console.log(userActivityWs,"userActivityWs");
-       
-    
+    //  console.log(userActivityWs,"userActivityWs");
+
     if (userActivityWs && userActivityWs.clients.size > 0) {
-      ddUserActivityWebSocket(userID, userActivityWs);
+      ddUserActivityWebSocket(userActivityWs);
     } else {
       console.log("No active WebSocket clients to notify.");
     }

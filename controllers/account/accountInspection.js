@@ -2,11 +2,11 @@ const { dd_registrations } = require("../../util/associations");
 const {
   genericWebSocket,
 } = require("../websocket/internalWebSocketController");
-const { genericWs } = require("../../server");
-const blockingAccount = async (req, res) => {
+const blockingAccount = async (req, res, genericWs) => {
   try {
     const isBlocking = req.body.isBlocking;
     const userId = req.params.id;
+    console.log("here is the userId and req", isBlocking, userId);
     if (!userId) {
       return res
         .status(400)
@@ -21,13 +21,13 @@ const blockingAccount = async (req, res) => {
         where: { reg_id: userId },
       }
     );
-
+    console.log("here is the rowsUpdated", rowsUpdated);
     if (rowsUpdated === 0) {
       return res
         .status(404)
         .send({ success: false, message: "User not found" });
     }
-    // genericWebSocket(userId, genericWs);
+    await genericWebSocket(userId, genericWs);
     return res.status(200).send({
       success: true,
       message: `Account successfully ${isBlocking ? "blocked" : "unblocked"}`,
