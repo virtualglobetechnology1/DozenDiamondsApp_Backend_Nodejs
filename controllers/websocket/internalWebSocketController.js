@@ -19,17 +19,21 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
 
     // Ticker prize
     const ddStock = await dd_stock.findAll({
-      attributes: ["ticker_id", "ticker_price", "angelonenewclosedprice"],
+      attributes: [
+        "ticker_id",
+        "ticker_price",
+        "angelonenewclosedprice",
+        "ticker_name",
+        "created_at",
+        "updated_at",
+        "dd_stock_id",
+        "ticker_exchange",
+      ],
     });
-    console.log("ddStock", ddStock.dataValues);
+
+    // const ddStock = await dd_stock.findAll();
 
     const unequalRows = ddStock?.filter((stock) => {
-      console.log(
-        stock.dataValues?.ticker_price,
-        stock.dataValues?.angelonenewclosedprice,
-        "stock.dataValues?.ticker_price !== stock.dataValues?.angelonenewclosprice"
-      );
-
       return (stock.dataValues?.ticker_price !==
         stock.dataValues?.angelonenewclosedprice) ==
         "null"
@@ -37,7 +41,6 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
         : stock.dataValues?.ticker_price !==
             stock.dataValues?.angelonenewclosedprice;
     });
-    console.log("Filtered unequalRows:", JSON.stringify(unequalRows, null, 2));
     const unequalTickerIds = unequalRows.map((row) => {
       console.log(row);
       return row.dataValues?.ticker_id;
@@ -69,16 +72,22 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
       ...new Set(affectedUsers.map((user) => user.dataValues?.user_id)),
     ];
 
-    // const ddStock = await dd_stock.findAll({
-    //   where: { ticker_id: tickerIds },
-    // });
-
-    const initialMessage = JSON.stringify({
-      ddStock,
-      unequalRows,
+    const ddStockResponse = ddStock.map((stock) => {
+      return {
+        created_at: stock.dataValues.created_at.toISOString(),
+        updated_at: stock.dataValues.updated_at.toISOString(),
+        dd_stock_id: stock.dataValues.dd_stock_id,
+        ticker_id: stock.dataValues.ticker_id,
+        ticker_name: stock.dataValues.ticker_name,
+        ticker_price: stock.dataValues.ticker_price,
+        ticker_exchange: stock.dataValues.ticker_exchange,
+      };
     });
 
-    console.log("here is the initialMessage ", initialMessage);
+    const initialMessage = JSON.stringify({
+      ddStock: ddStockResponse,
+    });
+
     ddStockTableWs.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN && client.userId === userId) {
         client.send(initialMessage);

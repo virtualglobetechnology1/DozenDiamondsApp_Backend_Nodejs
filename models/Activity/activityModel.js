@@ -29,10 +29,7 @@ const dd_user_activity = sequelizeInstance.define(
             type: DataTypes.INTEGER,
             defaultValue: null,
         },
-        act_email_id: {
-            type: DataTypes.STRING,
-            defaultValue: null,
-        },
+       
             act_timestamp: {
             type: 'TIMESTAMP',
             defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
