@@ -240,6 +240,7 @@ wss.on("connection", (socket, req, res) => {
 ddStockTableWs.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
+  socket.userId = userId;
   console.log(`Client with userId ${userId} connected.`);
   ddStockWebSocket(userId, ddStockTableWs);
   const intervalId = setInterval(() => {
