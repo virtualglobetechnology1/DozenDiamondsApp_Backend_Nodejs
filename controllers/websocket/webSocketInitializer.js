@@ -1,4 +1,5 @@
 const { WebSocket } = require("ws");
+const { ddStockWebSocket } = require("./internalWebSocketController");
 
 const userActivityWs = new WebSocket.Server({ noServer: true });
 // Initialize the WebSocket server
@@ -11,7 +12,7 @@ ddStockTableWs.on("connection", async (socket, req) => {
   const userId = params.get("userId");
   socket.userId = userId;
   console.log(`Client with userId ${userId} connected.`);
-  ddStockWebSocket(userId, ddStockTableWs);
+  await ddStockWebSocket(userId, ddStockTableWs);
   // const intervalId = setInterval(() => {
   //   ddStockWebSocket(userId, ddStockTableWs);
   // }, 5000);

@@ -186,13 +186,6 @@ const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
         lad_id: lad_id,
       },
     });
-    // const selectedTickerDetails = await dd_selected_stocks.findOne({
-    //   where: {
-    //     ss_ticker_id: ladderDetails.lad_ticker_id,
-    //     ss_reg_id: lad_user_id,
-    //   },
-    //   raw: true,
-    // });
 
     const selectedTickerDetails = await dd_stock.findOne({
       where: {
@@ -207,11 +200,6 @@ const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
 const updateLtpViaBroker = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
-    // const securityCodeArrayOfObject = await dd_selected_stocks.findAll({
-    //   attributes: ["ss_security_code"],
-    //   where: { ss_reg_id: userId, ss_removed: 0 },
-    //   raw: true,
-    // });
 
     const securityCodeArrayOfObject = await dd_user_stock.findAll({
       attributes: ["us_ticker_security_code"],
@@ -338,11 +326,6 @@ const resetUserAccountData = async (req, res) => {
       where: { lad_user_id: userId },
       raw: true,
     });
-    // const ssCount = await dd_selected_stocks.findAll({
-    //   attributes: ["ss_ticker_id"],
-    //   where: { ss_reg_id: userId },
-    //   raw: true,
-    // });
 
     const ssCount = await dd_user_stock.findAll({
       attributes: ["us_ticker_id"],
@@ -580,11 +563,6 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
         attributes: ["ticker_price"],
         where: { ticker_id: tickerId },
       });
-
-      // const tickerCurrentPrice = await dd_selected_stocks.findOne({
-      //   attributes: ["ss_ltp_provided_by_broker"],
-      //   where: { ss_ticker_id: tickerId, ss_reg_id: userId },
-      // });
 
       return tickerCurrentPrice.ticker_price;
     }

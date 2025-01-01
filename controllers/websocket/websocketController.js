@@ -113,7 +113,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
       web_socket.on("tick", receiveTick); //
 
       async function receiveTick(data) {
-        console.log("receiveTick:::::", data);
+        // console.log("receiveTick:::::", data);
         // if (socket.readyState === webSocket.OPEN) {
         //   let tickerId;
         //   if (data != "pong") {
@@ -154,7 +154,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             attributes: ["ticker_price"],
             raw: true,
           });
-          console.log("stock-->", stock, ltpStock);
+          console.log("stock-->", ltpStock);
           console.log(
             "isPriceChange",
             ltpStock?.ticker_price,
@@ -165,14 +165,9 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             stock &&
             convertToCurrency(ltpStock.ticker_price) != lastTradedPrice
           ) {
-            const isPriceUpdatedInDb = await dd_selected_stocks.update(
-              { ss_ltp_provided_by_broker: lastTradedPrice },
-              { where: { ss_security_code: tokenInt, ss_removed: 0 } }
-            );
-
-            // const isRealPriceUpdatedInDb = await dd_stock.update(
-            //   { ticker_price: lastTradedPrice },
-            //   { where: { ticker_id: stock.ss_ticker_id } }
+            // const isPriceUpdatedInDb = await dd_selected_stocks.update(
+            //   { ss_ltp_provided_by_broker: lastTradedPrice },
+            //   { where: { ss_security_code: tokenInt, ss_removed: 0 } }
             // );
 
             const isRealPriceUpdatedInDb = await dd_stock.update(
@@ -184,7 +179,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             );
             console.log(
               "isPriceUpdatedInDb:",
-              isPriceUpdatedInDb,
+
               isRealPriceUpdatedInDb
             );
             console.log("Price updated to:", lastTradedPrice);
@@ -209,7 +204,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             );
             console.log("Logged price change:", logEntry);
 
-            ddStockWebSocket(userId, ddStockTableWs);
+            await ddStockWebSocket(userId, ddStockTableWs);
             if (userId) {
               await handleSimulationPaper(
                 userId,

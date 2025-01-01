@@ -5,18 +5,6 @@ const { dd_registrations } = require("../../util/associations");
 
 const ddStockWebSocket = async (userId, ddStockTableWs) => {
   try {
-    // compare ticker prize and angelonenewclosprice
-    // store change price (ticker id)  in array
-    // update ticker price as angelonenewclosprice by above ticker_id
-    // find user id that has above ticker_id in dd_user_stock
-    // send this users prize
-
-    // const ddUserStock = await dd_user_stock.findAll({
-    //   where: { user_id: userId },
-    // });
-
-    // const tickerIds = ddUserStock.map((stock) => stock.us_ticker_id);
-
     // Ticker prize
     const ddStock = await dd_stock.findAll({
       attributes: [
@@ -41,8 +29,10 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
         : stock.dataValues?.ticker_price !==
             stock.dataValues?.angelonenewclosedprice;
     });
+    console.log("here is the unequalRows", unequalRows);
+
     const unequalTickerIds = unequalRows.map((row) => {
-      console.log(row);
+      console.log("here is the row ", row);
       return row.dataValues?.ticker_id;
     });
 
@@ -56,7 +46,7 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
 
         dd_stock.update(
           {
-            angelonenewclosedprice: row.dataValues?.ticker_price,
+            ticker_price: row.dataValues?.angelonenewclosedprice,
             Timestamp: new Date(),
           },
           { where: { ticker_id: row.dataValues?.ticker_id } }
@@ -89,6 +79,7 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
     });
 
     ddStockTableWs.clients.forEach((client) => {
+      console.log("here is the userIds", client.userId, userId);
       if (client.readyState === WebSocket.OPEN && client.userId === userId) {
         client.send(initialMessage);
       }

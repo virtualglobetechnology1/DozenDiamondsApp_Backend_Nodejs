@@ -9,7 +9,6 @@ const {
 } = require("../errorhandler/responseHandler");
 const { findTickerPriceByLadIdFromDB } = require("../reuse/reusableMethods");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
-const { dd_selected_stocks } = require("../../util/associations");
 const { create_user_activity } = require("../activity/activityMethods");
 const {
   executePartialBuyOrder,

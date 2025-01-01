@@ -1205,14 +1205,6 @@ const mergeLadders = async (req, res) => {
         .json({ message: "At least two ladder IDs are required to merge." });
     }
 
-    // const selectedTickerDetails = await dd_selected_stocks.findOne({
-    //   where: {
-    //     ss_ticker_id: merge_ladder_data.lad_ticker_id,
-    //     ss_reg_id: user_id,
-    //   },
-    //   raw: true,
-    // });
-
     const selectedTickerDetails = await dd_user_stock.findOne({
       where: {
         us_ticker_id: merge_ladder_data.lad_ticker_id,
@@ -1737,14 +1729,6 @@ const updateLadderTargetPrice = async (req, res) => {
           lad_user_id: id,
         },
       });
-
-      // const currentPrice = await dd_selected_stocks.findOne({
-      //   where: {
-      //     ss_reg_id: id,
-      //     ss_ticker_id: ladderDetails.lad_ticker_id,
-      //   },
-      //   raw: true,
-      // });
 
       const currentPrice = await dd_stock.findOne({
         where: {

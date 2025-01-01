@@ -2,7 +2,6 @@ const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
-const { dd_selected_stocks } = require("../../util/associations.js");
 const { findTickerPriceByLadIdFromDB } = require("../reuse/reusableMethods.js");
 const { dd_orders } = require("../../models/order/orderModel.js");
 const {
@@ -53,7 +52,6 @@ const {
   updateAccountCalculatedValuesParameters,
 } = require("../account/accountUpdateMethods");
 const {
-
   fetchLadderQuantity,
   getSimulatedCurrentPriceWithTickerAndTickerId,
 } = require("../reuse/reusableMethods");
@@ -61,7 +59,10 @@ const { checkWithPrice } = require("../order/orderGenerationMethods");
 const {
   handleLimitOrdersValidations,
 } = require("../order/orderValidationMethods");
-const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../reuse/reuseable2Methods.js");
+const {
+  fetchDefaultBuySellQtyOfLadder,
+  fetchLadderStepSize,
+} = require("../reuse/reuseable2Methods.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 
@@ -399,14 +400,6 @@ const executeOrderForFomoBuySellOrder = async (
 
       console.log("In _stockData", orderObject);
 
-      // const stockData = await dd_selected_stocks.findOne({
-      //   where: {
-      //     ss_reg_id: orderObject.order_user_id,
-      //     ss_ticker_id: orderObject.order_ticker_id,
-      //   },
-      //   raw: true,
-      // });
-
       const stockData = await dd_user_stock.findOne({
         where: {
           user_id: orderObject.order_user_id,
@@ -415,13 +408,13 @@ const executeOrderForFomoBuySellOrder = async (
         raw: true,
       });
 
-
       const ltpPriceData = await dd_stock.findOne({
         where: {
           ticker_id: orderObject.order_ticker_id,
-        },attributes: ['ticker_price'],
+        },
+        attributes: ["ticker_price"],
         raw: true,
-      })
+      });
 
       let price;
       console.log("In _price", orderObject);
