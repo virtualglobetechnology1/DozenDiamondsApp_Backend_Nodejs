@@ -5,59 +5,62 @@ const { dd_registrations } = require("../../util/associations");
 
 const ddStockWebSocket = async (userId, ddStockTableWs) => {
   try {
-    // compare ticker prize and angelonenewclosprice
-    // store change price (ticker id)  in array
-    // update ticker price as angelonenewclosprice by above ticker_id
-    // find user id that has above ticker_id in dd_user_stock
-    // send this users prize 
-
-
-    // const ddUserStock = await dd_user_stock.findAll({
-    //   where: { user_id: userId },
-    // });
-
-    // const tickerIds = ddUserStock.map((stock) => stock.us_ticker_id);
-
-
     // Ticker prize
-    const ddStock = await dd_stock.findAll({attributes:[  
-      "ticker_id",
-      "ticker_price",
-      "angelonenewclosedprice",
-      "ticker_name",
-      "created_at",
-      "updated_at",
-      "dd_stock_id",
-      "ticker_exchange"
-    ]});
+    const ddStock = await dd_stock.findAll({
+      attributes: [
+        "ticker_id",
+        "ticker_price",
+        "angelonenewclosedprice",
+        "ticker_name",
+        "created_at",
+        "updated_at",
+        "dd_stock_id",
+        "ticker_exchange",
+      ],
+    });
 
     // const ddStock = await dd_stock.findAll();
-    
-    
-    const unequalRows = ddStock?.filter(
-      (stock) => { 
-       return stock.dataValues?.ticker_price !== stock.dataValues?.angelonenewclosedprice == "null" ? 0 : stock.dataValues?.ticker_price !== stock.dataValues?.angelonenewclosedprice; }
-    );
-    const unequalTickerIds = unequalRows.map((row) =>{ console.log(row);return row.dataValues?.ticker_id});
-           
-           
+
+    const unequalRows = ddStock?.filter((stock) => {
+      return (stock.dataValues?.ticker_price !==
+        stock.dataValues?.angelonenewclosedprice) ==
+        "null"
+        ? 0
+        : stock.dataValues?.ticker_price !==
+            stock.dataValues?.angelonenewclosedprice;
+    });
+    console.log("here is the unequalRows", unequalRows);
+
+    const unequalTickerIds = unequalRows.map((row) => {
+      console.log("here is the row ", row);
+      return row.dataValues?.ticker_id;
+    });
+
     await Promise.all(
-      unequalRows.map((row) =>{
-           console.log(row.dataValues?.ticker_id, row.dataValues?.ticker_price,"123456789")
-           
+      unequalRows.map((row) => {
+        console.log(
+          row.dataValues?.ticker_id,
+          row.dataValues?.ticker_price,
+          "123456789"
+        );
+
         dd_stock.update(
-          { angelonenewclosedprice: row.dataValues?.ticker_price , Timestamp: new Date() },
+          {
+            ticker_price: row.dataValues?.angelonenewclosedprice,
+            Timestamp: new Date(),
+          },
           { where: { ticker_id: row.dataValues?.ticker_id } }
-        )
-      }
-      )
+        );
+      })
     );
 
     const affectedUsers = await dd_user_stock.findAll({
       where: { us_ticker_id: unequalTickerIds },
     });
 
-    const affectedUserIds = [...new Set(affectedUsers.map((user) => user.dataValues?.user_id))];
+    const affectedUserIds = [
+      ...new Set(affectedUsers.map((user) => user.dataValues?.user_id)),
+    ];
 
     const ddStockResponse = ddStock.map((stock) => {
       return {
@@ -67,20 +70,17 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
         ticker_id: stock.dataValues.ticker_id,
         ticker_name: stock.dataValues.ticker_name,
         ticker_price: stock.dataValues.ticker_price,
-        ticker_exchange: stock.dataValues.ticker_exchange
+        ticker_exchange: stock.dataValues.ticker_exchange,
       };
     });
 
-    
     const initialMessage = JSON.stringify({
-      ddStock: ddStockResponse
-    })
+      ddStock: ddStockResponse,
+    });
 
-
-  
-   
     ddStockTableWs.clients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN &&  client.userId === userId) {
+      console.log("here is the userIds", client.userId, userId);
+      if (client.readyState === WebSocket.OPEN && client.userId === userId) {
         client.send(initialMessage);
       }
     });
@@ -115,12 +115,11 @@ const genericWebSocket = async (userId, genericWs) => {
   }
 };
 
-const   ddUserActivityWebSocket = async (userId, userActivityWs) => {
+const ddUserActivityWebSocket = async (userActivityWs) => {
   try {
     userActivityWs.clients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN && client.userId === userId) {
+      if (client.readyState === WebSocket.OPEN) {
         client.send(JSON.stringify({ message: "New user activity added" }));
-        console.log(`Notification sent to userId: ${userId}`);
       }
     });
   } catch (err) {
@@ -128,4 +127,8 @@ const   ddUserActivityWebSocket = async (userId, userActivityWs) => {
   }
 };
 
-module.exports = { ddStockWebSocket, genericWebSocket ,ddUserActivityWebSocket };
+module.exports = {
+  ddStockWebSocket,
+  genericWebSocket,
+  ddUserActivityWebSocket,
+};

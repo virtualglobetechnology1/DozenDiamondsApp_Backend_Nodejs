@@ -27,6 +27,8 @@ const webSocket = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { Op } = require("sequelize");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
+const { ddStockTableWs } = require("../websocket/webSocketInitializer");
+const { ddStockWebSocket } = require("./internalWebSocketController");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   const userSelectedStocks = await dd_stock.findAll({
@@ -111,7 +113,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
       web_socket.on("tick", receiveTick); //
 
       async function receiveTick(data) {
-        console.log("receiveTick:::::", data);
+        // console.log("receiveTick:::::", data);
         // if (socket.readyState === webSocket.OPEN) {
         //   let tickerId;
         //   if (data != "pong") {
@@ -152,7 +154,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             attributes: ["ticker_price"],
             raw: true,
           });
-          console.log("stock-->", stock, ltpStock);
+          console.log("stock-->", ltpStock);
           console.log(
             "isPriceChange",
             ltpStock?.ticker_price,
@@ -163,23 +165,21 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             stock &&
             convertToCurrency(ltpStock.ticker_price) != lastTradedPrice
           ) {
-            const isPriceUpdatedInDb = await dd_selected_stocks.update(
-              { ss_ltp_provided_by_broker: lastTradedPrice },
-              { where: { ss_security_code: tokenInt, ss_removed: 0 } }
-            );
-
-            // const isRealPriceUpdatedInDb = await dd_stock.update(
-            //   { ticker_price: lastTradedPrice },
-            //   { where: { ticker_id: stock.ss_ticker_id } }
+            // const isPriceUpdatedInDb = await dd_selected_stocks.update(
+            //   { ss_ltp_provided_by_broker: lastTradedPrice },
+            //   { where: { ss_security_code: tokenInt, ss_removed: 0 } }
             // );
 
             const isRealPriceUpdatedInDb = await dd_stock.update(
-              { angelonenewclosedprice: lastTradedPrice , timestamp: new Date() },
+              {
+                angelonenewclosedprice: lastTradedPrice,
+                timestamp: new Date(),
+              },
               { where: { ticker_id: stock.ss_ticker_id } }
             );
             console.log(
               "isPriceUpdatedInDb:",
-              isPriceUpdatedInDb,
+
               isRealPriceUpdatedInDb
             );
             console.log("Price updated to:", lastTradedPrice);
@@ -203,9 +203,8 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
               "utf8"
             );
             console.log("Logged price change:", logEntry);
-            //find out how many user created ladder of this ticker
-            // await findHowManyUserCreatedLadderOfGivenTicker(tokenInt)
-            //call our function
+
+            await ddStockWebSocket(userId, ddStockTableWs);
             if (userId) {
               await handleSimulationPaper(
                 userId,

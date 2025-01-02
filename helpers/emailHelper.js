@@ -97,9 +97,9 @@ const sendEmailToDevelopers = async (
   transporter.sendMail({
     from: "social.media@dozendiamonds.com",
     to: [
-      "khomesh.gajbhiye@dozendiamonds.com",
       "prateek.aggarwal@dozendiamonds.com",
       "saif.rahman@dozendiamonds.com",
+      "harshal.maheshram@dozendiamonds.com"
     ],
     subject: subject,
     template: template,

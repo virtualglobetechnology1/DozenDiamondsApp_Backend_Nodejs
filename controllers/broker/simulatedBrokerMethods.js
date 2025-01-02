@@ -1,6 +1,5 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { dd_selected_stocks } = require("../../util/associations");
 const { convertToCurrency } = require("../reuse/conversion");
 
 const simulatedBroker = async (order) => {
@@ -14,18 +13,7 @@ const simulatedBroker = async (order) => {
     tradingMode,
   } = order;
 
-  // Fetch the simulated price for the stock
-  // const simulatedPriceData = await dd_selected_stocks.findOne({
-  //     attributes: ["ss_simulated_price", "ss_ltp_provided_by_broker"],
-  //     where: { ss_ticker_id: tickerId, ss_reg_id: userId },
-  //     raw: true
-  // });
-
-  // const simulatedPrice = simulatedPriceData ? convertToCurrency(simulatedPriceData.ss_simulated_price) : null;
-  // console.log("simulatedPrice", simulatedPrice)
-
   // Determine if the order should be executed based on the order type
-
 
   const priceData = await dd_user_stock.findOne({
     attributes: ["us_simulated_price"],

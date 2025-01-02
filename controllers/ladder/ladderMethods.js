@@ -11,10 +11,7 @@ const {
   executeOrderForSimulation,
   fetchAllOpenOrder,
 } = require("../order/orderMethods");
-const {
-  dd_registrations,
-  dd_selected_stocks,
-} = require("../../util/associations");
+const { dd_registrations } = require("../../util/associations");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 const {
   updateOrdersTradeStatusParameters,
@@ -83,11 +80,6 @@ const createLadderName = async (userId, tickerId) => {
 const findCurrentPrice = async (tickerId, userId, tradingMode) => {
   try {
     if (tradingMode == "SIMULATION-PAPER") {
-      // const tickerCurrentPrice = await dd_selected_stocks.findOne({
-      //   attributes: ["ss_simulated_price"],
-      //   where: { ss_ticker_id: tickerId, ss_reg_id: userId },
-      // });
-
       const tickerCurrentPrice = await dd_user_stock.findOne({
         attributes: ["us_simulated_price"],
         where: { us_ticker_id: tickerId, user_id: userId },
@@ -440,11 +432,6 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
 const checkAndStoreLadderTicker = async (tickerId, tickerName, price) => {
   try {
     // Parallel queries to gather required data
-    // const [isSelectedInStocks, isSelectedInWatchlist, ladderCount] = await Promise.all([
-    //   dd_selected_stocks.findOne({ where: { ss_ticker_id: tickerId }, raw: true }),
-    //   dd_watchlist.findOne({ where: { wl_ticker_id: tickerId } }),
-    //   dd_ladders_implementation.count({ where: { lad_ticker_id: tickerId } }),
-    // ]);
 
     // Prepare values to update
     // const isInWatchlist = !!(isSelectedInStocks || isSelectedInWatchlist);

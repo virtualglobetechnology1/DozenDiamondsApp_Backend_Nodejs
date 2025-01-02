@@ -1,9 +1,6 @@
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
-const {
-  dd_selected_stocks,
-  dd_registrations,
-} = require("../../util/associations");
+const { dd_registrations } = require("../../util/associations");
 const {
   errorResponse,
   successResponse,
@@ -128,7 +125,6 @@ const downloadOrdersCsv = async (req, res) => {
       let tempObj = {};
 
       // Find current price based on ticker ID
-     
 
       let currentPriceData = await dd_user_stock.findOne({
         where: {
@@ -254,14 +250,6 @@ const createPartialOrder = async function (req, res) {
         .send({ status: false, message: "ladderDetails not found" });
     }
 
-    // const selectedStocksPrice = await dd_selected_stocks.findOne({
-    //   where: {
-    //     ss_reg_id: ladderDetails?.dataValues?.lad_user_id,
-    //     ss_ticker: ladderDetails?.dataValues?.lad_ticker,
-    //   },
-    //   attributes: ["ss_simulated_price", "ss_ltp_provided_by_broker"],
-    // });
-
     const selectedStocksPrice = await dd_user_stock.findOne({
       where: {
         user_id: ladderDetails?.dataValues?.lad_user_id,
@@ -270,8 +258,6 @@ const createPartialOrder = async function (req, res) {
       attributes: ["us_simulated_price"],
     });
 
-    
-   
     if (!selectedStocksPrice) {
       return res
         .status(400)

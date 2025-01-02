@@ -2,7 +2,6 @@ const moment = require("moment");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels.js");
-const { dd_selected_stocks } = require("../../util/associations.js");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel.js");
 const { convertToCurrency } = require("../../controllers/reuse/conversion.js");
 const { errorResponse } = require("../errorhandler/responseHandler.js");
@@ -33,10 +32,6 @@ const simualteTickerPrice = async (req, res) => {
       raw: true,
     });
     // console.log("tickerDetails", tickerDetails);
-    // const selectedTickerDetails = await dd_selected_stocks.findOne({
-    //   where: { ss_ticker_id: tickerId, ss_reg_id: userId },
-    //   raw: true,
-    // });
 
     const selectedTickerDetails = await dd_user_stock.findOne({
       where: { us_ticker_id: tickerId, user_id: userId },
@@ -98,30 +93,26 @@ const simualteTickerPrice = async (req, res) => {
     // if price getting in -minus newPrice zero
     // if (newPrice === 0 || newPrice <= 0) {
     //     newPrice = currentPrice;
-        if (newPrice <= 0) { // Includes both zero and negative checks
-          newPrice = currentPrice; // Fallback to the current price
-          return errorResponse(res, 400, "Stock new price cannot be negative or zero", {
-              description:
-                  "Stock price cannot be zero or negative. At least one ladder should be active to perform the simulation.",
-              suggestion:
-                  "Ensure that the new price is a positive value and there is at least one active ladder available. Check your settings and try again.",
-          });
-      }
-      
-        // newPrice=newPrice+stepSize
+    if (newPrice <= 0) {
+      // Includes both zero and negative checks
+      newPrice = currentPrice; // Fallback to the current price
+      return errorResponse(
+        res,
+        400,
+        "Stock new price cannot be negative or zero",
+        {
+          description:
+            "Stock price cannot be zero or negative. At least one ladder should be active to perform the simulation.",
+          suggestion:
+            "Ensure that the new price is a positive value and there is at least one active ladder available. Check your settings and try again.",
+        }
+      );
+    }
+
+    // newPrice=newPrice+stepSize
     // }
     //update simulated price of ticker
-    const isPriceUpdatedInSS = await dd_selected_stocks.update(
-      { ss_simulated_price: newPrice },
-      {
-        where: {
-          [Op.and]: [
-            { ss_reg_id: userId },
-            { ss_ticker_id: selectedTickerDetails.us_ticker_id },
-          ],
-        },
-      }
-    );
+
     const isPriceUpdatedInUS = await dd_user_stock.update(
       { us_simulated_price: newPrice },
       {

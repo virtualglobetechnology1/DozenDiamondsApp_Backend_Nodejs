@@ -24,12 +24,14 @@ const path = require("path");
 const util = require("util");
 dotenv.config();
 const app = express();
-
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ noServer: true });
 const selectedStocksWss = new WebSocket.Server({ noServer: true });
-const ddStockTableWs = new WebSocket.Server({ noServer: true });
-const genericWs = new WebSocket.Server({ noServer: true });
+const {
+  genericWs,
+  userActivityWs,
+  ddStockTableWs,
+} = require("./controllers/websocket/webSocketInitializer");
 const { useTreblle } = require("treblle");
 const { cronScheduler } = require("./helpers/crone");
 app.use(express.json());
@@ -237,37 +239,6 @@ wss.on("connection", (socket, req, res) => {
   });
 });
 
-ddStockTableWs.on("connection", async (socket, req) => {
-  const params = new URLSearchParams(req.url.split("?")[1]);
-  const userId = params.get("userId");
-  socket.userId = userId;
-  console.log(`Client with userId ${userId} connected.`);
-  ddStockWebSocket(userId, ddStockTableWs);
-  const intervalId = setInterval(() => {
-    ddStockWebSocket(userId, ddStockTableWs);
-  }, 5000);
-  // Handle messages received from the client
-  socket.on("message", (message, isBinary) => {
-    ddStockTableWs.clients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(message, { binary: isBinary });
-      }
-    });
-    console.log(`Received message from userId ${userId}: ${message}`);
-    socket.send(`Echo from server: ${message}`);
-  });
-
-  // Handle socket disconnection
-  socket.on("close", () => {
-    console.log(`Client with userId ${userId} disconnected.`);
-  });
-
-  // Handle socket errors
-  socket.on("error", (error) => {
-    console.error(`WebSocket error for userId ${userId}: ${error}`);
-  });
-});
-
 selectedStocksWss.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   console.log(`here is the params ${params}`);
@@ -289,20 +260,9 @@ selectedStocksWss.on("connection", async (socket, req) => {
   });
 });
 
-genericWs.on("connection", async (socket, req) => {
-  const params = new URLSearchParams(req.url.split("?")[1]);
-  const userId = params.get("userId");
-  socket.userId = userId;
-  const intervalId = setInterval(() => {
-    genericWebSocket(userId, genericWs);
-  }, 5000);
-});
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)
     .pathname;
-
-   
-    
 
   if (pathname === "/") {
     wss.handleUpgrade(request, socket, head, (ws) => {
@@ -319,6 +279,10 @@ server.on("upgrade", (request, socket, head) => {
   } else if (pathname == "/generic") {
     genericWs.handleUpgrade(request, socket, head, (ws) => {
       genericWs.emit("connection", ws, request);
+    });
+  } else if (pathname == "/userActivitySocket") {
+    userActivityWs.handleUpgrade(request, socket, head, (ws) => {
+      userActivityWs.emit("connection", ws, request);
     });
   } else {
     socket.destroy();
