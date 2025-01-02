@@ -1,5 +1,5 @@
 {
-    "appName": "Kosh App",
+    "app_name": "Kosh App",
     "version_frontend": "1",
     "version_backend": "2",
     "version_server": "2",
@@ -7,25 +7,25 @@
       "kosh_url": "https://images.ctfassets.net/yadj1kx9rmg0/wtrHxeu3zEoEce2MokCSi/cf6f68efdcf625fdc060607df0f3baef/quwowooybuqbl6ntboz3.jpg",
       "dd_url": "https://api-ninjas-data.s3.us-west-2.amazonaws.com/logos/l11f3242118ff2add5d117cbf216f29ac578f6ba6.png"
     },
-    "subcriptionEnable": false,
-    "realTradingEnable": false, 
+    "subscription_enable": false,
+    "realTrading_enable": false, 
     "developer": {
       "name": "Dozen Diamonds",
-      "contactEmail": "contact@dozendiamonds.com",
+      "contact_email": "contact@dozendiamonds.com",
       "website": "https://dozendiamonds.com"
     },
     "features": {
-      "darkMode": true,
-      "offlineSupport": true,
-      "multiLanguage": ["en", "es", "fr", "de"]
+      "dark_mode": true,
+      "offline_support": true,
+      "multi_language": ["en", "es", "fr", "de"]
     },
-    "apiConfig": {
-      "baseUrl": "https://api-app.dozendiamonds.com/v1",
+    "api_config": {
+      "base_url": "https://api-app.dozendiamonds.com/v1",
       "timeout": 5000
     },
-    "buildInfo": {
-      "buildDate": "2024-12-30T12:00:00Z",
-      "buildNumber": 1001
+    "build_info": {
+      "build_date": "2024-12-30T12:00:00Z",
+      "build_number": 1001
     }
   }
   
