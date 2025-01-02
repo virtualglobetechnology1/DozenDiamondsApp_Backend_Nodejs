@@ -6,11 +6,14 @@ const userActivityWs = new WebSocket.Server({ noServer: true });
 const genericWs = new WebSocket.Server({ noServer: true });
 
 const ddStockTableWs = new WebSocket.Server({ noServer: true });
-
+const userddstocks = new Map(); 
 ddStockTableWs.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
+  // socket.userId = userId;
+  // console.log(`Client with userId ${userId} connected.`);
   socket.userId = userId;
+  userSockets.set(userId, socket);
   console.log(`Client with userId ${userId} connected.`);
   await ddStockWebSocket(ddStockTableWs);
 
