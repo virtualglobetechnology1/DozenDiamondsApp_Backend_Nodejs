@@ -3,7 +3,7 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_registrations } = require("../../util/associations");
 
-const ddStockWebSocket = async (userId, ddStockTableWs) => {
+const ddStockWebSocket = async (ddStockTableWs) => {
   try {
     // Ticker prize
     const ddStock = await dd_stock.findAll({
@@ -79,8 +79,10 @@ const ddStockWebSocket = async (userId, ddStockTableWs) => {
     });
 
     ddStockTableWs.clients.forEach((client) => {
-      console.log("here is the userIds", client.userId, userId);
-      if (client.readyState === WebSocket.OPEN && client.userId === userId) {
+      if (
+        client.readyState === WebSocket.OPEN &&
+        affectedUserIds.includes(client.userId)
+      ) {
         client.send(initialMessage);
       }
     });

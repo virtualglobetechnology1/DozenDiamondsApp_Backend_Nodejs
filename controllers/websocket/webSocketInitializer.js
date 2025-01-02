@@ -6,16 +6,17 @@ const userActivityWs = new WebSocket.Server({ noServer: true });
 const genericWs = new WebSocket.Server({ noServer: true });
 
 const ddStockTableWs = new WebSocket.Server({ noServer: true });
-
+const userddstocks = new Map(); 
 ddStockTableWs.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
+  // socket.userId = userId;
+  // console.log(`Client with userId ${userId} connected.`);
   socket.userId = userId;
+  userSockets.set(userId, socket);
   console.log(`Client with userId ${userId} connected.`);
-  await ddStockWebSocket(userId, ddStockTableWs);
-  // const intervalId = setInterval(() => {
-  //   ddStockWebSocket(userId, ddStockTableWs);
-  // }, 5000);
+  await ddStockWebSocket(ddStockTableWs);
+
   // Handle messages received from the client
   socket.on("message", (message, isBinary) => {
     ddStockTableWs.clients.forEach((client) => {
