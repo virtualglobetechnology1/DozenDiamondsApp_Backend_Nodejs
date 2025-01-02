@@ -8,7 +8,7 @@ const { web_personal } = require("../../models/web/webNotifyAboutModel");
 const { ddUserActivityWebSocket } = require("../websocket/internalWebSocketController");
 const { WebSocket } = require("ws");
 const userActivityWs = new WebSocket({noServer: true});
-  
+// const userActivityWs = new WebSocket("ws://localhost:8080"); // Use the correct WebSocket server URL
 
   userActivityWs.on("open", () => {
     console.log("Connected to the WebSocket server.");
