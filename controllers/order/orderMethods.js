@@ -86,7 +86,7 @@ const createOrder = async (orderObject, tradingMode) => {
       where: orderObject,
       raw: true,
     });
-
+    console.log("here is the isDuplicatedOrder", isDuplicateOrder);
     if (isDuplicateOrder != null) {
       duplicateOrderList.push(orderObject);
     } else {
@@ -146,9 +146,9 @@ const handleLimitOrders = async (
       order_exchange: orderDetails.order_exchange,
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
-      previous_ladder_order_id: orderId
+      previous_ladder_order_id: orderId,
     };
-
+    console.log("here the sell order is being created");
     const sellOrderDetails = await createOrder(
       sellOrderObject,
       orderDetails.order_trading_mode,
@@ -210,10 +210,9 @@ const handleLimitOrders = async (
       order_exchange: orderDetails.order_exchange,
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
-      previous_ladder_order_id: orderId
-
+      previous_ladder_order_id: orderId,
     };
-
+    console.log("here the buy order is being created");
     const buyorderDetails = await createOrder(
       buyOrderObject,
       orderDetails.order_trading_mode,
@@ -1325,7 +1324,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         );
 
         const result = await checkWithPrice(
-          convertToCurrency(tickerActualPrice[0].ss_simulated_price),
+          convertToCurrency(tickerActualPrice[0].us_simulated_price),
           ladderQuantity,
           ladderOpenOrderDetails.sellPrice,
           ladderOpenOrderDetails.buyPrice,
@@ -1644,11 +1643,14 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
     await dd_orders.update(updateOrderData, {
       where: { order_id: orderId },
     });
-    await dd_orders.update({
-      next_ladder_order_id: orderId
-    }, {
-      where: { order_id: ladderDetails.lad_recent_order_id },
-    });
+    await dd_orders.update(
+      {
+        next_ladder_order_id: orderId,
+      },
+      {
+        where: { order_id: ladderDetails.lad_recent_order_id },
+      }
+    );
 
     const updateData = {};
     updateData.lad_recent_order_id = orderId;
@@ -2423,7 +2425,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     );
 
     const result = await checkWithPrice(
-      convertToCurrency(tickerActualPrice[0].ss_simulated_price),
+      convertToCurrency(tickerActualPrice[0].us_simulated_price),
       ladderQuantity,
       ladderOpenOrderDetails.sellPrice,
       ladderOpenOrderDetails.buyPrice,
@@ -3047,7 +3049,12 @@ const executeOrderForSimulation = async (
         brokerOrderDetails.status == "Executed" &&
         brokerOrderDetails.orderType == "BUY"
       ) {
-        await scheduleCronJob(userId, orderObject.order_ladder_id, res, orderObject.order_id);
+        await scheduleCronJob(
+          userId,
+          orderObject.order_ladder_id,
+          res,
+          orderObject.order_id
+        );
 
         let type = `BUY Trade Execute`;
         let jsonData = {};
@@ -3173,7 +3180,6 @@ const executeOrderForSimulation = async (
           orderObject.order_id
         );
 
-
         const positionDetails = await createOrUpdatePosition(
           cashGain,
           brokerOrderDetails.executedUnits,
@@ -3251,14 +3257,18 @@ const executeOrderForSimulation = async (
             orderValidationDetails.tradesToSettle,
             res
           );
-
         }
       } else if (
         isInitialBuy == false &&
         brokerOrderDetails.status == "Executed" &&
         brokerOrderDetails.orderType == "BUY"
       ) {
-        await scheduleCronJob(userId, orderObject.order_ladder_id, res, orderObject.order_id);
+        await scheduleCronJob(
+          userId,
+          orderObject.order_ladder_id,
+          res,
+          orderObject.order_id
+        );
 
         let type = `BUY Trade Execute`;
         let jsonData = {};
@@ -3452,11 +3462,11 @@ const executeOrderForSimulation = async (
 
         let price = null;
         if (tradingMode == "SIMULATION-PAPER") {
-          price = tickerActualPrice[0].ss_simulated_price;
+          price = tickerActualPrice[0].us_simulated_price;
         } else if (tradingMode == "REALTIME-PAPER") {
-          price = tickerActualPrice[0].ss_ltp_provided_by_broker;
+          price = tickerActualPrice[0].us_ltp_provided_by_broker;
         } else if (tradingMode == "REAL") {
-          price = tickerActualPrice[0].ss_ltp_provided_by_broker;
+          price = tickerActualPrice[0].us_ltp_provided_by_broker;
         }
         const result = await checkWithPrice(
           convertToCurrency(price),
@@ -3529,7 +3539,12 @@ const executeOrderForSimulation = async (
         brokerOrderDetails.status == "Executed" &&
         brokerOrderDetails.orderType == "SELL"
       ) {
-        await scheduleCronJob(userId, orderObject.order_ladder_id, res, orderObject.order_id);
+        await scheduleCronJob(
+          userId,
+          orderObject.order_ladder_id,
+          res,
+          orderObject.order_id
+        );
 
         let type = `SELL Trade Execute`;
         let jsonData = {};
@@ -3562,7 +3577,7 @@ const executeOrderForSimulation = async (
           type,
           res
         );
-
+        console.log("at line number 3580");
         const cashGain = await calculateCashGain(
           brokerOrderDetails.executedUnits,
           brokerOrderDetails.executedPrice
@@ -3582,7 +3597,7 @@ const executeOrderForSimulation = async (
             extraCashGenerated,
             res
           );
-
+        console.log("at line number 3600");
         await updateOrderTradesParameters(
           orderObject.order_id,
           brokerOrderDetails.executedUnits,
@@ -3632,7 +3647,7 @@ const executeOrderForSimulation = async (
           await calculateCashNeededForPreviousOrder(ladderDetails);
         const differenceInPrevAndCurrentcashNeededOfALadder =
           cashNeededForCurrentOrder - cashNeededForPreviousOrder;
-
+        console.log("at line number 3650");
         await updateLadderStatusParameters(
           orderObject.order_ladder_id,
           cashGain,
@@ -3643,27 +3658,27 @@ const executeOrderForSimulation = async (
           cashNeededForCurrentOrder,
           res
         );
-
+        console.log("at line number 3661");
         await updateLadderRelationParameters(
           orderObject.order_ladder_id,
           previousTradeId,
           null,
           res
         );
-
+        console.log("at line number 3668");
         await updateLadderPerformanceParameters(
           orderObject.order_ladder_id,
           extraCashGenerated,
           totalRealizedProfit,
           res
         );
-
+        console.log("at line number 3675");
         await updateLadderCalculatedParameters(
           orderObject.order_ladder_id,
           totalUnsoldStockCashGain,
           res
         );
-
+        console.log("at line number 3681");
         await updateOrdersTradeRelationParameters(
           orderObject.order_id,
           previousTradeId,
@@ -3671,12 +3686,12 @@ const executeOrderForSimulation = async (
           null,
           res
         );
-
+        console.log("at line number 3689");
         await updateLadderRecentOrderAndPrevNextParameters(
           orderObject.order_ladder_id,
           orderObject.order_id
         );
-
+        console.log("at line number 3694");
         const positionDetails = await createOrUpdatePosition(
           cashGain,
           brokerOrderDetails.executedUnits,
@@ -3686,25 +3701,25 @@ const executeOrderForSimulation = async (
           totalUnsoldStockCashGain,
           res
         );
-
+        console.log("at line number 3704");
         await updateAccountPerformanceParameters(
           orderObject,
           totalRealizedProfit,
           extraCashGenerated
         );
-
+        console.log("at line number 3710");
         await updateAccountCalculatedValuesParameters(
           orderObject,
           totalUnsoldStockCashGain,
           differenceInPrevAndCurrentcashNeededOfALadder
         );
-
+        console.log("at line number 3716");
         await updateTradeRelationParameters(
           previousTradeId,
           positionDetails.postn_id,
           res
         );
-
+        console.log("at line number 3722");
         let ladderDefaultBuySellQty = await fetchDefaultBuySellQtyOfLadder(
           orderObject.order_ladder_id
         );
@@ -3725,9 +3740,9 @@ const executeOrderForSimulation = async (
           "SELL",
           res
         );
-
+        console.log("at line number 3743");
         const result = await checkWithPrice(
-          convertToCurrency(tickerActualPrice[0].ss_simulated_price),
+          convertToCurrency(tickerActualPrice[0].us_simulated_price),
           ladderQuantity,
           ladderOpenOrderDetails.sellPrice,
           ladderOpenOrderDetails.buyPrice,
@@ -3736,13 +3751,13 @@ const executeOrderForSimulation = async (
           ladderStepSize,
           ladderDefaultBuySellQty
         );
-
+        console.log("at line number 3754");
         await updateCumulativeExtraCashGenerated(
           orderObject.order_ladder_id,
           orderObject.order_id,
           userId
         );
-
+        console.log("at line number 3760");
         if (result[4] == true) {
           const limitOrderBuyPrice = result[2];
           let limitOrderBuyQty = result[3];
@@ -3756,7 +3771,7 @@ const executeOrderForSimulation = async (
             limitOrderSellQty = ladderQuantity;
             limitOrderBuyQty = ladderDefaultBuySellQty;
           }
-
+          console.log("at line number 3774");
           const orderValidationDetails = await handleLimitOrdersValidations(
             orderObject.order_id,
             orderObject.order_user_id,
@@ -3766,7 +3781,7 @@ const executeOrderForSimulation = async (
             limitOrderSellQty,
             res
           );
-
+          console.log("at line number 3784");
           const orderListCreated = await handleLimitOrders(
             orderObject.order_id,
             orderObject.order_user_id,
@@ -4039,7 +4054,7 @@ const executeOrderForSimulation = async (
           );
 
           const result = await checkWithPrice(
-            convertToCurrency(tickerActualPrice[0].ss_simulated_price),
+            convertToCurrency(tickerActualPrice[0].us_simulated_price),
             ladderQuantity,
             ladderOpenOrderDetails.sellPrice,
             ladderOpenOrderDetails.buyPrice,

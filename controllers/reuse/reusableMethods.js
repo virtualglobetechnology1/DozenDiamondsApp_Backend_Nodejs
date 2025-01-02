@@ -259,24 +259,25 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
   userId
 ) => {
   try {
-    const AllRequiredSimulatedValueParameterList =
-      await dd_selected_stocks.findAll({
-        attributes: [
-          "ss_ticker_id",
-          "ss_reg_id",
-          "ss_ticker",
-          "ss_simulated_price",
-          "ss_ltp_provided_by_broker",
-        ],
-        where: { ss_ticker_id: tickerIdList, ss_reg_id: userId },
-        raw: true,
-      });
+    // Fetch simulated values for the user and ticker list
+    const AllRequiredSimulatedValueParameterList = await dd_user_stock.findAll({
+      attributes: [
+        "us_ticker_id",
+        "user_id",
+        "us_simulated_price", // Removed duplicate us_ticker_id
+      ],
+      where: { us_ticker_id: tickerIdList, user_id: userId },
+      raw: true,
+    });
 
+    // Fetch LTP prices for the ticker list
     const getltpPrice = await dd_stock.findAll({
       attributes: ["ticker_id", "ticker_price"],
       where: { ticker_id: tickerIdList },
       raw: true,
     });
+
+    // Create a mapping of ticker_id to ticker_price
     const priceMap = getltpPrice.reduce((acc, priceItem) => {
       acc[priceItem.ticker_id] = priceItem.ticker_price;
       return acc;
@@ -284,17 +285,16 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
 
     // Combine the results
     const combinedResults = AllRequiredSimulatedValueParameterList.map(
-      (item) => {
-        // Access the ticker_price directly from the priceMap
-        return {
-          ...item, // Spread the properties from the first query
-          ticker_price: priceMap[item.ss_ticker_id] || null, // Use the map for matching
-        };
-      }
+      (item) => ({
+        ...item, // Spread the properties from the first query
+        us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || null, // Match price using the map
+      })
     );
-    return combinedResults;
+
+    return combinedResults; // Return the combined results
   } catch (error) {
-    console.log("error", error);
+    console.log("Error:", error);
+    return []; // Return an empty array on error
   }
 };
 const checkCurrentSimulationMode = async (userId) => {
