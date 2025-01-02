@@ -204,7 +204,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             );
             console.log("Logged price change:", logEntry);
 
-            await ddStockWebSocket(userId, ddStockTableWs);
+            await ddStockWebSocket(ddStockTableWs);
             if (userId) {
               await handleSimulationPaper(
                 userId,

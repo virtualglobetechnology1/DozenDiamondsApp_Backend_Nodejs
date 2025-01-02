@@ -12,10 +12,8 @@ ddStockTableWs.on("connection", async (socket, req) => {
   const userId = params.get("userId");
   socket.userId = userId;
   console.log(`Client with userId ${userId} connected.`);
-  await ddStockWebSocket(userId, ddStockTableWs);
-  // const intervalId = setInterval(() => {
-  //   ddStockWebSocket(userId, ddStockTableWs);
-  // }, 5000);
+  await ddStockWebSocket(ddStockTableWs);
+
   // Handle messages received from the client
   socket.on("message", (message, isBinary) => {
     ddStockTableWs.clients.forEach((client) => {
