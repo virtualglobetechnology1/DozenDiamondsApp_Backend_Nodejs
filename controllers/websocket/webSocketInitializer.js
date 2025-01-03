@@ -1,45 +1,65 @@
 const { WebSocket } = require("ws");
 const { ddStockWebSocket } = require("./internalWebSocketController");
+const { dd_stock } = require("../../models/stock/stockModel");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
 const userActivityWs = new WebSocket.Server({ noServer: true });
-// Initialize the WebSocket server
+
 const genericWs = new WebSocket.Server({ noServer: true });
 
 const ddStockTableWs = new WebSocket.Server({ noServer: true });
-const userddstocks = new Map(); 
+const userddstocks = new Map();
 ddStockTableWs.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
-  // socket.userId = userId;
-  // console.log(`Client with userId ${userId} connected.`);
-  socket.userId = userId;
-  userSockets.set(userId, socket);
-  console.log(`Client with userId ${userId} connected.`);
-  await ddStockWebSocket(ddStockTableWs);
 
-  // Handle messages received from the client
-  socket.on("message", (message, isBinary) => {
-    ddStockTableWs.clients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(message, { binary: isBinary });
-      }
-    });
-    console.log(`Received message from userId ${userId}: ${message}`);
-    socket.send(`Echo from server: ${message}`);
+  socket.userId = userId;
+  const tickerIds = await dd_user_stock.findAll({
+    where: { user_id: userId },
+  });
+  const tickerIdList = tickerIds.map((ticker) => ticker.us_ticker_id);
+
+  const stockDataWithPrices = await dd_stock.findAll({
+    attributes: [
+      "ticker_id",
+      "ticker_price",
+      "ticker_name",
+      "created_at",
+      "updated_at",
+      "dd_stock_id",
+      "ticker_exchange",
+    ],
+    where: { ticker_id: tickerIdList },
+  });
+  console.log("her is the stock values", stockDataWithPrices);
+
+  const messageData = stockDataWithPrices.map((stock) => ({
+    created_at: stock.dataValues.created_at.toISOString(),
+    updated_at: stock.dataValues.updated_at.toISOString(),
+    dd_stock_id: stock.dataValues.dd_stock_id,
+    ticker_id: stock.dataValues.ticker_id,
+    ticker_name: stock.dataValues.ticker_name,
+    ticker_price: stock.dataValues.ticker_price,
+    ticker_exchange: stock.dataValues.ticker_exchange,
+  }));
+
+  const initialMessage = JSON.stringify({
+    ddStock: messageData,
   });
 
-  // Handle socket disconnection
+  socket.send(initialMessage);
+
+  await ddStockWebSocket(ddStockTableWs);
+
   socket.on("close", () => {
     console.log(`Client with userId ${userId} disconnected.`);
   });
 
-  // Handle socket errors
   socket.on("error", (error) => {
     console.error(`WebSocket error for userId ${userId}: ${error}`);
   });
 });
 
-// Attach event listeners for the generic WebSocket server
 userActivityWs.on("connection", (socket, req) => {
   socket.on("message", (message) => {
     console.log(`Received: ${message}`);
@@ -48,6 +68,7 @@ userActivityWs.on("connection", (socket, req) => {
     console.log("Client disconnected from /generic WebSocket.");
   });
 });
+
 genericWs.on("connection", (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
@@ -62,4 +83,4 @@ genericWs.on("connection", (socket, req) => {
   });
 });
 
-module.exports = { genericWs, userActivityWs, ddStockTableWs }; // Export the instance directly
+module.exports = { genericWs, userActivityWs, ddStockTableWs };
