@@ -75,7 +75,8 @@ const dd_stock = sequelizeInstance.define(
     },
     angelonenewclosedprice:{
       type: DataTypes.DECIMAL(10, 2),
-      allowNull: true
+      allowNull: true,
+      defaultValue: 0
     },
     Timestamp:{
       type: DataTypes.DATE,

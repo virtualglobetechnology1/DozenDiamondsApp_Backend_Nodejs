@@ -360,6 +360,21 @@ const searchStockAndIndices = async (req, res) => {
           },
         ],
       },
+      order:[
+        [
+          Sequelize.literal(
+            `CASE 
+              WHEN ticker = '${data.ingSpChar}' THEN 1
+              WHEN ticker_issuer_name = '${data.ingSpChar}' THEN 2
+              WHEN ticker LIKE '${data.ingSpChar}%' THEN 3
+              WHEN ticker_issuer_name LIKE '${data.ingSpChar}%' THEN 4
+              ELSE 5 
+            END`
+          ),
+          'ASC',
+        ],
+        ['ticker', 'ASC'],
+      ]
     });
 
     return successResponse(res, 200, "Success", stockAndIndicesList);
