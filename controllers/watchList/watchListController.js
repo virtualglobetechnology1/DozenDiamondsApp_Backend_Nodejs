@@ -23,7 +23,7 @@ const addStockInWatchList = async (req, res) => {
   try {
     const userId = Number(req.params.id);
     console.log("here is the request body", req.body);
-    const ticker_id = req.body.ss_id;
+    const { ticker_id } = req.body;
     console.log("here is thetickerId", ticker_id);
     const alreadyExistsList = [];
     const successfullyAddedList = [];
