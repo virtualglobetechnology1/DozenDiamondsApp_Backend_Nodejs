@@ -22,35 +22,36 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const addStockInWatchList = async (req, res) => {
   try {
     const userId = Number(req.params.id);
-    const { ticker_id } = req.body;
-
+    console.log("here is the request body", req.body);
+    const ticker_id = req.body.ss_id;
+    console.log("here is thetickerId", ticker_id);
     const alreadyExistsList = [];
     const successfullyAddedList = [];
 
     for (const stock of ticker_id) {
       console.log("stock", stock);
       // Check if the stock exists in `dd_selected_stocks`
-      const selectedStocks = await dd_selected_stocks.findOne({
-        where: { ss_ticker_id: stock, ss_removed: 0 },
+      const tickerLists = await dd_ticker_list.findOne({
+        where: { ticker_id: stock },
         raw: true,
       });
-
-      if (!selectedStocks) {
-        // If stock not found, throw an error and stop further processing
-        return errorResponse(
-          res,
-          400,
-          `Stock with ID ${stock} is not selected. Please select it before adding to the watchlist.`,
-          {}
-        );
-      }
+      console.log("here is the tickerlist", tickerLists);
+      // if (!selectedStocks) {
+      //   // If stock not found, throw an error and stop further processing
+      //   return errorResponse(
+      //     res,
+      //     400,
+      //     `Stock with ID ${stock} is not selected. Please select it before adding to the watchlist.`,
+      //     {}
+      //   );
+      // }
 
       // Check if the stock already exists in the watchlist
       const alreadyExists = await dd_watchlist.findOne({
         where: {
           wl_reg_id: userId,
-          wl_ticker_id: selectedStocks.ss_ticker_id,
-          wl_security_code: selectedStocks.ss_security_code,
+          wl_ticker_id: stock,
+          wl_security_code: tickerLists.ticker_security_code,
           wl_removed: 0,
         },
         raw: true,
@@ -62,13 +63,13 @@ const addStockInWatchList = async (req, res) => {
         // Add the stock to the watchlist
         await dd_watchlist.create({
           wl_reg_id: userId,
-          wl_ticker_id: selectedStocks.ss_ticker_id,
-          wl_security_code: selectedStocks.ss_security_code,
-          wl_ticker: selectedStocks.ss_ticker,
-          wl_isin_no: selectedStocks.ss_isin_no,
-          wl_exchange: selectedStocks.ss_exchange,
-          wl_simulated_price: selectedStocks.ss_simulated_price,
-          wl_ltp_provided_by_broker: selectedStocks.ss_ltp_provided_by_broker,
+          wl_ticker_id: tickerLists.ticker_id,
+          wl_security_code: tickerLists.ticker_security_code,
+          wl_ticker: tickerLists.ticker,
+          wl_isin_no: tickerLists.ticker_isin_no,
+          wl_exchange: tickerLists.ticker_exchange,
+          wl_simulated_price: 0,
+          wl_ltp_provided_by_broker: tickerLists.ss_ltp_provided_by_broker,
         });
 
         // Add stock ID to the successfully added list
@@ -76,13 +77,13 @@ const addStockInWatchList = async (req, res) => {
 
         // Increment the watchlist count
         await incrementWatchListCount(
-          selectedStocks?.ss_ticker_id,
-          selectedStocks?.ss_ticker,
-          selectedStocks?.ss_simulated_price,
+          tickerLists.ticker_id,
+          tickerLists.ticker,
+          0,
           userId,
-          selectedStocks.ss_security_code,
-          selectedStocks.ss_isin_no,
-          selectedStocks.ss_exchange
+          tickerLists.ticker_security_code,
+          tickerLists.ticker_isin_no,
+          tickerLists.ticker_exchange
         );
       }
     }
@@ -172,10 +173,9 @@ const fetchStocksInWatchList = async (req, res) => {
           where: { ticker_id: tickerDetails?.ticker_id },
           raw: true,
         });
-        console.log("tickerDetails", tickerDetails,tickerPrice);
+        console.log("tickerDetails", tickerDetails, tickerPrice);
         try {
-          await handleWebsocket( userId,tradingMode?.trading_mode);
-         
+          await handleWebsocket(userId, tradingMode?.trading_mode);
         } catch (wsError) {
           console.error("Error sending data via WebSocket:", wsError);
         }

@@ -333,6 +333,12 @@ const findNameAndExchange = async (tickerId) => {
     const symbolDetails = await dd_ticker_list.findByPk(tickerId, {
       raw: true,
     });
+    console.log("here is the symbolDetails ", symbolDetails);
+    if (symbolDetails.ticker_instrument == "AMXIDX") {
+      console.log("hello from the if block");
+      symbolDetails.ticker_isin_no = "NOISINO";
+    }
+    console.log("outside the if block with the statement ", symbolDetails);
     return symbolDetails;
   } catch (error) {
     return { status: false, error: error, statuCode: 500 };
