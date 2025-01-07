@@ -205,7 +205,7 @@ const isSellOrderExist = (orderDetails) => {
 
 const getAlpha5AndAlpha10Value = (alpha5space, alpha10space, filteredOrder, order, index) => {
   if (index >= 4) {
-    const previousOrder = filteredOrder[alpha5space++];
+    const previousOrder = filteredOrder[alpha5space];
     const alpha5Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price);
     order.alpha5 = alpha5Value;
 
@@ -216,7 +216,7 @@ const getAlpha5AndAlpha10Value = (alpha5space, alpha10space, filteredOrder, orde
       alpha10: null
     }
     if (index >= 9) {
-      const previousOrder = filteredOrder[alpha10space++];
+      const previousOrder = filteredOrder[alpha10space];
       const alpha10Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price)
       responseOrder.alpha10 = alpha10Value
     }

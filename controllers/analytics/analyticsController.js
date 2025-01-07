@@ -1450,7 +1450,7 @@ const getAlphaVsPrice = async (req, res) => {
     let alpha10space = 0;
     if (filteredOrder.length >= 5) {
       priceVsAlpha = filteredOrder.map((order, index) => {
-        return getAlpha5AndAlpha10Value(alpha5space, alpha10space, filteredOrder, order, index);
+        return getAlpha5AndAlpha10Value(index >= 4 && alpha5space++, index >= 9 && alpha10space++, filteredOrder, order, index);
       }).filter((order, index) => {
         if (index >= 4) return true
         else return false
@@ -3044,7 +3044,7 @@ const downloadPriceVsAlpha = async (req, res) => {
     let alpha10space = 0;
     if (filteredOrder.length >= 5) {
       priceVsAlpha = filteredOrder.map((order, index) => {
-        return getAlpha5AndAlpha10Value(alpha5space, alpha10space, filteredOrder, order, index);
+        return getAlpha5AndAlpha10Value(index >= 4 && alpha5space++, index >= 9 && alpha10space++, filteredOrder, order, index);
       }).filter((order, index) => {
         if (index >= 4) return true
         else return false
