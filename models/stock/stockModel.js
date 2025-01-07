@@ -23,26 +23,22 @@ const dd_stock = sequelizeInstance.define(
     stock_security_code: {
       type: DataTypes.INTEGER,
       allowNull: true,
-      references: {
-        model: dd_ticker_list,
-        key: "ticker_security_code",
-      },
+      // references: {
+      //   model: dd_ticker_list,
+      //   key: "ticker_security_code",
+      // },
     },
     ticker_name: {
       type: DataTypes.STRING,
       allowNull: false,
-      references: {
-        model: dd_ticker_list,
-        key: "ticker",
-      },
+      // references: {
+      //   model: dd_ticker_list,
+      //   key: "ticker",
+      // },
     },
     stock_isin_no: {
       type: DataTypes.STRING(255),
-      allowNull: true,
-      references: {
-        model: dd_ticker_list,
-        key: "ticker_isin_no",
-      },
+      allowNull: true
     },
     ticker_price: {
       type: DataTypes.DECIMAL(10, 2),
