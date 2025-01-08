@@ -65,6 +65,7 @@ const {
 } = require("../reuse/reuseable2Methods.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
+const { dd_trades } = require("../../models/trade/tradeModels.js");
 
 const executePartialSellOrder = async (
   cashWithdrawn,
@@ -678,11 +679,23 @@ const executeOrderForFomoBuySellOrder = async (
           let type = `SELL Trade Execute`;
           let jsonData = {};
 
+          const trade = await dd_trades.findOne({
+            where: {
+              trade_ladder_id: orderObject.order_ladder_id,
+              trade_status: "UNSETTLED"
+            },
+            order: [["createdAt", "DESC"]],
+            raw: true,
+          });
+          
+          const purchasePrice = trade.trade_execution_price;
+
           jsonData.trade_exe_price = convertToCurrency(
             brokerOrderDetails.executedPrice
           );
           jsonData.ticketNumber = order.tickerId;
           jsonData.sellQuantity = order.units;
+          jsonData.profit = - order.units * (convertToCurrency(brokerOrderDetails.executedPrice) - convertToCurrency(purchasePrice));
 
           const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
             raw: true,
