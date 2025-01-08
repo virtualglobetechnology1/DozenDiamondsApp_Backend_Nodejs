@@ -830,7 +830,8 @@ const softDeleteLadderApi = async (req, res) => {
         brokerOrderDetails.executedPrice
       );
       jsonData.ticketNumber = ladderDetails.lad_ticker_id;
-      jsonData.buyQuantity = brokerOrderDetails.executedUnits;
+      jsonData.sellQuantity = order.units;
+      // jsonData.buyQuantity = brokerOrderDetails.executedUnits;
       // console.log("result from activity", jsonData);
       // const orderDetails = await dd_orders.findByPk(sellOrderDetails.createOrderList[0].order_id, {
       //     raw: true,

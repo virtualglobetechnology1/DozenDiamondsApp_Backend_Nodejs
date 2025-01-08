@@ -525,7 +525,7 @@ const checkSellOrderForLadder = async (userId, res) => {
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = ladderDetails.lad_ticker_id;
-        jsonData.buyQuantity = brokerOrderDetails.executedUnits;
+        jsonData.sellQuantity = order.units;
         // console.log("result from activity", jsonData);
         // const orderDetails = await dd_orders.findByPk(sellOrderDetails.createOrderList[0].order_id, {
         //     raw: true,
@@ -1666,7 +1666,8 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = order.tickerId;
-        jsonData.buyQuantity = order.units;
+        jsonData.sellQuantity = order.units;
+
 
         const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
           raw: true,
@@ -1973,7 +1974,7 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedPrice
           );
           jsonData.ticketNumber = order.tickerId;
-          jsonData.buyQuantity = order.units;
+          jsonData.sellQuantity = order.units;
 
           const orderDetails = await dd_orders.findByPk(sellOrder.order_id, {
             raw: true,

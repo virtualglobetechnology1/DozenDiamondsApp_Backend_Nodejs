@@ -561,7 +561,7 @@ const checkSellOrderForLadder = async (userId, res) => {
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = order.id;
-        jsonData.buyQuantity = brokerOrderDetails.executedUnits;
+        jsonData.sellQuantity = brokerOrderDetails.executedUnits;
 
         await create_user_activity(
           `${sellOrderDetails.order_stock_name} Sell Order Executed.`,
@@ -1127,7 +1127,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = order.id;
-        jsonData.buyQuantity = order.units;
+        jsonData.sellQuantity = order.units;
 
         const orderDetails = await dd_orders.findByPk(
           partialOrderDetails.order_id,
@@ -1744,7 +1744,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = order.id;
-        jsonData.buyQuantity = order.units;
+        jsonData.sellQuantity = order.units;
 
         const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
           raw: true,
@@ -1954,7 +1954,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = order.id;
-        jsonData.buyQuantity = order.units;
+        jsonData.sellQuantity = order.units;
 
         const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
           raw: true,
@@ -3553,7 +3553,7 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = order.id;
-        jsonData.buyQuantity = order.units;
+        jsonData.sellQuantity = order.units;
 
         const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
           raw: true,
@@ -3864,7 +3864,7 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedPrice
           );
           jsonData.ticketNumber = order.id;
-          jsonData.buyQuantity = order.units;
+          jsonData.sellQuantity = order.units;
 
           const orderDetails = await dd_orders.findByPk(sellOrder.order_id, {
             raw: true,
