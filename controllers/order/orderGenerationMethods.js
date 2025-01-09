@@ -93,12 +93,9 @@ async function checkWithExecutedOrder(
   ) {
     const numSteps =
       lctBuyOrSell === "Sell"
-        ? Math.floor(
-            parseInt(lctActualPrice - lctSellPrice) / parseInt(ladderStepSize)
-          )
-        : Math.floor(
-            parseInt(lctBuyPrice - lctActualPrice) / parseInt(ladderStepSize)
-          );
+        ? Math.floor((lctActualPrice - lctSellPrice) / ladderStepSize)
+        : Math.floor((lctBuyPrice - lctActualPrice) / ladderStepSize);
+
     if (numSteps > 0) {
       if (lctBuyOrSell === "Sell") {
         newSellPrice = lctSellPrice + numSteps * ladderStepSize;
@@ -145,8 +142,19 @@ async function checkWithExecutedOrder(
   ];
 }
 
-// const result = checkWithPrice(41.5, 404, 45.5, 41.5, 4, 4, 2, 4);
-// console.log(result);
+// (async () => {
+//   const result = await checkWithPrice(
+//     3.53,
+//     145,
+//     133.67,
+//     124.03,
+//     145,
+//     145,
+//     4.82,
+//     145
+//   );
+//   console.log(result);
+// })();
 
 module.exports = { checkWithPrice };
 // lctActualPrice,
