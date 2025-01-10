@@ -28,6 +28,8 @@ const {
 } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { sendOrderCreatedMessage, sendWhatsAppMessage } = require("../../helpers/whatsApp/whatsAppApiHelper");
+const { sendWhatsAppMessageToUser } = require("../whatsApp/whatsAppApiController");
 
 const updateLadderParameters = async (
   ladId,
@@ -88,7 +90,7 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
         "here is the current price ",
         tickerCurrentPrice.us_simulated_price
       );
-      return tickerCurrentPrice.us_simulated_price;
+      return String(tickerCurrentPrice.us_simulated_price);
     } else {
       //for angle one
       // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })
@@ -100,7 +102,7 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
         where: { ticker_id: tickerId },
       });
 
-      return tickerCurrentPrice.ticker_price;
+      return String(tickerCurrentPrice.ticker_price);
     }
   } catch (error) {
     return { status: false, error: error };
@@ -260,6 +262,7 @@ const handleStartTradingMode = async (
       };
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode);
+      // sendWhatsAppMessage("918956757529",orderObject)
       let orderTradeObject = {
         ot_order_type: "BUY",
         ot_order_status: "OPEN",
@@ -472,34 +475,33 @@ const checkAndStoreLadderTicker = async (tickerId, tickerName, price) => {
 const decrementLadderCount = async (tickerId) => {
   try {
     // Find the ticker record in dd_ticker_with_ladder
-    const tickerRecord = await dd_ticker_with_ladder.findOne({
-      where: { ladder_ticker_id: tickerId },
+    const tickerRecord = await dd_user_stock.findOne({
+      where: { us_ticker_id: tickerId },
     });
 
     if (tickerRecord) {
       // Decrement the ladder count
-      tickerRecord.ladder_count -= 1;
+      tickerRecord.us_number_of_ladder -= 1;
 
       // Check if ladder_count, selected_ticker_count, and watchlist_count are all zero
       if (
-        tickerRecord.ladder_count <= 0 &&
-        tickerRecord.selected_ticker_count <= 0 &&
-        tickerRecord.watchlist_count <= 0
+        tickerRecord.us_number_of_ladder <= 0 &&
+        tickerRecord.us_number_of_watchlist <= 0
       ) {
         // Delete the ticker record
         await tickerRecord.destroy();
         console.log(
-          `Ticker ${tickerRecord.ladder_ticker_name} removed as all counts reached zero.`
+          `Ticker ${tickerRecord.us_ticker} removed as all counts reached zero.`
         );
       } else {
         // Ensure ladder_count does not go below zero
-        if (tickerRecord.ladder_count < 0) {
-          tickerRecord.ladder_count = 0;
+        if (tickerRecord.us_number_of_ladder < 0) {
+          tickerRecord.us_number_of_ladder = 0;
         }
         // Save the updated record
         await tickerRecord.save();
         console.log(
-          `Ticker ${tickerRecord.ladder_ticker_name} updated: ladder_count = ${tickerRecord.ladder_count}, selected_ticker_count = ${tickerRecord.selected_ticker_count}, watchlist_count = ${tickerRecord.watchlist_count}.`
+          `Ticker ${tickerRecord.us_ticker} updated: ladder_count = ${tickerRecord.us_number_of_ladder},  watchlist_count = ${tickerRecord.us_number_of_watchlist}.`
         );
       }
     } else {

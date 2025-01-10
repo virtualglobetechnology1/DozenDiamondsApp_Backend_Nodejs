@@ -244,17 +244,17 @@ const implementTheLadder = async (req, res, next) => {
       where: { ticker_id: lad_ticker_id },
     });
 
-    if (ladderImplementationDetails.dataValues) {
-      //store ladder created ticker in dd_ticker_with_ladder tabel
-      await checkAndStoreLadderTicker(
-        ladderImplementationDetails.dataValues.lad_ticker_id,
-        ladderImplementationDetails.dataValues.lad_ticker,
-        ladderImplementationDetails.dataValues.lad_initial_buy_price
-      );
+    // if (ladderImplementationDetails.dataValues) {
+    //   //store ladder created ticker in dd_ticker_with_ladder tabel
+    //   await checkAndStoreLadderTicker(
+    //     ladderImplementationDetails.dataValues.lad_ticker_id,
+    //     ladderImplementationDetails.dataValues.lad_ticker,
+    //     ladderImplementationDetails.dataValues.lad_initial_buy_price
+    //   );
 
-      //send email and store in db
-      // await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
-    }
+    //   //send email and store in db
+    //   // await checkBlockEmailListAndSendEmail(userId, ladderImplementationDetails.dataValues.lad_id, "LADDER_CREATED", res)
+    // }
     await updateCountFieldsInAccountTbl(userId, tradingMode);
 
     let type = "Create Ladder";
@@ -1016,6 +1016,7 @@ const validateCash = async (req, res, next) => {
 };
 
 const updateAccountAndLadderCash = async (req, res) => {
+  try {
   const userId = convertToUnits(req.params.id);
   const tradingMode = req.current_trading_mode;
   const requestedCashAllocation = convertToCurrency(
@@ -1122,6 +1123,10 @@ const updateAccountAndLadderCash = async (req, res) => {
     );
   }
   await successResponse(res, 201, "Ladder created successfully");
+} catch (error) {
+  console.log("error", error);
+  errorResponse(res, 500);
+}
 };
 const fetchAllActiveSimulationTickers = async (req, res) => {
   try {
@@ -1283,6 +1288,8 @@ const mergeLadders = async (req, res) => {
       order_follow_up: "Buy&Sell",
     };
     await dd_orders.create(orderData);
+
+    
 
     orderData = {
       order_ladder_name: newLadderName,
