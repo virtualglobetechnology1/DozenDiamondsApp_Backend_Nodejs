@@ -39,7 +39,7 @@ ddStockTableWs.on("connection", async (socket, req) => {
     dd_stock_id: stock.dataValues.dd_stock_id,
     ticker_id: stock.dataValues.ticker_id,
     ticker_name: stock.dataValues.ticker_name,
-    ticker_price: stock.dataValues.ticker_price,
+    ticker_price: String(stock.dataValues.ticker_price),
     ticker_exchange: stock.dataValues.ticker_exchange,
   }));
 
