@@ -128,7 +128,7 @@ setInterval(async () => {
     newToken = await generateSmartApiToken();
   }
 }, 1 * 60 * 60 * 10000);
-const interval = 15 * 60 * 1000; // 15 minutes in milliseconds
+const interval = 5 * 60 * 1000; // 15 minutes in milliseconds
 setInterval(addDeviceLog, interval);
 setInterval(addPlatformActiveLog, interval);
 app.set("view engine", "ejs");
