@@ -2,7 +2,6 @@ const { WebSocket } = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_registrations } = require("../../util/associations");
-const dd_user_analytics = require("../../models/user/userAnalyticsModel");
 
 const ddStockWebSocket = async (ddStockTableWs) => {
   try {
@@ -69,22 +68,7 @@ const ddStockWebSocket = async (ddStockTableWs) => {
     ];
 
     console.log("here we are above the function", affectedUserIds);
-    const countOfUsersActive = await dd_user_analytics.findOne({
-      order: [["created_at", "DESC"]],
-      attributes: ["active_watchlist_count"],
-    });
-    console.log("here is the count", countOfUsersActive.active_watchlist_count);
-    if (
-      !countOfUsersActive ||
-      countOfUsersActive.active_watchlist_count !== ddStockTableWs.clients.size
-    ) {
-      await dd_user_analytics.create({
-        active_watchlist_count: ddStockTableWs.clients.size,
-      });
-      console.log("New record created for active watchlist count.");
-    } else {
-      console.log("No need to create a new record.");
-    }
+
     console.log("Number of clients:", ddStockTableWs.clients.size);
     ddStockTableWs.clients.forEach(async (client) => {
       if (
@@ -125,7 +109,7 @@ const ddStockWebSocket = async (ddStockTableWs) => {
           const initialMessage = JSON.stringify({
             ddStock: messageData,
           });
-
+          console.log("here is the initialMessage", initialMessage);
           client.send(initialMessage);
         } catch (error) {
           console.error("Error processing client message:", error);
