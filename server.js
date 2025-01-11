@@ -85,6 +85,10 @@ const {
   ddStockWebSocket,
   genericWebSocket,
 } = require("./controllers/websocket/internalWebSocketController");
+const {
+  addDeviceLog,
+  addPlatformActiveLog,
+} = require("./controllers/device/deviceLogController");
 
 const port = process.env.PORT || 3000;
 
@@ -124,7 +128,9 @@ setInterval(async () => {
     newToken = await generateSmartApiToken();
   }
 }, 1 * 60 * 60 * 10000);
-
+const interval = 15 * 60 * 1000; // 15 minutes in milliseconds
+setInterval(addDeviceLog, interval);
+setInterval(addPlatformActiveLog, interval);
 app.set("view engine", "ejs");
 
 app.get("/", function (req, res) {
@@ -292,5 +298,7 @@ server.on("upgrade", (request, socket, head) => {
 server.listen(port, "0.0.0.0", function () {
   console.log(`Node app is running on ${port}`);
 });
+
+// Schedule a task to run every 15 minutes
 
 module.exports = { app, genericWs };
