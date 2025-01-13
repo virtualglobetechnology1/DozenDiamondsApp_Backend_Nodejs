@@ -31,10 +31,7 @@ const addPlatformActiveLog = async () => {
     attributes: ["active_watchlist_count"],
   });
   console.log("here is the count", countOfUsersActive.active_watchlist_count);
-  if (
-    !countOfUsersActive ||
-    countOfUsersActive.active_watchlist_count !== ddStockTableWs.clients.size
-  ) {
+  if (!countOfUsersActive) {
     await dd_platform_analytics.create({
       active_watchlist_count: ddStockTableWs.clients.size,
     });
