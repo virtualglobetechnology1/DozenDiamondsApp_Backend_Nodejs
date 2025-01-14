@@ -92,8 +92,9 @@ const {
 
 const port = process.env.PORT || 3000;
 
-const intervalForSocketData = process.env.INTERVALFORSOCKETDATA;
-const intervalForAngelOneToken = process.env.INTERVALFORANGELONETOKEN;
+const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
+const intervalForAngelOneToken =
+  process.env.INTERVALFORANGELONETOKEN || 36000000;
 
 app.use("/api/v1", router);
 app.use("/user", userRoute);
