@@ -1158,10 +1158,11 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         );
         jsonData.ticketNumber = order.id;
         jsonData.sellQuantity = order.units;
-        jsonData.profit =
+        jsonData.profit = (
           -order.units *
           (convertToCurrency(brokerOrderDetails.executedPrice) -
-            convertToCurrency(purchasePrice));
+            convertToCurrency(purchasePrice))
+        ).toFixed(2);
 
         const orderDetails = await dd_orders.findByPk(
           partialOrderDetails.order_id,
@@ -1790,10 +1791,11 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
         );
         jsonData.ticketNumber = order.id;
         jsonData.sellQuantity = order.units;
-        jsonData.profit =
+        jsonData.profit = (
           -order.units *
           (convertToCurrency(brokerOrderDetails.executedPrice) -
-            convertToCurrency(purchasePrice));
+            convertToCurrency(purchasePrice))
+        ).toFixed(2);
 
         const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
           raw: true,
@@ -2015,10 +2017,11 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
         );
         jsonData.ticketNumber = order.id;
         jsonData.sellQuantity = order.units;
-        jsonData.profit =
+        jsonData.profit = (
           -order.units *
           (convertToCurrency(brokerOrderDetails.executedPrice) -
-            convertToCurrency(purchasePrice));
+            convertToCurrency(purchasePrice))
+        ).toFixed(2);
 
         const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
           raw: true,
@@ -2587,10 +2590,11 @@ const handleExecutionOfReplicateTradeOrder = async (
     );
     jsonData.ticketNumber = order.id;
     jsonData.buyQuantity = order.units;
-    jsonData.profit =
+    jsonData.profit = (
       -order.units *
       (convertToCurrency(brokerOrderDetails.executedPrice) -
-        convertToCurrency(purchasePrice));
+        convertToCurrency(purchasePrice))
+    ).toFixed(2);
 
     const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
       raw: true,
@@ -2775,10 +2779,11 @@ const handleExecutionOfReduceTradeOrder = async (
     );
     jsonData.ticketNumber = order.id;
     jsonData.sellQuantity = order.units;
-    jsonData.profit =
+    jsonData.profit = (
       -order.units *
       (convertToCurrency(brokerOrderDetails.executedPrice) -
-        convertToCurrency(purchasePrice));
+        convertToCurrency(purchasePrice))
+    ).toFixed(2);
 
     const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
       raw: true,
@@ -3666,11 +3671,11 @@ const executeOrderForSimulation = async (
           );
           jsonData.ticketNumber = order.id;
           jsonData.sellQuantity = order.units;
-          jsonData.profit =
+          jsonData.profit = (
             -order.units *
             (convertToCurrency(brokerOrderDetails.executedPrice) -
-              convertToCurrency(purchasePrice));
-
+              convertToCurrency(purchasePrice))
+          ).toFixed(2);
           const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
             raw: true,
           });
@@ -3995,10 +4000,11 @@ const executeOrderForSimulation = async (
             );
             jsonData.ticketNumber = order.id;
             jsonData.sellQuantity = order.units;
-            jsonData.profit =
+            jsonData.profit = (
               -order.units *
               (convertToCurrency(brokerOrderDetails.executedPrice) -
-                convertToCurrency(purchasePrice));
+                convertToCurrency(purchasePrice))
+            ).toFixed(2);
 
             const orderDetails = await dd_orders.findByPk(sellOrder.order_id, {
               raw: true,

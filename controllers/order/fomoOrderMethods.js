@@ -695,8 +695,7 @@ const executeOrderForFomoBuySellOrder = async (
           );
           jsonData.ticketNumber = order.tickerId;
           jsonData.sellQuantity = order.units;
-          jsonData.profit = - order.units * (convertToCurrency(brokerOrderDetails.executedPrice) - convertToCurrency(purchasePrice));
-
+          jsonData.profit = (- order.units * (convertToCurrency(brokerOrderDetails.executedPrice) - convertToCurrency(purchasePrice))).toFixed(2);
           const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
             raw: true,
           });
