@@ -92,6 +92,9 @@ const {
 
 const port = process.env.PORT || 3000;
 
+const intervalForSocketData = process.env.INTERVALFORSOCKETDATA;
+const intervalForAngelOneToken = process.env.INTERVALFORANGELONETOKEN;
+
 app.use("/api/v1", router);
 app.use("/user", userRoute);
 
@@ -107,7 +110,7 @@ app.use(helmet());
 setInterval(() => {
   cronScheduler();
   console.log("1-hour completed");
-}, 1 * 60 * 60 * 1000);
+}, intervalForAngelOneToken);
 
 app.use(morgan("combined"));
 
@@ -127,10 +130,10 @@ setInterval(async () => {
   if (newToken == "undefined") {
     newToken = await generateSmartApiToken();
   }
-}, 1 * 60 * 60 * 10000);
-const interval = 5 * 60 * 1000; // 15 minutes in milliseconds
-setInterval(addDeviceLog, interval);
-setInterval(addPlatformActiveLog, interval);
+}, intervalForAngelOneToken);
+// 15 minutes in milliseconds
+setInterval(addDeviceLog, intervalForSocketData);
+setInterval(addPlatformActiveLog, intervalForSocketData);
 app.set("view engine", "ejs");
 
 app.get("/", function (req, res) {
