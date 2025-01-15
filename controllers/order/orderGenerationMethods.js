@@ -93,9 +93,20 @@ async function checkWithExecutedOrder(
   ) {
     const numSteps =
       lctBuyOrSell === "Sell"
-        ? Math.floor((lctActualPrice - lctSellPrice) / ladderStepSize)
-        : Math.floor((lctBuyPrice - lctActualPrice) / ladderStepSize);
-
+        ? Math.floor(
+            (lctActualPrice - lctSellPrice).toFixed(2) / ladderStepSize
+          )
+        : Math.floor(
+            (lctBuyPrice - lctActualPrice).toFixed(2) / ladderStepSize
+          );
+    // const numSteps =
+    //   lctBuyOrSell === "Sell"
+    //     ? Math.floor(
+    //         parseInt(lctActualPrice - lctSellPrice) / parseInt(ladderStepSize)
+    //       )
+    //     : Math.floor(
+    //         parseInt(lctBuyPrice - lctActualPrice) / parseInt(ladderStepSize)
+    //       );
     if (numSteps > 0) {
       if (lctBuyOrSell === "Sell") {
         newSellPrice = lctSellPrice + numSteps * ladderStepSize;
@@ -143,17 +154,37 @@ async function checkWithExecutedOrder(
 }
 
 // (async () => {
+//   //   // const result = await checkWithPrice(
+//   //   //   204.55,
+//   //   //   2853,
+//   //   //   239.41,
+//   //   //   210.36,
+//   //   //   71,
+//   //   //   213,
+//   //   //   5.81,
+//   //   //   71
+//   //   // );
 //   const result = await checkWithPrice(
-//     3.53,
-//     145,
-//     133.67,
-//     124.03,
-//     145,
-//     145,
-//     4.82,
-//     145
+//     204.55,
+//     2853,
+//     239.41,
+//     227.79,
+//     71,
+//     71,
+//     5.81,
+//     71
 //   );
 //   console.log(result);
+//   //   const result = await checkWithPrice(
+//   //     3.53,
+//   //     145,
+//   //     133.67,
+//   //     124.03,
+//   //     145,
+//   //     145,
+//   //     4.82,
+//   //     145
+//   //   );
 // })();
 
 module.exports = { checkWithPrice };
