@@ -65,7 +65,18 @@ app.use(
 );
 
 app.use((req, res, next) => {
-  errorLogger.info(`Incoming request: ${req.method} ${req.url}`);
+  console.log("here is the req in the app.use", req.params, req.query);
+  const params = {
+    routeParams: req.body,
+    queryParams: req.query,
+  };
+  console.log("here is the log", params);
+  errorLogger.info(
+    `Incoming request: ${req.method} ${req.url}, Parameters: ${JSON.stringify(
+      params
+    )}`
+  );
+
   next();
 });
 
