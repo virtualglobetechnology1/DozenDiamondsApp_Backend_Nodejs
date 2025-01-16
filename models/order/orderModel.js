@@ -14,6 +14,14 @@ const dd_orders = sequelizeInstance.define(
       autoIncrement: true,
       primaryKey: true,
     },
+    recent_run: {
+      type: DataTypes.INTEGER,
+      defaultValue: 0,
+    },
+    isDeletedOrders: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
     order_type: {
       type: DataTypes.ENUM("BUY", "SELL"),
       allowNull: false,

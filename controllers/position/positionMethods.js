@@ -9,6 +9,7 @@ const { updateOrderRelationParameters } = require("../order/orderUpdateMethods")
 
 
 const { updateOrdersTradeRelationParameters } = require("../orderTrade/orderTradeMethods")
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel")
 
 
 const getPositionValueRequiredParameterList = async (userId) => {
@@ -60,6 +61,11 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
                 postn_unsold_stock_cash_gain: cashGain
             };
             const positionDetails = await dd_positions.create(postionObject)
+              console.log("positionDetails", positionDetails.dataValues)
+            const recentRun = await dd_recent_run.findOne({where:{user_id: orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
+
+            await dd_positions.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { postn_id: positionDetails.dataValues.postn_id, postn_user_id: orderDetails.order_user_id , postn_trading_mode:orderDetails.order_trading_mode } })
+
 
             // console.log("positionDetails", positionDetails.dataValues)
 

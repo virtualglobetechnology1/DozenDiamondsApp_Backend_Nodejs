@@ -75,7 +75,15 @@ const dd_ladders_definition = sequelizeInstance.define('dd_ladders_definition', 
         type: DataTypes.DATE,
         allowNull: false,
         defaultValue: DataTypes.NOW,
-    }
+    },
+    recent_run:{
+        type: DataTypes.INTEGER,
+        defaultValue: 0
+      },
+      isDeleteLadDef:{
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
+      }
 }, {
     tableName: 'dd_ladders_definition',
     timestamps: true, // This will automatically manage createdAt and updatedAt

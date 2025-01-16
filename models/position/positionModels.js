@@ -10,6 +10,14 @@ const dd_positions = sequelizeInstance.define('dd_positions', {
         autoIncrement: true,
         primaryKey: true
     },
+    recent_run:{
+        type: DataTypes.INTEGER,
+        defaultValue: 0
+    },
+    isDeletedPosition:{
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
+    },
     postn_total_quantity: {
         type: DataTypes.INTEGER,
         allowNull: false

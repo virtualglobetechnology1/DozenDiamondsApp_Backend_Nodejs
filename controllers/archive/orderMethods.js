@@ -81,6 +81,7 @@ const {
   fetchLadderStepSize,
 } = require("../reuse/reuseable2Methods.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -100,6 +101,10 @@ const createOrder = async (orderObject, tradingMode) => {
     } else {
       //not using bulk create bcz insertion of records are not in exact order
       const orderDetails = await dd_orders.create(orderObject);
+
+      const recentRun = await dd_recent_run.findOne({where:{user_id:orderObject?.order_user_id , trading_mode:tradingMode}})
+          await dd_orders.update({recent_run:recentRun?.dataValues?.recent_run_id},{ where: { order_id:orderDetails?.dataValues?.order_id , order_user_id: orderObject?.order_user_id , order_trading_mode :tradingMode}})
+      // await dd_trades.update({recent_run:recentRun?.dataValues?.recent_run_id},{ where: { trade_user_id: orderObject?.order_user_id , trade_trading_mode:tradingMode}} )
       // console.log("orderDetails from createOrder function", orderDetails);
       createOrderList.push(orderDetails.dataValues);
 

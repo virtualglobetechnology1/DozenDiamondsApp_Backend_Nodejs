@@ -9,6 +9,14 @@ const dd_user_activity = sequelizeInstance.define(
             primaryKey: true,
             autoIncrement: true,
         },
+        recent_run: {
+            type: DataTypes.INTEGER,
+            defaultValue: 0,
+        },
+        isDeleteUserActivity:{
+            type: DataTypes.BOOLEAN,
+            defaultValue: false
+        },
         act_message_title: {
             type: DataTypes.STRING,
             allowNull: true,

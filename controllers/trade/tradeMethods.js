@@ -9,6 +9,7 @@ const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 
 const getUnrealizedProfitRequiredParameterList = async (userId) => {
   try {
@@ -108,6 +109,11 @@ const createTrade = async (
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);
+    const recentRun = await dd_recent_run.findOne({where:{user_id:orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
+
+    await dd_trades.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { trade_id: tradeDetails?.dataValues?.trade_id , trade_user_id: orderDetails.order_user_id , trade_trading_mode:orderDetails.order_trading_mode}} )
+
+
     // console.log(tradeDetails.dataValues, "tradeDetails");
 
     //if prev trade id is not null
@@ -326,6 +332,9 @@ const createTradeforReplicate = async function (
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);
+    const recentRun = await dd_recent_run.findOne({where:{user_id:orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
+
+    await dd_trades.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { trade: tradeDetails?.dataValues?.trade_id , trade_user_id: orderDetails.order_user_id , trade_trading_mode:orderDetails.order_trading_mode}} )
 
     return { status: true, data: tradeDetails.dataValues };
   } catch (error) {

@@ -45,6 +45,7 @@ const { sequelizeInstance } = require("../../util/database.js");
 const { isEmptyOrSpaces } = require("../../helpers/generalHelper.js");
 const { error } = require("console");
 const { web_personal } = require("../../models/web/webNotifyAboutModel.js");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
@@ -144,6 +145,41 @@ const registerUser = async (req, res) => {
       { transaction }
     );
 
+
+    const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
+    const userId = userRegistered.reg_id;
+
+    const existingCount = await dd_recent_run.count({
+      where: {
+        user_id: userId,
+      },
+    });
+
+    if (existingCount < 3) {
+      // Insert the trading modes for the user
+      for (const mode of tradingModes) {
+        // Check if this specific trading mode already exists for the user
+        const existingMode = await dd_recent_run.count({
+          where: {
+            user_id: userId,
+            trading_mode: mode,
+          },
+        });
+    
+        if (existingMode === 0) {
+          // Insert the trading mode if it doesn't already exist for this user
+          await dd_recent_run.create({
+            user_id: userId,
+            recent_run_id: 0,
+            trading_mode: mode,
+          });
+        }
+      }
+    } else {
+      console.log(`User ${userId} already has 3 trading modes. No further inserts allowed.`);
+    }
+
+
     await dd_user_account_details.create(
       {
         account_user_id: userRegistered.reg_id,
@@ -160,6 +196,8 @@ const registerUser = async (req, res) => {
       { reg_id: userRegistered.reg_id },
       { transaction }
     );
+
+
     await transaction.commit();
     const registerUserDetails = {
       user: userRegistered.reg_username,
@@ -336,7 +374,45 @@ const userLogin = async (req, res) => {
         message: "User has been logged in successfully.",
       });
     }
+    const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
+    const userId = user.reg_id;
 
+    const existingCount = await dd_recent_run.count({
+      where: {
+        user_id: userId,
+      },
+    });
+
+    if (existingCount < 3) {
+      // Insert the trading modes for the user
+      for (const mode of tradingModes) {
+        // Check if this specific trading mode already exists for the user
+        const existingMode = await dd_recent_run.count({
+          where: {
+            user_id: userId,
+            trading_mode: mode,
+          },
+        });
+    
+        if (existingMode === 0) {
+          // Insert the trading mode if it doesn't already exist for this user
+          await dd_recent_run.create({
+            user_id: userId,
+            recent_run_id: 0,
+            trading_mode: mode,
+          });
+        }
+      }
+    } else {
+      console.log(`User ${userId} already has 3 trading modes. No further inserts allowed.`);
+    }
+    // for (const mode of tradingModes) {
+    //   await dd_recent_run.create({
+    //     userId: user.reg_id,
+    //     recent_run_id: 0,
+    //     TradingMode: mode,
+    //   });
+    // }
     const emailExists = await web_personal.findOne({
       where: { CompanyEmail: user.reg_email },
     });

@@ -3,12 +3,14 @@ const { dd_orders } = require("../../models/order/orderModel");
 const { dd_user_activity } = require("../../models/Activity/activityModel");
 const { errorResponse } = require("../errorhandler/responseHandler");
 const { currentTime } = require("../../helpers/moment");
-const { dd_registrations } = require("../../util/associations");
+const { dd_registrations, dd_user_configurations } = require("../../util/associations");
 const { web_personal } = require("../../models/web/webNotifyAboutModel");
 const {
   ddUserActivityWebSocket,
 } = require("../websocket/internalWebSocketController");
 const { userActivityWs } = require("../websocket/webSocketInitializer");
+const { sendWhatsAppMessage } = require("../../helpers/whatsApp/whatsAppApiHelper");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const createOrderExecuteActivity = async (orderId, orderType, res) => {
   try {
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
@@ -46,11 +48,33 @@ const create_user_activity = async (
     data.act_message_title = title;
     data.act_user_id = userID;
 
+    const userDetails = await dd_registrations.findByPk(userID, {
+      attributes: ["reg_username"],
+      raw: true,
+    });
+   
+
+    const tradingMode = await dd_user_configurations.findOne({
+      attributes: ["trading_mode"],
+      where: { reg_id: userID },
+      raw: true,
+    });
+
+    console.log("tradingMode", tradingMode);
+    
+    
     data.act_message_subtitle = JSON.stringify(jsonData);
     data.act_type = actType;
     data.act_lad_id = ladId;
 
     let userActivityData = await dd_user_activity.create(data);
+
+    const recentRun = await dd_recent_run.findOne({where:{user_id: userID , trading_mode:tradingMode?.trading_mode}})
+
+            await dd_user_activity.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { act_user_id: userID ,act_id:userActivityData?.dataValues?.act_id  } })
+
+
+    sendWhatsAppMessage("918600264697", {...data,username:userDetails.reg_username});
     //  console.log(userActivityWs,"userActivityWs");
 
     if (userActivityWs && userActivityWs.clients.size > 0) {

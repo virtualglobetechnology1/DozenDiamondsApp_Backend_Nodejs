@@ -18,6 +18,14 @@ const dd_watchlist = sequelizeInstance.define('dd_watchlist', {
             key: 'reg_id'
         }
     },
+    recent_run: {
+        type: DataTypes.INTEGER,
+        defaultValue: 0
+    },
+    isDeleteWatchList: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
+    },
     wl_ticker_id: {
         type: DataTypes.INTEGER,
         allowNull: true
