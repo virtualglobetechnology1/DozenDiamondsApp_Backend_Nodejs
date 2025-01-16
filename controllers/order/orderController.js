@@ -13,6 +13,7 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 
 const fetchAllOpenOrder = async (req, res) => {
   try {
@@ -23,6 +24,7 @@ const fetchAllOpenOrder = async (req, res) => {
         order_user_id: userId,
         order_status: "OPEN",
         order_trading_mode: tradingMode,
+        isDeletedOrders: false
       },
       raw: true,
     });
@@ -54,6 +56,7 @@ const fetchAllClosedOrder = async (req, res) => {
         order_user_id: userId,
         order_status: "CLOSED",
         order_trading_mode: tradingMode,
+        isDeletedOrders: false
       },
       raw: true,
     });
@@ -82,6 +85,7 @@ const fetchAllCanceledOrder = async (req, res) => {
         order_user_id: userId,
         order_status: "CANCELED",
         order_trading_mode: tradingMode,
+        isDeletedOrders: false
       },
       raw: true,
     });
@@ -229,6 +233,7 @@ const createPartialOrder = async function (req, res) {
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
+        isDeleteLadImp:false
       },
       attributes: [
         "lad_user_id",
@@ -284,7 +289,7 @@ const createPartialOrder = async function (req, res) {
     for (const order of partial_order) {
       const { units, price } = order;
 
-      await dd_orders.create({
+      const result = await dd_orders.create({
         order_type: order_type,
         order_status: "OPEN",
         order_user_id: ladderDetails?.dataValues?.lad_user_id,
@@ -309,6 +314,10 @@ const createPartialOrder = async function (req, res) {
       });
       isNoFollowUpOrder = false;
     }
+
+    const recentRun = await dd_recent_run.findOne({where:{user_id:ladderDetails?.dataValues?.lad_user_id , trading_mode:ladderDetails?.dataValues?.lad_trading_mode}})
+
+      await dd_orders.update({recent_run:recentRun?.dataValues?.recent_run_id},{ where: { order_id:result?.dataValues?.order_id , order_user_id: ladderDetails?.dataValues?.lad_user_id , order_trading_mode :ladderDetails?.dataValues?.lad_trading_mode}})
 
     successResponse(res, 200, "Successfully created partial order");
   } catch (e) {

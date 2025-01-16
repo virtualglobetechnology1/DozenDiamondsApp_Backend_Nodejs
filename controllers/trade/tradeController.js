@@ -36,6 +36,7 @@ const fetchAllUnsettledTrades = async (req, res) => {
         trade_user_id: userId,
         trade_status: "UNSETTLED",
         trade_trading_mode: tradingMode,
+        isDeleteTrade: false
       },
       raw: true,
     });
@@ -47,6 +48,7 @@ const fetchAllUnsettledTrades = async (req, res) => {
           order_status: "OPEN",
           order_trading_mode: tradingMode,
           order_ladder_id: trade.trade_ladder_id,
+          isDeletedOrders: false
         },
       });
       //find current price and store in order object
@@ -57,6 +59,7 @@ const fetchAllUnsettledTrades = async (req, res) => {
             order_status: "OPEN",
             order_trading_mode: tradingMode,
             order_position_id: trade.trade_position_id,
+            isDeletedOrders: false
           },
         });
       }

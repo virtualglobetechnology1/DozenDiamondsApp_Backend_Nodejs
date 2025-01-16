@@ -30,6 +30,7 @@ const { getPositionValueRequiredParameterList } = require("./positionMethods");
 const nodemailer = require("../nodemailer");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -40,6 +41,7 @@ const fetchAllOpenPositions = async (req, res) => {
         postn_user_id: userId,
         postn_position_status: "OPEN",
         postn_trading_mode: tradingMode,
+        isDeletedPosition: false
       },
       raw: true,
     });
@@ -52,6 +54,7 @@ const fetchAllOpenPositions = async (req, res) => {
           order_status: "OPEN",
           order_trading_mode: tradingMode,
           order_position_id: position.postn_id,
+          isDeletedOrders: false
         },
         raw: true,
       });
@@ -217,6 +220,10 @@ const closePosition = async (req, res) => {
           userId: createdOrder.order_user_id,
           tradingMode: laders[0].lad_trading_mode,
         };
+
+        const recentRun = await dd_recent_run.findOne({where:{user_id:createdOrder.order_user_id , trading_mode:laders[0].lad_trading_mode}})
+
+        await dd_orders.update({recent_run:recentRun?.dataValues?.recent_run_id},{ where: {order_id:createdOrder.dataValues.order_id , order_user_id: userId , order_trading_mode :laders[0].lad_trading_mode}})
 
         // execute sell order
         const { executedUnits, executedPrice, orderType, status } =

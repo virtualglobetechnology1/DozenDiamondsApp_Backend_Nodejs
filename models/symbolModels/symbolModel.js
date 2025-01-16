@@ -7,6 +7,7 @@ const dd_ticker_list = sequelizeInstance.define('dd_ticker_list', {
         type: DataTypes.INTEGER,
         allowNull: false,
         primaryKey: true,
+        autoIncrement: true
     },
     ticker_security_code: {
         type: DataTypes.INTEGER,

@@ -226,6 +226,14 @@ const dd_ladders_implementation = sequelizeInstance.define(
       defaultValue: DataTypes.NOW,
       allowNull: false,
     },
+    recent_run:{
+      type: DataTypes.INTEGER,
+      defaultValue: 0
+    },
+    isDeleteLadImp:{
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
+    }
   },
   {
     tableName: "dd_ladders_implementation",

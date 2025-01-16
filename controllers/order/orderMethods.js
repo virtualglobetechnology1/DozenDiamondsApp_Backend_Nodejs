@@ -75,10 +75,11 @@ const {
   fetchLadderStepSize,
 } = require("../reuse/reuseable2Methods.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
-    console.log("orderObject from createOrder", orderObject);
+    console.log("orderObject from createOrder", orderObject,tradingMode);
     let duplicateOrderList = [];
     let createOrderList = [];
 
@@ -89,8 +90,20 @@ const createOrder = async (orderObject, tradingMode) => {
     console.log("here is the isDuplicatedOrder", isDuplicateOrder);
     if (isDuplicateOrder != null) {
       duplicateOrderList.push(orderObject);
+      return {
+        status: true,
+        duplicateOrderList: duplicateOrderList,
+        createOrderList: createOrderList,
+      }
     } else {
       const orderDetails = await dd_orders.create(orderObject);
+
+      console.log("orderDetails9666", orderDetails,isDuplicateOrder);
+      
+
+      const recentRun = await dd_recent_run.findOne({where:{user_id:orderObject.order_user_id , trading_mode:orderObject.order_trading_mode}})
+
+      await dd_orders.update({recent_run:recentRun?.dataValues?.recent_run_id},{ where: {order_id:orderDetails?.dataValues?.order_id , order_user_id: orderObject.order_user_id , order_trading_mode :orderObject.order_trading_mode}})
 
       createOrderList.push(orderDetails.dataValues);
 

@@ -91,7 +91,7 @@ module.exports = {
   checkIsAnyLadderActive: async (userId) => {
     try {
       const userLadders = await dd_ladders_implementation.findAll({
-        where: { lad_user_id: userId, lad_status: "ACTIVE", lad_deleted: 0 },
+        where: { lad_user_id: userId, lad_status: "ACTIVE", lad_deleted: 0  , isDeleteLadImp: false},
         raw: true,
       });
       let flag = false;
@@ -108,7 +108,7 @@ module.exports = {
   checkAnyLadderExists: async (userId) => {
     try {
       const userLadders = await dd_ladders_implementation.findOne({
-        where: { lad_user_id: userId, lad_deleted: 0 },
+        where: { lad_user_id: userId, lad_deleted: 0 , isDeleteLadImp: false},
       });
       return { anyLadderExists: !!userLadders };
     } catch (error) {

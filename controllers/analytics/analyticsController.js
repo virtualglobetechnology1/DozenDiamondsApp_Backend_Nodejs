@@ -1599,7 +1599,7 @@ const fetchUserVisitedTicker = async (req, res) => {
 
     const sSList = await dd_ladders_implementation.findAll({
       attributes: ["lad_ticker"],
-      where: { lad_user_id: userId, lad_initial_buy_executed: 1 },
+      where: { lad_user_id: userId, lad_initial_buy_executed: 1 ,isDeleteLadImp:false },
       raw: true,
     });
 

@@ -14,6 +14,14 @@ const dd_trades = sequelizeInstance.define(
       autoIncrement: true,
       primaryKey: true,
     },
+    recent_run:{
+      type: DataTypes.INTEGER,
+      defaultValue: 0
+    },
+    isDeleteTrade:{
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
+    },
     trade_previous_trade_id: {
       type: DataTypes.INTEGER,
       allowNull: true,

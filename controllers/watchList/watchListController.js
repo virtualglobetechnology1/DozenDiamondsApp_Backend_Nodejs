@@ -18,6 +18,7 @@ const {
 const { processGrammarFixes } = require("../reuse/textCorrectionService");
 const { handleWebsocket } = require("../websocket/websocketController");
 const { dd_stock } = require("../../models/stock/stockModel");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 
 const addStockInWatchList = async (req, res) => {
   try {
@@ -26,6 +27,12 @@ const addStockInWatchList = async (req, res) => {
     const { ticker_id } = req.body;
     console.log("here is thetickerId", ticker_id);
     const alreadyExistsList = [];
+
+    const tradingMode = await dd_user_configurations.findOne({
+      attributes: ["trading_mode"],
+      where: { reg_id: userId },
+      raw: true,
+    })
     const successfullyAddedList = [];
 
     for (const stock of ticker_id) {
@@ -61,7 +68,7 @@ const addStockInWatchList = async (req, res) => {
         alreadyExistsList.push(stock);
       } else {
         // Add the stock to the watchlist
-        await dd_watchlist.create({
+      const watchlist =  await dd_watchlist.create({
           wl_reg_id: userId,
           wl_ticker_id: tickerLists.ticker_id,
           wl_security_code: tickerLists.ticker_security_code,
@@ -71,6 +78,11 @@ const addStockInWatchList = async (req, res) => {
           wl_simulated_price: 0,
           wl_ltp_provided_by_broker: tickerLists.ss_ltp_provided_by_broker,
         });
+        const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode?.dataValues?.trading_mode}})
+
+        await dd_watchlist.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { wl_id: watchlist?.dataValues?.wl_id , wl_reg_id: userId}} )
+    
+
 
         // Add stock ID to the successfully added list
         successfullyAddedList.push(stock);
@@ -142,7 +154,7 @@ const fetchStocksInWatchList = async (req, res) => {
         "wl_ltp_provided_by_broker",
         priceAttribute, // Include the price attribute based on trading mode
       ],
-      where: { wl_reg_id: userId, wl_removed: 0 },
+      where: { wl_reg_id: userId, wl_removed: 0 , isDeleteWatchList:false},
       raw: true,
     });
 

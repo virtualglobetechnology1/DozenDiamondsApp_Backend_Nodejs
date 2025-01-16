@@ -184,7 +184,7 @@ const fetchAllActivityList = async (req, res) => {
 
     // Fetch all user activities
     const allUserActivity = await dd_user_activity.findAll({
-      where: { act_user_id: userID },
+      where: { act_user_id: userID ,isDeleteUserActivity:false},
     });
 
     // Process results to parse subtitles and convert to plain objects

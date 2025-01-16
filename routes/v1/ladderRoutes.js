@@ -62,7 +62,7 @@ ladderRouter.post(
   implementTheLadder,
   updateAccountAndLadderCash
 );
-ladderRouter.post("/user/:id/ladder/merge", mergeLadders);
+ladderRouter.post("/user/:id/ladder/merge",checkCurrentTradingMode, mergeLadders);
 ladderRouter.get(
   "/user/:id/ladder-implementation/fetch",
   validateTradingIsEnable,

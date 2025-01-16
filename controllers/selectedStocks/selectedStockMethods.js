@@ -31,7 +31,7 @@ const getLadderCreationTickers = async (userId) => {
         "us_number_of_ladder",
         "us_simulated_price",
       ],
-      where: { user_id: userId },
+      where: { user_id: userId ,isDeleteUserStock:false},
       raw: true,
     });
 

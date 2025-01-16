@@ -2,6 +2,8 @@ const { Op } = require("sequelize");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { findNameAndExchange } = require("../ladder/ladderMethods");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { dd_user_configurations } = require("../../util/associations");
 
 const incrementWatchListCount = async (
   tickerId,
@@ -30,6 +32,16 @@ const incrementWatchListCount = async (
         us_simulated_price: price,
         us_number_of_watchlist: 1, // Initial value
       });
+
+       const tradingMode = await dd_user_configurations.findOne({
+         attributes: ["trading_mode"],
+         where: { reg_id: userId },
+         raw: true,
+       })
+      const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.dataValues?.trading_mode}})
+
+      await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {user_id: userId ,us_id:userStockFind?.dataValues?.us_id} })
+    
     } else {
       // Increment watchlist count if the record exists
       await dd_user_stock.increment("us_number_of_watchlist", {
@@ -43,6 +55,8 @@ const incrementWatchListCount = async (
       where: { ticker_id: tickerId },
     });
     const stockDetails = await findNameAndExchange(tickerId);
+ 
+    
     if (!watchListFind) {
       // If stock does not exist, create a new record
       watchListFind = await dd_stock.create({

@@ -60,6 +60,7 @@ accountRouter.delete(
   "/user/:id/account/reset",
   auth,
   isAuthenticated,
+  checkCurrentTradingMode,
   resetUserAccountData
 );
 

@@ -14,13 +14,16 @@ const {
     generateDummyUSAISIN,
 } = require("../reuse/reusableMethods");
 const { incrementSelectedStockCount } = require("../selectedStocks/selectedStockMethods");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { dd_user_configurations } = require("../../util/associations");
 const addStockInUserStockTable = async (req, res) => {
     try {
         const requestData = req.body;
         const userId = Number(req.params.id);
         const tickerId = requestData.tickerId;
         const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
-
+        const tradingMode = await dd_user_configurations.findOne({attributes: ["trading_mode"], where: {user_id: userId}})
+        const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.dataValues?.trading_mode}})
         if (!stockDetails) {
             return errorResponse(res, 404, "Stock not found.");
         }
@@ -38,7 +41,7 @@ const addStockInUserStockTable = async (req, res) => {
         let simulatedPrice = await generateRandomPrice(1000, 6000);
 
         if (stockDetails.ticker_country === "USA") {
-            await dd_user_stock.create({
+       const userStock =     await dd_user_stock.create({
                 user_id: userId,
                 us_ticker_id: stockDetails.ticker_id,
                 us_ticker: stockDetails.ticker,
@@ -47,12 +50,15 @@ const addStockInUserStockTable = async (req, res) => {
                 us_ticker_exchange: stockDetails.ticker_exchange,
                 us_simulated_price: simulatedPrice,
             });
+         
+
+            await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {us_id: userStock?.dataValues?.us_id ,user_id: userId } })
 
             return successResponse(res, 201, "Stock added successfully.");
         }
 
         if (!stockDetails.ticker_security_code) {
-            await dd_user_stock.create({
+          const userStock =  await dd_user_stock.create({
                 user_id: userId,
                 us_ticker_id: stockDetails.ticker_id,
                 us_ticker: stockDetails.ticker,
@@ -61,6 +67,8 @@ const addStockInUserStockTable = async (req, res) => {
                 us_ticker_exchange: stockDetails.ticker_exchange,
                 us_simulated_price: simulatedPrice,
             });
+
+            await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {us_id: userStock?.dataValues?.us_id ,user_id: userId } })
 
             // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
             return successResponse(
@@ -83,7 +91,7 @@ const addStockInUserStockTable = async (req, res) => {
 
         console.log("tickerDetails", tickerDetails)
         if (!tickerDetails.success) {
-            await dd_user_stock.create({
+           const userStock = await dd_user_stock.create({
                 user_id: userId,
                 us_ticker_id: stockDetails.ticker_id,
                 us_ticker: stockDetails.ticker,
@@ -93,6 +101,8 @@ const addStockInUserStockTable = async (req, res) => {
                 us_simulated_price: 5000,
             });
 
+            await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {us_id: userStock?.dataValues?.us_id ,user_id: userId } })
+
             // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
             return successResponse(
                 res,
@@ -101,7 +111,7 @@ const addStockInUserStockTable = async (req, res) => {
             );
         }
 
-        await dd_user_stock.create({
+      const userStock =  await dd_user_stock.create({
             user_id: userId,
             us_ticker_id: stockDetails.ticker_id,
             us_ticker: stockDetails.ticker,
@@ -111,6 +121,7 @@ const addStockInUserStockTable = async (req, res) => {
             us_simulated_price: tickerDetails.fetched[0].ltp,
         });
 
+        await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { us_id: userStock?.dataValues?.us_id ,user_id: userId } })
         // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
         return successResponse(res, 201, "Stock added successfully.");
     } catch (error) {

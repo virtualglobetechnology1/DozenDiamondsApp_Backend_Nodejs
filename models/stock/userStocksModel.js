@@ -6,6 +6,14 @@ const dd_user_stock = sequelizeInstance.define('dd_user_stock', {
         autoIncrement: true,
         primaryKey: true,
     },
+    recent_run: {
+        type: DataTypes.INTEGER,
+        defaultValue: 0
+    },
+    isDeleteUserStock: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
+    },
     user_id: {
         type: DataTypes.INTEGER,
         allowNull: false,
