@@ -76,6 +76,7 @@ const {
 } = require("../reuse/reuseable2Methods.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
+const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -2950,10 +2951,11 @@ const executeOrderForSimulation = async (
     };
 
     // Access price
-    const stockData = await dd_selected_stocks.findOne({
+    const stockData = await dd_user_stock.findOne({
+      attributes:["us_simulated_price"],
       where: {
-        ss_reg_id: orderObject.order_user_id,
-        ss_ticker_id: orderObject.order_ticker_id,
+        user_id: orderObject.order_user_id,
+        us_ticker_id: orderObject.order_ticker_id,
       },
       raw: true,
     });

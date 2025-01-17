@@ -268,7 +268,7 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
         "user_id",
         "us_simulated_price", // Removed duplicate us_ticker_id
       ],
-      where: { us_ticker_id: tickerIdList, user_id: userId },
+      where: { us_ticker_id: tickerIdList, user_id: userId , isDeleteUserStock:false},
       raw: true,
     });
 
@@ -337,8 +337,8 @@ const resetUserAccountData = async (req, res) => {
 
   await dd_run.update({ Deleted: "yes"},{
         where: {
-          userId: userId,
-          TradingMode: tradingMode
+          userId: userId
+          // TradingMode: tradingMode
         }
       })
     
@@ -349,8 +349,8 @@ const resetUserAccountData = async (req, res) => {
 
 
     const updateRecentRun  = await dd_recent_run.update({recent_run_id:runDetails?.dataValues?.run_id},({where:{
-      userId:userId,
-      TradingMode:tradingMode
+      user_id:userId,
+      trading_mode:tradingMode
     }}))
 
     //update ladder count ,watchlist count and selected stock count dd_ticker_with_ladder
@@ -393,8 +393,7 @@ const resetUserAccountData = async (req, res) => {
     const updateladImp = await dd_ladders_implementation.update({isDeleteLadImp:true},{where:{ lad_user_id: userId, lad_trading_mode: tradingMode }})
 
   console.log("updateladImp",updateladImp)
-
-
+ 
     //  await dd_ladders_implementation.destroy({ where: { lad_user_id: userId , lad_trading_mode:tradingMode }}, returning: true);
    
    
@@ -420,7 +419,7 @@ const resetUserAccountData = async (req, res) => {
     //delete position
     // await dd_positions.destroy({ where: { postn_user_id: userId , postn_trading_mode:tradingMode } });
 
-    await dd_positions.update({ isDeletedPosition:true},{ where: { postn_user_id: userId , postn_trading_mode:tradingMode } })
+    await dd_positions.update({ isDeletedPosition:true,postn_cash_gain:0},{ where: { postn_user_id: userId , postn_trading_mode:tradingMode } })
     //delete user activity
     // await dd_user_activity.destroy({ where: { act_user_id: userId } });
 
@@ -428,11 +427,11 @@ const resetUserAccountData = async (req, res) => {
     //delete selected stocks
 
     // Example usage
-    await decrementLaddersAndWatchlistForUserStocks(userId);
+    // await decrementLaddersAndWatchlistForUserStocks(userId);
 
     // await dd_user_stock.destroy({ where: { user_id: userId } });
 
-    await dd_user_stock.update({isDeleteUserStock:true},{ where: { user_id: userId } })
+    await dd_user_stock.update({isDeleteUserStock:true, us_simulated_price:0},{ where: { user_id: userId } })
 
 
     // await dd_watchlist.destroy({ where: { wl_reg_id: userId } });
@@ -441,10 +440,6 @@ const resetUserAccountData = async (req, res) => {
 
     await deleteSelectedStock({ ss_reg_id: userId });
     //update trading status
-    await dd_registrations.update(
-      { reg_trading_status: false },
-      { where: { reg_id: userId } }
-    );
     const isUpdated = await dd_user_account_details.update(
       {
         account_funds_in_play: 1000000,
@@ -466,6 +461,14 @@ const resetUserAccountData = async (req, res) => {
       },
       { where: { account_user_id: userId } }
     );
+  
+    console.log("isUpdated", isUpdated);
+  
+    await dd_registrations.update(
+      { reg_trading_status: false },
+      { where: { reg_id: userId } }
+    );
+   
     return successResponse(res, 200, "Data deleted succesfully", isUpdated);
   } catch (error) {
     console.log("error", error);

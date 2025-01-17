@@ -23,7 +23,7 @@ const addStockInUserStockTable = async (req, res) => {
         const tickerId = requestData.tickerId;
         const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
         const tradingMode = await dd_user_configurations.findOne({attributes: ["trading_mode"], where: {user_id: userId}})
-        const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.dataValues?.trading_mode}})
+        const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.trading_mode}})
         if (!stockDetails) {
             return errorResponse(res, 404, "Stock not found.");
         }

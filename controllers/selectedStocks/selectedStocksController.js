@@ -346,9 +346,9 @@ const fetchStocksInSstbl = async (req, res) => {
     const requestData = req.body;
     const userId = Number(req.params.id);
     const selectedStockList = await dd_selected_stocks.findAll({
-      where: { ss_reg_id: userId, ss_removed: 0 },
+      where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false},
       raw: true,
-    });
+    }); 
 
     console.log("selectedStockList", selectedStockList);
     if (selectedStockList.length <= 0) {

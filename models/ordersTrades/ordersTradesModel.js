@@ -8,14 +8,6 @@ const dd_orders_trades = sequelizeInstance.define('dd_orders_trades', {
         autoIncrement: true,
         allowNull: false,
     },
-    recent_run:{
-        type: DataTypes.INTEGER,
-        defaultValue: 0
-    },
-    isDeletedOrderTrades:{
-        type: DataTypes.BOOLEAN,
-        defaultValue: false
-    },
     ot_order_type: {
         type: DataTypes.ENUM('BUY', 'SELL'),
         allowNull: false,

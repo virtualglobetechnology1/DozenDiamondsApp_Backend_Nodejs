@@ -38,16 +38,16 @@ module.exports = {
       });
 
       return successResponse(res, 200, "Success", accountDetails);
-      return res.status(200).send({
-        status: true,
-        message: "Success",
-        success: {
-          description: "User account details retrieved successfully.",
-          suggestion:
-            "Review the account details for accuracy and update if necessary.",
-        },
-        data: accountDetails,
-      });
+      // return res.status(200).send({
+      //   status: true,
+      //   message: "Success",
+      //   success: {
+      //     description: "User account details retrieved successfully.",
+      //     suggestion:
+      //       "Review the account details for accuracy and update if necessary.",
+      //   },
+      //   data: accountDetails,
+      // });
     } catch (error) {
       errorResponse(res, 500);
     }
@@ -101,7 +101,8 @@ module.exports = {
       let data = req.body;
       const userId = parseInt(req.params.id);
       const tradingMode = req.current_trading_mode;
-
+ 
+    
       if (!req.params.id) {
         return res.status(400).send({
           status: false,
@@ -144,6 +145,8 @@ module.exports = {
         where: { account_user_id: userId, account_trading_mode: tradingMode },
         raw: true,
       });
+
+      console.log("userAccDetails", userAccDetails);
 
       if (!userAccDetails) {
         return res.status(404).send({

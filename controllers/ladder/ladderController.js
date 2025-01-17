@@ -1250,7 +1250,7 @@ const mergeLadders = async (req, res) => {
         .json({ message: "At least two ladder IDs are required to merge." });
     }
 
-    const recentRun = await dd_recent_run.findOne({where:{user_id:user_id , trading_mode: merge_ladder_data.lad_trading_mode}})
+    const recentRun = await dd_recent_run.findOne({where:{user_id:user_id , trading_mode:tradingMode}})
 
     const selectedTickerDetails = await dd_user_stock.findOne({
       where: {

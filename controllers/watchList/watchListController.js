@@ -42,7 +42,7 @@ const addStockInWatchList = async (req, res) => {
         where: { ticker_id: stock },
         raw: true,
       });
-      console.log("here is the tickerlist", tickerLists);
+      console.log("here is the tickerlist", tickerLists ,tradingMode?.trading_mode);
       // if (!selectedStocks) {
       //   // If stock not found, throw an error and stop further processing
       //   return errorResponse(
@@ -78,10 +78,11 @@ const addStockInWatchList = async (req, res) => {
           wl_simulated_price: 0,
           wl_ltp_provided_by_broker: tickerLists.ss_ltp_provided_by_broker,
         });
-        const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode?.dataValues?.trading_mode}})
 
-        await dd_watchlist.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { wl_id: watchlist?.dataValues?.wl_id , wl_reg_id: userId}} )
-    
+
+        const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode?.trading_mode}})
+       
+       const updateRecentRun = await dd_watchlist.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { wl_id: watchlist?.dataValues?.wl_id , wl_reg_id: userId}} )
 
 
         // Add stock ID to the successfully added list
@@ -95,7 +96,8 @@ const addStockInWatchList = async (req, res) => {
           userId,
           tickerLists.ticker_security_code,
           tickerLists.ticker_isin_no,
-          tickerLists.ticker_exchange
+          tickerLists.ticker_exchange,
+          tradingMode?.trading_mode
         );
       }
     }
@@ -134,7 +136,7 @@ const fetchStocksInWatchList = async (req, res) => {
       return successResponse(res, 404, "User configuration not found");
     }
 
-    console.log("tradingMode", tradingMode, tradingMode?.trading_mode);
+    
 
     // Determine which attribute to return based on trading_mode
     const priceAttribute =

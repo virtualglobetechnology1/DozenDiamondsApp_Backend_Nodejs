@@ -69,7 +69,11 @@ const dd_selected_stocks = sequelizeInstance.define('dd_selected_stocks', {
         type: DataTypes.ENUM("NSE", "BSE", "NASDAQ", "NYSE"),
         allowNull: true,
         defaultValue: 0
-    }
+    },
+    isDeletedSelectedStocks: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
+    },
 }, {
     tableName: 'dd_selected_stocks',
     timestamps: false,

@@ -60,7 +60,7 @@ const create_user_activity = async (
       raw: true,
     });
 
-    console.log("tradingMode", tradingMode);
+
     
     
     data.act_message_subtitle = JSON.stringify(jsonData);
@@ -74,7 +74,7 @@ const create_user_activity = async (
             await dd_user_activity.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { act_user_id: userID ,act_id:userActivityData?.dataValues?.act_id  } })
 
 
-    sendWhatsAppMessage("918600264697", {...data,username:userDetails.reg_username});
+    // sendWhatsAppMessage("918600264697", {...data,username:userDetails.reg_username});
     //  console.log(userActivityWs,"userActivityWs");
 
     if (userActivityWs && userActivityWs.clients.size > 0) {
