@@ -3058,7 +3058,7 @@ const executeOrderForSimulation = async (
         "Create Ladder",
         res
       );
-      logToFile("orderlist  is here", recursion, orderObject.order_id);
+      console.log("orderlist  is here", recursion, orderObject.order_id);
       const order = {
         id: orderObject.order_id,
         units: orderObject.order_units,
@@ -3103,7 +3103,7 @@ const executeOrderForSimulation = async (
         "Create Ladder",
         res
       );
-      logToFile("Selected Price:", price, orderObject);
+      console.log("Selected Price:", price, orderObject);
 
       const ladderDetails = await dd_ladders_implementation.findByPk(
         orderObject.order_ladder_id,
@@ -3119,7 +3119,7 @@ const executeOrderForSimulation = async (
         "Create Ladder",
         res
       );
-      logToFile("Price and the ladderDetails", price, ladderDetails);
+      console.log("Price and the ladderDetails", price, ladderDetails);
       if (parseInt(price) < parseInt(ladderDetails.lad_target_price)) {
         if (
           orderObject.order_type == "SELL" &&
@@ -3159,7 +3159,7 @@ const executeOrderForSimulation = async (
           "Create Ladder",
           res
         );
-        logToFile("BrokerOrderDetails is", brokerOrderDetails);
+        console.log("BrokerOrderDetails is", brokerOrderDetails);
         if (brokerOrderDetails.status == "Rejected") {
           if (ladderDetails.lad_current_quantity != 0) {
             rejectedOrders.push({
@@ -3459,16 +3459,26 @@ const executeOrderForSimulation = async (
             "Create Ladder",
             res
           );
-          type = `sellOrderClosed`;
 
           await create_user_activity(
-            `${orderDetails.order_stock_name} Sell Order Closed.`,
+            `${orderDetails.order_stock_name} BUY Order Executed.`,
             order.userId,
             brokerOrderDetails.order_ladder_id,
             jsonData,
             type,
             res
           );
+
+          type = `sellOrderClosed`;
+
+          // await create_user_activity(
+          //   `${orderDetails.order_stock_name} Sell Order Closed.`,
+          //   order.userId,
+          //   brokerOrderDetails.order_ladder_id,
+          //   jsonData,
+          //   type,
+          //   res
+          // );
 
           const cashGain = await calculateCashGain(
             brokerOrderDetails.executedUnits,
@@ -3649,7 +3659,7 @@ const executeOrderForSimulation = async (
             ladderStepSize,
             ladderDefaultBuySellQty
           );
-          logToFile("Price check result:", result);
+          console.log("Price check result:", result);
           await create_user_activity(
             `Step 6: Validating new limit orders with the following details - Buy Price: ${result[2]} and Buy Quantity: ${result[3]}, Sell Price: ${result[0]}
               and Sell Quantity: ${result[1]}`,
@@ -3659,7 +3669,7 @@ const executeOrderForSimulation = async (
             "Create Ladder",
             res
           );
-          logToFile("Updating cumulative extra cash generated.");
+          console.log("Updating cumulative extra cash generated.");
           await updateCumulativeExtraCashGenerated(
             orderObject.order_ladder_id,
             orderObject.order_id,
@@ -3683,7 +3693,7 @@ const executeOrderForSimulation = async (
                 limitOrderSellQty,
                 res
               );
-              logToFile("Order Validation Details:", orderValidationDetails);
+              console.log("Order Validation Details:", orderValidationDetails);
 
               // fetch other cancel order using previous orderId
               console.log("orderDetails", orderDetails);
@@ -3717,6 +3727,16 @@ const executeOrderForSimulation = async (
                   orderToCancel.order_id,
                   res,
                   orderDetails.order_id
+                );
+
+                type = `sellOrderClosed`;
+                await create_user_activity(
+                  `${orderDetails.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
+                  order.userId,
+                  brokerOrderDetails.order_ladder_id,
+                  jsonData,
+                  type,
+                  res
                 );
               }
 
@@ -3772,7 +3792,7 @@ const executeOrderForSimulation = async (
               //     "Create Ladder",
               //     res
               //   );
-              //   logToFile("Cancelling simulated orders.");
+              //   console.log("Cancelling simulated orders.");
               //   await cancelSimulatedOrder(
               //     orderRejectedList.rejectedOrdersList[0].order_id,
               //     res,
@@ -3836,16 +3856,16 @@ const executeOrderForSimulation = async (
             type,
             res
           );
-          type = `buyOrderClosed`;
+          // type = `buyOrderClosed`;
 
-          await create_user_activity(
-            `${orderDetails.order_stock_name} Buy Order Closed.`,
-            order.userId,
-            brokerOrderDetails.order_ladder_id,
-            jsonData,
-            type,
-            res
-          );
+          // await create_user_activity(
+          //   `${orderDetails.order_stock_name} Buy Order Closed.`,
+          //   order.userId,
+          //   brokerOrderDetails.order_ladder_id,
+          //   jsonData,
+          //   type,
+          //   res
+          // );
           console.log("at line number 3580");
           const cashGain = await calculateCashGain(
             brokerOrderDetails.executedUnits,
@@ -4032,7 +4052,7 @@ const executeOrderForSimulation = async (
             "Create Ladder",
             res
           );
-          logToFile("at line number 3754");
+          console.log("at line number 3754");
           await updateCumulativeExtraCashGenerated(
             orderObject.order_ladder_id,
             orderObject.order_id,
@@ -4062,7 +4082,7 @@ const executeOrderForSimulation = async (
               limitOrderSellQty,
               res
             );
-            logToFile("at line number 3784", orderValidationDetails);
+            console.log("at line number 3784", orderValidationDetails);
 
             // fetch other cancel order using previous orderId
             const orderToCancel = await dd_orders.findOne({
@@ -4088,6 +4108,16 @@ const executeOrderForSimulation = async (
                 orderToCancel.order_id,
                 res,
                 orderDetails.order_id
+              );
+
+              type = `buyOrderClosed`;
+              await create_user_activity(
+                `${orderDetails.order_stock_name} Buy Order Closed. ${orderToCancel.order_id}`,
+                order.userId,
+                brokerOrderDetails.order_ladder_id,
+                jsonData,
+                type,
+                res
               );
             }
 
@@ -4121,8 +4151,8 @@ const executeOrderForSimulation = async (
             //     !recursion &&
             //     orderRejectedList.rejectedOrdersList.length == 1
             //   ) {
-            //     logToFile("in if condition as ", orderRejectedList);
-            //     logToFile("hello before the cancelSimulatedOrders line 3941");
+            //     console.log("in if condition as ", orderRejectedList);
+            //     console.log("hello before the cancelSimulatedOrders line 3941");
             //     await cancelSimulatedOrder(
             //       orderRejectedList.rejectedOrdersList[0].order_id,
             //       res
@@ -4213,16 +4243,16 @@ const executeOrderForSimulation = async (
               type,
               res
             );
-            type = `buyOrderClosed`;
+            // type = `buyOrderClosed`;
 
-            await create_user_activity(
-              `${orderDetails.order_stock_name} Buy Order Closed.`,
-              order.userId,
-              brokerOrderDetails.order_ladder_id,
-              jsonData,
-              type,
-              res
-            );
+            // await create_user_activity(
+            //   `${orderDetails.order_stock_name} Buy Order Closed.`,
+            //   order.userId,
+            //   brokerOrderDetails.order_ladder_id,
+            //   jsonData,
+            //   type,
+            //   res
+            // );
 
             const cashGain = await calculateCashGain(
               brokerOrderDetails.executedUnits,
@@ -4464,6 +4494,16 @@ const executeOrderForSimulation = async (
                 res,
                 sellOrder.order_id
               );
+
+              type = `buyOrderClosed`;
+              await create_user_activity(
+                `${orderDetails.order_stock_name} Buy Order Closed. ${orderToCancel.order_id}`,
+                order.userId,
+                brokerOrderDetails.order_ladder_id,
+                jsonData,
+                type,
+                res
+              );
             }
 
             await createOrder(buyOrderObject, orderObject.order_trading_mode);
@@ -4639,7 +4679,7 @@ const cancelSimulatedOrder = async (orderId, res, executedOrderId) => {
     //   res
     // );
     console.log("hello there it is cancelSimulatedOrder speaking", orderId);
-    logToFile("hello there it is cancelSimulatedOrder speaking", orderId);
+    console.log("hello there it is cancelSimulatedOrder speaking", orderId);
     const isOrderTradeCanceled = await dd_orders_trades.update(
       { ot_order_status: "CANCELED" },
       { where: { ot_order_id: orderId } }
@@ -4654,23 +4694,23 @@ const cancelSimulatedOrder = async (orderId, res, executedOrderId) => {
     const orderDetails = await dd_orders.findByPk(orderId, {
       raw: true,
     });
-    logToFile(
+    console.log(
       "hello there it is cancelSimulatedOrder speaking with 2",
       isOrderCanceled
     );
-    let jsonData = {};
+    // let jsonData = {};
 
-    let type = `sellOrderClosed`;
-    jsonData.ticketNumber = orderDetails.id;
+    // let type = `sellOrderClosed`;
+    // jsonData.ticketNumber = orderDetails.id;
 
-    await create_user_activity(
-      `${orderDetails.order_stock_name} Sell Order Closed. ${orderId}`,
-      orderDetails.order_user_id,
-      orderDetails.order_ladder_id,
-      jsonData,
-      type,
-      res
-    );
+    // await create_user_activity(
+    //   `${orderDetails.order_stock_name} Sell Order Closed. ${orderId}`,
+    //   orderDetails.order_user_id,
+    //   orderDetails.order_ladder_id,
+    //   jsonData,
+    //   type,
+    //   res
+    // );
   } catch (error) {
     console.log("error", error);
     return errorResponse(res, 500);
