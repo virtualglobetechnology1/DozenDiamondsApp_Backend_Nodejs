@@ -3039,9 +3039,9 @@ const executeOrderForSimulation = async (
     let rejectedOrders = [];
     for (const orderObject of orderList) {
       await create_user_activity(
-        ` step 1 in the loop with order ${orderObject.order_id}`,
+        `Step 1: Starting loop processing for order ID ${orderObject.order_id}`,
         userId,
-        2707,
+        orderObject.order_ladder_id,
         {},
         "Create Ladder",
         res
@@ -3084,9 +3084,9 @@ const executeOrderForSimulation = async (
         price = stockData.ss_simulated_price; // Use the simulated price
       }
       await create_user_activity(
-        ` step 2 with market price ${price}`,
+        `Step 2: Retrieved market price as ${price} for order ID ${orderObject.order_id}.`,
         userId,
-        2707,
+        orderObject.order_ladder_id,
         {},
         "Create Ladder",
         res
@@ -3100,9 +3100,9 @@ const executeOrderForSimulation = async (
         }
       );
       await create_user_activity(
-        ` step 3 with ladderDetails ${ladderDetails.lad_id}`,
+        `Step 3: Retrieved ladder details with ID ${ladderDetails.lad_id} for processing.`,
         userId,
-        2707,
+        ladderDetails.lad_id,
         {},
         "Create Ladder",
         res
@@ -3178,9 +3178,9 @@ const executeOrderForSimulation = async (
 
         const brokerOrderDetails = await simulatedBroker(order);
         await create_user_activity(
-          ` step 4 with brokerOrderDetails ${brokerOrderDetails.executedUnits}`,
+          `Step 4: Broker order executed with ${brokerOrderDetails.executedUnits} units for order ID ${orderObject.order_id}.`,
           userId,
-          2707,
+          ladderDetails.lad_id,
           {},
           "Create Ladder",
           res
@@ -3251,6 +3251,14 @@ const executeOrderForSimulation = async (
           const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
             raw: true,
           });
+          await create_user_activity(
+            `Step 5: BUY order execution completed for stock ${orderDetails.order_stock_name} with order ID ${orderObject.order_id}.`,
+            userId,
+            ladderDetails.lad_id,
+            {},
+            "Create Ladder",
+            res
+          );
 
           await create_user_activity(
             `${orderDetails.order_stock_name} BUY Order Executed.`,
@@ -3478,9 +3486,9 @@ const executeOrderForSimulation = async (
             raw: true,
           });
           await create_user_activity(
-            ` step 5 with orderDetails ${orderDetails.order_id}`,
+            `Step 5: BUY order execution completed for stock ${orderDetails.order_stock_name} with order ID ${orderObject.order_id}.`,
             userId,
-            2707,
+            ladderDetails.lad_id,
             {},
             "Create Ladder",
             res
@@ -3631,10 +3639,10 @@ const executeOrderForSimulation = async (
           );
           logToFile("Price check result:", result);
           await create_user_activity(
-            ` step 5 with new orders with buyPrice ${result[2]} and limitOrderBuyQty = ${result[3]} and limitOrderSellPrice = ${result[0]}
-              and limitOrderSellQty = ${result[1]}`,
+            `Step 6: Validating new limit orders with the following details - Buy Price: ${result[2]} and Buy Quantity: ${result[3]}, Sell Price: ${result[0]}
+              and Sell Quantity: ${result[1]}`,
             userId,
-            2707,
+            ladderDetails.lad_id,
             {},
             "Create Ladder",
             res
@@ -3666,6 +3674,35 @@ const executeOrderForSimulation = async (
               );
               logToFile("Order Validation Details:", orderValidationDetails);
 
+              // fetch other cancel order using previous orderId
+              console.log("orderDetails", orderDetails);
+              console.log("orderDetails.previous_ladder_order_id", orderDetails.previous_ladder_order_id);
+              const orderToCancel = await dd_orders.findOne({
+                where: {
+                  previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+                  order_status: "OPEN",
+                  // order_id: { [Op.ne]: orderObject.order_id }
+                },
+                attributes: [
+                  "order_id",
+                ],
+                raw: true,
+              });
+
+              console.log("orderToCancel___", orderToCancel);
+
+              if (orderToCancel) {
+                await create_user_activity(
+                  `Step 7: Order to cancel is ${orderToCancel.order_id}.`,
+                  userId,
+                  ladderDetails.lad_id,
+                  {},
+                  "Create Ladder",
+                  res
+                );
+                await cancelSimulatedOrder(orderToCancel.order_id, res, orderDetails.order_id);
+              }
+
               logToFile("Handling limit orders.");
               const orderListCreated = await handleLimitOrders(
                 orderObject.order_id,
@@ -3678,6 +3715,8 @@ const executeOrderForSimulation = async (
                 orderValidationDetails.tradesToSettle,
                 res
               );
+              console.log("Order List Created:", orderListCreated);
+
               const orderRejectedList = await executeOrderForSimulation(
                 orderListCreated,
                 false,
@@ -3686,30 +3725,44 @@ const executeOrderForSimulation = async (
                 tradingMode,
                 true
               );
-              console.log("Order List Created:", orderListCreated);
+              // console.log("Order List Created:", orderListCreated);
+              console.log("recursion", recursion);
               console.log(
                 "here is the orderRejectedList ",
                 orderRejectedList,
                 !recursion && orderRejectedList.rejectedOrdersList.length == 1
               );
-              if (
-                !recursion &&
-                orderRejectedList.rejectedOrdersList.length == 1
-              ) {
-                await create_user_activity(
-                  ` step 6 with Cancelling simulated orders.`,
-                  userId,
-                  2707,
-                  {},
-                  "Create Ladder",
-                  res
-                );
-                logToFile("Cancelling simulated orders.");
-                await cancelSimulatedOrder(
-                  orderRejectedList.rejectedOrdersList[0].order_id,
-                  res
-                );
-              }
+
+              // if(orderRejectedList.rejectedOrdersList.length == 1){
+              //   await create_user_activity(
+              //     `we got cancel order ${orderRejectedList.rejectedOrdersList[0].order_id}`,
+              //     userId,
+              //     2707,
+              //     {},
+              //     "Create Ladder",
+              //     res
+              //   );
+              // }
+
+              // if (
+              //   !recursion &&
+              //   orderRejectedList.rejectedOrdersList.length == 1
+              // ) {
+              //   await create_user_activity(
+              //     ` step 6 with Cancelling simulated orders.`,
+              //     userId,
+              //     2707,
+              //     {},
+              //     "Create Ladder",
+              //     res
+              //   );
+              //   logToFile("Cancelling simulated orders.");
+              //   await cancelSimulatedOrder(
+              //     orderRejectedList.rejectedOrdersList[0].order_id,
+              //     res,
+              //     orderObject.order_id
+              //   );
+              // }
             }
           }
         } else if (
@@ -3751,7 +3804,14 @@ const executeOrderForSimulation = async (
           const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
             raw: true,
           });
-
+          await create_user_activity(
+            `Step 5: SELL order execution completed for stock ${orderDetails.order_stock_name} with order ID ${orderObject.order_id}.`,
+            userId,
+            ladderDetails.lad_id,
+            {},
+            "Create Ladder",
+            res
+          );
           await create_user_activity(
             `${orderDetails.order_stock_name} Sell Order Executed.`,
             order.userId,
@@ -3947,6 +4007,15 @@ const executeOrderForSimulation = async (
             ladderStepSize,
             ladderDefaultBuySellQty
           );
+          await create_user_activity(
+            `Step 6: Validating new limit orders with the following details - Buy Price: ${result[2]} and Buy Quantity: ${result[3]}, Sell Price: ${result[0]}
+              and Sell Quantity: ${result[1]}`,
+            userId,
+            ladderDetails.lad_id,
+            {},
+            "Create Ladder",
+            res
+          );
           logToFile("at line number 3754");
           await updateCumulativeExtraCashGenerated(
             orderObject.order_ladder_id,
@@ -3978,6 +4047,32 @@ const executeOrderForSimulation = async (
               res
             );
             logToFile("at line number 3784", orderValidationDetails);
+
+            // fetch other cancel order using previous orderId
+            const orderToCancel = await dd_orders.findOne({
+              where: {
+                previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+                order_status: "OPEN",
+                // order_id: { [Op.ne]: orderObject.order_id }
+              },
+              attributes: [
+                "order_id",
+              ],
+              raw: true,
+            });
+
+            if (orderToCancel) {
+              await create_user_activity(
+                `Step 7: Order to cancel is ${orderToCancel.order_id}.`,
+                userId,
+                ladderDetails.lad_id,
+                {},
+                "Create Ladder",
+                res
+              );
+              await cancelSimulatedOrder(orderToCancel.order_id, res, orderDetails.order_id);
+            }
+
             const orderListCreated = await handleLimitOrders(
               orderObject.order_id,
               orderObject.order_user_id,
@@ -4002,20 +4097,20 @@ const executeOrderForSimulation = async (
               );
             }
 
-            if (!orderRejectedList || orderRejectedList.length === 0) {
-            } else {
-              if (
-                !recursion &&
-                orderRejectedList.rejectedOrdersList.length == 1
-              ) {
-                logToFile("in if condition as ", orderRejectedList);
-                logToFile("hello before the cancelSimulatedOrders line 3941");
-                await cancelSimulatedOrder(
-                  orderRejectedList.rejectedOrdersList[0].order_id,
-                  res
-                );
-              }
-            }
+            // if (!orderRejectedList || orderRejectedList.length === 0) {
+            // } else {
+            //   if (
+            //     !recursion &&
+            //     orderRejectedList.rejectedOrdersList.length == 1
+            //   ) {
+            //     logToFile("in if condition as ", orderRejectedList);
+            //     logToFile("hello before the cancelSimulatedOrders line 3941");
+            //     await cancelSimulatedOrder(
+            //       orderRejectedList.rejectedOrdersList[0].order_id,
+            //       res
+            //     );
+            //   }
+            // }
           }
         }
       } else {
@@ -4082,6 +4177,15 @@ const executeOrderForSimulation = async (
             const orderDetails = await dd_orders.findByPk(sellOrder.order_id, {
               raw: true,
             });
+
+            await create_user_activity(
+              `Step 5: SELL order execution completed for stock ${orderDetails.order_stock_name} with order ID ${orderObject.order_id}.`,
+              userId,
+              ladderDetails.lad_id,
+              {},
+              "Create Ladder",
+              res
+            );
 
             await create_user_activity(
               `${orderDetails.order_stock_name} Sell Order Executed.`,
@@ -4280,10 +4384,10 @@ const executeOrderForSimulation = async (
             );
           }
 
-          const closedBuyOrder = await dd_orders.update(
-            { order_status: "CLOSED" },
-            { where: { order_id: buyOrder.order_id } }
-          );
+          // const closedBuyOrder = await dd_orders.update(
+          //   { order_status: "CLOSED" },
+          //   { where: { order_id: buyOrder.order_id } }
+          // );
 
           if (ladderDetails.continue_trading_after_hitting_target_price == 1) {
             const currentPrice =
@@ -4292,7 +4396,7 @@ const executeOrderForSimulation = async (
             logToFile(
               "here is the currentPrice and ladTargetPrice",
               convertToCurrency(ladderDetails.lad_target_price) -
-                convertToCurrency(ladderDetails.lad_step_size),
+              convertToCurrency(ladderDetails.lad_step_size),
               convertToCurrency(ladderDetails.lad_target_price),
               convertToCurrency(ladderDetails.lad_step_size),
               currentPrice
@@ -4316,6 +4420,31 @@ const executeOrderForSimulation = async (
               order_ticker_id: orderObject.order_ticker_id,
               order_stock_name: orderObject.order_stock_name,
             };
+
+            // // fetch other cancel order using previous orderId
+            const orderToCancel = await dd_orders.findOne({
+              where: {
+                previous_ladder_order_id: sellOrder.previous_ladder_order_id,
+                order_status: "OPEN",
+                // order_id: { [Op.ne]: sellOrder.order_id }
+              },
+              attributes: [
+                "order_id",
+              ],
+              raw: true,
+            });
+
+            if (orderToCancel) {
+              await create_user_activity(
+                `Step 6: Order to cancel is ${orderToCancel.order_id}.`,
+                userId,
+                2707,
+                {},
+                "Create Ladder",
+                res
+              );
+              await cancelSimulatedOrder(orderToCancel.order_id, res, sellOrder.order_id);
+            }
 
             await createOrder(buyOrderObject, orderObject.order_trading_mode);
 
@@ -4466,8 +4595,30 @@ const fetchAllOpenOrderOfByLadId = async (
     return errorResponse(res, 500);
   }
 };
-const cancelSimulatedOrder = async (orderId, res) => {
+const cancelSimulatedOrder = async (orderId, res, executedOrderId) => {
   try {
+    const order = await dd_orders.findByPk(orderId, {
+      raw: true,
+    });
+    if (executedOrderId) {
+      await create_user_activity(
+        `Going to cancel order ${orderId} after successfully executing order ${executedOrderId}.`,
+        order.order_user_id,
+        2707,
+        {},
+        "Create Ladder",
+        res
+      );
+    }
+    // await create_user_activity(
+    //   `going to cancel ${orderId} after executing ${executedOrderId}`,
+    //   order.order_user_id,
+    //   2707,
+    //   {},
+    //   "Create Ladder",
+    //   res
+    // );
+    console.log("hello there it is cancelSimulatedOrder speaking", orderId);
     logToFile("hello there it is cancelSimulatedOrder speaking", orderId);
     const isOrderTradeCanceled = await dd_orders_trades.update(
       { ot_order_status: "CANCELED" },
@@ -4481,6 +4632,8 @@ const cancelSimulatedOrder = async (orderId, res) => {
       { order_status: "CANCELED" },
       { where: { order_id: orderId } }
     );
+
+    console.log("hello there it is cancelSimulatedOrder speaking", orderId);
     const orderDetails = await dd_orders.findByPk(orderId, {
       raw: true,
     });
