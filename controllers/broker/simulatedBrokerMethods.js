@@ -44,15 +44,15 @@ const simulatedBroker = async (order) => {
     throw new Error("Invalid trading mode specified");
   }
 
-  console.log("Selected Price:", selectedPrice);
+  console.log("Selected Price:", selectedPrice, "price :", price);
   let isExecuted = false;
 
   if (orderType === "BUY" && productType == "LIMIT") {
-    if (selectedPrice <= convertToCurrency(price)) {
+    if (selectedPrice <= convertToCurrency(price).toFixed(2)) {
       isExecuted = true; // Order can be executed
     }
   } else if (orderType === "SELL" && productType == "LIMIT") {
-    if (selectedPrice >= convertToCurrency(price)) {
+    if (selectedPrice >= convertToCurrency(price).toFixed(2)) {
       isExecuted = true; // Order can be executed
     }
   }
