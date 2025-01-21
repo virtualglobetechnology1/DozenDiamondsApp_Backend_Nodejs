@@ -84,7 +84,7 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
     if (tradingMode == "SIMULATION-PAPER") {
       const tickerCurrentPrice = await dd_user_stock.findOne({
         attributes: ["us_simulated_price"],
-        where: { us_ticker_id: tickerId, user_id: userId },
+        where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
       });
       console.log(
         "here is the current price ",
@@ -144,6 +144,7 @@ const fetchAllActiveLadder = async (userId, tradingMode) => {
         lad_trading_mode: tradingMode,
         lad_initial_buy_executed: 0,
         lad_deleted: 0,
+        isDeleteLadImp: false
       },
       raw: true,
     });
@@ -182,6 +183,7 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
         lad_trading_mode: tradingMode,
         lad_initial_buy_executed: 1,
         lad_deleted: 0,
+        isDeleteLadImp: false
       },
       raw: true,
     });
@@ -259,6 +261,7 @@ const handleStartTradingMode = async (
         order_exchange: ladder.lad_exchange,
         order_ticker_id: ladder.lad_ticker_id,
         order_stock_name: ladder.lad_ticker,
+        isDeletedOrders: false,
       };
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode);
@@ -478,7 +481,7 @@ const decrementLadderCount = async (tickerId) => {
   try {
     // Find the ticker record in dd_ticker_with_ladder
     const tickerRecord = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId },
+      where: { us_ticker_id: tickerId, isDeleteUserStock: false },
     });
 
     if (tickerRecord) {

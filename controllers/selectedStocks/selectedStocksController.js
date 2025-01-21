@@ -42,7 +42,7 @@ const addStockInSstbl = async (req, res) => {
     console.log("stockDetails", stockDetails);
 
     const isAlreadyAdded = await dd_selected_stocks.findOne({
-      where: { ss_ticker_id: tickerId, ss_reg_id: userId, ss_removed: 0 },
+      where: { ss_ticker_id: tickerId, ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false},
       raw: true,
     });
     if (isAlreadyAdded) {
@@ -90,11 +90,6 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
       });
 
-      await incrementSelectedStockCount(
-        stockDetails.ticker_id,
-        stockDetails.ticker,
-        await generateRandomPrice(1000, 6000)
-      );
       return successResponse(
         res,
         201,
@@ -131,11 +126,6 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: 5000,
       });
 
-      await incrementSelectedStockCount(
-        stockDetails.ticker_id,
-        stockDetails.ticker,
-        await generateRandomPrice(1000, 6000)
-      );
       return successResponse(
         res,
         201,
@@ -153,11 +143,6 @@ const addStockInSstbl = async (req, res) => {
       ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp || "",
     });
 
-    await incrementSelectedStockCount(
-      stockDetails.ticker_id,
-      stockDetails.ticker,
-      await generateRandomPrice(1000, 6000)
-    );
     return successResponse(
       res,
       201,
@@ -335,7 +320,7 @@ const removeStockInSstbl = async (req, res) => {
         where: { ss_reg_id: userId, ss_ticker_id: tickerId },
       }
     );
-    await decrementSelectedStockCount(tickerId);
+    // await decrementSelectedStockCount(tickerId);
     return successResponse(res, 200, "Stock removed successfully", isSsRemoved);
   } catch (error) {
     errorResponse(res, 500);

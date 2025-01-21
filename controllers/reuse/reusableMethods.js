@@ -50,7 +50,7 @@ const decrementWatchlistCount = async (tickerId, userId) => {
   try {
     // Handle user-specific stock (dd_user_stock)
     const userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId },
+      where: { us_ticker_id: tickerId, user_id: userId,isDeleteUserStock: false },
     });
 
     if (userStockFind) {
@@ -205,7 +205,7 @@ const updateLtpViaBroker = async (req, res, next) => {
 
     const securityCodeArrayOfObject = await dd_user_stock.findAll({
       attributes: ["us_ticker_security_code"],
-      where: { user_id: userId },
+      where: { user_id: userId, isDeleteUserStock: false },
       raw: true,
     });
     let securityCodeList = securityCodeArrayOfObject.map((ele) => {
@@ -268,7 +268,7 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
         "user_id",
         "us_simulated_price", // Removed duplicate us_ticker_id
       ],
-      where: { us_ticker_id: tickerIdList, user_id: userId , isDeleteUserStock:false},
+      where: { us_ticker_id: tickerIdList, user_id: userId, isDeleteUserStock: false},
       raw: true,
     });
 
@@ -289,7 +289,7 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
     const combinedResults = AllRequiredSimulatedValueParameterList.map(
       (item) => ({
         ...item, // Spread the properties from the first query
-        us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || null, // Match price using the map
+        us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || "0" // Match price using the map
       })
     );
 
@@ -355,13 +355,13 @@ const resetUserAccountData = async (req, res) => {
 
     await dd_orders.update({isDeletedOrders:true},{ where: { order_user_id: userId , order_trading_mode :tradingMode}})
 
-    await dd_trades.update({isDeletedTrade:true},{ where: { trade_user_id: userId , trade_trading_mode:tradingMode}} )
+    await dd_trades.update({isDeleteTrade:true},{ where: { trade_user_id: userId , trade_trading_mode:tradingMode}} )
 
-    await dd_positions.update({ isDeletedPosition:true,postn_cash_gain:0},{ where: { postn_user_id: userId , postn_trading_mode:tradingMode } })
+    await dd_positions.update({ isDeletedPosition:true},{ where: { postn_user_id: userId , postn_trading_mode:tradingMode } })
 
-    await dd_user_activity.update({isDeleteUserActivity:true},{ where: { act_user_id: userId }})
+    await dd_user_activity.update({isDeleteUserActivity:true},{ where: { act_user_id: userId  ,activity_trading_mode:tradingMode} })
 
-    await dd_user_stock.update({isDeleteUserStock:true, us_simulated_price:0},{ where: { user_id: userId } })
+    await dd_user_stock.update({isDeleteUserStock:true},{ where: { user_id: userId }})
 
     await dd_watchlist.update({isDeleteWatchList:true},{ where: { wl_reg_id: userId } } )
 
@@ -417,7 +417,7 @@ const decrementLaddersAndWatchlistForUserStocks = async (userId) => {
           "number_of_watchlist",
         ],
       ],
-      where: { user_id: userId }, // Filtering by user ID
+      where: { user_id: userId, isDeleteUserStock: false }, // Filtering by user ID
       group: ["us_ticker_id"], // Grouping by stock
       raw: true, // Optional: to return plain objects
     });
@@ -548,7 +548,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
     if (tradingMode == "SIMULATION-PAPER") {
       const tickerCurrentPrice = await dd_user_stock.findOne({
         attributes: ["us_simulated_price"],
-        where: { us_ticker_id: tickerId, user_id: userId },
+        where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
       });
 
       return tickerCurrentPrice.us_simulated_price;

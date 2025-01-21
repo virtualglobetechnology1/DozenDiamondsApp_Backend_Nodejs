@@ -28,7 +28,7 @@ const addStockInUserStockTable = async (req, res) => {
             return errorResponse(res, 404, "Stock not found.");
         }
         const isAlreadyAdded = await dd_user_stock.findOne({
-            where: { us_ticker_id: tickerId, user_id: userId },
+            where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
             raw: true,
         });
         if (isAlreadyAdded) {
@@ -111,6 +111,7 @@ const addStockInUserStockTable = async (req, res) => {
             );
         }
 
+        console.log("tickerDetails888888",tickerDetails)
       const userStock =  await dd_user_stock.create({
             user_id: userId,
             us_ticker_id: stockDetails.ticker_id,

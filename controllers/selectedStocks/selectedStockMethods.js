@@ -16,7 +16,7 @@ const getLadderCreationTickers = async (userId) => {
         ["ss_simulated_price", "ss_current_price"],
         "ss_exchange",
       ],
-      where: { ss_reg_id: userId, ss_removed: 0 },
+      where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false},
       raw: true,
     });
 

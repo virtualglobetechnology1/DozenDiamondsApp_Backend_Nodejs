@@ -14,7 +14,6 @@ const {
 } = require("../errorhandler/responseHandler");
 const { dd_selected_stocks } = require("../../util/associations");
 const { executeOrderForSimulation } = require("../order/orderMethods");
-const base32 = require('base32.js'); 
 const {
   handleSimulationPaper,
 } = require("../ladder/ladderPracticeMarketMethods");
@@ -86,21 +85,12 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   // let jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
   // console.log("jwtToken", jwtToken)
 
-  // let web_socket = new WebSocketV2({
-  //   jwttoken: `${jwtToken}`,
-  //   apikey: "1eJAppsH",
-  //   clientcode: "P481181",
-  //   feedtype: `${feedToken}`,
-  // });
   let web_socket = new WebSocketV2({
     jwttoken: `${jwtToken}`,
-    apikey: "ud748TlJ",
-    clientcode: "AAAA921645",
+    apikey: "1eJAppsH",
+    clientcode: "P481181",
     feedtype: `${feedToken}`,
   });
-
-
-
 
   // for mode, action and exchangeTypes , can use values from constants file.
   // web_socket.close();
@@ -168,17 +158,14 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             attributes: ["ticker_price", "ticker_id"],
             raw: true,
           });
-          console.log("stock-->", ltpStock?.ticker_id);
+          console.log("stock-->", ltpStock);
           console.log(
             "isPriceChange",
             ltpStock?.ticker_price,
             lastTradedPrice,
             convertToCurrency(ltpStock.ticker_price) != lastTradedPrice
           );
-          if (
-           
-            convertToCurrency(ltpStock.ticker_price) != lastTradedPrice
-          ) {
+          if (convertToCurrency(ltpStock.ticker_price) != lastTradedPrice) {
             // const isPriceUpdatedInDb = await dd_selected_stocks.update(
             //   { ss_ltp_provided_by_broker: lastTradedPrice },
             //   { where: { ss_security_code: tokenInt, ss_removed: 0 } }
@@ -187,9 +174,9 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
             const isRealPriceUpdatedInDb = await dd_stock.update(
               {
                 angelonenewclosedprice: lastTradedPrice,
-                Timestamp: new Date(),
+                timestamp: new Date(),
               },
-              {where:{ticker_id: ltpStock?.ticker_id}}
+              { where: { ticker_id: ltpStock.ticker_id } }
             );
             console.log(
               "isPriceUpdatedInDb:",
@@ -293,7 +280,6 @@ const handleWebsocketStartStop = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const tradingStatus = req.body.websocket;
     const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
-    // const token = TOTP.generate("MVSGKNBTMI3GGLLDHEYDMLJUGRSTELLBHAYTELLGGRRDEMJWHBSTSMBXMY");
     const sessionData = await smart_api
       .generateSession("P481181", "2023", `${token.otp}`)
       .catch((err) => {
@@ -320,14 +306,13 @@ const handleWebsocketStartStop = async (req, res) => {
 };
 const handleWebsocket = async (userId, tradingStatus, socket) => {
   try {
-    
-    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
-     
-    console.log("token", token);
-    
+    console.log("userId", userId, tradingStatus);
+
+    // const userId = convertToUnits(req.params.id)
+    // const tradingStatus = req.body.websocket
+    const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
     const sessionData = await smart_api
-      // .generateSession("P481181", "2023", `${token.otp}`)
-      .generateSession("AAAA921645", "0786", `${token.otp}`)
+      .generateSession("P481181", "2023", `${token.otp}`)
       .catch((err) => {
         console.error("Session generation error:", err);
         return null;

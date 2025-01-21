@@ -526,11 +526,25 @@ const checkSellOrderForLadder = async (userId, res) => {
       ) {
         let type = `SELL Trade Execute`;
         let jsonData = {};
+        const findUnsettledTrades = await dd_trades.findAll({
+          where: {
+            trade_ladder_id: ladderId,
+            trade_status: "UNSETTLED",
+          },
+          raw: true,
+        });
+        
+        let profit = 0;
+        findUnsettledTrades.forEach(trade => {
+          profit += trade.trade_total_units * (convertToCurrency(brokerOrderDetails.executedPrice) - convertToCurrency(trade.trade_execution_price));
+        })
+        
         jsonData.trade_exe_price = convertToCurrency(
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = ladderDetails.lad_ticker_id;
-        jsonData.buyQuantity = brokerOrderDetails.executedUnits;
+        jsonData.sellQuantity = order.units;
+        jsonData.profit = profit;
         // console.log("result from activity", jsonData);
         // const orderDetails = await dd_orders.findByPk(sellOrderDetails.createOrderList[0].order_id, {
         //     raw: true,
@@ -1667,11 +1681,23 @@ const executeOrderForSimulation = async (
         let type = `SELL Trade Execute`;
         let jsonData = {};
 
+        const trade = await dd_trades.findOne({
+          where: {
+            trade_ladder_id: orderObject.order_ladder_id,
+            trade_status: "UNSETTLED"
+          },
+          order: [["createdAt", "DESC"]],
+          raw: true,
+        });
+
+        const purchasePrice = trade.trade_execution_price;
+
         jsonData.trade_exe_price = convertToCurrency(
           brokerOrderDetails.executedPrice
         );
         jsonData.ticketNumber = order.tickerId;
-        jsonData.buyQuantity = order.units;
+        jsonData.sellQuantity = order.units;
+        jsonData.profit = (- order.units * (convertToCurrency(brokerOrderDetails.executedPrice) - convertToCurrency(purchasePrice))).toFixed(2);
 
         const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
           raw: true,
@@ -1971,6 +1997,17 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.status == "Executed" &&
           brokerOrderDetails.orderType == "SELL"
         ) {
+          const trade = await dd_trades.findOne({
+            where: {
+              trade_ladder_id: orderObject.order_ladder_id,
+              trade_status: "UNSETTLED"
+            },
+            order: [["createdAt", "DESC"]],
+            raw: true,
+          });
+
+          const purchasePrice = trade.trade_execution_price;
+
           let type = `SELL Trade Execute`;
           let jsonData = {};
 
@@ -1978,7 +2015,8 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedPrice
           );
           jsonData.ticketNumber = order.tickerId;
-          jsonData.buyQuantity = order.units;
+          jsonData.sellQuantity = order.units;
+          jsonData.profit = (- order.units * (convertToCurrency(brokerOrderDetails.executedPrice) - convertToCurrency(purchasePrice))).toFixed(2);
 
           const orderDetails = await dd_orders.findByPk(sellOrder.order_id, {
             raw: true,
@@ -2185,7 +2223,7 @@ const executeOrderForSimulation = async (
           console.log(
             "here is the currentPrice and ladTargetPrice",
             convertToCurrency(ladderDetails.lad_target_price) -
-              convertToCurrency(ladderDetails.lad_step_size),
+            convertToCurrency(ladderDetails.lad_step_size),
             convertToCurrency(ladderDetails.lad_target_price),
             convertToCurrency(ladderDetails.lad_step_size),
             currentPrice

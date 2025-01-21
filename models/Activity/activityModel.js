@@ -37,7 +37,10 @@ const dd_user_activity = sequelizeInstance.define(
             type: DataTypes.INTEGER,
             defaultValue: null,
         },
-       
+        activity_trading_mode:{
+            type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
+            allowNull: false
+        },
             act_timestamp: {
             type: 'TIMESTAMP',
             defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),

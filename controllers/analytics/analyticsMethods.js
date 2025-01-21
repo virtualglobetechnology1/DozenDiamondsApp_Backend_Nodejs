@@ -16,7 +16,9 @@ const getPreviousOrderByStartDate = async (start, stock_name, user_id) => {
       },
       order_status: "closed",
       order_closed_units: { [Op.ne]: 0 },
+      isDeletedOrders: false
     },
+
   });
 }
 
@@ -31,6 +33,7 @@ const getFilteredOrderFromStartDateToEndDate = async (today, start, end, momentE
       },
       order_status: "CLOSED",
       order_closed_units: { [Op.ne]: 0 },
+      isDeletedOrders: false
     },
   });
 }

@@ -457,6 +457,7 @@ const downloadPositionCsv = async (req, res) => {
         where: {
           us_ticker_id: position.postn_ticker_id,
           user_id: parseInt(req.params.id),
+          isDeleteUserStock: false
         },
         attributes: ["us_simulated_price"],
         raw: true,

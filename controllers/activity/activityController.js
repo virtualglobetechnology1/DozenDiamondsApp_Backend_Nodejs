@@ -17,10 +17,12 @@ const downloadActivityCsv = async (req, res) => {
   try {
     //find all activity of user
     const userID = parseInt(req.params.id);
+    const tradingMode = req.current_trading_mode
     const result = await dd_user_activity.findAll({
       where: {
         [Op.and]: [
           { act_user_id: userID },
+          { activity_trading_mode: tradingMode },
           {
             [Op.or]: [
               { act_type: "Execute" },

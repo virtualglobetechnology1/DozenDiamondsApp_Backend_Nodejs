@@ -33,6 +33,8 @@ const addStockInWatchList = async (req, res) => {
       where: { reg_id: userId },
       raw: true,
     })
+
+    console.log("trading_____mode", tradingMode)
     const successfullyAddedList = [];
 
     for (const stock of ticker_id) {
@@ -67,6 +69,7 @@ const addStockInWatchList = async (req, res) => {
       if (alreadyExists) {
         alreadyExistsList.push(stock);
       } else {
+        const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode?.trading_mode}})
         // Add the stock to the watchlist
       const watchlist =  await dd_watchlist.create({
           wl_reg_id: userId,
@@ -77,12 +80,12 @@ const addStockInWatchList = async (req, res) => {
           wl_exchange: tickerLists.ticker_exchange,
           wl_simulated_price: 0,
           wl_ltp_provided_by_broker: tickerLists.ss_ltp_provided_by_broker,
+          recent_run:recentRun?.dataValues?.recent_run_id
         });
+      
 
-
-        const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode?.trading_mode}})
        
-       const updateRecentRun = await dd_watchlist.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { wl_id: watchlist?.dataValues?.wl_id , wl_reg_id: userId}} )
+    
 
 
         // Add stock ID to the successfully added list

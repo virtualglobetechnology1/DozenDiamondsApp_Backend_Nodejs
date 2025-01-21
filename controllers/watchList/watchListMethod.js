@@ -18,7 +18,7 @@ const incrementWatchListCount = async (
   try {
     // Check for the stock in the dd_user_stock table
     let userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId },
+      where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
     });
 
     if (!userStockFind) {
@@ -105,7 +105,7 @@ const decrementWatchlistCount = async (tickerId, userId) => {
   try {
     // Handle user-specific stock (dd_user_stock)
     const userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId },
+      where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
     });
 
     if (userStockFind) {

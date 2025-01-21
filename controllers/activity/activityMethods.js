@@ -62,16 +62,17 @@ const create_user_activity = async (
 
 
     
+    const recentRun = await dd_recent_run.findOne({where:{user_id: userID , trading_mode:tradingMode?.trading_mode}})
     
     data.act_message_subtitle = JSON.stringify(jsonData);
     data.act_type = actType;
     data.act_lad_id = ladId;
+    data.activity_trading_mode = tradingMode?.trading_mode;
+    data.recent_run = recentRun?.dataValues?.recent_run_id 
 
     let userActivityData = await dd_user_activity.create(data);
 
-    const recentRun = await dd_recent_run.findOne({where:{user_id: userID , trading_mode:tradingMode?.trading_mode}})
 
-            await dd_user_activity.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { act_user_id: userID ,act_id:userActivityData?.dataValues?.act_id  } })
 
 
     // sendWhatsAppMessage("918600264697", {...data,username:userDetails.reg_username});

@@ -65,7 +65,18 @@ app.use(
 );
 
 app.use((req, res, next) => {
-  errorLogger.info(`Incoming request: ${req.method} ${req.url}`);
+  console.log("here is the req in the app.use", req.params, req.query);
+  const params = {
+    routeParams: req.body,
+    queryParams: req.query,
+  };
+  console.log("here is the log", params);
+  errorLogger.info(
+    `Incoming request: ${req.method} ${req.url}, Parameters: ${JSON.stringify(
+      params
+    )}`
+  );
+
   next();
 });
 
@@ -85,8 +96,16 @@ const {
   ddStockWebSocket,
   genericWebSocket,
 } = require("./controllers/websocket/internalWebSocketController");
+const {
+  addDeviceLog,
+  addPlatformActiveLog,
+} = require("./controllers/device/deviceLogController");
 
 const port = process.env.PORT || 3000;
+
+const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
+const intervalForAngelOneToken =
+  process.env.INTERVALFORANGELONETOKEN || 36000000;
 
 app.use("/api/v1", router);
 app.use("/user", userRoute);
@@ -103,7 +122,7 @@ app.use(helmet());
 setInterval(() => {
   cronScheduler();
   console.log("1-hour completed");
-}, 1 * 60 * 60 * 1000);
+}, intervalForAngelOneToken);
 
 app.use(morgan("combined"));
 
@@ -123,8 +142,10 @@ setInterval(async () => {
   if (newToken == "undefined") {
     newToken = await generateSmartApiToken();
   }
-}, 1 * 60 * 60 * 10000);
-
+}, intervalForAngelOneToken);
+// 15 minutes in milliseconds
+setInterval(addDeviceLog, intervalForSocketData);
+setInterval(addPlatformActiveLog, intervalForSocketData);
 app.set("view engine", "ejs");
 
 app.get("/", function (req, res) {
@@ -292,5 +313,7 @@ server.on("upgrade", (request, socket, head) => {
 server.listen(port, "0.0.0.0", function () {
   console.log(`Node app is running on ${port}`);
 });
+
+// Schedule a task to run every 15 minutes
 
 module.exports = { app, genericWs };

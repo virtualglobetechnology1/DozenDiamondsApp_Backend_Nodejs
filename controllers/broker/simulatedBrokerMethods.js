@@ -17,7 +17,7 @@ const simulatedBroker = async (order) => {
 
   const priceData = await dd_user_stock.findOne({
     attributes: ["us_simulated_price"],
-    where: { us_ticker_id: tickerId, user_id: userId },
+    where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false},
     raw: true,
   });
 
@@ -44,15 +44,15 @@ const simulatedBroker = async (order) => {
     throw new Error("Invalid trading mode specified");
   }
 
-  console.log("Selected Price:", selectedPrice);
+  console.log("Selected Price:", selectedPrice, "price :", price);
   let isExecuted = false;
 
   if (orderType === "BUY" && productType == "LIMIT") {
-    if (selectedPrice <= convertToCurrency(price)) {
+    if (selectedPrice <= convertToCurrency(price).toFixed(2)) {
       isExecuted = true; // Order can be executed
     }
   } else if (orderType === "SELL" && productType == "LIMIT") {
-    if (selectedPrice >= convertToCurrency(price)) {
+    if (selectedPrice >= convertToCurrency(price).toFixed(2)) {
       isExecuted = true; // Order can be executed
     }
   }

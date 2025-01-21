@@ -1,5 +1,8 @@
 const { WebSocket } = require("ws");
-const { ddStockWebSocket } = require("./internalWebSocketController");
+const {
+  ddStockWebSocket,
+  genericWebSocket,
+} = require("./internalWebSocketController");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 
@@ -15,7 +18,7 @@ ddStockTableWs.on("connection", async (socket, req) => {
 
   socket.userId = userId;
   const tickerIds = await dd_user_stock.findAll({
-    where: { user_id: userId },
+    where: { user_id: userId, isDeleteUserStock: false },
   });
   const tickerIdList = tickerIds.map((ticker) => ticker.us_ticker_id);
 
@@ -69,12 +72,17 @@ userActivityWs.on("connection", (socket, req) => {
   });
 });
 
-genericWs.on("connection", (socket, req) => {
+genericWs.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
   const userId = params.get("userId");
+  let deviceId = params.get("deviceId");
+  if (!deviceId) {
+    deviceId = -1;
+  }
   socket.userId = userId;
-
+  socket.deviceId = deviceId;
   console.log("New client connected to /generic WebSocket.");
+  await genericWebSocket(userId, genericWs);
   socket.on("message", (message) => {
     console.log(`Received: ${message}`);
   });

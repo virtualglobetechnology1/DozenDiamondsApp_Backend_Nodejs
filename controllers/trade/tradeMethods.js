@@ -22,7 +22,7 @@ const getUnrealizedProfitRequiredParameterList = async (userId) => {
         "trade_ticker_id",
         "trade_user_id",
       ],
-      where: { trade_user_id: userId, trade_status: "OPEN" },
+      where: { trade_user_id: userId, trade_status: "OPEN", isDeleteTrade:false },
       raw: true,
     });
     return AllRequiredTradeValueParameterList;
@@ -308,6 +308,7 @@ const createTradeforReplicate = async function (
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
 
     const previousTradeId = orderDetails.manual_order_trade_id;
+    const recentRun = await dd_recent_run.findOne({where:{user_id:orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
 
     const tradeObject = {
       trade_type: "REPLICATE",
@@ -329,12 +330,12 @@ const createTradeforReplicate = async function (
       trade_unsettled_trade_units: orderDetails.order_units,
       trade_extra_cash_generated: tradeExtraCashGenerated,
       trade_previous_trade_id: previousTradeId,
+      recent_run:recentRun?.dataValues?.recent_run_id  
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);
-    const recentRun = await dd_recent_run.findOne({where:{user_id:orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
 
-    await dd_trades.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { trade: tradeDetails?.dataValues?.trade_id , trade_user_id: orderDetails.order_user_id , trade_trading_mode:orderDetails.order_trading_mode}} )
+    // await dd_trades.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { trade: tradeDetails?.dataValues?.trade_id , trade_user_id: orderDetails.order_user_id , trade_trading_mode:orderDetails.order_trading_mode}} )
 
     return { status: true, data: tradeDetails.dataValues };
   } catch (error) {

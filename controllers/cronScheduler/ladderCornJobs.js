@@ -23,7 +23,7 @@ const ladderFinderFunction = async (req, res) => {
     for (const ladder of laddersInTheLadderImplementationTable) {
       const findingLadder = await dd_user_stock.findAll({
         where: {
-          us_ticker_id: ladder.lad_ticker_id,
+          us_ticker_id: ladder.lad_ticker_id, isDeleteUserStock: false
         },
       });
 

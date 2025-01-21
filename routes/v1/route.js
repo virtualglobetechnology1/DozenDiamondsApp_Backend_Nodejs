@@ -11,6 +11,7 @@ const searchRouter = require("./searchRoutes");
 const userRouter = require("./userRoutes.js");
 const userSettingRouter = require("./userSettingsRoutes.js");
 const tradeRouter = require("./tradeRoutes.js");
+const healthRouter = require("./healthRouter.js");
 const positionRouter = require("./positionRoutes.js");
 const simulationRouter = require("./simulationRoutes.js");
 const activityRouter = require("./activityRoutes.js");
@@ -48,6 +49,7 @@ router.use("/", watchListRouter);
 router.use("/", accountRouter);
 router.use("/", smartApiRouters);
 router.use("/", latestPriceRouter);
+router.use("/", healthRouter);
 //midleware
 
 router.use("/", ladderRouter);
