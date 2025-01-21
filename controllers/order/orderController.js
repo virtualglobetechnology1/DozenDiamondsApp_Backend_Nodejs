@@ -134,6 +134,7 @@ const downloadOrdersCsv = async (req, res) => {
         where: {
           us_ticker_id: order.order_ticker_id,
           user_id: parseInt(order.order_user_id),
+          isDeleteUserStock: false
         },
         raw: true,
       });
@@ -259,6 +260,7 @@ const createPartialOrder = async function (req, res) {
       where: {
         user_id: ladderDetails?.dataValues?.lad_user_id,
         us_ticker_id: ladderDetails?.dataValues?.lad_ticker,
+        isDeleteUserStock: false
       },
       attributes: ["us_simulated_price"],
     });

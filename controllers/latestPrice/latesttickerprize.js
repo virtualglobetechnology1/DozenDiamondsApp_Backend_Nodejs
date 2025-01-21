@@ -14,7 +14,7 @@ const checkAndFetchStockPrices = async (req, res) => {
     // Fetch user's stocks
     const userStocks = await dd_user_stock.findAll({
       attributes: ["us_ticker_id"], // Only fetch ticker_id
-      where: { user_id: userId },
+      where: { user_id: userId, isDeleteUserStock: false },
       raw: true,
     });
 

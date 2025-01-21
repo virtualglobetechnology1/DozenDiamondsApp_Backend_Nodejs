@@ -435,6 +435,7 @@ const executeOrderForFomoBuySellOrder = async (
         where: {
           user_id: orderObject.order_user_id,
           us_ticker_id: orderObject.order_ticker_id,
+          isDeleteUserStock: false
         },
         raw: true,
       });

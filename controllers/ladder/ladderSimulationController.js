@@ -34,7 +34,7 @@ const simualteTickerPrice = async (req, res) => {
     // console.log("tickerDetails", tickerDetails);
 
     const selectedTickerDetails = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId },
+      where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
       raw: true,
     });
     console.log("selectedTickerDetails", selectedTickerDetails);

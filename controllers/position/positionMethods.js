@@ -68,11 +68,6 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             const positionDetails = await dd_positions.create(postionObject)
             console.log("positionDetails", positionDetails.dataValues)
 
-            // await dd_positions.update({ },{ where: { postn_id: positionDetails.dataValues.postn_id, postn_user_id: orderDetails.order_user_id , postn_trading_mode:orderDetails.order_trading_mode } })
-
-
-            // console.log("positionDetails", positionDetails.dataValues)
-
             //update position id in realation paramerts
             await updateLadderRelationParameters(orderDetails.order_ladder_id, null, positionDetails.postn_id, res)
             await updateOrdersTradeRelationParameters(orderDetails.order_id, null, null, positionDetails.postn_id, res)

@@ -47,6 +47,7 @@ const getProfitVsPriceOrders = async (req, res) => {
       user_id
     );
 
+    console.log("previousOrders", previousOrders)
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
       0
@@ -65,6 +66,8 @@ const getProfitVsPriceOrders = async (req, res) => {
       stock_name,
       user_id
     );
+    console.log("filteredOrders", filteredOrders)
+
 
     if (!filteredOrders || filteredOrders.length === 0) {
       return successResponse(res, 200, "No orders found in the specified date range.");
@@ -1599,12 +1602,12 @@ const fetchUserVisitedTicker = async (req, res) => {
 
     const sSList = await dd_ladders_implementation.findAll({
       attributes: ["lad_ticker"],
-      where: { lad_user_id: userId, lad_initial_buy_executed: 1 ,isDeleteLadImp:false },
+      where: { lad_user_id: userId, lad_initial_buy_executed: 1, isDeleteLadImp: false },
       raw: true,
     });
 
     const visitedTickers = [...new Set(sSList.map((ss) => ss.lad_ticker))];
-    console.log("visitedTickers",visitedTickers)
+    console.log("visitedTickers", visitedTickers)
     if (sSList.length <= 0) {
       return res.status(200).json({
         status: true,
@@ -1622,7 +1625,7 @@ const fetchUserVisitedTicker = async (req, res) => {
       data: visitedTickers,
     });
   } catch (error) {
-    console.log("error_______",error);
+    console.log("error_______", error);
     res.status(500).send({
       status: false,
       message: "Internal Server Error",

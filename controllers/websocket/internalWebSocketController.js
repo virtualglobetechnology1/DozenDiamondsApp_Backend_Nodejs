@@ -60,7 +60,7 @@ const ddStockWebSocket = async (ddStockTableWs) => {
     );
 
     const affectedUsers = await dd_user_stock.findAll({
-      where: { us_ticker_id: unequalTickerIds },
+      where: { us_ticker_id: unequalTickerIds, isDeleteUserStock: false },
     });
 
     const affectedUserIds = [
@@ -78,7 +78,7 @@ const ddStockWebSocket = async (ddStockTableWs) => {
         console.log("here is the stock of the ", client.userId);
         try {
           const tickerIds = await dd_user_stock.findAll({
-            where: { user_id: client.userId },
+            where: { user_id: client.userId, isDeleteUserStock: false },
           });
           const tickerIdList = tickerIds.map((ticker) => ticker.us_ticker_id);
 

@@ -60,7 +60,7 @@ const create_user_activity = async (
       raw: true,
     });
 
-    console.log("tradingMode", tradingMode);
+
     
     
     data.act_message_subtitle = JSON.stringify(jsonData);

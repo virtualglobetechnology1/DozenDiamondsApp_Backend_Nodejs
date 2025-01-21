@@ -50,7 +50,7 @@ const decrementWatchlistCount = async (tickerId, userId) => {
   try {
     // Handle user-specific stock (dd_user_stock)
     const userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId },
+      where: { us_ticker_id: tickerId, user_id: userId,isDeleteUserStock: false },
     });
 
     if (userStockFind) {
@@ -205,7 +205,7 @@ const updateLtpViaBroker = async (req, res, next) => {
 
     const securityCodeArrayOfObject = await dd_user_stock.findAll({
       attributes: ["us_ticker_security_code"],
-      where: { user_id: userId },
+      where: { user_id: userId, isDeleteUserStock: false },
       raw: true,
     });
     let securityCodeList = securityCodeArrayOfObject.map((ele) => {
@@ -268,7 +268,7 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
         "user_id",
         "us_simulated_price", // Removed duplicate us_ticker_id
       ],
-      where: { us_ticker_id: tickerIdList, user_id: userId },
+      where: { us_ticker_id: tickerIdList, user_id: userId, isDeleteUserStock: false},
       raw: true,
     });
 
@@ -322,23 +322,9 @@ const resetUserAccountData = async (req, res) => {
     const userId = parseInt(req.params.id);
     const tradingMode = req.current_trading_mode
 
-    console.log("userId", tradingMode);
-
-    // await dd_recent_run.increment(
-    //   { recent_run_id: 1 }, 
-    //   {
-    //     where: {
-    //       user_id: userId,
-    //       trading_mode: tradingMode,
-    //     },
-    //   }
-    // )
-
-
   await dd_run.update({ Deleted: "yes"},{
         where: {
-          userId: userId,
-          TradingMode: tradingMode
+          userId: userId
         }
       })
     
@@ -353,98 +339,34 @@ const resetUserAccountData = async (req, res) => {
       trading_mode:tradingMode
     }}))
 
-    //update ladder count ,watchlist count and selected stock count dd_ticker_with_ladder
-
-    //find ladder count
-    // const ladderCount = await dd_ladders_implementation.findAll({
-    //   attributes: ["lad_ticker_id"],
-    //   where: { lad_user_id: userId },
-    //   raw: true,          
-    // });
-
-    // const ssCount = await dd_user_stock.findAll({
-    //   attributes: ["us_ticker_id"],
-    //   where: { user_id: userId },
-    //   raw: true,
-    // });
     const watchListCount = await dd_watchlist.findAll({
       attributes: ["wl_ticker_id"],
       where: { wl_reg_id: userId },
       raw: true,
     });
-    //update in dd_ticker_with_ladder
-    // for (let i = 0; i < ladderCount.length; i++) {
-    //   await decrementLadderCount(ladderCount[i].lad_ticker_id);
-    // }
-    // for (let i = 0; i < ssCount.length; i++) {
-      // await decrementSelectedStockCount(ssCount[i].us_ticker_id);
-    // }
+   
     for (let i = 0; i < watchListCount.length; i++) {
       await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId);
     }
-    // delete ladder data
-    // const ladderDetails = await dd_ladders_implementation.findAll({where:{ lad_user_id: userId , lad_trading_mode:tradingMode }})
-    //     await dd_ladders_implementation.destroy({
-    //   where: { lad_user_id: userId, lad_trading_mode: tradingMode },
-    // });
-
-
   
     const updateladImp = await dd_ladders_implementation.update({isDeleteLadImp:true},{where:{ lad_user_id: userId, lad_trading_mode: tradingMode }})
 
-  console.log("updateladImp",updateladImp)
-
-
-    //  await dd_ladders_implementation.destroy({ where: { lad_user_id: userId , lad_trading_mode:tradingMode }}, returning: true);
-   
-   
-     
-    // await dd_ladders_definition.destroy({
-    //   where: { lad_definition_user_id: userId },
-    // });
-
     await dd_ladders_definition.update({isDeleteLadDef:true},{ where: { lad_definition_user_id: userId }})
-    //delete order trade data
-    // await dd_orders_trades.destroy({ where: { ot_user_id: userId ,ot_trading_mode:tradingMode == 'SIMULATION-PAPER' ? 'SIMULATION':'REAL-TIME' } });
-
-    // await dd_orders_trades.update({recent_run:recentRun?.dataValues?.recent_run_id ,isDeletedOrderTrades:true},{ where: { ot_user_id: userId ,ot_trading_mode:tradingMode == 'SIMULATION-PAPER' ? 'SIMULATION':'REAL-TIME' }})
-    //delete order data
-    // await dd_orders.destroy({ where: { order_user_id: userId , order_trading_mode :tradingMode} });
 
     await dd_orders.update({isDeletedOrders:true},{ where: { order_user_id: userId , order_trading_mode :tradingMode}})
 
-    //delete trade
-    // await dd_trades.destroy({ where: { trade_user_id: userId , trade_trading_mode:tradingMode} });
-
     await dd_trades.update({isDeleteTrade:true},{ where: { trade_user_id: userId , trade_trading_mode:tradingMode}} )
-    //delete position
-    // await dd_positions.destroy({ where: { postn_user_id: userId , postn_trading_mode:tradingMode } });
 
     await dd_positions.update({ isDeletedPosition:true},{ where: { postn_user_id: userId , postn_trading_mode:tradingMode } })
-    //delete user activity
-    // await dd_user_activity.destroy({ where: { act_user_id: userId } });
 
     await dd_user_activity.update({isDeleteUserActivity:true},{ where: { act_user_id: userId }})
-    //delete selected stocks
 
-    // Example usage
-    await decrementLaddersAndWatchlistForUserStocks(userId);
-
-    // await dd_user_stock.destroy({ where: { user_id: userId } });
-
-    await dd_user_stock.update({isDeleteUserStock:true},{ where: { user_id: userId } })
-
-
-    // await dd_watchlist.destroy({ where: { wl_reg_id: userId } });
+    await dd_user_stock.update({isDeleteUserStock:true},{ where: { user_id: userId }})
 
     await dd_watchlist.update({isDeleteWatchList:true},{ where: { wl_reg_id: userId } } )
 
     await deleteSelectedStock({ ss_reg_id: userId });
     //update trading status
-    await dd_registrations.update(
-      { reg_trading_status: false },
-      { where: { reg_id: userId } }
-    );
     const isUpdated = await dd_user_account_details.update(
       {
         account_funds_in_play: 1000000,
@@ -466,6 +388,14 @@ const resetUserAccountData = async (req, res) => {
       },
       { where: { account_user_id: userId } }
     );
+  
+    console.log("isUpdated", isUpdated);
+  
+    await dd_registrations.update(
+      { reg_trading_status: false },
+      { where: { reg_id: userId } }
+    );
+   
     return successResponse(res, 200, "Data deleted succesfully", isUpdated);
   } catch (error) {
     console.log("error", error);
@@ -487,7 +417,7 @@ const decrementLaddersAndWatchlistForUserStocks = async (userId) => {
           "number_of_watchlist",
         ],
       ],
-      where: { user_id: userId }, // Filtering by user ID
+      where: { user_id: userId, isDeleteUserStock: false }, // Filtering by user ID
       group: ["us_ticker_id"], // Grouping by stock
       raw: true, // Optional: to return plain objects
     });
@@ -618,7 +548,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
     if (tradingMode == "SIMULATION-PAPER") {
       const tickerCurrentPrice = await dd_user_stock.findOne({
         attributes: ["us_simulated_price"],
-        where: { us_ticker_id: tickerId, user_id: userId },
+        where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
       });
 
       return tickerCurrentPrice.us_simulated_price;

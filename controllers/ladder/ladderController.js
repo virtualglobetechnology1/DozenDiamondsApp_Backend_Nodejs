@@ -168,15 +168,14 @@ const implementTheLadder = async (req, res, next) => {
       target_price_multiplier: target_price_multiplier,
       continue_trading_after_hitting_target_price:
         continue_trading_after_hitting_target_price,
+        recent_run: recentRun?.dataValues?.recent_run_id
     });
-    await dd_ladders_implementation.update(
-      { recent_run: recentRun?.dataValues?.recent_run_id },
-      { where: { lad_id: ladderImplementationDetails.dataValues.lad_id, lad_user_id: userId, lad_trading_mode: tradingMode } }
-    )
+  
     let userStock = await dd_user_stock.findOne({
-      where: { us_ticker_id: lad_ticker_id, user_id: userId },
+      where: { us_ticker_id: lad_ticker_id, user_id: userId, isDeleteUserStock: false },
     });
-
+  
+   
     if (!userStock) {
       userStock = await dd_user_stock.create({
         user_id: userId,
@@ -187,11 +186,12 @@ const implementTheLadder = async (req, res, next) => {
         us_ticker_id: lad_ticker_id,
         us_ticker_exchange: stockExchange,
         us_simulated_price: lad_initial_buy_price,
+        recent_run: recentRun?.dataValues?.recent_run_id
       });
 
-      const recentRun = await dd_recent_run.findOne({ where: { user_id: userId, trading_mode: tradingMode } })
+      
 
-      await dd_user_stock.update({ recent_run: recentRun?.dataValues?.recent_run_id }, { where: { user_id: userId, us_id: userStock?.dataValues?.us_id } })
+      // await dd_user_stock.update({  }, { where: { user_id: userId, us_id: userStock?.dataValues?.us_id } })
 
 
       console.log("New row created for userId:", userId);
@@ -323,7 +323,7 @@ const saveLadderDefinition = async (req, res, next) => {
       lad_initial_buy_price,
     } = req.body;
     console.log("lad_initial_buy_price", lad_initial_buy_price);
-
+    const recentRun = await dd_recent_run.findOne({ where: { user_id: userId, trading_mode: tradingMode } })
 
     //create ladder definition
     const createdladderDefinition = await dd_ladders_definition.create({
@@ -336,15 +336,15 @@ const saveLadderDefinition = async (req, res, next) => {
       lad_definition_target_price: lad_target_price,
       lad_definition_num_of_steps_above: lad_num_of_steps_above,
       lad_definition_initial_buy_price: lad_initial_buy_price,
+      recent_run: recentRun?.dataValues?.recent_run_id
     });
 
 
     req.lad_definition_id =
       createdladderDefinition.dataValues.lad_definition_id;
 
-    const recentRun = await dd_recent_run.findOne({ where: { user_id: userId, trading_mode: tradingMode } })
-    await dd_ladders_definition.update({ recent_run: recentRun?.dataValues?.recent_run_id }, { where: { lad_definition_user_id: userId, lad_definition_id: createdladderDefinition.dataValues.lad_definition_id } })
-
+   
+  
 
     next();
     // await successResponse(res, 201, "Ladder created successfully")
@@ -776,7 +776,7 @@ const softDeleteLadderApi = async (req, res) => {
 
     const simulatedPriceData = await dd_user_stock.findOne({
       attributes: ["us_simulated_price"],
-      where: { us_ticker_id: ladderDetails.lad_ticker_id, user_id: userId },
+      where: { us_ticker_id: ladderDetails.lad_ticker_id, user_id: userId, isDeleteUserStock: false },
       raw: true,
     });
 
@@ -1266,12 +1266,13 @@ const mergeLadders = async (req, res) => {
         .json({ message: "At least two ladder IDs are required to merge." });
     }
 
-    const recentRun = await dd_recent_run.findOne({ where: { user_id: user_id, trading_mode: merge_ladder_data.lad_trading_mode } })
+    const recentRun = await dd_recent_run.findOne({where:{user_id:user_id , trading_mode:tradingMode}})
 
     const selectedTickerDetails = await dd_user_stock.findOne({
       where: {
         us_ticker_id: merge_ladder_data.lad_ticker_id,
         user_id: user_id,
+        isDeleteUserStock: false
       },
       attributes: ["us_simulated_price"],
       raw: true,

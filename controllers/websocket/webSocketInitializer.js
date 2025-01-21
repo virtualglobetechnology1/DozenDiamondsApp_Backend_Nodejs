@@ -18,7 +18,7 @@ ddStockTableWs.on("connection", async (socket, req) => {
 
   socket.userId = userId;
   const tickerIds = await dd_user_stock.findAll({
-    where: { user_id: userId },
+    where: { user_id: userId, isDeleteUserStock: false },
   });
   const tickerIdList = tickerIds.map((ticker) => ticker.us_ticker_id);
 

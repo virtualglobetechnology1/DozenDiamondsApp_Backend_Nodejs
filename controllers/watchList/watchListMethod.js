@@ -3,7 +3,7 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { findNameAndExchange } = require("../ladder/ladderMethods");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const { dd_user_configurations } = require("../../util/associations");
+
 
 const incrementWatchListCount = async (
   tickerId,
@@ -12,12 +12,13 @@ const incrementWatchListCount = async (
   userId,
   securityCode,
   ss_isin_no,
-  ss_exchange
+  ss_exchange,
+  trading_mode
 ) => {
   try {
     // Check for the stock in the dd_user_stock table
     let userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId },
+      where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
     });
 
     if (!userStockFind) {
@@ -33,12 +34,8 @@ const incrementWatchListCount = async (
         us_number_of_watchlist: 1, // Initial value
       });
 
-       const tradingMode = await dd_user_configurations.findOne({
-         attributes: ["trading_mode"],
-         where: { reg_id: userId },
-         raw: true,
-       })
-      const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.trading_mode}})
+      
+      const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:trading_mode}})
 
       await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {user_id: userId ,us_id:userStockFind?.dataValues?.us_id} })
     
@@ -108,7 +105,7 @@ const decrementWatchlistCount = async (tickerId, userId) => {
   try {
     // Handle user-specific stock (dd_user_stock)
     const userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId },
+      where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
     });
 
     if (userStockFind) {

@@ -17,7 +17,7 @@ const simulatedBroker = async (order) => {
 
   const priceData = await dd_user_stock.findOne({
     attributes: ["us_simulated_price"],
-    where: { us_ticker_id: tickerId, user_id: userId},
+    where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false},
     raw: true,
   });
 

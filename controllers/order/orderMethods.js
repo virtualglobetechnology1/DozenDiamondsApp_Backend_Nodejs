@@ -264,8 +264,10 @@ const handleLimitOrders = async (
             orderDetails.order_ticker_id,
             userId
           );
+          console.log("currentPrice000",currentPrice);
+          
         jsonData.currentPrice = convertToCurrency(
-          currentPrice[0].ss_simulated_price
+          currentPrice[0].us_simulated_price
         );
         jsonData.sell_entry = convertToCurrency(limitOrderSellPrice);
         jsonData.sellQuantity = -convertToUnits(limitOrderSellQty);
@@ -291,6 +293,7 @@ const handleLimitOrders = async (
           order_trading_mode:
             sellOrderDetails.createOrderList[0].order_trading_mode,
           previous_ladder_order_id: orderId,
+          order_stock_name: sellOrderDetails.createOrderList[0].order_stock_name,
         };
         let buyOrderObjectReturn = {
           order_units: buyOrderObject.order_units,
@@ -301,8 +304,9 @@ const handleLimitOrders = async (
           order_ladder_id: buyOrderObject.order_ladder_id,
           order_id: buyorderDetails.createOrderList[0].order_id,
           order_trading_mode:
-            sellOrderDetails.createOrderList[0].order_trading_mode,
+            buyorderDetails.createOrderList[0].order_trading_mode,
           previous_ladder_order_id: orderId,
+          order_stock_name: buyorderDetails.createOrderList[0].order_stock_name,
         };
         console.log("heelloooooowa");
         return [sellOrderObjectReturn, buyOrderObjectReturn];
@@ -3072,20 +3076,16 @@ const executeOrderForSimulation = async (
         tradingMode: tradingMode,
       };
 
-      // Access price
-      // const stockData = await dd_selected_stocks.findOne({
-      //   where: {
-      //     ss_reg_id: orderObject.order_user_id,
-      //     ss_ticker_id: orderObject.order_ticker_id,
-      //   },
-      //   raw: true,
-      // });
-
-      const stockData = await dd_user_stock.findOne({
-        attributes: ["us_simulated_price"],
-        where: { us_ticker_id: orderObject.order_ticker_id, user_id: orderObject.order_user_id },
-        raw: true,
-      });
+    // Access price
+    const stockData = await dd_user_stock.findOne({
+      attributes:["us_simulated_price"],
+      where: {
+        user_id: orderObject.order_user_id,
+        us_ticker_id: orderObject.order_ticker_id,
+        isDeleteUserStock: false
+      },
+      raw: true,
+    });
 
       const ltpStockPrice = await dd_stock.findOne({
         where: {

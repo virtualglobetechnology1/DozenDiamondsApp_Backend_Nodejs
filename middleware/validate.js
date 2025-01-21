@@ -22,8 +22,8 @@ const isUserStockInSelectedStockList = async (req, res, next) => {
     try {
         const userId = convertToUnits(req.params.id)
         const ladtickerId = req.body.lad_ticker_id
-        const result = await dd_selected_stocks.findOne({ where: { ss_ticker_id: ladtickerId, ss_reg_id: userId, ss_removed: 0 }, raw: true })
-        // console.log("result", result)
+        const result = await dd_selected_stocks.findOne({ where: { ss_ticker_id: ladtickerId, ss_reg_id: userId, ss_removed: 0, isDeletedSelectedStocks: false }, raw: true })
+        console.log("dd_selected_stocks ..result", result)
         if (result == null) {
             return errorResponse(res, 400, 'Ladder creation failed', {
                 description: "Please select this stock in your stock list first. Ensure all stock values are accurate before proceeding.",
