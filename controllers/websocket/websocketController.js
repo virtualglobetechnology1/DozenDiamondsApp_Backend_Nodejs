@@ -26,10 +26,13 @@ let smart_api = new SmartAPI({
 });
 const webSocket = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
-const { Op } = require("sequelize");
+const { Op, Sequelize } = require("sequelize");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 const { ddStockTableWs } = require("../websocket/webSocketInitializer");
 const { ddStockWebSocket } = require("./internalWebSocketController");
+const StockPriceHistory = require("../../models/StockPriceHistory/StockPriceHistory.model");
+const { log } = require("console");
+const StockPriceInsertLog = require("../../models/StockPriceHistory/StockPriceInsertLog.model");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   const userSelectedStocks = await dd_stock.findAll({
@@ -144,6 +147,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
         //   }
         // }
         if (data != "pong") {
+          console.log("data", data);
           const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
           console.log("token-id", tokenInt);
           //update broker ltp in db
@@ -347,8 +351,341 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
   }
 };
 
+const handleAngelSocket =async () =>{
+    try {
+      const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+
+      const sessionData = await smart_api
+      .generateSession("AAAA921645", "0786", `${token.otp}`)
+      .catch((err) => {
+        console.error("Session generation error:", err);
+        return null;
+      });
+    console.log("sessionData", sessionData);
+    if (sessionData) {
+      const { jwtToken, feedToken } = sessionData.data;
+     
+      console.log("token", token);
+      openAngelOneWebSocketInsertHistory(jwtToken, feedToken)
+
+    }
+      
+    } catch (error) {
+      console.log("error", error);
+    throw error;
+    }
+}
+
+// const openAngelOneWebSocketInsertHistory = async (jwtToken, feedToken) => {
+//   try {
+//     const userSelectedStocks = await dd_ticker_list.findAll({
+//       attributes: [
+//         "ticker_issuer_name",
+//         "ticker_id",
+//         "ticker_security_code",
+//         "ticker_isin_no",
+//         "ticker_exchange"
+//       ],
+//       raw: true,
+//       where: {
+//         ticker_security_code: {
+//           [Sequelize.Op.ne]: null,
+//         },
+//       },
+//       order: [["ticker_id", "DESC"]],
+//     });
+ 
+//     const chunkSize = 1000;
+//     const totalStocks = userSelectedStocks.length;
+
+//     const processStockChunks = async (stocks) => {
+//       const bseSecurityCodeList = stocks
+//         .filter((ticker) => ticker.ticker_exchange === "BSE")
+//         .map((ticker) => ticker.ticker_security_code);
+
+//       const nseSecurityCodeList = stocks
+//         .filter((ticker) => ticker.ticker_exchange === "NSE")
+//         .map((ticker) => ticker.ticker_security_code);
+
+//       console.log("BSE Security Code List:", bseSecurityCodeList.length);
+//       console.log("NSE Security Code List:", nseSecurityCodeList.length);
+
+//       const web_socket = new WebSocketV2({
+//         jwttoken: `${jwtToken}`,
+//         apikey: "ud748TlJ",
+//         clientcode: "AAAA921645",
+//         feedtype: `${feedToken}`,
+//       });
+     
+
+//       const aggregatedData = {}; 
+//       const lastProcessedTimestamps = {}; 
+
+//       web_socket.connect().then(() => {
+//         web_socket.fetchData({
+//           correlationID: "bse_correlation_id",
+//           action: 1,
+//           mode: 1,
+//           exchangeType: 3,
+//           tokens: bseSecurityCodeList,
+//         });
+
+//         web_socket.fetchData({
+//           correlationID: "nse_correlation_id",
+//           action: 1,
+//           mode: 1,
+//           exchangeType: 1,
+//           tokens: nseSecurityCodeList,
+//         });
+        
+//         web_socket.on("tick", (data) => {
+//           console.log("data", data);
+//           if (data !== "pong") {
+//             const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
+//             const lastTradedPrice = convertToCurrency(data.last_traded_price) / 100;
+
+//             aggregatedData[tokenInt] = {
+//               tokenInt,
+//               lastTradedPrice,
+//               subscription_mode: data.subscription_mode,
+//               exchange_type: data.exchange_type,
+//               sequence_number: data.sequence_number,
+//               exchange_timestamp: data.exchange_timestamp,
+//               received_at: new Date(),
+//             };
+//           }
+//         });
+
+//         // Process aggregated data every minute
+//         setInterval(async () => {
+//           const now = Date.now();
+//           const recordsToInsert = [];
+         
+//           Object.keys(aggregatedData).forEach((token) => {
+//             const stock = stocks.find((ticker) => ticker.ticker_security_code == token);
+
+//             if (stock && (!lastProcessedTimestamps[token] || now - lastProcessedTimestamps[token] >= 60000)) {
+//               const data = aggregatedData[token];
+//               lastProcessedTimestamps[token] = now;
+
+//               recordsToInsert.push({
+//                 ticker_name: stock.ticker_issuer_name,
+//                 timestamp: new Date(),
+//                 ticker_exchange: stock.ticker_exchange,
+//                 stock_security_code: token,
+//                 stock_isin_no: stock.ticker_isin_no,
+//                 stock_price: data.lastTradedPrice,
+//                 created_at: new Date(),
+//                 updated_at: new Date(),
+//               });
+
+//               delete aggregatedData[token]; // Clear processed stock data
+//             }
+//           });
+
+//           if (recordsToInsert.length > 0) {
+//             await StockPriceHistory.bulkCreate(recordsToInsert);
+//             console.log(`Inserted ${recordsToInsert.length} records into history.`);
+//             await StockPriceInsertLog.create({
+//               records_inserted: recordsToInsert.length,
+//               timestamp: new Date(),
+//             });
+//             console.log(`Logged ${recordsToInsert.length} records to insert log.`);
+//           }
+//         }, 60000); 
+//       }).catch((error) => {
+//         console.error("WebSocket connection error:", error);
+//       });
+//     };
+
+//     // Loop through the stocks in chunks of 1000
+//     for (let i = 0; i < totalStocks; i += chunkSize) {
+//       const chunk = userSelectedStocks.slice(i, i + chunkSize);
+//       await processStockChunks(chunk);
+//     }
+
+//   } catch (error) {
+//     console.error("Error in openAngelOneWebSocketInsertHistory:", error);
+//   }
+// };
+
+
+const openAngelOneWebSocketInsertHistory = async (jwtToken, feedToken) => {
+  try {
+    const userSelectedStocks = await fetchUserSelectedStocks();
+    const chunkSize = 1000;
+    const totalStocks = userSelectedStocks.length;
+
+    for (let i = 0; i < totalStocks; i += chunkSize) {
+      const chunk = userSelectedStocks.slice(i, i + chunkSize);
+      await processStockChunks(chunk, jwtToken, feedToken);
+    }
+  } catch (error) { 
+    console.error("Error in openAngelOneWebSocketInsertHistory:", error);
+  }
+};
+
+const fetchUserSelectedStocks = async () => {
+  return await dd_ticker_list.findAll({
+    attributes: [
+      "ticker_issuer_name",
+      "ticker_id",
+      "ticker_security_code",
+      "ticker_isin_no",
+      "ticker_exchange",
+    ],
+    raw: true,
+    where: {
+      ticker_security_code: {
+        [Sequelize.Op.ne]: null,
+      },
+    },
+    order: [["ticker_id", "DESC"]],
+  });
+};
+
+
+const processStockChunks = async (stocks, jwtToken, feedToken) => {
+  const bseSecurityCodeList = getSecurityCodeList(stocks, "BSE");
+  const nseSecurityCodeList = getSecurityCodeList(stocks, "NSE");
+  const ncdexSecurityCodeList = getSecurityCodeList(stocks, "NCDEX");
+  const mcxSecurityCodeList = getSecurityCodeList(stocks, "MCX");
+
+  console.log("BSE Security Code List:", bseSecurityCodeList.length);
+  console.log("NSE Security Code List:", nseSecurityCodeList.length);
+  console.log("NCDEX Security Code List:", ncdexSecurityCodeList.length);
+  console.log("MCX Security Code List:", mcxSecurityCodeList.length);
+  
+
+  const webSocket = createWebSocketConnection(jwtToken, feedToken);
+  const aggregatedData = {};
+  const lastProcessedTimestamps = {};
+
+  await webSocket.connect();
+
+  subscribeToWebSocket(webSocket, bseSecurityCodeList, nseSecurityCodeList,ncdexSecurityCodeList,mcxSecurityCodeList);
+  handleWebSocketTicks(webSocket, aggregatedData);
+
+  setInterval(() => {
+    processAggregatedData(aggregatedData, stocks, lastProcessedTimestamps);
+  }, 60000);
+};
+const getSecurityCodeList = (stocks, exchange) => {
+  return stocks
+    .filter((ticker) => ticker.ticker_exchange === exchange)
+    .map((ticker) => ticker.ticker_security_code);
+};
+
+const createWebSocketConnection = (jwtToken, feedToken) => {
+  return new WebSocketV2({
+    jwttoken: jwtToken,
+    apikey: "ud748TlJ",
+    clientcode: "AAAA921645",
+    feedtype: feedToken,
+  });
+};
+
+const subscribeToWebSocket = (webSocket, bseSecurityCodeList, nseSecurityCodeList, ncdexSecurityCodeList,mcxSecurityCodeList) => {
+  webSocket.fetchData({
+    correlationID: "bse_correlation_id",
+    action: 1,
+    mode: 1,
+    exchangeType: 3,
+    tokens: bseSecurityCodeList,
+  });
+
+  webSocket.fetchData({
+    correlationID: "nse_correlation_id",
+    action: 1,
+    mode: 1,
+    exchangeType: 1,
+    tokens: nseSecurityCodeList,
+  });
+
+  webSocket.fetchData({
+    correlationID: "ncdex_correlation_id",
+    action: 1,
+    mode: 1,
+    exchangeType: 4,
+    tokens: ncdexSecurityCodeList,
+  });
+
+  webSocket.fetchData({
+    correlationID: "mcx_correlation_id",
+    action: 1,
+    mode: 1,
+    exchangeType: 5,
+    tokens: mcxSecurityCodeList,
+  });
+};
+
+const handleWebSocketTicks = (webSocket, aggregatedData) => {
+  webSocket.on("tick", (data) => {
+    if (data !== "pong") {
+      const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
+      const lastTradedPrice = convertToCurrency(data.last_traded_price) / 100;
+
+      aggregatedData[tokenInt] = {
+        tokenInt,
+        lastTradedPrice,
+        subscription_mode: data.subscription_mode,
+        exchange_type: data.exchange_type,
+        sequence_number: data.sequence_number,
+        exchange_timestamp: data.exchange_timestamp,
+        received_at: new Date(),
+      };
+    }
+  });
+};
+
+const processAggregatedData = async (aggregatedData, stocks, lastProcessedTimestamps) => {
+  const now = Date.now();
+  const recordsToInsert = [];
+
+  Object.keys(aggregatedData).forEach((token) => {
+    const stock = stocks.find((ticker) => ticker.ticker_security_code == token);
+
+    if (stock && (!lastProcessedTimestamps[token] || now - lastProcessedTimestamps[token] >= 60000)) {
+      const data = aggregatedData[token];
+      lastProcessedTimestamps[token] = now;
+
+      recordsToInsert.push({
+        ticker_name: stock.ticker_issuer_name,
+        timestamp: new Date(),
+        ticker_exchange: stock.ticker_exchange,
+        stock_security_code: token,
+        stock_isin_no: stock.ticker_isin_no,
+        stock_price: data.lastTradedPrice,
+        created_at: new Date(),
+        updated_at: new Date(),
+      });
+
+      delete aggregatedData[token]; // Clear processed stock data
+    }
+  });
+
+  if (recordsToInsert.length > 0) {
+    await insertStockPriceHistory(recordsToInsert);
+  }
+};
+
+const insertStockPriceHistory = async (recordsToInsert) => {
+  await StockPriceHistory.bulkCreate(recordsToInsert);
+  console.log(`Inserted ${recordsToInsert.length} records into history.`);
+
+  await StockPriceInsertLog.create({
+    records_inserted: recordsToInsert.length,
+    timestamp: new Date(),
+  });
+
+  console.log(`Logged ${recordsToInsert.length} records to insert log.`);
+};
+
+
+
 module.exports = {
   openAngelOneWebSocket,
   handleWebsocketStartStop,
   handleWebsocket,
+  handleAngelSocket
 };
