@@ -85,7 +85,7 @@ const createSelectedStock = async (create = {}) => {
 // Function to delete a record from selected stocks
 const deleteSelectedStock = async (where = {}) => {
   try {
-    const result = await selectedStocksModel.destroy({ where });
+    const result = await selectedStocksModel.update({ isDeletedSelectedStocks: true }, { where: where });
     return result;
   } catch (error) {
     console.error("Error deleting selected stock:", error);
