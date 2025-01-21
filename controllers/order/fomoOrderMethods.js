@@ -147,12 +147,27 @@ const executePartialSellOrder = async (
           order_stock_name: ladderDetails.lad_ticker,
           order_ladder_id: ladderDetails.lad_id,
           order_follow_up: "FomoSellOrder",
+          previous_ladder_order_id: ladderDetails.lad_recent_order_id
         };
 
         //create order
         const sellOrderDetails = await createOrder(
           sellOrderObject,
           ladderDetails.lad_trading_mode,
+          res
+        );
+
+        let type = `Open Order`;
+        let jsonData = {};
+        jsonData.sell_entry = convertToCurrency(sellOrderObject.buyPrice);
+        jsonData.sellQuantity = convertToUnits(sellOrderObject.buyQty);
+
+        await create_user_activity(
+          `${sellOrderObject.order_stock_name} Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+          sellOrderObject.order_user_id,
+          sellOrderObject.order_ladder_id,
+          jsonData,
+          type,
           res
         );
 
@@ -326,11 +341,26 @@ const executePartialBuyOrder = async (
           order_stock_name: ladderDetails.lad_ticker,
           order_ladder_id: ladderDetails.lad_id,
           order_follow_up: "FomoBuyOrder",
+          previous_ladder_order_id: ladderDetails.lad_recent_order_id
         };
 
         const buyOrderDetails = await createOrder(
           buyOrderObject,
           ladderDetails.lad_trading_mode,
+          res
+        );
+
+        let type = `Open Order`;
+        let jsonData = {};
+        jsonData.buy_entry = convertToCurrency(buyOrderObject.buyPrice);
+        jsonData.buyQuantity = convertToUnits(buyOrderObject.buyQty);
+
+        await create_user_activity(
+          `${buyOrderObject.order_stock_name} Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
+          buyOrderObject.order_user_id,
+          buyOrderObject.order_ladder_id,
+          jsonData,
+          type,
           res
         );
 
@@ -687,7 +717,7 @@ const executeOrderForFomoBuySellOrder = async (
             order: [["createdAt", "DESC"]],
             raw: true,
           });
-          
+
           const purchasePrice = trade.trade_execution_price;
 
           jsonData.trade_exe_price = convertToCurrency(

@@ -16,7 +16,7 @@ const getPositionValueRequiredParameterList = async (userId) => {
 
     try {
 
-        const AllRequiredPositionValueParameterList = await dd_positions.findAll({ attributes: ['postn_id', "postn_total_quantity", "postn_ticker", "postn_ticker_id", "postn_user_id", "postn_cash_left"], where: { postn_user_id: userId, postn_position_status: "OPEN" }, raw: true })
+        const AllRequiredPositionValueParameterList = await dd_positions.findAll({ attributes: ['postn_id', "postn_total_quantity", "postn_ticker", "postn_ticker_id", "postn_user_id", "postn_cash_left"], where: { postn_user_id: userId, postn_position_status: "OPEN", isDeletedPosition: false }, raw: true })
 
         return AllRequiredPositionValueParameterList
     } catch (error) {
@@ -30,7 +30,7 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
         //find  closed order
         // const closedOrderDetails = await dd_orders.findOne({ where: { order_id: orderId, order_status: "CLOSED", order_trading_mode: tradingMode }, raw: true })
         //check is position exist for ticker
-        const checkTickerPositionExist = await dd_positions.findOne({ where: { postn_ticker_id: orderDetails.order_ticker_id, postn_user_id: orderDetails.order_user_id, postn_trading_mode: orderDetails.order_trading_mode, postn_position_status: "OPEN" } })
+        const checkTickerPositionExist = await dd_positions.findOne({ where: { postn_ticker_id: orderDetails.order_ticker_id, postn_user_id: orderDetails.order_user_id, postn_trading_mode: orderDetails.order_trading_mode, postn_position_status: "OPEN", isDeletedPosition: false } })
 
         const ladderDetails = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id);
 
@@ -41,6 +41,9 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             const totalExtraCashGenerated = extraCashGenerated; // Use parseFloat to handle numeric ;
             const positionAvgPurchasePrice = (cashGain / orderUnits);
             //create position in db
+
+            const recentRun = await dd_recent_run.findOne({ where: { user_id: orderDetails.order_user_id, trading_mode: orderDetails.order_trading_mode } })
+
             const postionObject = {
                 postn_total_quantity: orderUnits,
                 postn_ticker: ladderDetails.lad_ticker,
@@ -58,13 +61,14 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
                 postn_number_of_ladders: 0,
                 postn_cash_needed: totalCashNeeded,
                 postn_extra_cash_generated: totalExtraCashGenerated,
-                postn_unsold_stock_cash_gain: cashGain
+                postn_unsold_stock_cash_gain: cashGain,
+                recent_run: recentRun?.dataValues?.recent_run_id
+
             };
             const positionDetails = await dd_positions.create(postionObject)
-              console.log("positionDetails", positionDetails.dataValues)
-            const recentRun = await dd_recent_run.findOne({where:{user_id: orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
+            console.log("positionDetails", positionDetails.dataValues)
 
-            await dd_positions.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { postn_id: positionDetails.dataValues.postn_id, postn_user_id: orderDetails.order_user_id , postn_trading_mode:orderDetails.order_trading_mode } })
+            // await dd_positions.update({ },{ where: { postn_id: positionDetails.dataValues.postn_id, postn_user_id: orderDetails.order_user_id , postn_trading_mode:orderDetails.order_trading_mode } })
 
 
             // console.log("positionDetails", positionDetails.dataValues)

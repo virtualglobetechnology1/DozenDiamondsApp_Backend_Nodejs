@@ -289,7 +289,7 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
     const combinedResults = AllRequiredSimulatedValueParameterList.map(
       (item) => ({
         ...item, // Spread the properties from the first query
-        us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || null, // Match price using the map
+        us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || "0" // Match price using the map
       })
     );
 
@@ -349,8 +349,8 @@ const resetUserAccountData = async (req, res) => {
 
 
     const updateRecentRun  = await dd_recent_run.update({recent_run_id:runDetails?.dataValues?.run_id},({where:{
-      userId:userId,
-      TradingMode:tradingMode
+      user_id:userId,
+      trading_mode:tradingMode
     }}))
 
     //update ladder count ,watchlist count and selected stock count dd_ticker_with_ladder
@@ -416,7 +416,7 @@ const resetUserAccountData = async (req, res) => {
     //delete trade
     // await dd_trades.destroy({ where: { trade_user_id: userId , trade_trading_mode:tradingMode} });
 
-    await dd_trades.update({isDeletedTrade:true},{ where: { trade_user_id: userId , trade_trading_mode:tradingMode}} )
+    await dd_trades.update({isDeleteTrade:true},{ where: { trade_user_id: userId , trade_trading_mode:tradingMode}} )
     //delete position
     // await dd_positions.destroy({ where: { postn_user_id: userId , postn_trading_mode:tradingMode } });
 

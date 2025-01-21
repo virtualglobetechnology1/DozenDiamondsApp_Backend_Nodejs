@@ -38,7 +38,7 @@ const incrementWatchListCount = async (
          where: { reg_id: userId },
          raw: true,
        })
-      const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.dataValues?.trading_mode}})
+      const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.trading_mode}})
 
       await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {user_id: userId ,us_id:userStockFind?.dataValues?.us_id} })
     

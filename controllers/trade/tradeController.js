@@ -143,10 +143,25 @@ const replicateTradeController = async function (req, res) {
       order_follow_up: "replicate_trade_no_follow_up",
       manual_order_trade_id: trade_id,
       follow_up_price: follow_up_price,
+      previous_ladder_order_id: null
     };
     const buyOrderDetails = await createOrder(
       buyOrderObject,
       ladderDetails.lad_trading_mode,
+      res
+    );
+
+    type = `Open Order`;
+    jsonData = {};
+    jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
+    jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
+
+    await create_user_activity(
+      `${buyOrderObject.order_stock_name} Replicate Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
+      buyOrderObject.order_user_id,
+      buyOrderObject.order_ladder_id,
+      jsonData,
+      type,
       res
     );
 
@@ -156,6 +171,7 @@ const replicateTradeController = async function (req, res) {
         order_status: "OPEN",
         order_trading_mode: ladderDetails.lad_trading_mode,
         order_follow_up: "replicate_trade_no_follow_up",
+        isDeletedOrders: false
       },
       raw: true,
     });
@@ -247,12 +263,27 @@ const reduceTradeController = async function (req, res) {
       order_stock_name: trade.trade_ticker,
       order_follow_up: "reduce_trade_no_follow_up",
       manual_order_trade_id: trade_id,
+      previous_ladder_order_id: null
     };
 
     // create sell order
     const sellOrderDetails = await createOrder(
       sellOrderObject,
       ladderDetails.lad_trading_mode,
+      res
+    );
+
+    type = `Open Order`;
+    jsonData = {};
+    jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
+    jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
+
+    await create_user_activity(
+      `${sellOrderObject.order_stock_name} Reduce Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+      sellOrderObject.order_user_id,
+      sellOrderObject.order_ladder_id,
+      jsonData,
+      type,
       res
     );
 

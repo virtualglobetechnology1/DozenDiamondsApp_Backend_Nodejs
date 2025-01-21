@@ -1604,9 +1604,9 @@ const fetchUserVisitedTicker = async (req, res) => {
     });
 
     const visitedTickers = [...new Set(sSList.map((ss) => ss.lad_ticker))];
-
+    console.log("visitedTickers",visitedTickers)
     if (sSList.length <= 0) {
-      res.status(200).json({
+      return res.status(200).json({
         status: true,
         message: "No Visited Stocks Found",
         data: visitedTickers,
@@ -1622,7 +1622,8 @@ const fetchUserVisitedTicker = async (req, res) => {
       data: visitedTickers,
     });
   } catch (error) {
-    return res.status(500).send({
+    console.log("error_______",error);
+    res.status(500).send({
       status: false,
       message: "Internal Server Error",
       error: {

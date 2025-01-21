@@ -144,6 +144,7 @@ const fetchAllActiveLadder = async (userId, tradingMode) => {
         lad_trading_mode: tradingMode,
         lad_initial_buy_executed: 0,
         lad_deleted: 0,
+        isDeleteLadImp: false
       },
       raw: true,
     });
@@ -182,6 +183,7 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
         lad_trading_mode: tradingMode,
         lad_initial_buy_executed: 1,
         lad_deleted: 0,
+        isDeleteLadImp: false
       },
       raw: true,
     });
@@ -259,6 +261,7 @@ const handleStartTradingMode = async (
         order_exchange: ladder.lad_exchange,
         order_ticker_id: ladder.lad_ticker_id,
         order_stock_name: ladder.lad_ticker,
+        isDeletedOrders: false,
       };
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode);

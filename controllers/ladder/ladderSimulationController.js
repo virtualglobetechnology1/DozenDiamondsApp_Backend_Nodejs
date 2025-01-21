@@ -159,39 +159,39 @@ const simualteTickerPrice = async (req, res) => {
         orderRejectedList.rejectedOrdersList
       );
       // cancel rejected orders
-      if (orderRejectedList.rejectedOrdersList.length == 1) {
-        // cancel rejected orders
-        await cancelSimulatedOrder(
-          orderRejectedList.rejectedOrdersList[0].order_id,
-          res
-        );
-      } else if (
-        openOrderList.orderList.length == 3 &&
-        orderRejectedList.rejectedOrdersList.length == 2
-      ) {
-        const checkAfterSimulationReduceOrderExist =
-          openOrderListAfterSimulation.orderList.some(
-            (order) =>
-              order.order_follow_up == "reduce_trade_no_follow_up" ||
-              order.order_follow_up == "replicate_trade_no_follow_up"
-          );
-        let rejectedOrderIdOfReduce = null;
-        openOrderListAfterSimulation.orderList.map((order) => {
-          if (
-            order.order_follow_up == "reduce_trade_no_follow_up" ||
-            order.order_follow_up == "replicate_trade_no_follow_up"
-          ) {
-            rejectedOrderIdOfReduce = order.order_id;
-          }
-        });
-        if (checkAfterSimulationReduceOrderExist) {
-          for (let order of orderRejectedList.rejectedOrdersList) {
-            if (order.order_id != rejectedOrderIdOfReduce) {
-              await cancelSimulatedOrder(order.order_id, res);
-            }
-          }
-        }
-      }
+      // if (orderRejectedList.rejectedOrdersList.length == 1) {
+      //   // cancel rejected orders
+      //   await cancelSimulatedOrder(
+      //     orderRejectedList.rejectedOrdersList[0].order_id,
+      //     res
+      //   );
+      // } else if (
+      //   openOrderList.orderList.length == 3 &&
+      //   orderRejectedList.rejectedOrdersList.length == 2
+      // ) {
+      //   const checkAfterSimulationReduceOrderExist =
+      //     openOrderListAfterSimulation.orderList.some(
+      //       (order) =>
+      //         order.order_follow_up == "reduce_trade_no_follow_up" ||
+      //         order.order_follow_up == "replicate_trade_no_follow_up"
+      //     );
+      //   let rejectedOrderIdOfReduce = null;
+      //   openOrderListAfterSimulation.orderList.map((order) => {
+      //     if (
+      //       order.order_follow_up == "reduce_trade_no_follow_up" ||
+      //       order.order_follow_up == "replicate_trade_no_follow_up"
+      //     ) {
+      //       rejectedOrderIdOfReduce = order.order_id;
+      //     }
+      //   });
+      //   if (checkAfterSimulationReduceOrderExist) {
+      //     for (let order of orderRejectedList.rejectedOrdersList) {
+      //       if (order.order_id != rejectedOrderIdOfReduce) {
+      //         await cancelSimulatedOrder(order.order_id, res);
+      //       }
+      //     }
+      //   }
+      // }
     }
     //Sell All Traddes if Target price Or Mininmum price Match
 
