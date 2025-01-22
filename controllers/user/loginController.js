@@ -46,6 +46,8 @@ const { isEmptyOrSpaces } = require("../../helpers/generalHelper.js");
 const { error } = require("console");
 const { web_personal } = require("../../models/web/webNotifyAboutModel.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
+const { dd_broker_agents } = require("../../models/brokerAgent/brokerAgentModel.js");
+const { dd_broker_customer_agents } = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel.js");
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
@@ -165,7 +167,7 @@ const registerUser = async (req, res) => {
             trading_mode: mode,
           },
         });
-    
+
         if (existingMode === 0) {
           // Insert the trading mode if it doesn't already exist for this user
           await dd_recent_run.create({
@@ -393,7 +395,7 @@ const userLogin = async (req, res) => {
             trading_mode: mode,
           },
         });
-    
+
         if (existingMode === 0) {
           // Insert the trading mode if it doesn't already exist for this user
           await dd_recent_run.create({
@@ -434,6 +436,23 @@ const userLogin = async (req, res) => {
         });
       }
     }
+
+    let broker_role = "";
+    const isBrokerAgent = await dd_broker_agents.findOne({
+      where: { broker_agent_email_id: user.reg_email },
+      raw: true,
+      attributes: ["broker_agent_id"]
+    });
+
+    if (!isBrokerAgent) {
+      const isBrokerCustomerAgent = await dd_broker_customer_agents.findOne({
+        where: { broker_customer_agent_email_id: user.reg_email },
+        raw: true,
+        attributes: ["broker_customer_agent_id"]
+      })
+      if (isBrokerCustomerAgent) broker_role = "BROKER_CUSTOMER_AGENT";
+    } else broker_role = "BROKER_AGENT"
+
     await transaction.commit();
     return res.json({
       status: true,
@@ -443,6 +462,8 @@ const userLogin = async (req, res) => {
         reg_email: user.reg_email,
         reg_mpin_exist: !!user.reg_mpin,
         reg_account_status: user.reg_account_status,
+        broker_role: broker_role
+
       },
       message: "User has been logged in successfully.",
     });

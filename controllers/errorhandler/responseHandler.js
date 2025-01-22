@@ -27,6 +27,7 @@ class BadRequestError extends Error {
     super(message);
     this.name = "BadRequestError"
     this.statusCode = statusCode;
+    this.code = statusCode;
   }
 }
 
@@ -35,6 +36,7 @@ class InternalServerError extends Error {
     super(message);
     this.name = "InternalServerError";
     this.statusCode = statusCode;
+    this.code = statusCode;
   }
 }
 
@@ -43,6 +45,7 @@ class NotFoundError extends Error {
     super(message);
     this.name = "NotFoundError";
     this.statusCode = statusCode;
+    this.code = statusCode;
   }
 }
 
