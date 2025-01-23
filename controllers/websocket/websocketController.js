@@ -143,15 +143,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
           //update broker ltp in db
           const lastTradedPrice =
             convertToCurrency(data.last_traded_price) / 100;
-          const stock = await dd_selected_stocks.findOne({
-            where: { ss_security_code: tokenInt, ss_removed: 0 },
-            attributes: [
-              "ss_ltp_provided_by_broker",
-              "ss_security_code",
-              "ss_ticker_id",
-            ],
-            raw: true,
-          });
 
           const ltpStock = await dd_stock.findOne({
             where: { stock_security_code: tokenInt },
@@ -336,11 +327,11 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
   }
 };
 
-const handleAngelSocket =async () =>{
-    try {
-      const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+const handleAngelSocket = async () => {
+  try {
+    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
 
-      const sessionData = await smart_api
+    const sessionData = await smart_api
       .generateSession("AAAA921645", "0786", `${token.otp}`)
       .catch((err) => {
         console.error("Session generation error:", err);
@@ -349,17 +340,15 @@ const handleAngelSocket =async () =>{
     console.log("sessionData", sessionData);
     if (sessionData) {
       const { jwtToken, feedToken } = sessionData.data;
-     
-      console.log("token", token);
-      openAngelOneWebSocketInsertHistory(jwtToken, feedToken)
 
+      console.log("token", token);
+      openAngelOneWebSocketInsertHistory(jwtToken, feedToken);
     }
-      
-    } catch (error) {
-      console.log("error", error);
+  } catch (error) {
+    console.log("error", error);
     throw error;
-    }
-}
+  }
+};
 
 // const openAngelOneWebSocketInsertHistory = async (jwtToken, feedToken) => {
 //   try {
@@ -379,7 +368,7 @@ const handleAngelSocket =async () =>{
 //       },
 //       order: [["ticker_id", "DESC"]],
 //     });
- 
+
 //     const chunkSize = 1000;
 //     const totalStocks = userSelectedStocks.length;
 
@@ -401,10 +390,9 @@ const handleAngelSocket =async () =>{
 //         clientcode: "AAAA921645",
 //         feedtype: `${feedToken}`,
 //       });
-     
 
-//       const aggregatedData = {}; 
-//       const lastProcessedTimestamps = {}; 
+//       const aggregatedData = {};
+//       const lastProcessedTimestamps = {};
 
 //       web_socket.connect().then(() => {
 //         web_socket.fetchData({
@@ -422,7 +410,7 @@ const handleAngelSocket =async () =>{
 //           exchangeType: 1,
 //           tokens: nseSecurityCodeList,
 //         });
-        
+
 //         web_socket.on("tick", (data) => {
 //           console.log("data", data);
 //           if (data !== "pong") {
@@ -445,7 +433,7 @@ const handleAngelSocket =async () =>{
 //         setInterval(async () => {
 //           const now = Date.now();
 //           const recordsToInsert = [];
-         
+
 //           Object.keys(aggregatedData).forEach((token) => {
 //             const stock = stocks.find((ticker) => ticker.ticker_security_code == token);
 
@@ -477,7 +465,7 @@ const handleAngelSocket =async () =>{
 //             });
 //             console.log(`Logged ${recordsToInsert.length} records to insert log.`);
 //           }
-//         }, 60000); 
+//         }, 60000);
 //       }).catch((error) => {
 //         console.error("WebSocket connection error:", error);
 //       });
@@ -494,7 +482,6 @@ const handleAngelSocket =async () =>{
 //   }
 // };
 
-
 const openAngelOneWebSocketInsertHistory = async (jwtToken, feedToken) => {
   try {
     const userSelectedStocks = await fetchUserSelectedStocks();
@@ -505,7 +492,7 @@ const openAngelOneWebSocketInsertHistory = async (jwtToken, feedToken) => {
       const chunk = userSelectedStocks.slice(i, i + chunkSize);
       await processStockChunks(chunk, jwtToken, feedToken);
     }
-  } catch (error) { 
+  } catch (error) {
     console.error("Error in openAngelOneWebSocketInsertHistory:", error);
   }
 };
@@ -529,7 +516,6 @@ const fetchUserSelectedStocks = async () => {
   });
 };
 
-
 const processStockChunks = async (stocks, jwtToken, feedToken) => {
   const bseSecurityCodeList = getSecurityCodeList(stocks, "BSE");
   const nseSecurityCodeList = getSecurityCodeList(stocks, "NSE");
@@ -540,7 +526,6 @@ const processStockChunks = async (stocks, jwtToken, feedToken) => {
   console.log("NSE Security Code List:", nseSecurityCodeList.length);
   console.log("NCDEX Security Code List:", ncdexSecurityCodeList.length);
   console.log("MCX Security Code List:", mcxSecurityCodeList.length);
-  
 
   const webSocket = createWebSocketConnection(jwtToken, feedToken);
   const aggregatedData = {};
@@ -548,7 +533,13 @@ const processStockChunks = async (stocks, jwtToken, feedToken) => {
 
   await webSocket.connect();
 
-  subscribeToWebSocket(webSocket, bseSecurityCodeList, nseSecurityCodeList,ncdexSecurityCodeList,mcxSecurityCodeList);
+  subscribeToWebSocket(
+    webSocket,
+    bseSecurityCodeList,
+    nseSecurityCodeList,
+    ncdexSecurityCodeList,
+    mcxSecurityCodeList
+  );
   handleWebSocketTicks(webSocket, aggregatedData);
 
   setInterval(() => {
@@ -570,7 +561,13 @@ const createWebSocketConnection = (jwtToken, feedToken) => {
   });
 };
 
-const subscribeToWebSocket = (webSocket, bseSecurityCodeList, nseSecurityCodeList, ncdexSecurityCodeList,mcxSecurityCodeList) => {
+const subscribeToWebSocket = (
+  webSocket,
+  bseSecurityCodeList,
+  nseSecurityCodeList,
+  ncdexSecurityCodeList,
+  mcxSecurityCodeList
+) => {
   webSocket.fetchData({
     correlationID: "bse_correlation_id",
     action: 1,
@@ -623,14 +620,22 @@ const handleWebSocketTicks = (webSocket, aggregatedData) => {
   });
 };
 
-const processAggregatedData = async (aggregatedData, stocks, lastProcessedTimestamps) => {
+const processAggregatedData = async (
+  aggregatedData,
+  stocks,
+  lastProcessedTimestamps
+) => {
   const now = Date.now();
   const recordsToInsert = [];
 
   Object.keys(aggregatedData).forEach((token) => {
     const stock = stocks.find((ticker) => ticker.ticker_security_code == token);
 
-    if (stock && (!lastProcessedTimestamps[token] || now - lastProcessedTimestamps[token] >= 60000)) {
+    if (
+      stock &&
+      (!lastProcessedTimestamps[token] ||
+        now - lastProcessedTimestamps[token] >= 60000)
+    ) {
       const data = aggregatedData[token];
       lastProcessedTimestamps[token] = now;
 
@@ -666,11 +671,9 @@ const insertStockPriceHistory = async (recordsToInsert) => {
   console.log(`Logged ${recordsToInsert.length} records to insert log.`);
 };
 
-
-
 module.exports = {
   openAngelOneWebSocket,
   handleWebsocketStartStop,
   handleWebsocket,
-  handleAngelSocket
+  handleAngelSocket,
 };
