@@ -1,7 +1,6 @@
 const { Op } = require("sequelize");
 const { dd_registrations } = require("../../util/associations");
-const { successResponse, errorResponse, NotFoundError } = require("../errorhandler/responseHandler");
-const { dd_broker_agents } = require("../../models/brokerAgent/brokerAgentModel");
+const { successResponse, errorResponse } = require("../errorhandler/responseHandler");
 
 const searchBrokerFromRegistration = async (req, res) => {
     try {
@@ -14,7 +13,9 @@ const searchBrokerFromRegistration = async (req, res) => {
                     { reg_username: { [Op.like]: `%${search_key}%` } }
                 ]
             },
-            attributes: ["reg_id", "reg_username", "reg_email"]
+            attributes: [
+                "reg_id", "reg_username", "reg_email", "broker_admin"
+            ]
         })
 
         if (userDetails.length > 0) return successResponse(res, 200, "Matching broker found.", userDetails);
@@ -29,27 +30,20 @@ const searchBrokerFromRegistration = async (req, res) => {
 
 const addBrokerAgent = async (req, res) => {
     try {
-        const { reg_email } = req.body;
-        const brokerAgentObject = {
-            broker_agent_email_id: reg_email
-        }
+        const { reg_id } = req.body;
 
-        const isBrokerAgentExist = await dd_broker_agents.findOne({
-            where: brokerAgentObject,
-            raw: true
+        const isBrokerAgentExist = await dd_registrations.findOne({
+            where: { reg_id: reg_id, broker_admin: "BROKER" },
         })
-
-        const userDetails = await dd_registrations.findOne({
-            where: { reg_email: reg_email },
-        })
-
-        if (!userDetails) throw new NotFoundError("No registration found associated with this email address.");
 
         if (!isBrokerAgentExist) {
-            const brokerAgentDetails = await dd_broker_agents.create(brokerAgentObject);
+            const userDetails = await dd_registrations.findOne({
+                where: { reg_id: reg_id },
+                attributes: ['reg_id', 'reg_email', "broker_admin"],
+            })
             userDetails.broker_admin = "BROKER";
             await userDetails.save();
-            if (brokerAgentDetails) return successResponse(res, 200, "Broker agent added successfully.", brokerAgentDetails);
+            return successResponse(res, 200, "Broker agent added successfully.", userDetails);
         } else return successResponse(res, 200, "Broker agent already exist.");
 
     } catch (error) {
@@ -57,17 +51,17 @@ const addBrokerAgent = async (req, res) => {
     }
 }
 
-const getCustomersBrokerByCustomerId = async (req, res) => {
+const getAllBrokersByCustomerId = async (req, res) => {
     try {
         const { customer_id } = req.params;
         const customerBrokerAgentDetails = await dd_registrations.findOne({
             where: { reg_id: customer_id },
-            attributes: ['reg_id', 'reg_email'],
+            attributes: ['reg_id', 'reg_email', "broker_admin"],
             include: [
                 {
-                    model: dd_broker_agents,
+                    model: dd_registrations,
                     as: 'brokers',
-                    attributes: ['broker_agent_id', 'broker_agent_email_id'],
+                    attributes: ['reg_id', 'reg_email', "broker_admin"],
                     through: {
                         attributes: []
                     }
@@ -88,5 +82,5 @@ const getCustomersBrokerByCustomerId = async (req, res) => {
 module.exports = {
     searchBrokerFromRegistration,
     addBrokerAgent,
-    getCustomersBrokerByCustomerId
+    getAllBrokersByCustomerId
 }

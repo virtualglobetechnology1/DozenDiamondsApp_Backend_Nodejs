@@ -1,7 +1,6 @@
 
 const { Op, DataTypes } = require("sequelize");
 const { sequelizeInstance } = require("../../util/database");
-const { dd_broker_agents } = require("../brokerAgent/brokerAgentModel");
 const { dd_registrations } = require("../user/registrationModel");
 
 const dd_broker_customer_agents = sequelizeInstance.define('dd_broker_customer_agents',
@@ -25,8 +24,8 @@ const dd_broker_customer_agents = sequelizeInstance.define('dd_broker_customer_a
             type: DataTypes.INTEGER,
             allowNull: false,
             references: {
-                model: 'dd_broker_agents',
-                key: 'broker_agent_id',
+                model: 'dd_registrations',
+                key: 'reg_id',
             },
             onDelete: 'CASCADE',
             onUpdate: 'CASCADE',
@@ -37,14 +36,14 @@ const dd_broker_customer_agents = sequelizeInstance.define('dd_broker_customer_a
     underscored: true,
 });
 
-dd_broker_agents.belongsToMany(dd_registrations, {
+dd_registrations.belongsToMany(dd_registrations, {
     through: dd_broker_customer_agents, 
     foreignKey: 'broker_agent_id',
     otherKey: 'customer_id', 
     as: 'customers',
 });
 
-dd_registrations.belongsToMany(dd_broker_agents, {
+dd_registrations.belongsToMany(dd_registrations, {
     through: dd_broker_customer_agents, 
     foreignKey: 'customer_id', 
     otherKey: 'broker_agent_id', 
