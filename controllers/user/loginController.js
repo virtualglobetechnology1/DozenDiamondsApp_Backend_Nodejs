@@ -268,6 +268,7 @@ const userLogin = async (req, res) => {
         "reg_email_verify",
         "reg_email",
         "reg_account_status",
+        "broker_admin",
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE" },
       raw: true,
@@ -437,22 +438,6 @@ const userLogin = async (req, res) => {
       }
     }
 
-    let broker_role = "";
-    const isBrokerAgent = await dd_broker_agents.findOne({
-      where: { broker_agent_email_id: user.reg_email },
-      raw: true,
-      attributes: ["broker_agent_id"]
-    });
-
-    if (!isBrokerAgent) {
-      const isBrokerCustomerAgent = await dd_broker_customer_agents.findOne({
-        where: { broker_customer_agent_email_id: user.reg_email },
-        raw: true,
-        attributes: ["broker_customer_agent_id"]
-      })
-      if (isBrokerCustomerAgent) broker_role = "BROKER_CUSTOMER_AGENT";
-    } else broker_role = "BROKER_AGENT"
-
     await transaction.commit();
     return res.json({
       status: true,
@@ -462,8 +447,7 @@ const userLogin = async (req, res) => {
         reg_email: user.reg_email,
         reg_mpin_exist: !!user.reg_mpin,
         reg_account_status: user.reg_account_status,
-        broker_role: broker_role
-
+        broker_admin: user.broker_admin
       },
       message: "User has been logged in successfully.",
     });
