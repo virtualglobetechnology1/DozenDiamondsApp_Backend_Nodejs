@@ -101,6 +101,10 @@ const dd_registrations = sequelizeInstance.define(
       type: DataTypes.ENUM("UNBLOCKED", "BLOCKED"),
       defaultValue: "UNBLOCKED",
     },
+    broker_admin: {
+      type: DataTypes.ENUM("BROKER", "ADMIN", ""),
+      defaultValue: "USER",
+    }
   },
   {
     tableName: "dd_registrations",
