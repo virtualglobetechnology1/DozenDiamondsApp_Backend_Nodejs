@@ -88,10 +88,18 @@ const createOrder = async (orderObject, tradingMode) => {
       where: orderObject,
       raw: true,
     });
+ 
+    const recent_run = await dd_recent_run.findOne({
+      where:{user_id: orderObject?.order_user_id , trading_mode:orderObject?.order_trading_mode},
+      raw: true,
+    });
     console.log("here is the isDuplicatedOrder", isDuplicateOrder);
     if (isDuplicateOrder != null) {
       duplicateOrderList.push(orderObject);
     } else {
+         if(recent_run) {
+        orderObject.recent_run =  recent_run?.recent_run_id;
+      }
       const orderDetails = await dd_orders.create(orderObject);
 
       createOrderList.push(orderDetails.dataValues);
@@ -3425,6 +3433,8 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.status == "Executed" &&
           brokerOrderDetails.orderType == "BUY"
         ) {
+
+          console.log("Step 4: BUY Order Executed.");
           await scheduleCronJob(
             userId,
             orderObject.order_ladder_id,
