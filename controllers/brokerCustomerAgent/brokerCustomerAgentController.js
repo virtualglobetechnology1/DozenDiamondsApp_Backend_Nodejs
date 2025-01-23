@@ -2,7 +2,6 @@ const { Op } = require("sequelize");
 const { dd_broker_customer_agents } = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel");
 const { dd_registrations } = require("../../util/associations");
 const { successResponse, errorResponse, NotFoundError } = require("../errorhandler/responseHandler");
-const { dd_broker_agents } = require("../../models/brokerAgent/brokerAgentModel");
 
 const searchCustomerFromRegistration = async (req, res) => {
     try {
@@ -16,7 +15,7 @@ const searchCustomerFromRegistration = async (req, res) => {
                 ]
             },
             attributes: [
-                "reg_id", "reg_username", "reg_email"
+                "reg_id", "reg_username", "reg_email", "broker_admin"
             ]
         })
 
@@ -67,17 +66,17 @@ const addBrokerCustomerAgent = async (req, res) => {
     }
 }
 
-const getBrokerCustomerAgentsByBrokerAgentId = async (req, res) => {
+const getAllCustomersByBrokerAgentId = async (req, res) => {
     try {
         const { broker_agent_id } = req.params;
-        const brokerCustomerAgentDetails = await dd_broker_agents.findOne({
-            where: { broker_agent_id: broker_agent_id },
-            attributes: ['broker_agent_id', 'broker_agent_email_id'],
+        const brokerCustomerAgentDetails = await dd_registrations.findOne({
+            where: { reg_id: broker_agent_id },
+            attributes: ['reg_id', 'reg_email', "broker_admin"],
             include: [
                 {
                     model: dd_registrations,
                     as: 'customers',
-                    attributes: ['reg_id', 'reg_username', "reg_email"],
+                    attributes: ['reg_id', 'reg_email', "broker_admin"],
                     through: {
                         attributes: [] 
                     }
@@ -98,5 +97,5 @@ const getBrokerCustomerAgentsByBrokerAgentId = async (req, res) => {
 module.exports = {
     searchCustomerFromRegistration,
     addBrokerCustomerAgent,
-    getBrokerCustomerAgentsByBrokerAgentId
+    getAllCustomersByBrokerAgentId
 }
