@@ -20,6 +20,7 @@ const createOrderExecuteActivity = async (orderId, orderType, res) => {
     jsonData.trade_execution_price = orderDetails.order_execution_price;
     jsonData.ticketNumber = 0;
     jsonData.buyQuantity = orderDetails.order_closed_units;
+    jsonData.level = 1;
 
     await create_user_activity(
       `${orderDetails.order_stock_name} ${orderType} Trade Closed.`,

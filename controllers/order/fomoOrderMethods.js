@@ -161,7 +161,7 @@ const executePartialSellOrder = async (
         let jsonData = {};
         jsonData.sell_entry = convertToCurrency(sellOrderObject.buyPrice);
         jsonData.sellQuantity = convertToUnits(sellOrderObject.buyQty);
-
+        jsonData.level = 1;
         await create_user_activity(
           `${sellOrderObject.order_stock_name} Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
           sellOrderObject.order_user_id,
@@ -354,7 +354,7 @@ const executePartialBuyOrder = async (
         let jsonData = {};
         jsonData.buy_entry = convertToCurrency(buyOrderObject.buyPrice);
         jsonData.buyQuantity = convertToUnits(buyOrderObject.buyQty);
-
+        jsonData.level = 1;
         await create_user_activity(
           `${buyOrderObject.order_stock_name} Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
           buyOrderObject.order_user_id,
@@ -491,7 +491,7 @@ const executeOrderForFomoBuySellOrder = async (
           );
           jsonData.ticketNumber = order.tickerId;
           jsonData.buyQuantity = order.units;
-
+          jsonData.level = 1;
           const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
             raw: true,
           });
@@ -730,7 +730,7 @@ const executeOrderForFomoBuySellOrder = async (
           const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
             raw: true,
           });
-
+          jsonData.level = 1;
           await create_user_activity(
             `${orderDetails.order_stock_name} Sell Order Executed.`,
             order.userId,

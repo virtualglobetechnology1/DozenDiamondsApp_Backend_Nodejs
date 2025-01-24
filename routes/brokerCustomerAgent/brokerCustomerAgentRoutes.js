@@ -8,6 +8,6 @@ const { searchCustomerFromRegistration, addBrokerCustomerAgent, getAllCustomersB
 
 brokerCustomerAgentRouter.post("/user/:id/brokerCustomerAgent/add-agent", auth, addBrokerCustomerAgent);
 brokerCustomerAgentRouter.get("/user/:id/brokerCustomerAgent/search/:search_key", auth, searchCustomerFromRegistration);
-brokerCustomerAgentRouter.get("/user/:id/brokerCustomerAgent/:broker_agent_id", auth, getAllCustomersByBrokerAgentId);
+brokerCustomerAgentRouter.post("/user/:id/brokerCustomerAgent/:broker_agent_id", auth, getAllCustomersByBrokerAgentId);
 
 module.exports = { brokerCustomerAgentRouter };

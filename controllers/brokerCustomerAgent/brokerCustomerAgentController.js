@@ -2,6 +2,7 @@ const { Op } = require("sequelize");
 const { dd_broker_customer_agents } = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel");
 const { dd_registrations } = require("../../util/associations");
 const { successResponse, errorResponse, NotFoundError } = require("../errorhandler/responseHandler");
+const { calculateUserAccountDetails } = require("./brokerCustomerAgentMethods");
 
 const searchCustomerFromRegistration = async (req, res) => {
     try {
@@ -69,6 +70,7 @@ const addBrokerCustomerAgent = async (req, res) => {
 const getAllCustomersByBrokerAgentId = async (req, res) => {
     try {
         const { broker_agent_id } = req.params;
+        const { trading_mode } = req.body;
         const brokerCustomerAgentDetails = await dd_registrations.findOne({
             where: { reg_id: broker_agent_id },
             attributes: ['reg_id', 'reg_email', "broker_admin"],
@@ -76,18 +78,35 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
                 {
                     model: dd_registrations,
                     as: 'customers',
-                    attributes: ['reg_id', 'reg_email', "broker_admin"],
+                    attributes: ['reg_id', 'reg_email', "broker_admin", "reg_username"],
                     through: {
-                        attributes: [] 
+                        attributes: []
                     }
                 },
             ],
         });
 
-        if (brokerCustomerAgentDetails) {
-            return successResponse(res, 200, "Broker customer agents fetched successfully.", brokerCustomerAgentDetails);
+        const customerData = []
+        let responseData = {
+            reg_id: brokerCustomerAgentDetails.reg_id,
+            reg_email: brokerCustomerAgentDetails.reg_email,
+            broker_admin: brokerCustomerAgentDetails.broker_admin,
+        }
+
+        if (brokerCustomerAgentDetails.customers.length > 0) {
+            await Promise.all(
+                brokerCustomerAgentDetails.customers.map(async (customer) => {
+                    const accountDetails = await calculateUserAccountDetails(customer.reg_id, trading_mode, customer.reg_username);
+                    customerData.unshift(accountDetails);
+                })
+            );
+            responseData.customers = customerData;
+        }
+        if (customerData.length > 0) {
+            console.log("customerData", customerData);
+            return successResponse(res, 200, "Broker customer agents fetched successfully.", responseData);
         } else {
-            return successResponse(res, 200, "Broker customer agents fetched successfully.", []);
+            return successResponse(res, 200, "Broker customer agents fetched successfully.", responseData);
         }
     } catch (error) {
         return errorResponse(res, 500, error.message, error)
