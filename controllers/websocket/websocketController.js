@@ -18,10 +18,7 @@ const {
   handleSimulationPaper,
 } = require("../ladder/ladderPracticeMarketMethods");
 let smart_api = new SmartAPI({
-  api_key: "1eJAppsH", // PROVIDE YOUR API KEY HERE
-  // OPTIONAL : If user has valid access token and refresh token then it can be directly passed to the constructor.
-  // access_token: "YOUR_ACCESS_TOKEN",
-  // refresh_token: "YOUR_REFRESH_TOKEN"
+  api_key: "1eJAppsH",
 });
 const webSocket = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
@@ -35,14 +32,6 @@ const StockPriceInsertLog = require("../../models/StockPriceHistory/StockPriceIn
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   const userSelectedStocks = await dd_stock.findAll({
-    // attributes: [
-    //   "ticker_name",
-    //   "ticker_id",
-    //   "stock_security_code",
-    //   "stock_isin_no",
-    //   "ticker_exchange",
-    //   "ticker_price",
-    // ],
     attributes: [
       "ticker_name",
       "ticker_id",
@@ -62,7 +51,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   });
 
   console.log("userSelectedStocks", userSelectedStocks.length);
-  //filter nse and bse stocks
+
   const bseSecurityCodeList = userSelectedStocks
     .filter((ticker) => ticker.ticker_exchange === "BSE")
     .map((ticker) => ticker.stock_security_code);
@@ -79,11 +68,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     nseSecurityCodeList,
     nseSecurityCodeList.length
   );
-  // const tokenTickerIdList = userSelectedStocks.map((tickerId) => tickerId.ss_security_code)
-  // console.log("tokenTickerIdList", tokenTickerIdList.length)
-  // let jwtToken = process.env.JWT_TOKEN;
-  // let jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
-  // console.log("jwtToken", jwtToken)
 
   let web_socket = new WebSocketV2({
     jwttoken: `${jwtToken}`,
@@ -92,8 +76,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     feedtype: `${feedToken}`,
   });
 
-  // for mode, action and exchangeTypes , can use values from constants file.
-  // web_socket.close();
   web_socket
     .connect()
     .then((res) => {
@@ -113,103 +95,170 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
         tokens: nseSecurityCodeList,
       };
       web_socket.fetchData(nse_json_req);
-      web_socket.on("tick", receiveTick); //
+      web_socket.on("tick", async (data) => {
+        if (data !== "pong") {
+          console.log("Received data:", data);
 
-      async function receiveTick(data) {
-        // console.log("receiveTick:::::", data);
-        // if (socket.readyState === webSocket.OPEN) {
-        //   let tickerId;
-        //   if (data != "pong") {
-        //     // const token = data?.token?.replace(/['"]+/g, "");
-        //     const token = data?.token?.replace(/^["']|["']$/g, "");
+          const processTickData = async () => {
+            const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
+            console.log("token-id", tokenInt);
 
-        //     tickerId = await dd_ticker_list.findOne({
-        //       attributes: ["ticker_id"],
-        //       where: { ticker_security_code: token },
-        //     });
+            const lastTradedPrice =
+              convertToCurrency(data.last_traded_price) / 100;
 
-        //     console.log("tickerId", tickerId);
-
-        //     if (tickerId) {
-        //       data.ticker_id = tickerId.ticker_id;
-        //     }
-        //     socket.send(JSON.stringify(data));
-        //   }
-        // }
-        if (data != "pong") {
-          console.log("data", data);
-          const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
-          console.log("token-id", tokenInt);
-          //update broker ltp in db
-          const lastTradedPrice =
-            convertToCurrency(data.last_traded_price) / 100;
-
-          const ltpStock = await dd_stock.findOne({
-            where: { stock_security_code: tokenInt },
-            attributes: ["ticker_price", "ticker_id"],
-            raw: true,
-          });
-          console.log("stock-->", ltpStock);
-          console.log(
-            "isPriceChange",
-            ltpStock?.ticker_price,
-            lastTradedPrice,
-            convertToCurrency(ltpStock.ticker_price) != lastTradedPrice
-          );
-          if (convertToCurrency(ltpStock.ticker_price) != lastTradedPrice) {
-            // const isPriceUpdatedInDb = await dd_selected_stocks.update(
-            //   { ss_ltp_provided_by_broker: lastTradedPrice },
-            //   { where: { ss_security_code: tokenInt, ss_removed: 0 } }
-            // );
-
-            const isRealPriceUpdatedInDb = await dd_stock.update(
-              {
-                angelonenewclosedprice: lastTradedPrice,
-                timestamp: new Date(),
-              },
-              { where: { ticker_id: ltpStock.ticker_id } }
-            );
+            const ltpStock = await dd_stock.findOne({
+              where: { stock_security_code: tokenInt },
+              attributes: ["ticker_price", "ticker_id"],
+              raw: true,
+            });
+            console.log("stock-->", ltpStock);
             console.log(
-              "isPriceUpdatedInDb:",
-
-              isRealPriceUpdatedInDb
+              "isPriceChange",
+              ltpStock?.ticker_price,
+              lastTradedPrice,
+              convertToCurrency(ltpStock.ticker_price) !== lastTradedPrice
             );
-            console.log("Price updated to:", lastTradedPrice);
 
-            // Prepare log entry
-            const logEntry = {
-              timestamp: new Date().toISOString(),
-              subscription_mode: data.subscription_mode,
-              exchange_type: data.exchange_type,
-              token: tokenInt,
-              sequence_number: data.sequence_number,
-              exchange_timestamp: data.exchange_timestamp,
-              last_traded_price: lastTradedPrice,
-            };
-
-            // Write log to file
-            const logFilePath = path.join(__dirname, "price_change_logs.log");
-            fs.appendFileSync(
-              logFilePath,
-              JSON.stringify(logEntry, null, 2) + ",\n",
-              "utf8"
-            );
-            console.log("Logged price change:", logEntry);
-
-            await ddStockWebSocket(ddStockTableWs);
-            if (userId) {
-              await handleSimulationPaper(
-                userId,
-                "REALTIME-PAPER",
-                tokenInt,
-                res
+            if (convertToCurrency(ltpStock.ticker_price) !== lastTradedPrice) {
+              const isRealPriceUpdatedInDb = await dd_stock.update(
+                {
+                  angelonenewclosedprice: lastTradedPrice,
+                  timestamp: new Date(),
+                },
+                { where: { ticker_id: ltpStock.ticker_id } }
               );
+              const [rowsUpdated] = isRealPriceUpdatedInDb;
+              if (rowsUpdated > 0) {
+                console.log("Price updated successfully in the database.");
+                console.log("Updated Price:", lastTradedPrice);
+              } else {
+                console.log(
+                  "Failed to update the price. No rows were affected."
+                );
+                console.log(
+                  "Ensure that the ticker_id exists and the data is different."
+                );
+              }
+              console.log("isPriceUpdatedInDb:", isRealPriceUpdatedInDb);
+              console.log("Price updated to:", lastTradedPrice);
+
+              const logEntry = {
+                timestamp: new Date().toISOString(),
+                subscription_mode: data.subscription_mode,
+                exchange_type: data.exchange_type,
+                token: tokenInt,
+                sequence_number: data.sequence_number,
+                exchange_timestamp: data.exchange_timestamp,
+                last_traded_price: lastTradedPrice,
+              };
+
+              const logFilePath = path.join(__dirname, "price_change_logs.log");
+              fs.appendFileSync(
+                logFilePath,
+                JSON.stringify(logEntry, null, 2) + ",\n",
+                "utf8"
+              );
+              console.log("Logged price change:", logEntry);
+
+              await ddStockWebSocket(ddStockTableWs);
+              if (userId) {
+                await handleSimulationPaper(
+                  userId,
+                  "REALTIME-PAPER",
+                  tokenInt,
+                  res
+                );
+              }
+            } else {
+              console.log("No price change detected.");
             }
-          } else {
-            console.log("No price change detected.");
-          }
+          };
+
+          // Start a setInterval to process the tick data every 1 second
+          const interval = setInterval(async () => {
+            try {
+              await processTickData();
+            } catch (error) {
+              console.error("Error processing tick data:", error);
+            }
+          }, 1000);
+
+          // Clear the interval after processing
+          setTimeout(() => {
+            clearInterval(interval);
+          }, 1000); // Stop after one second
         }
-      }
+      });
+      // web_socket.on("tick", receiveTick);
+
+      // async function receiveTick(data) {
+      //   if (data != "pong") {
+      //     console.log("data", data);
+      //     const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
+      //     console.log("token-id", tokenInt);
+
+      //     const lastTradedPrice =
+      //       convertToCurrency(data.last_traded_price) / 100;
+
+      //     const ltpStock = await dd_stock.findOne({
+      //       where: { stock_security_code: tokenInt },
+      //       attributes: ["ticker_price", "ticker_id"],
+      //       raw: true,
+      //     });
+      //     console.log("stock-->", ltpStock);
+      //     console.log(
+      //       "isPriceChange",
+      //       ltpStock?.ticker_price,
+      //       lastTradedPrice,
+      //       convertToCurrency(ltpStock.ticker_price) != lastTradedPrice
+      //     );
+      //     if (convertToCurrency(ltpStock.ticker_price) != lastTradedPrice) {
+      //       const isRealPriceUpdatedInDb = await dd_stock.update(
+      //         {
+      //           angelonenewclosedprice: lastTradedPrice,
+      //           timestamp: new Date(),
+      //         },
+      //         { where: { ticker_id: ltpStock.ticker_id } }
+      //       );
+      //       console.log(
+      //         "isPriceUpdatedInDb:",
+
+      //         isRealPriceUpdatedInDb
+      //       );
+      //       console.log("Price updated to:", lastTradedPrice);
+
+      //       const logEntry = {
+      //         timestamp: new Date().toISOString(),
+      //         subscription_mode: data.subscription_mode,
+      //         exchange_type: data.exchange_type,
+      //         token: tokenInt,
+      //         sequence_number: data.sequence_number,
+      //         exchange_timestamp: data.exchange_timestamp,
+      //         last_traded_price: lastTradedPrice,
+      //       };
+
+      //       const logFilePath = path.join(__dirname, "price_change_logs.log");
+      //       fs.appendFileSync(
+      //         logFilePath,
+      //         JSON.stringify(logEntry, null, 2) + ",\n",
+      //         "utf8"
+      //       );
+      //       console.log("Logged price change:", logEntry);
+
+      //       await ddStockWebSocket(ddStockTableWs);
+      //       if (userId) {
+      //         await handleSimulationPaper(
+      //           userId,
+      //           "REALTIME-PAPER",
+      //           tokenInt,
+      //           res
+      //         );
+      //       }
+      //     } else {
+      //       console.log("No price change detected.");
+      //     }
+      //   }
+      // }
     })
     .catch((err) => {
       console.error("here is the error", err);
@@ -229,14 +278,11 @@ const closeAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
       where: { ss_reg_id: userId, ss_removed: 0 },
       raw: true,
     });
-    // console.log("userSelectedStocks", userSelectedStocks)
 
     const tokenTickerIdList = userSelectedStocks.map(
       (tickerId) => tickerId.ss_ticker_id
     );
-    // console.log("tokenTickerIdList", tokenTickerIdList)
-    // let jwtToken = process.env.JWT_TOKEN;
-    // let jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
+
     console.log("jwtToken", jwtToken);
     let web_socket = new WebSocketV2({
       jwttoken: `${jwtToken}`,
@@ -244,7 +290,7 @@ const closeAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
       clientcode: "P481181",
       feedtype: `${feedToken}`,
     });
-    // for mode, action and exchangeTypes , can use values from constants file.
+
     web_socket.connect().then((res) => {
       let json_req = {
         correlationID: "correlation_id",
@@ -255,7 +301,6 @@ const closeAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
       };
 
       web_socket.close(json_req);
-      // web_socket.close('tick', receiveTick);
 
       async function receiveTick(data) {
         console.log("receiveTick:::::", data);
@@ -277,7 +322,7 @@ const handleWebsocketStartStop = async (req, res) => {
         console.error("Session generation error:", err);
         return null;
       });
-    // console.log("sessionData", sessionData)
+
     if (sessionData) {
       const { jwtToken, feedToken } = sessionData.data;
 
@@ -299,8 +344,6 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
   try {
     console.log("userId", userId, tradingStatus);
 
-    // const userId = convertToUnits(req.params.id)
-    // const tradingStatus = req.body.websocket
     const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
     const sessionData = await smart_api
       .generateSession("P481181", "2023", `${token.otp}`)
@@ -314,11 +357,8 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
 
       if (tradingStatus) {
         await openAngelOneWebSocket(userId, jwtToken, feedToken, socket);
-
-        // return successResponse(res, 200, "Websocket start")
       } else {
         await closeAngelOneWebSocket(userId, jwtToken, feedToken);
-        // return successResponse(res, 200, "Websocket start")
       }
     }
   } catch (error) {
@@ -349,138 +389,6 @@ const handleAngelSocket = async () => {
     throw error;
   }
 };
-
-// const openAngelOneWebSocketInsertHistory = async (jwtToken, feedToken) => {
-//   try {
-//     const userSelectedStocks = await dd_ticker_list.findAll({
-//       attributes: [
-//         "ticker_issuer_name",
-//         "ticker_id",
-//         "ticker_security_code",
-//         "ticker_isin_no",
-//         "ticker_exchange"
-//       ],
-//       raw: true,
-//       where: {
-//         ticker_security_code: {
-//           [Sequelize.Op.ne]: null,
-//         },
-//       },
-//       order: [["ticker_id", "DESC"]],
-//     });
-
-//     const chunkSize = 1000;
-//     const totalStocks = userSelectedStocks.length;
-
-//     const processStockChunks = async (stocks) => {
-//       const bseSecurityCodeList = stocks
-//         .filter((ticker) => ticker.ticker_exchange === "BSE")
-//         .map((ticker) => ticker.ticker_security_code);
-
-//       const nseSecurityCodeList = stocks
-//         .filter((ticker) => ticker.ticker_exchange === "NSE")
-//         .map((ticker) => ticker.ticker_security_code);
-
-//       console.log("BSE Security Code List:", bseSecurityCodeList.length);
-//       console.log("NSE Security Code List:", nseSecurityCodeList.length);
-
-//       const web_socket = new WebSocketV2({
-//         jwttoken: `${jwtToken}`,
-//         apikey: "ud748TlJ",
-//         clientcode: "AAAA921645",
-//         feedtype: `${feedToken}`,
-//       });
-
-//       const aggregatedData = {};
-//       const lastProcessedTimestamps = {};
-
-//       web_socket.connect().then(() => {
-//         web_socket.fetchData({
-//           correlationID: "bse_correlation_id",
-//           action: 1,
-//           mode: 1,
-//           exchangeType: 3,
-//           tokens: bseSecurityCodeList,
-//         });
-
-//         web_socket.fetchData({
-//           correlationID: "nse_correlation_id",
-//           action: 1,
-//           mode: 1,
-//           exchangeType: 1,
-//           tokens: nseSecurityCodeList,
-//         });
-
-//         web_socket.on("tick", (data) => {
-//           console.log("data", data);
-//           if (data !== "pong") {
-//             const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
-//             const lastTradedPrice = convertToCurrency(data.last_traded_price) / 100;
-
-//             aggregatedData[tokenInt] = {
-//               tokenInt,
-//               lastTradedPrice,
-//               subscription_mode: data.subscription_mode,
-//               exchange_type: data.exchange_type,
-//               sequence_number: data.sequence_number,
-//               exchange_timestamp: data.exchange_timestamp,
-//               received_at: new Date(),
-//             };
-//           }
-//         });
-
-//         // Process aggregated data every minute
-//         setInterval(async () => {
-//           const now = Date.now();
-//           const recordsToInsert = [];
-
-//           Object.keys(aggregatedData).forEach((token) => {
-//             const stock = stocks.find((ticker) => ticker.ticker_security_code == token);
-
-//             if (stock && (!lastProcessedTimestamps[token] || now - lastProcessedTimestamps[token] >= 60000)) {
-//               const data = aggregatedData[token];
-//               lastProcessedTimestamps[token] = now;
-
-//               recordsToInsert.push({
-//                 ticker_name: stock.ticker_issuer_name,
-//                 timestamp: new Date(),
-//                 ticker_exchange: stock.ticker_exchange,
-//                 stock_security_code: token,
-//                 stock_isin_no: stock.ticker_isin_no,
-//                 stock_price: data.lastTradedPrice,
-//                 created_at: new Date(),
-//                 updated_at: new Date(),
-//               });
-
-//               delete aggregatedData[token]; // Clear processed stock data
-//             }
-//           });
-
-//           if (recordsToInsert.length > 0) {
-//             await StockPriceHistory.bulkCreate(recordsToInsert);
-//             console.log(`Inserted ${recordsToInsert.length} records into history.`);
-//             await StockPriceInsertLog.create({
-//               records_inserted: recordsToInsert.length,
-//               timestamp: new Date(),
-//             });
-//             console.log(`Logged ${recordsToInsert.length} records to insert log.`);
-//           }
-//         }, 60000);
-//       }).catch((error) => {
-//         console.error("WebSocket connection error:", error);
-//       });
-//     };
-
-//     // Loop through the stocks in chunks of 1000
-//     for (let i = 0; i < totalStocks; i += chunkSize) {
-//       const chunk = userSelectedStocks.slice(i, i + chunkSize);
-//       await processStockChunks(chunk);
-//     }
-
-//   } catch (error) {
-//     console.error("Error in openAngelOneWebSocketInsertHistory:", error);
-//   }
-// };
 
 const openAngelOneWebSocketInsertHistory = async (jwtToken, feedToken) => {
   try {
@@ -650,7 +558,7 @@ const processAggregatedData = async (
         updated_at: new Date(),
       });
 
-      delete aggregatedData[token]; // Clear processed stock data
+      delete aggregatedData[token];
     }
   });
 
