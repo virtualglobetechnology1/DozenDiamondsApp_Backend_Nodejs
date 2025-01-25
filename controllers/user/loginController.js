@@ -373,6 +373,7 @@ const userLogin = async (req, res) => {
           reg_username: user.reg_username,
           reg_email: user.reg_email,
           reg_mpin_exist: !!user.reg_mpin,
+          broker_admin: user.broker_admin
         },
         message: "User has been logged in successfully.",
       });
