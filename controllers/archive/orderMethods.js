@@ -290,6 +290,7 @@ const handleLimitOrders = async (
       jsonData.sellQuantity = -convertToUnits(limitOrderSellQty);
       jsonData.buy_entry = convertToCurrency(limitOrderBuyPrice);
       jsonData.buyQuantity = convertToUnits(limitOrderBuyQty);
+      jsonData.level = 1;
       // console.log(
       //   "result from handleLimitOrdersPrice",
       //   jsonData.sell_entry,
@@ -569,7 +570,8 @@ const checkSellOrderForLadder = async (userId, res) => {
         const extraCashGenerated = await calculateExtraCashGenerated(
           cashGain,
           sellOrderDetails.order_id,
-          sellOrderDetails.order_ladder_id
+          sellOrderDetails.order_ladder_id,
+          res
         );
         // console.log("extraCashGenerated", extraCashGenerated);
         const { totalRealizedProfit, totalUnsoldStockCashGain } =
@@ -1455,7 +1457,8 @@ const executeOrderForSimulation = async (
         const extraCashGenerated = await calculateExtraCashGenerated(
           cashGain,
           orderObject.order_id,
-          orderObject.order_ladder_id
+          orderObject.order_ladder_id,
+          res
         );
 
         await updateOrdersTradeStatusParameters(
@@ -1734,7 +1737,8 @@ const executeOrderForSimulation = async (
         const extraCashGenerated = await calculateExtraCashGenerated(
           cashGain,
           orderObject.order_id,
-          orderObject.order_ladder_id
+          orderObject.order_ladder_id,
+          res
         );
 
         const { totalRealizedProfit, totalUnsoldStockCashGain } =
@@ -2054,7 +2058,8 @@ const executeOrderForSimulation = async (
           const extraCashGenerated = await calculateExtraCashGenerated(
             cashGain,
             sellOrder.order_id,
-            sellOrder.order_ladder_id
+            sellOrder.order_ladder_id,
+            res
           );
 
           const { totalRealizedProfit, totalUnsoldStockCashGain } =

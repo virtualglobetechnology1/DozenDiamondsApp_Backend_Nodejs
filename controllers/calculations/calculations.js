@@ -8,6 +8,7 @@ const {
 const { dd_orders } = require("../../models/order/orderModel.js");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { errorResponse } = require("../errorhandler/responseHandler");
+const { create_user_activity } = require("../activity/activityMethods.js");
 
 const calculateCashGain = async (units, executionPrice) => {
   return -(units * executionPrice);
@@ -31,7 +32,7 @@ const calculateCashNeededForCurrentOrder = async (
 ) => {
   let numberOfStepsBelow = Math.floor(
     convertToCurrency(orderDetails.order_open_price) /
-      convertToCurrency(ladderDetails.lad_step_size)
+    convertToCurrency(ladderDetails.lad_step_size)
   );
   let cashNeededForCurrentOrder =
     (convertToCurrency(orderDetails.order_open_price) / 2) *
@@ -52,7 +53,7 @@ const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
 const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
   let numberOfStepsBelow = Math.floor(
     convertToCurrency(ladderDetails.lad_last_trade_order_price) /
-      convertToCurrency(ladderDetails.lad_step_size)
+    convertToCurrency(ladderDetails.lad_step_size)
   );
   let cashNeededOfPreviousOrder =
     (convertToCurrency(ladderDetails.lad_last_trade_order_price) / 2) *
@@ -64,7 +65,8 @@ const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
 const calculateExtraCashGenerated = async (
   cashGainForCurrentOrder,
   orderId,
-  ladderId
+  ladderId,
+  res
 ) => {
   const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
     attributes: [
@@ -75,7 +77,7 @@ const calculateExtraCashGenerated = async (
     raw: true,
   });
   const orderDetails = await dd_orders.findByPk(orderId, {
-    attributes: ["order_open_price"],
+    attributes: ["order_open_price", "order_user_id"],
     raw: true,
   });
   let cashNeededOfPreviousOrder =
@@ -99,6 +101,17 @@ const calculateExtraCashGenerated = async (
     cashNeededOfPreviousOrder -
     cashNeededForCurrentOrder +
     cashGainForCurrentOrder;
+
+  await create_user_activity(
+    `Extra cash generated: ${extraCashGeneratedForCurrentOrder} for current order ${orderId}.`,
+    orderDetails.order_user_id,
+    ladderId,
+    {
+      level: 2
+    },
+    "Create Ladder",
+    res
+  );
   console.log(
     "paneers cash generated",
     ladderDetails.lad_last_trade_order_price,
