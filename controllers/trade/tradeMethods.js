@@ -85,6 +85,8 @@ const createTrade = async (
     );
 
     console.log("previousTradeId====", previousTradeId);
+    const recentRun = await dd_recent_run.findOne({where:{user_id:orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
+
     const tradeObject = {
       trade_order_ticket_number: orderId,
       trade_type: orderDetails.order_type,
@@ -106,12 +108,11 @@ const createTrade = async (
       trade_unsettled_trade_units: orderDetails.order_units,
       trade_extra_cash_generated: tradeExtraCashGenerated,
       trade_previous_trade_id: previousTradeId,
+      recent_run:recentRun?.dataValues?.recent_run_id
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);
-    const recentRun = await dd_recent_run.findOne({where:{user_id:orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
 
-    await dd_trades.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { trade_id: tradeDetails?.dataValues?.trade_id , trade_user_id: orderDetails.order_user_id , trade_trading_mode:orderDetails.order_trading_mode}} )
 
 
     // console.log(tradeDetails.dataValues, "tradeDetails");

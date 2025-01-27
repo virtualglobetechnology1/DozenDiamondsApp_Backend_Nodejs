@@ -366,8 +366,10 @@ const resetUserAccountData = async (req, res) => {
     await dd_watchlist.update({isDeleteWatchList:true},{ where: { wl_reg_id: userId } } )
 
     await deleteSelectedStock({ ss_reg_id: userId });
+
+    await dd_user_account_details.update({isAccountDetailsDeleted:true},{ where: { account_user_id: userId  ,account_trading_mode:tradingMode} })
     //update trading status
-    const isUpdated = await dd_user_account_details.update(
+    const isCreated = await dd_user_account_details.create(
       {
         account_funds_in_play: 1000000,
         account_cash_left: 1000000,
@@ -385,18 +387,19 @@ const resetUserAccountData = async (req, res) => {
         account_inactive_ladders_count: 0,
         account_open_orders_count: 0,
         account_realized_profit: 0.0,
+        account_user_id: userId 
       },
-      { where: { account_user_id: userId } }
+      
     );
   
-    console.log("isUpdated", isUpdated);
+    // console.log("isUpdated", isUpdated);
   
     await dd_registrations.update(
       { reg_trading_status: false },
       { where: { reg_id: userId } }
     );
    
-    return successResponse(res, 200, "Data deleted succesfully", isUpdated);
+    return successResponse(res, 200, "Data deleted succesfully");
   } catch (error) {
     console.log("error", error);
     return errorResponse(res, 500);

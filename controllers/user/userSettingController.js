@@ -18,7 +18,7 @@ const toggleTradingMode = async (req, res) => {
         //update account trading mode this below is removed after dis
 
         const updateTradingModeOfAccount = await dd_user_account_details.findOne(
-            { where: { account_user_id: userId, account_trading_mode: tradingMode }, raw: true }
+            { where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false }, raw: true }
         );
 
         if (updateTradingModeOfAccount == null) {

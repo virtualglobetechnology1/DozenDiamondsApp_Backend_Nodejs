@@ -321,7 +321,7 @@ const userLogin = async (req, res) => {
     }
 
     const checkDetails = await dd_user_account_details.findOne({
-      where: { account_user_id: user.reg_id },
+      where: { account_user_id: user.reg_id ,isAccountDetailsDeleted:false},
     });
 
     if (!checkDetails) {

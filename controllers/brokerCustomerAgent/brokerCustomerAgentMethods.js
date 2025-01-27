@@ -32,7 +32,7 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
         ["account_extra_cash_left", "extra_cash_left"],
         ["account_extra_cash_generated", "extra_cash_generated"],
       ],
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false},
       raw: true,
     });
     accountDetails.customer_name = customer_name;

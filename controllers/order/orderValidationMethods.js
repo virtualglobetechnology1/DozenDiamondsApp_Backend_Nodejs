@@ -11,7 +11,7 @@ const handleLimitOrdersValidations = async (orderId, userId, limitOrderBuyPrice,
     try {
         let limitOrderObject = { ableToCreateBuy: false, ableToCreateSell: false }
         const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
-        const accountDetails = await dd_user_account_details.findOne({ attributes: ["account_cash_left"], where: { account_user_id: userId }, raw: true });
+        const accountDetails = await dd_user_account_details.findOne({ attributes: ["account_cash_left"], where: { account_user_id: userId  ,isAccountDetailsDeleted:false}, raw: true });
 
         // Fetch ladder details based on the ladder ID from the order
         const ladderDetails = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id, {

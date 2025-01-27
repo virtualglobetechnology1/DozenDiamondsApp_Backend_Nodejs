@@ -450,7 +450,7 @@ const fetchLadderCreationTickers = async (req, res) => {
         "account_extra_cash_left",
         "account_extra_cash_generated",
       ],
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false},
       raw: true,
     });
 
@@ -596,7 +596,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       account_cash_needed_for_inactive_ladders,
       account_cash_needed_for_active_ladders,
     } = await dd_user_account_details.findOne({
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      where: { account_user_id: userId, account_trading_mode: tradingMode , isAccountDetailsDeleted:false},
       raw: true,
     });
     const updateAccountData = {};
@@ -707,7 +707,7 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         account_cash_needed_for_inactive_ladders,
         account_cash_needed_for_active_ladders,
       } = await dd_user_account_details.findOne({
-        where: { account_user_id: userId, account_trading_mode: tradingMode },
+        where: { account_user_id: userId, account_trading_mode: tradingMode , isAccountDetailsDeleted:false},
         raw: true,
       });
       if (ladderStatus === "INACTIVE") {
@@ -1041,7 +1041,7 @@ const validateCash = async (req, res, next) => {
 
     const accountCashDetails = await dd_user_account_details.findOne({
       attributes: ["account_cash_for_new_ladders", "account_unallocated_cash"],
-      where: { account_user_id: userId },
+      where: { account_user_id: userId  , isAccountDetailsDeleted:false},
       raw: true,
     });
 
@@ -1075,7 +1075,7 @@ const updateAccountAndLadderCash = async (req, res) => {
       req.body.lad_cash_allocated
     );
     const accountDetails = await dd_user_account_details.findOne({
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      where: { account_user_id: userId, account_trading_mode: tradingMode  ,isAccountDetailsDeleted:false},
       raw: true,
     });
     console.log("accountDetails---------");

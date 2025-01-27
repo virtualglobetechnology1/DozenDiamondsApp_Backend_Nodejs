@@ -290,9 +290,13 @@ const createPartialOrder = async function (req, res) {
     let isNoFollowUpOrder = true;
     for (const order of partial_order) {
       const { units, price } = order;
-
+      const recentRun = await dd_recent_run.findOne({
+        where:{user_id: ladderDetails?.dataValues?.lad_user_id , trading_mode:ladderDetails?.dataValues?.lad_trading_mode},
+        raw: true,
+      });
       const result = await dd_orders.create({
         order_type: order_type,
+        recent_run:recentRun?.dataValues?.recent_run_id,
         order_status: "OPEN",
         order_user_id: ladderDetails?.dataValues?.lad_user_id,
         order_position_id: ladderDetails?.dataValues?.lad_position_id,
@@ -316,10 +320,6 @@ const createPartialOrder = async function (req, res) {
       });
       isNoFollowUpOrder = false;
     }
-
-    const recentRun = await dd_recent_run.findOne({where:{user_id:ladderDetails?.dataValues?.lad_user_id , trading_mode:ladderDetails?.dataValues?.lad_trading_mode}})
-
-      await dd_orders.update({recent_run:recentRun?.dataValues?.recent_run_id},{ where: { order_id:result?.dataValues?.order_id , order_user_id: ladderDetails?.dataValues?.lad_user_id , order_trading_mode :ladderDetails?.dataValues?.lad_trading_mode}})
 
     successResponse(res, 200, "Successfully created partial order");
   } catch (e) {

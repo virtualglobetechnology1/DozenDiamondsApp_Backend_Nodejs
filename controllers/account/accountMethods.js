@@ -104,7 +104,7 @@ const calculateAvgPurchasePrice = async (ladLastStepSize) => {
 }
 const updateCountFieldsInAccountTbl = async (userId, tradingMode) => {
     try {
-        const accountDetails = await dd_user_account_details.findOne({ where: { account_user_id: userId, account_trading_mode: tradingMode }, raw: true })
+        const accountDetails = await dd_user_account_details.findOne({ where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false}, raw: true })
         //count inActive ladders
         const inActiveLaddersCount = await dd_ladders_implementation.count({ where: { lad_user_id: userId, lad_trading_mode: tradingMode, lad_deleted: 0, lad_status: "INACTIVE" } })
         //count Active ladders

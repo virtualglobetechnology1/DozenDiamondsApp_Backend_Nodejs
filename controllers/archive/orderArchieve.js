@@ -1,4 +1,6 @@
+import { dd_recent_run } from "../../models/recentRun/recentRunModel";
 import { dd_selected_stocks } from "../../util/associations";
+import { createOrder } from "./orderMethods";
 
 const createAndExecuteOrderForAddOrWithdrawCash = async (
   ladderId,
@@ -17,7 +19,7 @@ const createAndExecuteOrderForAddOrWithdrawCash = async (
     });
 
     // create order
-
+    const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:ladderDetails.lad_trading_mode}})
     // isForAddCash == true => create buy order
     if (isForAddCash) {
       // create buy order
@@ -36,7 +38,7 @@ const createAndExecuteOrderForAddOrWithdrawCash = async (
         order_exchange: ladderDetails.lad_exchange,
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
-        order_ladder_id: ladderDetails.lad_id,
+        order_ladder_id: ladderDetails.lad_id
       };
       console.log("order placing ", buyOrderObject);
       //create order

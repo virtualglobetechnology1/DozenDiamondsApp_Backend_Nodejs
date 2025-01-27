@@ -252,6 +252,7 @@ const executePartialBuyOrder = async (
       const account_details = await dd_user_account_details.findOne({
         where: {
           account_user_id: user_id,
+          isAccountDetailsDeleted:false
         },
       });
       if (cashAdded > account_details.account_unallocated_cash) {
@@ -292,6 +293,7 @@ const executePartialBuyOrder = async (
       const account_details = await dd_user_account_details.findOne({
         where: {
           account_user_id: user_id,
+          isAccountDetailsDeleted:false
         },
       });
       console.log(

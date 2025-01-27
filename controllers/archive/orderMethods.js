@@ -907,7 +907,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
               // Access account by userId
               const accountDetails = await dd_user_account_details.findOne({
                 attributes: { exclude: ["createdAt", "updatedAt"] },
-                where: { account_user_id: userId },
+                where: { account_user_id: userId,isAccountDetailsDeleted:false },
                 raw: true,
               });
               if (accountDetails) {

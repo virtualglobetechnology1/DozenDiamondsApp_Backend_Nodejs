@@ -174,6 +174,8 @@ const closePosition = async (req, res) => {
       unexecutedUnits = null
     ) => {
       // create order to sell unsold stocks in the ladder
+      const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:laders[0].lad_trading_mode}})
+
       const units = unexecutedUnits
         ? unexecutedUnits
         : ladderInfoAccordingToExchange[exchange].unsoldStockPrice;
@@ -194,6 +196,7 @@ const closePosition = async (req, res) => {
         order_stock_name: tickerName,
         order_follow_up: "NO_FOLLOW_UP",
         order_ladder_id: laders[0].lad_id,
+        recent_run:recentRun?.dataValues?.recent_run_id
       };
 
       // Closed all the order
@@ -221,9 +224,7 @@ const closePosition = async (req, res) => {
           tradingMode: laders[0].lad_trading_mode,
         };
 
-        const recentRun = await dd_recent_run.findOne({where:{user_id:createdOrder.order_user_id , trading_mode:laders[0].lad_trading_mode}})
 
-        await dd_orders.update({recent_run:recentRun?.dataValues?.recent_run_id},{ where: {order_id:createdOrder.dataValues.order_id , order_user_id: userId , order_trading_mode :laders[0].lad_trading_mode}})
 
         // execute sell order
         const { executedUnits, executedPrice, orderType, status } =
@@ -312,7 +313,7 @@ const closePosition = async (req, res) => {
         // Access account by userId
         const accountDetails = await dd_user_account_details.findOne({
           attributes: { exclude: ["createdAt", "updatedAt"] },
-          where: { account_user_id: userId },
+          where: { account_user_id: userId ,isAccountDetailsDeleted:false},
           raw: true,
         });
         if (accountDetails) {

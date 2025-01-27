@@ -162,10 +162,11 @@ const fetchOnlyAllActiveLadder = async (userId, tradingMode) => {
         lad_status: "ACTIVE",
         lad_trading_mode: tradingMode,
         lad_deleted: 0,
+        isDeleteLadImp: false
       },
       raw: true,
     });
-    // console.log("allActiveladderList", allActiveladderList)
+    console.log("allActiveladderList", allActiveladderList)
     return allActiveladderList;
   } catch (error) {
     return error;
@@ -223,11 +224,16 @@ const handleStartTradingMode = async (
           userId,
           tradingMode
         );
+
+        console.log(
+          "activeLadderList",
+          activeLadderList);
+        
         if (activeLadderList.length != 0) {
           return successResponse(
             res,
             200,
-            "Trading status updated successfully"
+            "Trading status updated successfully 123"
           );
         }
       }
@@ -242,7 +248,8 @@ const handleStartTradingMode = async (
         },
       });
     }
-
+      console.log("allActiveLadderList",allActiveLadderList);
+      
     for (const ladder of allActiveLadderList) {
       let orderObject = {
         order_type: "BUY",

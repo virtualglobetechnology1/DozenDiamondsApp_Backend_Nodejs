@@ -935,7 +935,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             if (orderClosed) {
               const accountDetails = await dd_user_account_details.findOne({
                 attributes: { exclude: ["createdAt", "updatedAt"] },
-                where: { account_user_id: userId },
+                where: { account_user_id: userId , isAccountDetailsDeleted:false },
                 raw: true,
               });
               if (accountDetails) {
@@ -3473,7 +3473,7 @@ const executeOrderForSimulation = async (
             orderObject.order_ladder_id,
             orderObject.order_id,
             userId,
-            resizeBy
+            res
           );
 
           if (createdTradeDetails.status == true) {

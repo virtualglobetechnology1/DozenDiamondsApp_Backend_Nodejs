@@ -33,7 +33,7 @@ module.exports = {
       const userId = parseInt(req.params.id);
 
       const accountDetails = await dd_user_account_details.findOne({
-        where: { account_user_id: userId },
+        where: { account_user_id: userId ,isAccountDetailsDeleted:false },
         raw: true,
       });
 
@@ -57,7 +57,7 @@ module.exports = {
     try {
       const result = await dd_user_account_details.findOne({
         attributes: ["account_cash_left"],
-        where: { user_id: req.params.id },
+        where: { user_id: req.params.id ,isAccountDetailsDeleted:false},
       });
 
       if (result) {
@@ -99,6 +99,7 @@ module.exports = {
     const request_time = moment().format("HH:mm:ss");
     try {
       let data = req.body;
+      
       const userId = parseInt(req.params.id);
       const tradingMode = req.current_trading_mode;
  
@@ -142,7 +143,7 @@ module.exports = {
           "account_unallocated_cash",
           "account_cash_for_new_ladders",
         ],
-        where: { account_user_id: userId, account_trading_mode: tradingMode },
+        where: { account_user_id: userId, account_trading_mode: tradingMode , isAccountDetailsDeleted:false },
         raw: true,
       });
 
@@ -238,7 +239,7 @@ module.exports = {
 
       const getUserTotalAmount = await dd_user_account_details.findOne({
         attributes: ["account_cash_left", "account_cash_deposit"],
-        where: { user_id: UserId },
+        where: { user_id: UserId ,isAccountDetailsDeleted:false},
         raw: true,
       });
 

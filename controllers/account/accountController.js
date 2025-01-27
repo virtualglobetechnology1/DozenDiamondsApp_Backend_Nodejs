@@ -41,6 +41,7 @@ const addFundToUserAccount = async (req, res) => {
   try {
     let data = req.body;
     const userId = parseInt(req.params.id);
+    const tradingMode = req.current_trading_mode;
     if (!req.params.id) {
       return res.status(400).send({
         status: false,
@@ -59,7 +60,7 @@ const addFundToUserAccount = async (req, res) => {
           "account_cash_left",
           "account_funds_in_play",
         ],
-        where: { account_user_id: userId },
+        where: { account_user_id: userId  , account_trading_mode: tradingMode,isAccountDetailsDeleted:false},
         raw: true,
       });
 
@@ -116,7 +117,7 @@ const getUserAccountCashDetails = async (req, res) => {
         "account_funds_in_play",
         "account_cash_left",
       ],
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false},
       raw: true,
     });
 
@@ -134,15 +135,16 @@ const getUserAccountDetails = async (req, res) => {
     console.log("userId", userId);
     let accountDetails = await dd_user_account_details.findOne({
       attributes: { exclude: ["createdAt", "updatedAt"] },
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
-      raw: true,
+      where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false},
+      raw: true,                                                           
     });
+    
     console.log("accountDetails", accountDetails);
     accountDetails.position_value_required_parameters =
-      await getPositionValueRequiredParameterList(userId);
+      await getPositionValueRequiredParameterList(userId) 
     accountDetails.unrealized_profit_required_parameters =
       await getUnrealizedProfitRequiredParameterList(userId);
-
+      console.log("accountDetails1234", accountDetails);
     const ladderDetails = await dd_ladders_implementation.findOne({
       attributes: [
         [
@@ -168,7 +170,8 @@ const getUserAccountDetails = async (req, res) => {
         ],
       ],
       where: {
-        lad_user_id: userId,
+        lad_user_id: userId, 
+        isDeleteLadImp: false
       },
       raw: true,
     });
@@ -179,6 +182,7 @@ const getUserAccountDetails = async (req, res) => {
       where: {
         trade_user_id: userId,
         trade_status: "UNSETTLED",
+        isDeleteTrade: false
       },
       raw: true,
     });
@@ -187,6 +191,7 @@ const getUserAccountDetails = async (req, res) => {
       where: {
         order_user_id: userId,
         order_status: "OPEN",
+        isDeletedOrders: false
       },
       raw: true,
     });
@@ -235,7 +240,7 @@ const getUserAccountDetails = async (req, res) => {
     accountDetails.currentPrices = currenPriceParameterList;
     return successResponse(res, 200, "Success", accountDetails);
   } catch (error) {
-    console.log("error", error);
+    console.log("error in acccount details", error);
     errorResponse(res, 500);
   }
 };
