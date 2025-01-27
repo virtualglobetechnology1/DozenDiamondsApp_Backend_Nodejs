@@ -97,6 +97,7 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
             await Promise.all(
                 brokerCustomerAgentDetails.customers.map(async (customer) => {
                     const accountDetails = await calculateUserAccountDetails(customer.reg_id, trading_mode, customer.reg_username);
+                    accountDetails.reg_id = customer.reg_id;
                     customerData.unshift(accountDetails);
                 })
             );

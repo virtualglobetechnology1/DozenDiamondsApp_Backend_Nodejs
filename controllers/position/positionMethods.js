@@ -11,6 +11,7 @@ const { updateOrderRelationParameters } = require("../order/orderUpdateMethods")
 const { updateOrdersTradeRelationParameters } = require("../orderTrade/orderTradeMethods")
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel")
 const { dd_user_configurations } = require("../../util/associations")
+const { create_user_activity } = require("../activity/activityMethods")
 
 
 const getPositionValueRequiredParameterList = async (userId) => {
@@ -25,7 +26,7 @@ const getPositionValueRequiredParameterList = async (userId) => {
         return { status: false, error: error }
     }
 }
-
+ 
 const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extraCashGenerated, orderDetails, unsoldStockCashGain, res) => {
     try {
         //find  closed order
@@ -90,6 +91,8 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             // await updateTradeRelationParmerters()
         }
         else {
+            console.log("else postion")
+
             const positionDetails = await dd_positions.findOne({ where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode }, raw: true });
             //update the position quantity , cash-gain , realized profit , extraCashGenerated
             const newPositionQty = checkTickerPositionExist.postn_total_quantity + orderUnits
