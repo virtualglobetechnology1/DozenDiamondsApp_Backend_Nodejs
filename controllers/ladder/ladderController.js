@@ -902,7 +902,8 @@ const softDeleteLadderApi = async (req, res) => {
       const extraCashGenerated = await calculateExtraCashGenerated(
         cashGain,
         sellOrderDetails.createOrderList[0].order_id,
-        sellOrderDetails.createOrderList[0].order_ladder_id
+        sellOrderDetails.createOrderList[0].order_ladder_id,
+        res
       );
 
       // console.log("extraCashGenerated", extraCashGenerated);
@@ -2296,7 +2297,8 @@ const updateLadderTargetPrice = async (req, res) => {
           const extraCashGenerated = await calculateExtraCashGenerated(
             cashGain,
             orderDetails.order_id,
-            orderDetails.order_ladder_id
+            orderDetails.order_ladder_id,
+            res
           );
 
           const { totalRealizedProfit, totalUnsoldStockCashGain } =

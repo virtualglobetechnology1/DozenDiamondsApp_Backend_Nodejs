@@ -514,7 +514,8 @@ const executeOrderForFomoBuySellOrder = async (
           const extraCashGenerated = await calculateExtraCashGenerated(
             cashGain,
             orderObject.order_id,
-            orderObject.order_ladder_id
+            orderObject.order_ladder_id,
+            res
           );
 
           await updateOrdersTradeStatusParameters(
@@ -749,7 +750,8 @@ const executeOrderForFomoBuySellOrder = async (
           const extraCashGenerated = await calculateExtraCashGenerated(
             cashGain,
             orderObject.order_id,
-            orderObject.order_ladder_id
+            orderObject.order_ladder_id,
+            res
           );
 
           const { totalRealizedProfit, totalUnsoldStockCashGain } =

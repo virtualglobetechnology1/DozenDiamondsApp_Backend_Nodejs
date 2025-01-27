@@ -16,8 +16,8 @@ const { dd_user_configurations } = require("../../util/associations")
 const getPositionValueRequiredParameterList = async (userId) => {
 
     try {
-         const tradingMode = await dd_user_configurations.findOne({ attributes: ["trading_mode"], where: { reg_id: userId }, raw: true })
-        const AllRequiredPositionValueParameterList = await dd_positions.findAll({ attributes: ['postn_id', "postn_total_quantity", "postn_ticker", "postn_ticker_id", "postn_user_id", "postn_cash_left"], where: { postn_user_id: userId, postn_position_status: "OPEN", isDeletedPosition: false ,postn_trading_mode: tradingMode.trading_mode  }, raw: true })
+        const tradingMode = await dd_user_configurations.findOne({ attributes: ["trading_mode"], where: { reg_id: userId }, raw: true })
+        const AllRequiredPositionValueParameterList = await dd_positions.findAll({ attributes: ['postn_id', "postn_total_quantity", "postn_ticker", "postn_ticker_id", "postn_user_id", "postn_cash_left"], where: { postn_user_id: userId, postn_position_status: "OPEN", isDeletedPosition: false, postn_trading_mode: tradingMode.trading_mode }, raw: true })
 
         return AllRequiredPositionValueParameterList
     } catch (error) {
@@ -67,6 +67,18 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
 
             };
             const positionDetails = await dd_positions.create(postionObject)
+
+            await create_user_activity(
+                `Position created for ladder ${ladderDetails.lad_id}`,
+                postionObject.postn_user_id,
+                ladderDetails.lad_id,
+                {
+                    level: 1
+                },
+                "Create Position",
+                res
+            );
+
             console.log("positionDetails", positionDetails.dataValues)
 
             //update position id in realation paramerts
@@ -87,7 +99,16 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             const newUnsoldStocksCashGain = convertToCurrency(checkTickerPositionExist.postn_unsold_stock_cash_gain) + unsoldStockCashGain;
 
             await dd_positions.update({ postn_total_quantity: newPositionQty, postn_cash_gain: newCashGain, postn_realized_profit: newRealizedProfit, postn_extra_cash_generated: newExtraCashGenerated, postn_unsold_stock_cash_gain: newUnsoldStocksCashGain }, { where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode } })
-
+            await create_user_activity(
+                `Position updated for ladder ${ladderDetails.lad_id}`,
+                orderDetails.order_user_id,
+                ladderDetails.lad_id,
+                {
+                    level: 1
+                },
+                "Update Position",
+                res
+            );
             return positionDetails
         }
     } catch (error) {
