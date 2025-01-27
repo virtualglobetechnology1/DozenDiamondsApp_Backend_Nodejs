@@ -88,9 +88,9 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
       });
       console.log(
         "here is the current price ",
-        tickerCurrentPrice.us_simulated_price
+        tickerCurrentPrice?.us_simulated_price
       );
-      return String(tickerCurrentPrice.us_simulated_price);
+      return String(tickerCurrentPrice?.us_simulated_price || 0);
     } else {
       //for angle one
       // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })
@@ -102,7 +102,7 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
         where: { ticker_id: tickerId },
       });
 
-      return String(tickerCurrentPrice.ticker_price);
+      return String(tickerCurrentPrice.ticker_price || 0);
     }
   } catch (error) {
     return { status: false, error: error };
