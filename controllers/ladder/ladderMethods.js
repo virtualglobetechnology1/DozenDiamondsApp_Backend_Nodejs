@@ -28,8 +28,13 @@ const {
 } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { sendOrderCreatedMessage, sendWhatsAppMessage } = require("../../helpers/whatsApp/whatsAppApiHelper");
-const { sendWhatsAppMessageToUser } = require("../whatsApp/whatsAppApiController");
+const {
+  sendOrderCreatedMessage,
+  sendWhatsAppMessage,
+} = require("../../helpers/whatsApp/whatsAppApiHelper");
+const {
+  sendWhatsAppMessageToUser,
+} = require("../whatsApp/whatsAppApiController");
 
 const updateLadderParameters = async (
   ladId,
@@ -69,7 +74,12 @@ const fetchLadderDetailsByLadderId = async (ladderId) => {
 const createLadderName = async (userId, tickerId) => {
   try {
     let count = await dd_ladders_implementation.count({
-      where: { lad_user_id: userId, lad_ticker_id: tickerId, lad_deleted: 0 },
+      where: {
+        lad_user_id: userId,
+        lad_ticker_id: tickerId,
+        lad_deleted: 0,
+        isDeleteLadImp: false,
+      },
     });
     count += 1;
     const laddername = String(count).padStart(3, "0");
@@ -84,7 +94,11 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
     if (tradingMode == "SIMULATION-PAPER") {
       const tickerCurrentPrice = await dd_user_stock.findOne({
         attributes: ["us_simulated_price"],
-        where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
+        where: {
+          us_ticker_id: tickerId,
+          user_id: userId,
+          isDeleteUserStock: false,
+        },
       });
       console.log(
         "here is the current price ",
@@ -144,7 +158,7 @@ const fetchAllActiveLadder = async (userId, tradingMode) => {
         lad_trading_mode: tradingMode,
         lad_initial_buy_executed: 0,
         lad_deleted: 0,
-        isDeleteLadImp: false
+        isDeleteLadImp: false,
       },
       raw: true,
     });
@@ -183,7 +197,7 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
         lad_trading_mode: tradingMode,
         lad_initial_buy_executed: 1,
         lad_deleted: 0,
-        isDeleteLadImp: false
+        isDeleteLadImp: false,
       },
       raw: true,
     });
@@ -266,7 +280,7 @@ const handleStartTradingMode = async (
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode);
       console.log("orderDetails234", orderDetails);
-      
+
       // sendWhatsAppMessage("918956757529",orderObject)
       let orderTradeObject = {
         ot_order_type: "BUY",
