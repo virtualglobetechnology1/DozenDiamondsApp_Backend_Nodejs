@@ -338,7 +338,10 @@ const resetUserAccountData = async (req, res) => {
       user_id:userId,
       trading_mode:tradingMode
     }}))
-
+    const recent_run = await dd_recent_run.findOne({
+      where: { user_id: userId, trading_mode: tradingMode },
+      raw: true,
+    });
     const watchListCount = await dd_watchlist.findAll({
       attributes: ["wl_ticker_id"],
       where: { wl_reg_id: userId },
@@ -387,7 +390,9 @@ const resetUserAccountData = async (req, res) => {
         account_inactive_ladders_count: 0,
         account_open_orders_count: 0,
         account_realized_profit: 0.0,
-        account_user_id: userId 
+        account_user_id: userId ,
+        recent_run: recent_run?.recent_run_id,
+        account_trading_mode:tradingMode
       },
       
     );

@@ -23,6 +23,7 @@ const {
   decrementSelectedStockCount,
 } = require("./selectedStockMethods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const addStockInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
@@ -31,7 +32,10 @@ const addStockInSstbl = async (req, res) => {
     const selectedBroker = req.current_selected_broker;
     const selectedBrokerId = req.current_selected_broker_id;
     const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
+    const tradingMode  = req.current_trading_mode
+  
 
+    const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode}, raw: true})
     console.log("selectedBroker", selectedBroker);
     console.log("selectedBrokerId", selectedBrokerId);
     console.log("stockDetails", stockDetails);
@@ -64,6 +68,7 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: await generateRandomPrice(1000, 6000),
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
+        recent_run:recentRun?.recent_run_id
       });
 
       // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
@@ -88,6 +93,7 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: await generateRandomPrice(1000, 6000),
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
+        recent_run:recentRun?.recent_run_id
       });
 
       return successResponse(
@@ -124,6 +130,7 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: 5000,
         ss_ltp_provided_by_broker: 5000,
+        recent_run:recentRun?.recent_run_id
       });
 
       return successResponse(
@@ -141,6 +148,7 @@ const addStockInSstbl = async (req, res) => {
       ss_exchange: stockDetails.ticker_exchange,
       ss_simulated_price: tickerDetails.fetched[0].ltp || "",
       ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp || "",
+      recent_run:recentRun?.recent_run_id
     });
 
     return successResponse(
