@@ -38,7 +38,10 @@ const latestPriceRouter = require("./latestPriceRoutes.js");
 const cron = require("../cron/cronRoutes.js");
 const appConfigRouter = require("./appConfigRoutes.js");
 const { brokerAgentRouter } = require("../brokerAgent/brokerAgentRoutes.js");
-const { brokerCustomerAgentRouter } = require("../brokerCustomerAgent/brokerCustomerAgentRoutes.js");
+const {
+  brokerCustomerAgentRouter,
+} = require("../brokerCustomerAgent/brokerCustomerAgentRoutes.js");
+const { recentRunRouter } = require("./recentRunRoutes.js");
 
 const router = express.Router();
 
@@ -106,5 +109,8 @@ router.use("/cron", applicationTestViaCronRouter);
 //agent apis
 router.use("/", brokerAgentRouter);
 router.use("/", brokerCustomerAgentRouter);
+
+//recent run
+router.use("/", recentRunRouter);
 
 module.exports = { router };
