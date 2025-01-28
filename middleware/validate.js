@@ -65,6 +65,7 @@ const isDuplicateLadder = async (req, res, next) => {
     const userId = convertToUnits(req.params.id);
     let requestedData = req.body;
     requestedData.lad_user_id = userId;
+    requestedData.isDeleteLadImp = false;
     const isDuplicate = await dd_ladders_implementation.findOne({
       where: requestedData,
       raw: true,

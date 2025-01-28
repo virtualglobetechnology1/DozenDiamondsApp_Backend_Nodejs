@@ -1,3 +1,4 @@
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
 const { dd_user_configurations } = require("../../util/associations");
 const { errorResponse, successResponse } = require("../errorhandler/responseHandler");
@@ -21,6 +22,11 @@ const toggleTradingMode = async (req, res) => {
             { where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false }, raw: true }
         );
 
+        const recent_run = await dd_recent_run.findOne({
+            where: { user_id:  userId, trading_mode:tradingMode },
+            raw: true,
+          });
+
         if (updateTradingModeOfAccount == null) {
 
             const uadc = await dd_user_account_details.create({
@@ -30,7 +36,8 @@ const toggleTradingMode = async (req, res) => {
                 account_cash_deposit: 1000000,
                 account_unallocated_cash: 1000000,
                 account_cash_for_new_ladders: 1000000,
-                account_trading_mode: tradingMode
+                account_trading_mode: tradingMode,
+                recent_run: recent_run?.recent_run_id
             }, { where: { account_user_id: userId, }, raw: true }
             );
 

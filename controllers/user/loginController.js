@@ -180,7 +180,10 @@ const registerUser = async (req, res) => {
     } else {
       console.log(`User ${userId} already has 3 trading modes. No further inserts allowed.`);
     }
-
+    const recent_run = await dd_recent_run.findOne({
+      where: { user_id:  userRegistered.reg_id, trading_mode:"SIMULATION-PAPER" },
+      raw: true,
+    });
 
     await dd_user_account_details.create(
       {
@@ -191,6 +194,7 @@ const registerUser = async (req, res) => {
         account_unallocated_cash: 1000000,
         account_cash_for_new_ladders: 1000000,
         account_trading_mode: "SIMULATION-PAPER",
+        recent_run: recent_run?.recent_run_id
       },
       { transaction }
     );
@@ -323,7 +327,10 @@ const userLogin = async (req, res) => {
     const checkDetails = await dd_user_account_details.findOne({
       where: { account_user_id: user.reg_id ,isAccountDetailsDeleted:false},
     });
-
+    const recent_run = await dd_recent_run.findOne({
+      where: { user_id:  user.reg_id, trading_mode:"SIMULATION-PAPER" },
+      raw: true,
+    });
     if (!checkDetails) {
       await dd_user_account_details.create(
         {
@@ -334,6 +341,7 @@ const userLogin = async (req, res) => {
           account_unallocated_cash: 1000000,
           account_cash_for_new_ladders: 1000000,
           account_trading_mode: "SIMULATION-PAPER",
+          recent_run: recent_run?.recent_run_id
         },
         { transaction }
       );

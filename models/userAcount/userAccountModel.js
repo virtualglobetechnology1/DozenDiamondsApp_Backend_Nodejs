@@ -22,6 +22,14 @@ const dd_user_account_details = sequelizeInstance.define('dd_user_account_detail
             key: 'reg_id',
         },
     },
+    isAccountDetailsDeleted:{
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
+    },
+    recent_run: {
+        type: DataTypes.INTEGER,
+        defaultValue: 0
+    },
     account_cash_left: {
         type: DataTypes.DECIMAL(13, 2), //name change account_cash_left
         allowNull: false,

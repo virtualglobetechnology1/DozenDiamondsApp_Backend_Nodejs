@@ -74,6 +74,10 @@ const dd_selected_stocks = sequelizeInstance.define('dd_selected_stocks', {
         type: DataTypes.BOOLEAN,
         defaultValue: false
     },
+    recent_run: {
+        type: DataTypes.INTEGER,
+        defaultValue: 0
+    }
 }, {
     tableName: 'dd_selected_stocks',
     timestamps: false,

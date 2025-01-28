@@ -17,6 +17,7 @@ const {
   validateAddStockInSstbl,
   validateMaxStockLimit,
 } = require("../../middleware/validate");
+const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 // const { checkCurrentSelectedBroker } = require("../../middleware/tradingMode");
 
 selectedStockRouter.post(
@@ -25,6 +26,7 @@ selectedStockRouter.post(
   isAuthenticated,
   validateAddStockInSstbl,
   validateMaxStockLimit,
+  checkCurrentTradingMode,
   addStockInSstbl
 );
 selectedStockRouter.delete(
