@@ -33,8 +33,6 @@ const addStockInWatchList = async (req, res) => {
       where: { reg_id: userId },
       raw: true,
     })
-
-    console.log("trading_____mode", tradingMode)
     const successfullyAddedList = [];
 
     for (const stock of ticker_id) {
@@ -62,6 +60,7 @@ const addStockInWatchList = async (req, res) => {
           wl_ticker_id: stock,
           wl_security_code: tickerLists.ticker_security_code,
           wl_removed: 0,
+          isDeleteWatchList: false
         },
         raw: true,
       });
@@ -69,7 +68,6 @@ const addStockInWatchList = async (req, res) => {
       if (alreadyExists) {
         alreadyExistsList.push(stock);
       } else {
-        const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode?.trading_mode}})
         // Add the stock to the watchlist
       const watchlist =  await dd_watchlist.create({
           wl_reg_id: userId,
@@ -80,12 +78,12 @@ const addStockInWatchList = async (req, res) => {
           wl_exchange: tickerLists.ticker_exchange,
           wl_simulated_price: 0,
           wl_ltp_provided_by_broker: tickerLists.ss_ltp_provided_by_broker,
-          recent_run:recentRun?.dataValues?.recent_run_id
         });
-      
 
+
+        const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode?.trading_mode}})
        
-    
+       const updateRecentRun = await dd_watchlist.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { wl_id: watchlist?.dataValues?.wl_id , wl_reg_id: userId}} )
 
 
         // Add stock ID to the successfully added list
@@ -156,6 +154,7 @@ const fetchStocksInWatchList = async (req, res) => {
         "wl_id",
         "wl_isin_no",
         "wl_security_code",
+        "wl_ticker",
         "wl_ltp_provided_by_broker",
         priceAttribute, // Include the price attribute based on trading mode
       ],
@@ -170,7 +169,7 @@ const fetchStocksInWatchList = async (req, res) => {
     // For each stock in the watchlist, fetch ticker details
     const enrichedWatchList = await Promise.all(
       watchList.map(async (stock) => {
-        const { wl_security_code } = stock;
+        const { wl_security_code ,wl_ticker } = stock;
 
         // Fetch ticker details for each stock
         const tickerDetails = await dd_ticker_list.findOne({
@@ -200,7 +199,7 @@ const fetchStocksInWatchList = async (req, res) => {
           ...stock,
           exchange: tickerDetails?.ticker_exchange || "Not Found",
           issuer_name: tickerDetails?.ticker_issuer_name || "Not Found",
-          wl_ticker: tickerDetails?.ticker || "Not Found",
+          wl_ticker:wl_ticker || "Not Found",
           ticker_price: tickerPrice?.ticker_price || "Not Found",
           tradingMode: tradingMode?.trading_mode,
         };
@@ -222,7 +221,7 @@ const removeStockInWatchList = async (req, res) => {
     const wl_id = requestData.wl_id;
     // const tickerId = requestData.tickerId;
     const istickerIdPresentInWatchList = await dd_watchlist.findOne({
-      where: { wl_id: wl_id },
+      where: { wl_id: wl_id  , isDeleteWatchList:false},
       raw: true,
     });
 
