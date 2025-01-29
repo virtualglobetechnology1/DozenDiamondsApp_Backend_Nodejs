@@ -106,10 +106,10 @@ const calculateExtraCashGenerated = async (
     `Extra cash generated: ${extraCashGeneratedForCurrentOrder} for current order ${orderId}.`,
     orderDetails.order_user_id,
     ladderId,
-    {
-      level: 2
-    },
+    {},
     "Create Ladder",
+    2,
+    null,
     res
   );
   console.log(

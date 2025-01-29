@@ -286,13 +286,14 @@ const implementTheLadder = async (req, res, next) => {
       ),
     };
     await handleWebsocket(userId, tradingMode);
-    jsonData.level = 1;
     await create_user_activity(
       `${ladderImplementationDetails.dataValues.lad_ticker} ${ladderImplementationDetails.dataValues.lad_name} Created.`,
       ladderImplementationDetails.dataValues.lad_user_id,
       ladderImplementationDetails.dataValues.lad_id,
       jsonData,
       type,
+      1,
+      null,
       res
     );
     req.lad_id = ladderImplementationDetails.dataValues.lad_id;
@@ -634,13 +635,14 @@ const updateLadderImplementationStatus = async (req, res) => {
     jsonData.step_size = convertToCurrency(
       ladderImplementationDetails.lad_step_size
     );
-    jsonData.level = 1;
     await create_user_activity(
       `${ladderImplementationDetails.lad_ticker} ${ladderImplementationDetails.lad_name} Updated`,
       userId,
       ladderId,
       jsonData,
       type,
+      1,
+      null,
       res
     );
 
@@ -824,7 +826,6 @@ const softDeleteLadderApi = async (req, res) => {
     let jsonData = {};
     jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
     jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
-    jsonData.level = 1;
 
     await create_user_activity(
       `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
@@ -832,6 +833,8 @@ const softDeleteLadderApi = async (req, res) => {
       sellOrderObject.order_ladder_id,
       jsonData,
       type,
+      1,
+      null,
       res
     );
 
@@ -877,7 +880,6 @@ const softDeleteLadderApi = async (req, res) => {
       );
       jsonData.ticketNumber = ladderDetails.lad_ticker_id;
       jsonData.sellQuantity = order.units;
-      jsonData.level = 1;
       // jsonData.buyQuantity = brokerOrderDetails.executedUnits;
       // console.log("result from activity", jsonData);
       // const orderDetails = await dd_orders.findByPk(sellOrderDetails.createOrderList[0].order_id, {
@@ -890,6 +892,8 @@ const softDeleteLadderApi = async (req, res) => {
         sellOrderDetails.createOrderList[0].order_ladder_id,
         jsonData,
         type,
+        1,
+        null,
         res
       );
       // type = `buyOrderClosed`;
@@ -1229,6 +1233,7 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
           lad_status: "ACTIVE",
           lad_ticker_id: ticker.lad_ticker_id,
           lad_deleted: false,
+          isDeleteLadImp: false
         },
         raw: true,
       });
@@ -1387,7 +1392,6 @@ const mergeLadders = async (req, res) => {
 
     jsonData.ladder_01 = fetchLadders[1].lad_name;
     jsonData.ladder_02 = fetchLadders[0].lad_name;
-    jsonData.level = 1;
     await create_user_activity(
       "Created a merged ladder: " +
       fetchLadders[0].lad_ticker +
@@ -1397,6 +1401,8 @@ const mergeLadders = async (req, res) => {
       mergedLadderId,
       jsonData,
       "Merged Ladder",
+      1,
+      null,
       res
     );
 
@@ -1633,13 +1639,14 @@ const updateLadderOrderSize = async (req, res) => {
       let jsonData = {};
       jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
       jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
-      jsonData.level = 1;
       await create_user_activity(
         `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
         sellOrderObject.order_user_id,
         sellOrderObject.order_ladder_id,
         jsonData,
         type,
+        1,
+        null,
         res
       );
 
@@ -1673,13 +1680,14 @@ const updateLadderOrderSize = async (req, res) => {
       jsonData = {};
       jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
       jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
-      jsonData.level = 1;
       await create_user_activity(
         `${buyOrderObject.order_stock_name} Buy Order Created. ${buyorderDetails.createOrderList[0].order_id}`,
         buyOrderObject.order_user_id,
         buyOrderObject.order_ladder_id,
         jsonData,
         type,
+        1,
+        null,
         res
       );
 
@@ -1772,13 +1780,14 @@ const updateLadderStepSize = async (req, res) => {
       let jsonData = {};
       jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
       jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
-      jsonData.level = 1;
       await create_user_activity(
         `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
         sellOrderObject.order_user_id,
         sellOrderObject.order_ladder_id,
         jsonData,
         type,
+        1,
+        null,
         res
       );
 
@@ -1815,13 +1824,14 @@ const updateLadderStepSize = async (req, res) => {
       jsonData = {};
       jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
       jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
-      jsonData.level = 1;
       await create_user_activity(
         `${buyOrderObject.order_stock_name} Buy Order Created. ${buyorderDetails.createOrderList[0].order_id}`,
         buyOrderObject.order_user_id,
         buyOrderObject.order_ladder_id,
         jsonData,
         type,
+        1,
+        null,
         res
       );
 
@@ -1909,13 +1919,14 @@ const updateLadderTargetPrice = async (req, res) => {
         let jsonData = {};
         jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
         jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
-        jsonData.level = 1;
         await create_user_activity(
           `${buyOrderObject.order_stock_name} Buy Order Created. ${orderObject.createOrderList[0].order_id}`,
           buyOrderObject.order_user_id,
           buyOrderObject.order_ladder_id,
           jsonData,
           type,
+          1,
+          null,
           res
         );
 
@@ -1962,7 +1973,6 @@ const updateLadderTargetPrice = async (req, res) => {
           );
           jsonData.ticketNumber = order.tickerId;
           jsonData.buyQuantity = order.units;
-          jsonData.level = 1;
           const orderDetails = await dd_orders.findByPk(
             orderObject.createOrderList[0].order_id,
             {
@@ -1976,6 +1986,8 @@ const updateLadderTargetPrice = async (req, res) => {
             brokerOrderDetails.order_ladder_id,
             jsonData,
             type,
+            1,
+            null,
             res
           );
           // type = `sellOrderClosed`;
@@ -2214,13 +2226,14 @@ const updateLadderTargetPrice = async (req, res) => {
         jsonData = {};
         jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
         jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
-        jsonData.level = 1;
         await create_user_activity(
           `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
           sellOrderObject.order_user_id,
           sellOrderObject.order_ladder_id,
           jsonData,
           type,
+          1,
+          null,
           res
         );
         const order = {
@@ -2269,13 +2282,14 @@ const updateLadderTargetPrice = async (req, res) => {
               raw: true,
             }
           );
-          jsonData.level = 1;
           await create_user_activity(
             `${orderDetails.order_stock_name} Sell Order Executed.`,
             order.userId,
             brokerOrderDetails.order_ladder_id,
             jsonData,
             type,
+            1,
+            null,
             res
           );
           // type = `buyOrderClosed`;
@@ -2576,13 +2590,14 @@ const moveFundsToLadder = async (req, res) => {
 
           jsonData.ladder_01 = toLadderDetails.lad_name;
           jsonData.ladder_02 = fromLadderDetails.lad_name;
-          jsonData.level = 1;
           await create_user_activity(
             `Funds moved from ladder ${fromLadderDetails.lad_name} to ${toLadderDetails.lad_name}`,
             id,
             to_lad_id,
             jsonData,
             type,
+            1,
+            null,
             res
           );
 
@@ -2725,13 +2740,14 @@ const moveFundsToLadder = async (req, res) => {
           jsonData = {};
           jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
           jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
-          jsonData.level = 1;
           await create_user_activity(
             `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
             sellOrderObject.order_user_id,
             sellOrderObject.order_ladder_id,
             jsonData,
             type,
+            1,
+            null,
             res
           );
 
@@ -2765,13 +2781,14 @@ const moveFundsToLadder = async (req, res) => {
           jsonData = {};
           jsonData.buy_entry = convertToCurrency(buyOrderObject.buyPrice);
           jsonData.buyQuantity = convertToUnits(buyOrderObject.buyQty);
-          jsonData.level = 1;
           await create_user_activity(
             `${buyOrderObject.order_stock_name} Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
             buyOrderObject.order_user_id,
             buyOrderObject.order_ladder_id,
             jsonData,
             type,
+            1,
+            null,
             res
           );
 
@@ -2854,13 +2871,14 @@ const makeCashEmpty = async (req, res) => {
 
       jsonData.ticketNumber = ladderDetails.lad_ticker_id;
       jsonData.ladderName = ladderDetails.lad_name;
-      jsonData.level = 1;
       await create_user_activity(
         `${ladderDetails.lad_ticker} Ladder cash empty successful.`,
         id,
         lad_id,
         jsonData,
         type,
+        1,
+        null,
         res
       );
 

@@ -20,7 +20,6 @@ const createOrderExecuteActivity = async (orderId, orderType, res) => {
     jsonData.trade_execution_price = orderDetails.order_execution_price;
     jsonData.ticketNumber = 0;
     jsonData.buyQuantity = orderDetails.order_closed_units;
-    jsonData.level = 1;
 
     await create_user_activity(
       `${orderDetails.order_stock_name} ${orderType} Trade Closed.`,
@@ -28,6 +27,8 @@ const createOrderExecuteActivity = async (orderId, orderType, res) => {
       orderDetails.order_ladder_id,
       jsonData,
       type,
+      1,
+      null,
       res
     );
   } catch (error) {
@@ -42,6 +43,8 @@ const create_user_activity = async (
   ladId,
   jsonData,
   actType,
+  act_level,
+  act_title_color,
   res
 ) => {
   try {
@@ -53,7 +56,6 @@ const create_user_activity = async (
       attributes: ["reg_username"],
       raw: true,
     });
-   
 
     const tradingMode = await dd_user_configurations.findOne({
       attributes: ["trading_mode"],
@@ -61,20 +63,17 @@ const create_user_activity = async (
       raw: true,
     });
 
+    const recentRun = await dd_recent_run.findOne({ where: { user_id: userID, trading_mode: tradingMode?.trading_mode } })
 
-    
-    const recentRun = await dd_recent_run.findOne({where:{user_id: userID , trading_mode:tradingMode?.trading_mode}})
-    
     data.act_message_subtitle = JSON.stringify(jsonData);
     data.act_type = actType;
     data.act_lad_id = ladId;
     data.activity_trading_mode = tradingMode?.trading_mode;
-    data.recent_run = recentRun?.dataValues?.recent_run_id 
+    data.act_title_color = act_title_color || "#4CAF50";
+    data.act_level = act_level;
+    data.recent_run = recentRun?.dataValues?.recent_run_id
 
     let userActivityData = await dd_user_activity.create(data);
-
-
-
 
     // sendWhatsAppMessage("918600264697", {...data,username:userDetails.reg_username});
     //  console.log(userActivityWs,"userActivityWs");

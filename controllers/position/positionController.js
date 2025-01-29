@@ -58,6 +58,19 @@ const fetchAllOpenPositions = async (req, res) => {
         },
         raw: true,
       });
+
+      const activeOpenOrdersCount = await dd_orders.count({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          isDeletedOrders: false,
+          order_position_id: position.postn_id,
+        },
+        raw: true,
+      });
+      position.number_of_orders = convertToCurrency(
+        activeOpenOrdersCount || 0
+      );
       let isNoFollowUp = true;
       for (let order of orderList) {
         if (order.order_follow_up == "Buy&Sell") {
@@ -102,6 +115,7 @@ const closePosition = async (req, res) => {
         lad_position_id: postnId,
         lad_deleted: 0,
         lad_current_quantity: { [Op.gt]: 0 },
+        isDeleteLadImp: false
       },
       order: [["createdAt", "ASC"]],
       raw: true,
@@ -114,45 +128,69 @@ const closePosition = async (req, res) => {
     let stockName = null;
     let ladDefaultBuySellQuantity = null;
 
-    const getMarketOrSimulatedPrice = async (trading_mode) => {
-      // const currentPrice = await dd_selected_stocks.findOne({
-      //   where: {
-      //     ss_reg_id: userId,
-      //     ss_ticker_id: tickerId,
-      //   },
-      //   raw: true,
-      // });
+    // const getMarketOrSimulatedPrice = async (trading_mode) => {
+    //   // const currentPrice = await dd_selected_stocks.findOne({
+    //   //   where: {
+    //   //     ss_reg_id: userId,
+    //   //     ss_ticker_id: tickerId,
+    //   //   },
+    //   //   raw: true,
+    //   // });
 
-      const currentPrice = await dd_selected_stocks.findOne({
-        where: {
-          user_id: userId,
-          us_ticker_id : tickerId,
-        },
-        raw: true,
-      });
+    //   const currentPrice = await dd_selected_stocks.findOne({
+    //     where: {
+    //       user_id: userId,
+    //       us_ticker_id: tickerId,
+    //     },
+    //     raw: true,
+    //   });
 
-      const realMarketPrice = await dd_stock.findOne({
-        attributes: ["ticker_price"],
-        where: { ticker_id: tickerId },
-        raw: true,
-      });
+    //   const realMarketPrice = await dd_stock.findOne({
+    //     attributes: ["ticker_price"],
+    //     where: { ticker_id: tickerId },
+    //     raw: true,
+    //   });
 
-      // console.log("currentPrice................", currentPrice);
+    //   // console.log("currentPrice................", currentPrice);
 
-      return trading_mode == "SIMULATION-PAPER"
-        ? currentPrice.us_simulated_price
-        : realMarketPrice.ticker_price;
-    };
+    //   return trading_mode == "SIMULATION-PAPER"
+    //     ? currentPrice.us_simulated_price
+    //     : realMarketPrice.ticker_price;
+    // };
 
-    let simulatedOrMarketPrice = null;
+    // Access price
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: {
+        user_id: laders[0].lad_user_id,
+        us_ticker_id: laders[0].lad_ticker_id,
+        isDeleteUserStock: false
+      },
+      raw: true,
+    });
+
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: laders[0].lad_ticker_id,
+      },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+
+    let price;
+
+    // Determine which price to use based on the trading mode
+    if (laders[0].lad_trading_mode === "REALTIME-PAPER" || laders[0].lad_trading_mode === "REAL") {
+      price = ltpStockPrice.ticker_price; // Use the broker-provided price
+    } else if (laders[0].lad_trading_mode === "SIMULATION-PAPER") {
+      console.log("stockData_____", stockData);
+      price = stockData.us_simulated_price; // Use the simulated price
+    }
 
     if (laders) {
       tickerName = laders[0].lad_ticker;
       tickerId = laders[0].lad_ticker_id;
-      simulatedOrMarketPrice = getMarketOrSimulatedPrice(
-        laders[0].lad_trading_mode
-      );
-      openPrice = productType === "LIMIT" ? limitPrice : simulatedOrMarketPrice;
+      openPrice = productType === "LIMIT" ? limitPrice : price;
       ladDefaultBuySellQuantity = laders[0].lad_default_buy_sell_quantity;
 
       // maintaing total-unsold stock price according to exchange
@@ -174,7 +212,7 @@ const closePosition = async (req, res) => {
       unexecutedUnits = null
     ) => {
       // create order to sell unsold stocks in the ladder
-      const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:laders[0].lad_trading_mode}})
+      const recentRun = await dd_recent_run.findOne({ where: { user_id: userId, trading_mode: laders[0].lad_trading_mode } })
 
       const units = unexecutedUnits
         ? unexecutedUnits
@@ -196,7 +234,7 @@ const closePosition = async (req, res) => {
         order_stock_name: tickerName,
         order_follow_up: "NO_FOLLOW_UP",
         order_ladder_id: laders[0].lad_id,
-        recent_run:recentRun?.dataValues?.recent_run_id
+        recent_run: recentRun?.dataValues?.recent_run_id
       };
 
       // Closed all the order
@@ -313,7 +351,7 @@ const closePosition = async (req, res) => {
         // Access account by userId
         const accountDetails = await dd_user_account_details.findOne({
           attributes: { exclude: ["createdAt", "updatedAt"] },
-          where: { account_user_id: userId ,isAccountDetailsDeleted:false},
+          where: { account_user_id: userId, isAccountDetailsDeleted: false },
           raw: true,
         });
         if (accountDetails) {
@@ -464,7 +502,7 @@ const downloadPositionCsv = async (req, res) => {
         raw: true,
       });
 
-      
+
       console.log("currentPrice", currentPrice);
 
       // Fetch ladder details

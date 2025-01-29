@@ -32,9 +32,14 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
         ["account_extra_cash_left", "extra_cash_left"],
         ["account_extra_cash_generated", "extra_cash_generated"],
       ],
-      where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false},
+      where: { account_user_id: userId, account_trading_mode: tradingMode, isAccountDetailsDeleted: false },
       raw: true,
     });
+
+    if (!accountDetails) {
+      console.log("accountDetails", accountDetails);
+      return null;
+    }
     accountDetails.customer_name = customer_name;
     const position_value_required_parameters =
       await getPositionValueRequiredParameterList(userId);
@@ -63,7 +68,17 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
       raw: true,
     });
 
-
+    const activeOpenOrdersCount = await dd_orders.count({
+      where: {
+        order_user_id: userId,
+        order_status: "OPEN",
+        isDeletedOrders: false
+      },
+      raw: true,
+    });
+    accountDetails.number_of_orders = convertToCurrency(
+      activeOpenOrdersCount || 0
+    );
 
     accountDetails.number_of_ladders = convertToCurrency(ladderDetails?.active_count) || 0 + convertToCurrency(ladderDetails.inactive_count) || 0;
 
@@ -78,9 +93,9 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
       currenPriceParameterList =
         await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId);
 
-      console.log("position_value_required_parameters==",position_value_required_parameters);
-      console.log("tickerList==",tickerList);
-      
+      console.log("position_value_required_parameters==", position_value_required_parameters);
+      console.log("tickerList==", tickerList);
+
 
       accountDetails.position_value = 0
       position_value_required_parameters.forEach(post_val => {

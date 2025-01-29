@@ -73,10 +73,10 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
                 `Position created for ladder ${ladderDetails.lad_id}`,
                 postionObject.postn_user_id,
                 ladderDetails.lad_id,
-                {
-                    level: 1
-                },
-                "Create Position",
+                {},
+                "Position created",
+                1,
+                null,
                 res
             );
 
@@ -106,10 +106,10 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
                 `Position updated for ladder ${ladderDetails.lad_id}`,
                 orderDetails.order_user_id,
                 ladderDetails.lad_id,
-                {
-                    level: 1
-                },
+                {},
                 "Update Position",
+                1,
+                null,
                 res
             );
             return positionDetails

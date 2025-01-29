@@ -37,6 +37,14 @@ const dd_user_activity = sequelizeInstance.define(
             type: DataTypes.INTEGER,
             defaultValue: null,
         },
+        act_title_color: {
+            type: DataTypes.STRING,
+            defaultValue: "#4CAF50",
+        },
+        act_level: {
+            type: DataTypes.INTEGER,
+            defaultValue: 1,
+        },
         activity_trading_mode:{
             type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
             allowNull: false
