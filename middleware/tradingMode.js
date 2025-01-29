@@ -5,8 +5,11 @@ const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_broker } = require("../models/broker/brokerModel");
 const { dd_user_configurations } = require("../util/associations");
 
+
+
 const checkCurrentTradingMode = async (req, res, next) => {
   try {
+    const allowedTradingModeForDashboard = { "REAL": 1, "REALTIME-PAPER": 1, "SIMULATION-PAPER": 1 };
     const userId = convertToUnits(req.params.id);
     const currentTradingMode = await dd_user_configurations.findOne({
       attributes: ["trading_mode"],
@@ -14,12 +17,12 @@ const checkCurrentTradingMode = async (req, res, next) => {
       raw: true,
     });
 
-    console.log("currentTradingMode", currentTradingMode);
-    req.current_trading_mode = currentTradingMode.trading_mode;
+    req.current_trading_mode = allowedTradingModeForDashboard[req.query?.trading_mode] ? req.query?.trading_mode : currentTradingMode.trading_mode;
+    console.log("req.current_trading_mode",req.current_trading_mode)
     const baseUrl = `${req.protocol}://${req.hostname}`;
     // console.log(`Base URL: ${baseUrl}`);
 
-    req.base_url = baseUrl;
+    req.base_url = baseUrl; 
     next();
   } catch (error) {
     errorResponse(res, 500);

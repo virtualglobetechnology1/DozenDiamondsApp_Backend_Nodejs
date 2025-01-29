@@ -10,6 +10,7 @@ const { getSimulatedCurrentPriceWithTickerAndTickerId } = require("../reuse/reus
 const { getLtpStockListByTokenSymbols } = require("../smartAPIs/smartApiFunctions");
 const { getUnrealizedProfitRequiredParameterList } = require("../trade/tradeMethods");
 const { convertToCurrency } = require("../reuse/conversion");
+const { dd_positions } = require("../../models/position/positionModels");
 
 const getTickerPriceByTickerId = (currenPriceParameterList, postn_ticker_id) => {
   for (let ticker of currenPriceParameterList) {
@@ -41,8 +42,7 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
       return null;
     }
     accountDetails.customer_name = customer_name;
-    const position_value_required_parameters =
-      await getPositionValueRequiredParameterList(userId);
+    const position_value_required_parameters =await dd_positions.findAll({ attributes: ['postn_id', "postn_total_quantity", "postn_ticker", "postn_ticker_id", "postn_user_id", "postn_cash_left"], where: { postn_user_id: userId, postn_position_status: "OPEN", isDeletedPosition: false, postn_trading_mode: tradingMode }, raw: true })
 
     const ladderDetails = await dd_ladders_implementation.findOne({
       attributes: [
@@ -63,6 +63,7 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
       ],
       where: {
         lad_user_id: userId,
+        lad_trading_mode: tradingMode,
         isDeleteLadImp: false
       },
       raw: true,
@@ -72,6 +73,7 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
       where: {
         order_user_id: userId,
         order_status: "OPEN",
+        order_trading_mode: tradingMode,
         isDeletedOrders: false
       },
       raw: true,
@@ -95,7 +97,6 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
 
       console.log("position_value_required_parameters==", position_value_required_parameters);
       console.log("tickerList==", tickerList);
-
 
       accountDetails.position_value = 0
       position_value_required_parameters.forEach(post_val => {

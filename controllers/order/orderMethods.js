@@ -15,7 +15,7 @@ const {
   successResponse,
 } = require("../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion.js");
-const { createOrUpdatePosition } = require("../position/positionMethods");
+const { createOrUpdatePosition, getPositionValueRequiredParameterList } = require("../position/positionMethods");
 const { updateCountFieldsInAccountTbl } = require("../account/accountMethods");
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
 const {
@@ -58,6 +58,7 @@ const {
 
   findPreviousTradeId,
   createTradeforReplicate,
+  getUnrealizedProfitRequiredParameterList,
 } = require("../trade/tradeMethods");
 const { checkWithPrice } = require("./orderGenerationMethods");
 const { handleLimitOrdersValidations } = require("./orderValidationMethods");
@@ -495,7 +496,7 @@ const checkSellOrderForLadder = async (userId, res) => {
   let checkSellOrderForLadderExecuted = false;
   try {
     const ladders = await dd_ladders_implementation.findAll({
-      where: { lad_user_id: userId , isDeleteLadImp:false },
+      where: { lad_user_id: userId, isDeleteLadImp: false },
       raw: true,
     });
     for (const ladder of ladders) {
@@ -509,16 +510,44 @@ const checkSellOrderForLadder = async (userId, res) => {
         where: {
           order_user_id: userId,
           order_ladder_id: ladderId,
+          order_type: "OPEN",
+          order_type: "SELL",
           order_follow_up: "NO_FOLLOW_UP",
         },
         raw: true,
       });
 
-      const simulatedPriceData = await dd_selected_stocks.findOne({
-        attributes: ["ss_simulated_price"],
-        where: { ss_ticker_id: ladderDetails.lad_ticker_id, ss_reg_id: userId },
+      console.log(ladder.lad_ticker_id);
+
+      const stockData = await dd_user_stock.findOne({
+        attributes: ["us_simulated_price"],
+        where: {
+          user_id: userId,
+          us_ticker_id: ladder.lad_ticker_id,
+          isDeleteUserStock: false
+        },
         raw: true,
       });
+
+      const ltpStockPrice = await dd_stock.findOne({
+        where: {
+          ticker_id: ladder.lad_ticker_id,
+        },
+        attributes: ["ticker_price"],
+        raw: true,
+      });
+
+      let simulatedPriceData;
+
+      // Determine which price to use based on the trading mode
+      if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
+        simulatedPriceData = ltpStockPrice.ticker_price; // Use the broker-provided price
+      } else if (tradingMode === "SIMULATION-PAPER") {
+        console.log("stockData_____", stockData);
+        simulatedPriceData = stockData.us_simulated_price; // Use the simulated price
+      }
+
+      console.log("simulatedPriceData", simulatedPriceData);
 
       const simulatedPrice = simulatedPriceData
         ? convertToCurrency(simulatedPriceData.ss_simulated_price)
@@ -736,10 +765,15 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
     where: {
       order_status: "OPEN",
       order_user_id: userId,
-      order_ladder_id: { [Op.eq]: null },
+      // order_ladder_id: { [Op.eq]: null },
+      order_follow_up: "NO_FOLLOW_UP",
+      isDeletedOrders: false
     },
     raw: true,
   });
+
+
+  console.log("orders....",orders)
 
   let isSellOrderExecuted = false;
 
@@ -759,6 +793,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             lad_position_id: postnId,
             lad_deleted: 0,
             lad_current_quantity: { [Op.gt]: 0 },
+            isDeleteLadImp: false
           },
           order: [["createdAt", "ASC"]],
           raw: true,
@@ -822,25 +857,8 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             const units = unexecutedUnits
               ? unexecutedUnits
               : ladderInfoAccordingToExchange[exchange].unsoldStockPrice;
-            const orderData = {
-              order_type: "SELL",
-              order_status: "OPEN",
-              order_user_id: userId,
-              order_position_id: postnId,
-              order_automated: true,
-              order_open_price: openPrice,
-              order_trading_mode: laders[0].lad_trading_mode,
-              order_units: -units,
-              order_closed_units: 0,
-              order_cash_gain: 0,
-              order_realized_profit: 0,
-              order_exchange: exchange,
-              order_ticker_id: tickerId,
-              order_stock_name: tickerName,
-              order_ladder_id: laders[0].lad_id,
-            };
 
-            const orderClosed = await dd_orders.update(
+            await dd_orders.update(
               { order_status: "CLOSED" },
               {
                 where: {
@@ -863,6 +881,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
               await simulatedBroker(executeOrderData);
 
             if (executedUnits == 0) {
+              console.log("Sell order successfully created");
               return successResponse(
                 res,
                 200,
@@ -3150,10 +3169,6 @@ const executeOrderForSimulation = async (
 ) => {
   try {
     console.log("orderList111", orderList);
-    if (orderList.length === 0) {
-      return { rejectedOrdersList: [] };
-    }
-
     const isSellOrderForPositionExecuted =
       await checkSellOrderForPositionReachedToSimulatedPrice(
         orderList,
@@ -3174,7 +3189,11 @@ const executeOrderForSimulation = async (
       checkSellOrderForLadderExecuted ||
       checkPartialOrderExecuted
     ) {
-      console.log("isSellOrderForPositionExecuted checkSellOrderForLadderExecuted checkPartialOrderExecuted",isSellOrderForPositionExecuted, checkSellOrderForLadderExecuted, checkPartialOrderExecuted)
+      console.log("isSellOrderForPositionExecuted checkSellOrderForLadderExecuted checkPartialOrderExecuted", isSellOrderForPositionExecuted, checkSellOrderForLadderExecuted, checkPartialOrderExecuted)
+      return { rejectedOrdersList: [] };
+    }
+
+    if (orderList.length === 0) {
       return { rejectedOrdersList: [] };
     }
 
@@ -4922,7 +4941,7 @@ const fetchAllOpenOrderOfLadder = async (
           { order_follow_up: "Buy&Sell" },
           { order_follow_up: "reduce_trade_no_follow_up" },
           { order_follow_up: "replicate_trade_no_follow_up" },
-          { order_follow_up: "NO_FOLLOW_UP" },
+          // { order_follow_up: "PARTIAL_NO_FOLLOW_UP" },
         ],
       },
       raw: true,

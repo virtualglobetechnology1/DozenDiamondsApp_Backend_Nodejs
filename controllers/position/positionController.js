@@ -101,6 +101,8 @@ const fetchAllOpenPositions = async (req, res) => {
 const closePosition = async (req, res) => {
   const isSellOrderExecuted = false;
   try {
+    console.log("In close position___");
+    
     const userId = convertToUnits(req.params.id);
     const { postnId, productType, limitPrice } = req.body;
     let dataForAccountCalculation = {};
@@ -262,8 +264,6 @@ const closePosition = async (req, res) => {
           tradingMode: laders[0].lad_trading_mode,
         };
 
-
-
         // execute sell order
         const { executedUnits, executedPrice, orderType, status } =
           await simulatedBroker(orderData);
@@ -280,7 +280,7 @@ const closePosition = async (req, res) => {
 
         // update ladder recent orderId in ladder && prev_orderId and next_orderId in order table
         await updateLadderRecentOrderAndPrevNextParameters(
-          createdOrder.order_ladder_id,
+          laders[0].lad_id,
           createdOrder.order_id
         );
 
@@ -326,6 +326,8 @@ const closePosition = async (req, res) => {
       })
     );
     if (isExecuted) {
+      console.log("isExecuted _____",isExecuted)
+
       // Access buying price of stock from trades on the basis of position
       const trades = await dd_trades.findAll({
         where: { trade_position_id: postnId },
@@ -432,7 +434,7 @@ const closePosition = async (req, res) => {
               position_value_required_parameters:
                 accountDetails.position_value_required_parameters,
             },
-            { where: { account_user_id: userId }, raw: true }
+            { where: { account_user_id: userId, isAccountDetailsDeleted: false }, raw: true }
           );
 
           // console.log(updatedAcc);
