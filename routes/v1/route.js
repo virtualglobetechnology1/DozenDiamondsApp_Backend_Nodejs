@@ -42,6 +42,7 @@ const {
   brokerCustomerAgentRouter,
 } = require("../brokerCustomerAgent/brokerCustomerAgentRoutes.js");
 const { recentRunRouter } = require("./recentRunRoutes.js");
+const stockParameterRecommendationRouter = require("./stockParameterRecommendationRoutes.js");
 
 const router = express.Router();
 
@@ -112,5 +113,8 @@ router.use("/", brokerCustomerAgentRouter);
 
 //recent run
 router.use("/", recentRunRouter);
+
+//parameters recommendation
+router.use("/", stockParameterRecommendationRouter);
 
 module.exports = { router };
