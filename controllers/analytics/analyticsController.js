@@ -641,7 +641,7 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
       start,
       end,
       momentEndDate,
-      currentDate,
+      currentDate,  
       stock_name,
       user_id
     );
@@ -1692,6 +1692,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
       trade_number: index + 1,
       stock_name: order.order_stock_name,
       price: convertToCurrency(order.order_open_price),
+      execution_price: convertToCurrency(order.order_execution_price),
       Units: order.order_closed_units,
       type: order.order_type,
       "cash gain": convertToCurrency(order.order_cash_gain),
@@ -1724,6 +1725,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     return errorResponse(res, 500, error.message, error);
   }
 };
+
 const downloadExtraCashVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
@@ -1781,6 +1783,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
         stock_name: order.order_stock_name,
         "extra cash": convertToCurrency(incrementalExtraCash),
         price: convertToCurrency(order.order_open_price),
+        execution_price: convertToCurrency(order.order_execution_price),
         number_of_stocks: convertToCurrency(order.order_closed_units),
       };
       return updatedExtraCashGenerated;
