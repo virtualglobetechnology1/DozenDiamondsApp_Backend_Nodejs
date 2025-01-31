@@ -46,6 +46,7 @@ const simualteTickerPrice = async (req, res) => {
         lad_status: "ACTIVE",
         lad_ticker_id: tickerId,
         lad_deleted: false,
+        isDeleteLadImp: false
       },
       raw: true,
     });
