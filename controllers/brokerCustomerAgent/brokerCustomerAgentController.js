@@ -33,6 +33,21 @@ const searchCustomerFromRegistration = async (req, res) => {
 const addBrokerCustomerAgent = async (req, res) => {
     try {
         const { customer_id, broker_agent_id } = req.body;
+
+        const brokerDetails = await dd_registrations.findOne({
+            where: {
+                reg_id: broker_agent_id,
+                [Op.or]: [
+                    { broker_admin: "BROKER" },
+                    { broker_admin: "ADMIN" },
+                ],
+            },
+        });
+
+        if (!brokerDetails) {
+            throw new NotFoundError("No Broker or Admin found associated with this customer.")
+        }
+
         if (!customer_id || !broker_agent_id) {
             return errorResponse(res, 400, "Customer ID and Broker Agent ID are required.");
         }
