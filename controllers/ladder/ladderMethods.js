@@ -176,11 +176,11 @@ const fetchOnlyAllActiveLadder = async (userId, tradingMode) => {
         lad_status: "ACTIVE",
         lad_trading_mode: tradingMode,
         lad_deleted: 0,
-        isDeleteLadImp: false
+        isDeleteLadImp: false,
       },
       raw: true,
     });
-    console.log("allActiveladderList", allActiveladderList)
+    console.log("allActiveladderList", allActiveladderList);
     return allActiveladderList;
   } catch (error) {
     return error;
@@ -191,6 +191,8 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
   tradingMode
 ) => {
   try {
+    console.log("here is the userId ", userId);
+    console.log("here is the tradingMode", tradingMode);
     const allActiveladderList = await dd_ladders_implementation.findAll({
       where: {
         lad_user_id: userId,
@@ -204,7 +206,11 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
     });
     return allActiveladderList;
   } catch (error) {
-    return error;
+    console.error(
+      "here is the error in the fetchAllActiveLaddersWhoseInit",
+      error
+    );
+    throw error;
   }
 };
 
@@ -239,10 +245,8 @@ const handleStartTradingMode = async (
           tradingMode
         );
 
-        console.log(
-          "activeLadderList",
-          activeLadderList);
-        
+        console.log("activeLadderList", activeLadderList);
+
         if (activeLadderList.length != 0) {
           return successResponse(
             res,
@@ -262,8 +266,8 @@ const handleStartTradingMode = async (
         },
       });
     }
-      console.log("allActiveLadderList",allActiveLadderList);
-      
+    console.log("allActiveLadderList", allActiveLadderList);
+
     for (const ladder of allActiveLadderList) {
       let orderObject = {
         order_type: "BUY",

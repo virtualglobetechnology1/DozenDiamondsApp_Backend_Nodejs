@@ -280,11 +280,16 @@ const updateAllTablesRecentRuns = async (inActiveRunId, userId) => {
 };
 
 const findRunIds = async (findAllDeleted, userId) => {
-  const runIds = await dd_run.findAll({
-    where: { userId: userId, Deleted: findAllDeleted ? "yes" : "no" },
-    attributes: ["run_id"],
-  });
-  const runIdList = runIds.map((run) => run.run_id);
-  return runIdList;
+  try {
+    const runIds = await dd_run.findAll({
+      where: { userId: userId, Deleted: findAllDeleted ? "yes" : "no" },
+      attributes: ["run_id"],
+    });
+    const runIdList = runIds.map((run) => run.run_id);
+    return runIdList;
+  } catch (err) {
+    console.error("error in findRunIds: ", err);
+    return null;
+  }
 };
 module.exports = { updateAllTablesRecentRuns, findRunIds };

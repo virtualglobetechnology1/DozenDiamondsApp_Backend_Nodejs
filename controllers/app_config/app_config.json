@@ -53,5 +53,26 @@
   "build_info": {
       "build_date": "2024-12-30T12:00:00Z",
       "build_number": 1001
-  }
+  },
+  "welcome_screens_data": [
+    {
+        "id": 0,
+      "title": "Enjoy stress-less, Automated Trading",
+      "image_url": "https://dozendiamonds.com/app/wellcome_image_1.webp"
+    
+    },
+    {
+      "id": 1,
+      "title": "Test & Trade with real or simulated mode",
+      "image_url": "https://dozendiamonds.com/app/wellcome_image_2.webp"
+    
+    },
+    {
+      "id": 2,
+      "title": "Enjoy stress-less, Automated Trading",
+      "image_url": "https://dozendiamonds.com/app/wellcome_image_3.webp"
+   
+    
+    }
+  ]
 }
