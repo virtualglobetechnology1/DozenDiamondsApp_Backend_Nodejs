@@ -14,14 +14,9 @@ const getStockParametersRecommendation = async (req, res) => {
           where: { ticker: ticker },
           raw: true,
         });
-      console.log(
-        "here is the recommendate parameters ",
-        recommendateParameters
-      );
+
       if (recommendateParameters != null) {
         listOfStockRecommendatedParameters.push(recommendateParameters);
-      } else {
-        listOfStockRecommendatedParameters.push({});
       }
     }
     await successResponse(
