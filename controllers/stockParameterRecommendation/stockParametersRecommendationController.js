@@ -18,7 +18,11 @@ const getStockParametersRecommendation = async (req, res) => {
         "here is the recommendate parameters ",
         recommendateParameters
       );
-      listOfStockRecommendatedParameters.push(recommendateParameters);
+      if (recommendateParameters != null) {
+        listOfStockRecommendatedParameters.push(recommendateParameters);
+      } else {
+        listOfStockRecommendatedParameters.push({});
+      }
     }
     await successResponse(
       res,
