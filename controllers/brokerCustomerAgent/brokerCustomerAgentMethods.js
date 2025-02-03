@@ -1,4 +1,4 @@
-const { Sequelize } = require("sequelize");
+const { Sequelize, Op } = require("sequelize");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
@@ -38,7 +38,6 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
     });
 
     if (!accountDetails) {
-      console.log("accountDetails", accountDetails);
       return null;
     }
     accountDetails.customer_name = customer_name;
@@ -68,6 +67,19 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
       },
       raw: true,
     });
+    
+    const ladderTickerDetails = await dd_ladders_implementation.findOne({
+      attributes: [[Sequelize.fn('COUNT', Sequelize.fn('DISTINCT', Sequelize.col('lad_ticker_id'))), 'number_of_stocks']],
+      where: {
+        lad_user_id: userId,
+        lad_trading_mode: tradingMode,
+        isDeleteLadImp: false,
+        lad_deleted: { [Op.eq]: 0 }
+      },
+      raw: true,
+    });
+
+    accountDetails.number_of_stocks = ladderTickerDetails?.number_of_stocks || 0;
 
     const activeOpenOrdersCount = await dd_orders.count({
       where: {
@@ -94,9 +106,6 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
       );
       currenPriceParameterList =
         await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId);
-
-      console.log("position_value_required_parameters==", position_value_required_parameters);
-      console.log("tickerList==", tickerList);
 
       accountDetails.position_value = 0
       position_value_required_parameters.forEach(post_val => {

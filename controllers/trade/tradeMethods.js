@@ -294,6 +294,7 @@ const updateTradesParameters = async (orderId, qtyToSettle, res) => {
       );
     }
   } catch (error) {
+    console.log("error in updateTradesParameters",error);
     return errorResponse(res, 500);
   }
 };
