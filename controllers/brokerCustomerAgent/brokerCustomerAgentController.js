@@ -112,7 +112,6 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
             await Promise.all(
                 brokerCustomerAgentDetails.customers.map(async (customer) => {
                     const accountDetails = await calculateUserAccountDetails(customer.reg_id, trading_mode, customer.reg_username);
-                    console.log("accountDetails", accountDetails)
                     if (accountDetails) {
                         accountDetails.reg_id = customer.reg_id;
                         customerData.unshift(accountDetails);
@@ -122,7 +121,6 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
             responseData.customers = customerData;
         }
         if (customerData.length > 0) {
-            console.log("customerData", customerData);
             return successResponse(res, 200, "Broker customer agents fetched successfully.", responseData);
         } else {
             return successResponse(res, 200, "Broker customer agents fetched successfully.", responseData);

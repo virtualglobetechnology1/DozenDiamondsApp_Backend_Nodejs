@@ -593,7 +593,7 @@ const checkSellOrderForLadder = async (userId, res) => {
           brokerOrderDetails.executedPrice,
           res
         );
-
+        await updateNumberOfTradesCountOfLadder(sellOrderDetails.order_ladder_id);
         // update ladder recent orderId in ladder && prev_orderId and next_orderId in order table
         await updateLadderRecentOrderAndPrevNextParameters(
           sellOrderDetails.order_ladder_id,
@@ -1265,6 +1265,9 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.executedPrice,
           res
         );
+
+        await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
+
         await updateOrderPerformanceParameters(
           orderObject.order_id,
           null,
@@ -1486,6 +1489,9 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.executedPrice,
           res
         );
+
+        await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
+
         await updateOrderPerformanceParameters(
           orderObject.order_id,
           null,
@@ -1777,7 +1783,7 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.executedPrice,
           res
         );
-
+        await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
         await updateOrderPerformanceParameters(
           orderObject.order_id,
           totalRealizedProfit,
@@ -2099,6 +2105,7 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedPrice,
             res
           );
+          await updateNumberOfTradesCountOfLadder(sellOrder.order_ladder_id);
           await updateOrderPerformanceParameters(
             sellOrder.order_id,
             totalRealizedProfit,

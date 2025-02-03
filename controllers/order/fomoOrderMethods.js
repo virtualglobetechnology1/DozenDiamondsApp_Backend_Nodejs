@@ -586,6 +586,7 @@ const executeOrderForFomoBuySellOrder = async (
             brokerOrderDetails.executedPrice,
             res
           );
+          await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
           await updateOrderPerformanceParameters(
             orderObject.order_id,
             null,
@@ -908,7 +909,7 @@ const executeOrderForFomoBuySellOrder = async (
             brokerOrderDetails.executedPrice,
             res
           );
-
+          await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
           await updateOrderPerformanceParameters(
             orderObject.order_id,
             totalRealizedProfit,

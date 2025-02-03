@@ -93,7 +93,7 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
         else {
             console.log("else postion")
 
-            const positionDetails = await dd_positions.findOne({ where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode }, raw: true });
+            const positionDetails = await dd_positions.findOne({ where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode, isDeletedPosition: false }, raw: true });
             //update the position quantity , cash-gain , realized profit , extraCashGenerated
             const newPositionQty = checkTickerPositionExist.postn_total_quantity + orderUnits
             const newCashGain = convertToCurrency(checkTickerPositionExist.postn_cash_gain) + cashGain;
@@ -101,7 +101,7 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             const newExtraCashGenerated = convertToCurrency(checkTickerPositionExist.postn_extra_cash_generated) + extraCashGenerated;
             const newUnsoldStocksCashGain = convertToCurrency(checkTickerPositionExist.postn_unsold_stock_cash_gain) + unsoldStockCashGain;
 
-            await dd_positions.update({ postn_total_quantity: newPositionQty, postn_cash_gain: newCashGain, postn_realized_profit: newRealizedProfit, postn_extra_cash_generated: newExtraCashGenerated, postn_unsold_stock_cash_gain: newUnsoldStocksCashGain }, { where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode } })
+            await dd_positions.update({ postn_total_quantity: newPositionQty, postn_cash_gain: newCashGain, postn_realized_profit: newRealizedProfit, postn_extra_cash_generated: newExtraCashGenerated, postn_unsold_stock_cash_gain: newUnsoldStocksCashGain }, { where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode, isDeletedPosition: false } })
             await create_user_activity(
                 `Position updated for ladder ${ladderDetails.lad_id}`,
                 orderDetails.order_user_id,

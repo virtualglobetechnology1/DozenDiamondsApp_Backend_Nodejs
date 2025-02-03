@@ -216,6 +216,11 @@ const dd_ladders_implementation = sequelizeInstance.define(
       type: Sequelize.JSON,
       allowNull: true,
     },
+    no_of_trades: {
+      type: DataTypes.INTEGER, //I updated
+      allowNull: true,
+      defaultValue: 0,
+    },
     createdAt: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,

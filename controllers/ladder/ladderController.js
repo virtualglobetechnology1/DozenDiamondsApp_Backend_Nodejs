@@ -40,6 +40,7 @@ const {
   fetchAllOpenOrderOfByLadId,
   handleLimitOrders,
   cancelSimulatedOrder,
+  updateNumberOfTradesCountOfLadder,
 } = require("../order/orderMethods");
 const {
   addLadderCashNeededInAccountUnallocatedCash,
@@ -1047,6 +1048,7 @@ const softDeleteLadderApi = async (req, res) => {
         brokerOrderDetails.executedPrice,
         res
       );
+      await updateNumberOfTradesCountOfLadder(sellOrderDetails.order_ladder_id);
       //add cash needed of that ladder in account_unallocated_cash
       await addLadderCashNeededInAccountUnallocatedCash(
         cashGain,
@@ -2282,6 +2284,7 @@ const updateLadderTargetPrice = async (req, res) => {
             brokerOrderDetails.executedPrice,
             res
           );
+          await updateNumberOfTradesCountOfLadder(orderDetails.order_ladder_id);
           await updateOrderPerformanceParameters(
             orderDetails.order_id,
             null,
@@ -2603,7 +2606,7 @@ const updateLadderTargetPrice = async (req, res) => {
             brokerOrderDetails.executedPrice,
             res
           );
-
+          await updateNumberOfTradesCountOfLadder(orderDetails.order_ladder_id);
           await updateOrderPerformanceParameters(
             orderDetails.order_id,
             totalRealizedProfit,
