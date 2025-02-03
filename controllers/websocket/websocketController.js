@@ -50,7 +50,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     raw: true,
   });
 
-  console.log("userSelectedStocks", userSelectedStocks.length);
+  // console.log("userSelectedStocks", userSelectedStocks.length);
 
   const bseSecurityCodeList = userSelectedStocks
     .filter((ticker) => ticker.ticker_exchange === "BSE")
@@ -58,16 +58,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   const nseSecurityCodeList = userSelectedStocks
     .filter((ticker) => ticker.ticker_exchange == "NSE")
     .map((tickerId) => tickerId.stock_security_code);
-  console.log(
-    "bseSecurityCodeList",
-    bseSecurityCodeList,
-    bseSecurityCodeList.length
-  );
-  console.log(
-    "nseSecurityCodeList",
-    nseSecurityCodeList,
-    nseSecurityCodeList.length
-  );
 
   let web_socket = new WebSocketV2({
     jwttoken: `${jwtToken}`,
@@ -111,13 +101,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
               attributes: ["ticker_price", "ticker_id"],
               raw: true,
             });
-            console.log("stock-->", ltpStock);
-            console.log(
-              "isPriceChange",
-              ltpStock?.ticker_price,
-              lastTradedPrice,
-              convertToCurrency(ltpStock.ticker_price) !== lastTradedPrice
-            );
 
             if (convertToCurrency(ltpStock.ticker_price) !== lastTradedPrice) {
               const isRealPriceUpdatedInDb = await dd_stock.update(
@@ -139,8 +122,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
                   "Ensure that the ticker_id exists and the data is different."
                 );
               }
-              console.log("isPriceUpdatedInDb:", isRealPriceUpdatedInDb);
-              console.log("Price updated to:", lastTradedPrice);
 
               const logEntry = {
                 timestamp: new Date().toISOString(),
@@ -158,7 +139,6 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
                 JSON.stringify(logEntry, null, 2) + ",\n",
                 "utf8"
               );
-              console.log("Logged price change:", logEntry);
 
               await ddStockWebSocket(ddStockTableWs);
               if (userId) {
