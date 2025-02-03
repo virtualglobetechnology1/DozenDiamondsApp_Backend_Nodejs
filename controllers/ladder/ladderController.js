@@ -115,7 +115,7 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 
 const implementTheLadder = async (req, res, next) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
     const ladderDefinitionId = req.lad_definition_id;
     // console.log("there is the req", req.body);
@@ -287,7 +287,7 @@ const implementTheLadder = async (req, res, next) => {
         ladderImplementationDetails.dataValues.lad_cash_left
       ),
     };
-    // await handleWebsocket(userId, tradingMode);
+    await handleWebsocket(userId, tradingMode);
     await create_user_activity(
       `${ladderImplementationDetails.dataValues.lad_ticker} ${ladderImplementationDetails.dataValues.lad_name} Created.`,
       ladderImplementationDetails.dataValues.lad_user_id,
@@ -302,6 +302,17 @@ const implementTheLadder = async (req, res, next) => {
     next();
   } catch (error) {
     console.log(error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from implementTheLadder function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     await errorResponse(res, 500);
   }
 };
@@ -310,7 +321,7 @@ const implementTheLadder = async (req, res, next) => {
 
 const saveLadderDefinition = async (req, res, next) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
 
     const {
@@ -349,13 +360,24 @@ const saveLadderDefinition = async (req, res, next) => {
     // await successResponse(res, 201, "Ladder created successfully")
   } catch (error) {
     console.log(error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from saveLadderDefinition function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     await errorResponse(res, 500);
   }
 };
 
 const getImplementedLadders = async (req, res) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
     const ladderDetails = await dd_ladders_implementation.findAll({
       attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
@@ -413,13 +435,24 @@ const getImplementedLadders = async (req, res) => {
     await successResponse(res, 200, "Ladder fetched successfully", finalData);
   } catch (error) {
     console.log(error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from getImplementedLadders function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     await errorResponse(res, 500);
   }
 };
 
 const getLadderdefinition = async (req, res) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = convertToUnits(req.params.id);
     const ladderDefinitionDetails = await dd_ladders_definition.findAll({
       where: { lad_definition_user_id: userId, lad_definition_deleted: 0 },
       raw: true,
@@ -432,12 +465,23 @@ const getLadderdefinition = async (req, res) => {
     );
   } catch (error) {
     console.log(error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from getLadderDefinition function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     await errorResponse(res, 500);
   }
 };
 const fetchLadderCreationTickers = async (req, res) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
 
     let ladderCreationTickersList = await getLadderCreationTickers(userId);
@@ -506,13 +550,24 @@ const fetchLadderCreationTickers = async (req, res) => {
     );
   } catch (error) {
     console.log(error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from fetchLadderCreationTickers function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     await errorResponse(res, 500);
   }
 };
 const updateLadder = async (req, res) => {
   try {
-    const userId = parseInt(req.params.id);
-    const ladId = parseInt(req.body.lad_id);
+    const userId = convertToUnits(req.params.id);
+    const ladId = convertToUnits(req.body.lad_id);
     console.log("ladId", ladId);
     const allowedParametersToUpdate = [
       "lad_cash_allocated",
@@ -543,6 +598,17 @@ const updateLadder = async (req, res) => {
       return successResponse(res, 200, "Nothing to Update");
     }
   } catch (error) {
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from updateLadder function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     await errorResponse(res, 500);
   }
 };
@@ -683,6 +749,17 @@ const updateLadderImplementationStatus = async (req, res) => {
     }
   } catch (error) {
     console.log("error", error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from updateLadderImplementationStatus function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, "Server Error");
   }
 };
@@ -757,6 +834,17 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
     return successResponse(res, 200, "Success");
   } catch (error) {
     console.log("error", error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from updateLadderImplementationAllLadderStatus function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, error);
   }
 };
@@ -1028,6 +1116,17 @@ const softDeleteLadderApi = async (req, res) => {
     // await dd_ladders_implementation.update({ lad_status: "INACTIVE", lad_deleted: 1 }, { where: { lad_id: ladderId, lad_user_id: userId } })
   } catch (error) {
     console.log("error", error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from softDeleteLadderApi function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     errorResponse(res, 500);
   }
 };
@@ -1047,6 +1146,17 @@ const handleLadderStartStopStatus = async (req, res) => {
     }
     // return successResponse(res, 200, 'Success.')
   } catch (error) {
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from handleLadderStartStopStatus function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500);
   }
 };
@@ -1077,6 +1187,17 @@ const validateCash = async (req, res, next) => {
     }
   } catch (error) {
     console.log("error", error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from validateCash function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     errorResponse(res, 500);
   }
 };
@@ -1213,6 +1334,17 @@ const updateAccountAndLadderCash = async (req, res) => {
     await successResponse(res, 201, "Ladder created successfully");
   } catch (error) {
     console.log("error", error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from updateAccountAndLadderCash function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     errorResponse(res, 500);
   }
 };
@@ -1286,6 +1418,17 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
     );
   } catch (error) {
     console.log("error-", error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from fetchAllActiveSimulationTickers function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, error.message); // Added error message for clarity
   }
 };
@@ -1460,6 +1603,17 @@ const mergeLadders = async (req, res) => {
     await successResponse(res, 201, "Ladder successfully merged");
   } catch (error) {
     console.log("merge ladder error-", error);
+    const userId = req.params.id;
+    await create_user_activity(
+      "Error from mergeLadders function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, error.message);
   }
 };
@@ -1542,13 +1696,13 @@ const downloadLadderCsv = async (req, res) => {
     }
     //  console.log("ladder--data-->", laddder_data)
     console.log("filtered ladder--data-->", filteredCsvLadData);
-    // const userData = await dd_registrations.findOne({ where: { reg_id: parseInt(req.params.id) } ,raw:true})
+    // const userData = await dd_registrations.findOne({ where: { reg_id: convertToUnits(req.params.id) } ,raw:true})
     // let userEmail = userDetails.reg_email
     // // console.log(userEmail)
     // let emailSubject = "user ladder Details"
 
     const userDetails = await dd_registrations.findOne({
-      where: { reg_id: parseInt(req.params.id) },
+      where: { reg_id: convertToUnits(req.params.id) },
       raw: true,
     });
     let userData = {};
@@ -1597,6 +1751,16 @@ const downloadLadderCsv = async (req, res) => {
       },
     });
   } catch (err) {
+    await create_user_activity(
+      "Error from downloadLadderCsv function",
+      null,
+      null,
+      { error: err.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     res.status(500).send({
       status: false,
       message: "Internal Server Error",
@@ -1747,6 +1911,17 @@ const updateLadderOrderSize = async (req, res) => {
       await successResponse(res, 400, "Failed to modified ladder");
     }
   } catch (error) {
+    const userId = req.params.id;
+    await create_user_activity(
+      "Error from updateLadderOrderSize function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, error.message);
   }
 };
@@ -1889,6 +2064,17 @@ const updateLadderStepSize = async (req, res) => {
       await successResponse(res, 400, "Failed to modified ladder");
     }
   } catch (error) {
+    const userId = req.params.id;
+    await create_user_activity(
+      "Error from updateLadderStepSize function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, error.message);
   }
 };
@@ -2575,6 +2761,17 @@ const updateLadderTargetPrice = async (req, res) => {
       await successResponse(res, 201, "Ladder successfully updated");
     }
   } catch (error) {
+    const userId = req.params.id;
+    await create_user_activity(
+      "Error from updateLadderTargetPrice function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, error.message);
   }
 };
@@ -2855,6 +3052,17 @@ const moveFundsToLadder = async (req, res) => {
       return errorResponse(res, 400, "Ladder not found");
     }
   } catch (error) {
+    const userId = req.params.id;
+    await create_user_activity(
+      "Error from moveFundsToLadder function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, error.message);
   }
 };
@@ -2939,6 +3147,17 @@ const makeCashEmpty = async (req, res) => {
       });
     }
   } catch (error) {
+    const userId = req.params.id;
+    await create_user_activity(
+      "Error from makeCashEmpty function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     return errorResponse(res, 500, error.message);
   }
 };
