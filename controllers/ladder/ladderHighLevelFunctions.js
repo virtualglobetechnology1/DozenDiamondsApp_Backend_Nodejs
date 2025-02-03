@@ -14,6 +14,7 @@ const {
   executePartialBuyOrder,
   executePartialSellOrder,
 } = require("../order/fomoOrderMethods");
+const { sequelizeInstance } = require("../../util/database");
 
 const addFomoCash = async function (req, res) {
   try {
@@ -54,6 +55,17 @@ const addFomoCash = async function (req, res) {
       "Sucessfully placed a buy order to add cash"
     );
   } catch (error) {
+    const userId = req.params.id;
+    await create_user_activity(
+      "Error from addFomoCash function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     await errorResponse(res, 500, error.message, error);
   }
 };
@@ -77,21 +89,6 @@ const withdrawFomoCash = async function (req, res) {
       lad_id
     );
 
-    console.log("currentPrice____", currentPrice);
-
-    console.log(
-      "all your values from the",
-      new_cash_withdraw,
-      currentPrice,
-      stocks_to_be_sold,
-      new_initial_buy_quantity,
-      new_order_size,
-      new_step_size,
-      new_cash_needed,
-      lad_id,
-      lad_user_id,
-      time
-    );
     await executePartialSellOrder(
       new_cash_withdraw,
       currentPrice,
@@ -108,6 +105,17 @@ const withdrawFomoCash = async function (req, res) {
 
     successResponse(res, 200, "Successfully withdrawn your cash from a ladder");
   } catch (err) {
+    const userId = req.params.id;
+    await create_user_activity(
+      "Error from withdrawFomoCash function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
     errorResponse(res, 400, "error while withdrawing cash from a ladder", err);
   }
 };
