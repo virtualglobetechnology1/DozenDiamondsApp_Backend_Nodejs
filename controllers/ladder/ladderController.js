@@ -330,6 +330,7 @@ const implementTheLadder = async (req, res, next) => {
 // Function to implement a new ladder for a user
 
 const saveLadderDefinition = async (req, res, next) => {
+  const transaction = await sequelizeInstance.transaction();
   try {
     const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
@@ -347,25 +348,29 @@ const saveLadderDefinition = async (req, res, next) => {
     console.log("lad_initial_buy_price", lad_initial_buy_price);
     const recentRun = await dd_recent_run.findOne({
       where: { user_id: userId, trading_mode: tradingMode },
+      transaction,
     });
 
     //create ladder definition
-    const createdladderDefinition = await dd_ladders_definition.create({
-      lad_definition_user_id: userId,
-      lad_definition_ticker_id: lad_ticker_id,
-      lad_definition_cash_allocation: lad_cash_allocated,
-      lad_definition_minimum_price: lad_minimum_price,
-      lad_definition_initial_buy_quantity: lad_initial_buy_quantity,
-      lad_definition_default_buy_sell_quantity: lad_default_buy_sell_quantity,
-      lad_definition_target_price: lad_target_price,
-      lad_definition_num_of_steps_above: lad_num_of_steps_above,
-      lad_definition_initial_buy_price: lad_initial_buy_price,
-      recent_run: recentRun?.dataValues?.recent_run_id,
-    });
+    const createdladderDefinition = await dd_ladders_definition.create(
+      {
+        lad_definition_user_id: userId,
+        lad_definition_ticker_id: lad_ticker_id,
+        lad_definition_cash_allocation: lad_cash_allocated,
+        lad_definition_minimum_price: lad_minimum_price,
+        lad_definition_initial_buy_quantity: lad_initial_buy_quantity,
+        lad_definition_default_buy_sell_quantity: lad_default_buy_sell_quantity,
+        lad_definition_target_price: lad_target_price,
+        lad_definition_num_of_steps_above: lad_num_of_steps_above,
+        lad_definition_initial_buy_price: lad_initial_buy_price,
+        recent_run: recentRun?.dataValues?.recent_run_id,
+      },
+      { transaction }
+    );
 
     req.lad_definition_id =
       createdladderDefinition.dataValues.lad_definition_id;
-
+    await transaction.commit();
     next();
     // await successResponse(res, 201, "Ladder created successfully")
   } catch (error) {
@@ -379,8 +384,10 @@ const saveLadderDefinition = async (req, res, next) => {
       "Logging Bugs",
       4,
       null,
-      res
+      res,
+      transaction
     );
+    await transaction.rollback();
     await errorResponse(res, 500);
   }
 };
