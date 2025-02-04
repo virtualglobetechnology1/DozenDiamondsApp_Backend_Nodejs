@@ -1,0 +1,249 @@
+const { dd_broker } = require("../../../models/broker/brokerModel");
+const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
+const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
+const { BadRequestError, errorResponse, InternalServerError } = require("../../errorhandler/responseHandler");
+const { convertToCurrency } = require("../../reuse/conversion");
+const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL } = require("./angelOneApiConstant");
+const { Op } = require("sequelize");
+
+const angelOnePlaceOrder = async (orderObject) => {
+    try {
+        const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "price", "userID", "exchange"];
+        const orderFields = Object.keys(orderObject);
+        const variety = "NORMAL";
+        const producttype = "DELIVERY";
+        const duration = "IOC";
+        const isValidated = requiredFields.every(order => orderFields.includes(order));
+
+        if(!isValidated){
+            throw new BadRequestError(
+                "Missing required parameters: transactiontype, ordertype, quantity, or tradingsymbol"
+              );
+        }
+
+        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange } = orderObject;
+
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
+        if (stockDetails == null) {
+            errorResponse(res, 404, "Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+        const tokenSymbolList = {
+            NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+            BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+        };
+
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userID);
+
+        const url = ANGEL_ONE_PLACE_ORDER_URL;
+        const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+            'X-PrivateKey': `${apiKey}`,
+            'Accept': 'application/json',
+            "Cookie": ANGEL_ONE_COOKIE.STRING,
+            'X-UserType': 'USER',
+            'X-SourceID': 'WEB',
+            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+            'X-MACAddress': 'MAC_ADDRESS'
+        }
+
+        const requestBody = {
+            variety: variety,
+            tradingsymbol: data1?.fetched[0]?.tradingSymbol,
+            symboltoken: data1?.fetched[0]?.symbolToken,
+            transactiontype: transactiontype,
+            exchange: exchange,
+            ordertype: ordertype,
+            producttype: producttype,
+            duration: duration,
+            price: price,
+            quantity: quantity,
+            squareoff: "0",
+            stoploss: "0",
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+        if (!response.ok) {
+            throw new Error(`Error: ${response.statusText}`);
+        }
+        const responseData = await response.json();
+        if (responseData?.message == "SUCCESS") {
+            return responseData;
+        } else {
+            throw new Error(data?.message)
+            // return errorResponse(res, 400, , data?.status)
+        }
+    } catch (error) {
+        throw new InternalServerError(error.message)
+        // return errorResponse(res, 500, error.message, error);
+    }
+}
+
+const angelOneIndividualOrderStatus = async (userID, uniqueorderid) => {
+    try {
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL + uniqueorderid;
+        const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+            'X-PrivateKey': `${apiKey}`,
+            'Accept': 'application/json',
+            "Cookie": ANGEL_ONE_COOKIE.STRING,
+            'X-UserType': 'USER',
+            'X-SourceID': 'WEB',
+            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+            'X-MACAddress': 'MAC_ADDRESS'
+        }
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: headers
+        });
+
+        if (!response.ok) {
+            throw new Error(`Error: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        if (responseData?.message == "SUCCESS") {
+            return responseData.data;
+        } else {
+            throw new Error(responseData.data?.message);
+        }
+    } catch (error) {
+        throw new InternalServerError(error.message);
+    }
+}
+
+const angelOneCancelOrder = async (orderid, userID) => {
+    try {
+        // orderid is broker_order_id
+        const variety = "NORMAL";
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_CANCEL_ORDER_URL;
+        const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+            'X-PrivateKey': `${apiKey}`,
+            'Accept': 'application/json',
+            "Cookie": ANGEL_ONE_COOKIE.STRING,
+            'X-UserType': 'USER',
+            'X-SourceID': 'WEB',
+            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+            'X-MACAddress': 'MAC_ADDRESS'
+        }
+
+        const requestBody = {
+            variety: variety,
+            orderid: orderid,
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+        if (!response.ok) {
+            throw new Error(`Error: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        if (responseData?.message == "SUCCESS") {
+            return responseData;
+        } else {
+            throw new Error(responseData?.message)
+        }
+    } catch (error) {
+        throw new InternalServerError(error.message)
+    }
+}
+
+const angelOneFundsAndMarginsMethod = async (req, next, broker_other_details, broker_api_credentials, lad_cash_allocated) => {
+    try {
+        const userId = req.params.id;
+        const token = broker_other_details?.jwtToken;
+        const apiKey = broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
+        const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+            'X-PrivateKey': `${apiKey}`,
+            'Accept': 'application/json',
+            "Cookie": ANGEL_ONE_COOKIE.STRING,
+            'X-UserType': 'USER',
+            'X-SourceID': 'WEB',
+            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+            'X-MACAddress': 'MAC_ADDRESS'
+        }
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: headers
+        });
+
+        const data = await response.json();
+        if (data?.status) {
+            const { data: brokerData } = data
+            const ladderDetails = await dd_ladders_implementation.findAll({
+                where: {
+                    lad_user_id: userId,
+                    lad_deleted: { [Op.eq]: 0 }
+                },
+                raw: true
+            });
+
+            let total_cash_allocated = 0;
+            if (ladderDetails.length > 0) {
+                total_cash_allocated = ladderDetails.reduce((total, ladder) => total + convertToCurrency(ladder.lad_cash_allocated || 0), 0)
+            }
+
+            total_cash_allocated = lad_cash_allocated;
+            if (convertToCurrency(brokerData.availablecash) >= convertToCurrency(total_cash_allocated)) {
+                next();
+            } else {
+                throw new BadRequestError(`The allocated cash for the ladder must be less than or equal to the available cash balance in your AngelOne account.`);
+            }
+        } else {
+            throw new BadRequestError(`${data.message}, Please log in with your broker.`);
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+const handleAngelOneError = (errorCode) => {
+    if (errorCode == "AG8001" || errorCode == "AG8002" || errorCode == "AG8003" || errorCode == "AB8050" || errorCode == "AB8051") {
+        return true;
+    }
+    return false;
+}
+
+module.exports = {
+    angelOnePlaceOrder,
+    angelOneIndividualOrderStatus,
+    angelOneCancelOrder,
+    handleAngelOneError,
+    angelOneFundsAndMarginsMethod
+}
