@@ -44,6 +44,7 @@ const {
   successResponse,
 } = require("../../controllers/errorhandler/responseHandler");
 const ladder = require("../../validation/ladder");
+const { isBrokerHasEnoughCashProvideToUser } = require("../../controllers/ladder/ladderMethods");
 // const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
@@ -57,6 +58,7 @@ ladderRouter.post(
   checkCurrentTradingMode,
   isUserStockInSelectedStockList,
   isDuplicateLadder,
+  isBrokerHasEnoughCashProvideToUser,
   saveLadderDefinition,
   validateCash,
   implementTheLadder,
