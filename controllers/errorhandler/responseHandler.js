@@ -23,29 +23,33 @@ const successResponse = (res, statusCode, message, data) => {
 };
 
 class BadRequestError extends Error {
-  constructor(message, statusCode = 400){
+  constructor(message, statusCode = 400, description){
     super(message);
     this.name = "BadRequestError"
     this.statusCode = statusCode;
     this.code = statusCode;
+    this.description = description || message;
   }
 }
 
 class InternalServerError extends Error {
-  constructor(message = "Internal server error", statusCode = 500) {
+  constructor(message = "Internal server error", statusCode = 500, description) {
     super(message);
     this.name = "InternalServerError";
     this.statusCode = statusCode;
     this.code = statusCode;
+    this.description = description || message;
+
   }
 }
 
 class NotFoundError extends Error {
-  constructor(message = "Resource not found", statusCode = 404) {
+  constructor(message = "Resource not found", statusCode = 404, description) {
     super(message);
     this.name = "NotFoundError";
     this.statusCode = statusCode;
     this.code = statusCode;
+    this.description = description || message;
   }
 }
 
