@@ -292,7 +292,7 @@ const implementTheLadder = async (req, res, next) => {
         ladderImplementationDetails.dataValues.lad_cash_left
       ),
     };
-
+    await handleWebsocket(userId, tradingMode);
     await create_user_activity(
       `${ladderImplementationDetails.dataValues.lad_ticker} ${ladderImplementationDetails.dataValues.lad_name} Created.`,
       ladderImplementationDetails.dataValues.lad_user_id,
@@ -306,6 +306,7 @@ const implementTheLadder = async (req, res, next) => {
     );
 
     req.lad_id = ladderImplementationDetails.dataValues.lad_id;
+
     await transaction.commit();
     next();
   } catch (error) {

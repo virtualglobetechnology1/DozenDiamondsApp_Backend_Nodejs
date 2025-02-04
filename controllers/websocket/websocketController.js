@@ -31,6 +31,7 @@ const { log } = require("console");
 const StockPriceInsertLog = require("../../models/StockPriceHistory/StockPriceInsertLog.model");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
+  // 1. Get user's selected stocks
   const userSelectedStocks = await dd_stock.findAll({
     attributes: [
       "ticker_name",
@@ -50,26 +51,33 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
     raw: true,
   });
 
-  // console.log("userSelectedStocks", userSelectedStocks.length);
-
+  // 2. Prepare security code lists
   const bseSecurityCodeList = userSelectedStocks
     .filter((ticker) => ticker.ticker_exchange === "BSE")
     .map((ticker) => ticker.stock_security_code);
-  const nseSecurityCodeList = userSelectedStocks
-    .filter((ticker) => ticker.ticker_exchange == "NSE")
-    .map((tickerId) => tickerId.stock_security_code);
 
-  let web_socket = new WebSocketV2({
-    jwttoken: `${jwtToken}`,
+  const nseSecurityCodeList = userSelectedStocks
+    .filter((ticker) => ticker.ticker_exchange === "NSE")
+    .map((ticker) => ticker.stock_security_code);
+
+  // 3. Initialize WebSocket and buffers
+  const web_socket = new WebSocketV2({
+    jwttoken: jwtToken,
     apikey: "1eJAppsH",
     clientcode: "P481181",
-    feedtype: `${feedToken}`,
+    feedtype: feedToken,
   });
 
+  const priceUpdateBuffer = new Map();
+  let isProcessing = false;
+  let processingInterval;
+
+  // 4. WebSocket connection handler
   web_socket
     .connect()
-    .then((res) => {
-      let bse_json_req = {
+    .then(() => {
+      // 4a. Subscribe to market data
+      const bse_json_req = {
         correlationID: "bse_correlation_id",
         action: 1,
         mode: 1,
@@ -77,7 +85,8 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
         tokens: bseSecurityCodeList,
       };
       web_socket.fetchData(bse_json_req);
-      let nse_json_req = {
+
+      const nse_json_req = {
         correlationID: "nse_correlation_id",
         action: 1,
         mode: 1,
@@ -85,93 +94,102 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
         tokens: nseSecurityCodeList,
       };
       web_socket.fetchData(nse_json_req);
-      web_socket.on("tick", async (data) => {
-        if (data !== "pong") {
-          console.log("Received data:", data);
 
-          const processTickData = async () => {
-            const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
-            console.log("token-id", tokenInt);
+      // 4b. Set up processing interval
+      processingInterval = setInterval(async () => {
+        if (isProcessing || priceUpdateBuffer.size === 0) return;
 
-            const lastTradedPrice =
-              convertToCurrency(data.last_traded_price) / 100;
+        isProcessing = true;
+        const updates = Array.from(priceUpdateBuffer.values());
+        priceUpdateBuffer.clear();
 
-            const ltpStock = await dd_stock.findOne({
-              where: { stock_security_code: tokenInt },
-              attributes: ["ticker_price", "ticker_id"],
-              raw: true,
-            });
-
-            if (convertToCurrency(ltpStock.ticker_price) !== lastTradedPrice) {
-              const isRealPriceUpdatedInDb = await dd_stock.update(
-                {
-                  angelonenewclosedprice: lastTradedPrice,
-                  timestamp: new Date(),
-                },
-                { where: { ticker_id: ltpStock.ticker_id } }
-              );
-              const [rowsUpdated] = isRealPriceUpdatedInDb;
-              if (rowsUpdated > 0) {
-                console.log("Price updated successfully in the database.");
-                console.log("Updated Price:", lastTradedPrice);
-              } else {
-                console.log(
-                  "Failed to update the price. No rows were affected."
-                );
-                console.log(
-                  "Ensure that the ticker_id exists and the data is different."
-                );
+        try {
+          // Process database updates
+          for (const update of updates) {
+            const [rowsUpdated] = await dd_stock.update(
+              {
+                angelonenewclosedprice: update.lastTradedPrice,
+                timestamp: new Date(),
+              },
+              {
+                where: { stock_security_code: update.tokenInt },
               }
-
-              const logEntry = {
-                timestamp: new Date().toISOString(),
-                subscription_mode: data.subscription_mode,
-                exchange_type: data.exchange_type,
-                token: tokenInt,
-                sequence_number: data.sequence_number,
-                exchange_timestamp: data.exchange_timestamp,
-                last_traded_price: lastTradedPrice,
-              };
-
-              const logFilePath = path.join(__dirname, "price_change_logs.log");
-              fs.appendFileSync(
-                logFilePath,
-                JSON.stringify(logEntry, null, 2) + ",\n",
-                "utf8"
+            );
+            if (rowsUpdated > 0) {
+              // Async logging
+              fs.appendFile(
+                path.join(__dirname, "price_change_logs.log"),
+                JSON.stringify(update.logEntry, null, 2) + ",\n",
+                (err) => {
+                  if (err) console.error("Log write failed:", err);
+                }
               );
-
-              await ddStockWebSocket(ddStockTableWs);
-              if (userId) {
-                await handleSimulationPaper(
-                  userId,
-                  "REALTIME-PAPER",
-                  tokenInt,
-                  res
-                );
-              }
-            } else {
-              console.log("No price change detected.");
             }
-          };
+          }
 
-          // Start a setInterval to process the tick data every 1 second
-          const interval = setInterval(async () => {
-            try {
-              await processTickData();
-            } catch (error) {
-              console.error("Error processing tick data:", error);
-            }
-          }, 1000);
-
-          // Clear the interval after processing
-          setTimeout(() => {
-            clearInterval(interval);
-          }, 1000); // Stop after one second
+          // Post-processing
+          await Promise.all([
+            ddStockWebSocket(ddStockTableWs),
+            userId &&
+              handleSimulationPaper(
+                userId,
+                "REALTIME-PAPER",
+                Array.from(updates.map((u) => u.tokenInt))
+              ),
+          ]);
+        } catch (error) {
+          console.error("Batch processing error:", error);
+        } finally {
+          isProcessing = false;
         }
+      }, 10000); // 10-second interval
+
+      // 4c. Handle incoming ticks
+      web_socket.on("tick", (data) => {
+        if (data === "pong") return;
+
+        try {
+          const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
+          const lastTradedPrice =
+            convertToCurrency(data.last_traded_price) / 100;
+
+          // Update buffer with latest price
+          priceUpdateBuffer.set(tokenInt, {
+            tickerId: data.token,
+            tokenInt,
+            lastTradedPrice,
+            logEntry: {
+              timestamp: new Date().toISOString(),
+              subscription_mode: data.subscription_mode,
+              exchange_type: data.exchange_type,
+              token: tokenInt,
+              sequence_number: data.sequence_number,
+              exchange_timestamp: data.exchange_timestamp,
+              last_traded_price: lastTradedPrice,
+            },
+          });
+
+          // Safety check for buffer size
+          if (priceUpdateBuffer.size > 1000) {
+            console.warn(
+              "Buffer size exceeded 1000 entries - processing early"
+            );
+            processingInterval.refresh(); // Trigger immediate processing
+          }
+        } catch (error) {
+          console.error("Tick processing error:", error);
+        }
+      });
+
+      // 4d. Handle WebSocket closure
+      web_socket.on("close", () => {
+        clearInterval(processingInterval);
+        priceUpdateBuffer.clear();
+        console.log("WebSocket connection closed");
       });
     })
     .catch((err) => {
-      console.error("here is the error", err);
+      console.error("WebSocket connection failed:", err);
     });
 };
 

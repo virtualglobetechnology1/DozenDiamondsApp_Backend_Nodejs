@@ -182,7 +182,7 @@ const fetchStocksInWatchList = async (req, res) => {
         });
         console.log("tickerDetails", tickerDetails, tickerPrice);
         try {
-          // await handleWebsocket(userId, tradingMode?.trading_mode);
+          await handleWebsocket(userId, tradingMode?.trading_mode);
         } catch (wsError) {
           console.error("Error sending data via WebSocket:", wsError);
         }
