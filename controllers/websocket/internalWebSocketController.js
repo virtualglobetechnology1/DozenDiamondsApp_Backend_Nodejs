@@ -67,15 +67,11 @@ const ddStockWebSocket = async (ddStockTableWs) => {
       ...new Set(affectedUsers.map((user) => user.dataValues?.user_id)),
     ];
 
-    console.log("here we are above the function", affectedUserIds);
-
-    console.log("Number of clients:", ddStockTableWs.clients.size);
     ddStockTableWs.clients.forEach(async (client) => {
       if (
         client.readyState === WebSocket.OPEN &&
         affectedUserIds.includes(Number(client.userId))
       ) {
-        console.log("here is the stock of the ", client.userId);
         try {
           const tickerIds = await dd_user_stock.findAll({
             where: { user_id: client.userId, isDeleteUserStock: false },
@@ -94,7 +90,6 @@ const ddStockWebSocket = async (ddStockTableWs) => {
             ],
             where: { ticker_id: tickerIdList },
           });
-          console.log("her is the stock values", stockDataWithPrices);
 
           const messageData = stockDataWithPrices.map((stock) => ({
             created_at: stock.dataValues.created_at.toISOString(),
@@ -109,7 +104,6 @@ const ddStockWebSocket = async (ddStockTableWs) => {
           const initialMessage = JSON.stringify({
             ddStock: messageData,
           });
-          console.log("here is the initialMessage", initialMessage);
           client.send(initialMessage);
         } catch (error) {
           console.error("Error processing client message:", error);
