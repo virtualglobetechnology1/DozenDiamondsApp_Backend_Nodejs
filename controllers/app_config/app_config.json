@@ -26,53 +26,55 @@
   "trade_enable_bottom_nav_bar": true,
   "analytics_enable_bottom_nav_bar": true,
   "logo": {
-      "kosh_url": "https://images.ctfassets.net/yadj1kx9rmg0/wtrHxeu3zEoEce2MokCSi/cf6f68efdcf625fdc060607df0f3baef/quwowooybuqbl6ntboz3.jpg",
-      "dd_url": "https://api-ninjas-data.s3.us-west-2.amazonaws.com/logos/l11f3242118ff2add5d117cbf216f29ac578f6ba6.png"
+    "kosh_url": "https://images.ctfassets.net/yadj1kx9rmg0/wtrHxeu3zEoEce2MokCSi/cf6f68efdcf625fdc060607df0f3baef/quwowooybuqbl6ntboz3.jpg",
+    "dd_url": "https://api-ninjas-data.s3.us-west-2.amazonaws.com/logos/l11f3242118ff2add5d117cbf216f29ac578f6ba6.png"
   },
   "subscription_enable": false,
   "real_trading_enable": false,
   "developer": {
-      "name": "Dozen Diamonds",
-      "contact_email": "contact@dozendiamonds.com",
-      "website": "https://dozendiamonds.com"
+    "name": "Dozen Diamonds",
+    "contact_email": "contact@dozendiamonds.com",
+    "website": "https://dozendiamonds.com"
   },
   "features": {
-      "dark_mode": true,
-      "offline_support": true,
-      "multi_language": [
-          "en",
-          "es",
-          "fr",
-          "de"
-      ]
+    "dark_mode": true,
+    "offline_support": true,
+    "multi_language": [
+      "en",
+      "es",
+      "fr",
+      "de"
+    ]
   },
   "api_config": {
-      "base_url": "https://api-app.dozendiamonds.com/v1",
-      "timeout": 5000
+    "base_url": "https://api-app.dozendiamonds.com/v1",
+    "timeout": 5000
   },
   "build_info": {
-      "build_date": "2024-12-30T12:00:00Z",
-      "build_number": 1001
+    "build_date": "2024-12-30T12:00:00Z",
+    "build_number": 1001
   },
+  "android_force_update": false,
+  "android_build_number": 25,
+  "android_update_url": "",
+  "ios_force_update": false,
+  "ios_build_number": 26,
+  "ios_update_url": "",
   "welcome_screens_data": [
     {
-        "id": 0,
+      "id": 0,
       "title": "Enjoy stress-less, Automated Trading",
       "image_url": "https://dozendiamonds.com/app/wellcome_image_1.webp"
-    
     },
     {
       "id": 1,
       "title": "Test & Trade with real or simulated mode",
       "image_url": "https://dozendiamonds.com/app/wellcome_image_2.webp"
-    
     },
     {
       "id": 2,
       "title": "Enjoy stress-less, Automated Trading",
       "image_url": "https://dozendiamonds.com/app/wellcome_image_3.webp"
-   
-    
     }
   ]
 }
