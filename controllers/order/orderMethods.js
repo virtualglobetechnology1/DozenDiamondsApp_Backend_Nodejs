@@ -502,11 +502,11 @@ const updateCumulativeExtraCashGenerated = async (
   }
 };
 
-const checkSellOrderForLadder = async (userId, res) => {
+const checkSellOrderForLadder = async (userId,tradingMode, res) => {
   let checkSellOrderForLadderExecuted = false;
   try {
     const ladders = await dd_ladders_implementation.findAll({
-      where: { lad_user_id: userId, isDeleteLadImp: false },
+      where: { lad_user_id: userId, isDeleteLadImp: false  ,lad_trading_mode:tradingMode},
       raw: true,
     });
     for (const ladder of ladders) {
@@ -3317,6 +3317,7 @@ const executeOrderForSimulation = async (
 
     const checkSellOrderForLadderExecuted = await checkSellOrderForLadder(
       userId,
+      tradingMode,
       res
     );
 
