@@ -32,13 +32,10 @@ const getLtpStockListByTokenSymbolsAngelOne = async (tokenSymbolList, userId) =>
         Authorization: `Bearer ${jwtToken}`,
         "Content-Type": "application/json",
       };
-  
       const body = {
         mode: "LTP",
         exchangeTokens: {...tokenSymbolList},
       };
-
-     
   
       const response = await fetch(url, {
         method: "POST",
@@ -47,8 +44,7 @@ const getLtpStockListByTokenSymbolsAngelOne = async (tokenSymbolList, userId) =>
       });
   
       const responseData = await response.json();
-      console.log("response.data", responseData);
-  
+      // console.log("response.data", responseData);
       return responseData.status ? responseData.data : responseData;
     } catch (error) {
       console.error("Error fetching LTP:", error);
