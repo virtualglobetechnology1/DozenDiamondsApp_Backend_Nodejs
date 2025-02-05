@@ -142,7 +142,7 @@ const implementTheLadder = async (req, res, next) => {
     const stockDetails = await findNameAndExchange(lad_ticker_id);
     const ticker = stockDetails.ticker;
     const stockExchange = stockDetails.ticker_exchange;
-
+m
     const recentRun = await dd_recent_run.findOne({
       where: { user_id: userId, trading_mode: tradingMode },
       transaction,
@@ -1188,7 +1188,7 @@ const validateCash = async (req, res, next) => {
 
     const accountCashDetails = await dd_user_account_details.findOne({
       attributes: ["account_cash_for_new_ladders", "account_unallocated_cash"],
-      where: { account_user_id: userId, isAccountDetailsDeleted: false },
+      where: { account_user_id: userId, isAccountDetailsDeleted: false , account_trading_mode: req.current_trading_mode},
       raw: true,
     });
 
