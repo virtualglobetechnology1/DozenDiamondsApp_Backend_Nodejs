@@ -45,7 +45,8 @@ const updateOrdersTradePerformanceParameters = async (orderId, orderRealizedProf
         console.log("isOrdersTradePerformanceParameters", isOrdersTradePerformanceParameters)
         console.log("updateData", updateData)
     } catch (error) {
-        errorResponse(res, error)
+        throw error;
+        // errorResponse(res, error)
     }
 }
 const updateOrdersTradeRelationParameters = async (orderId, orderTradeId, orderLadderId, orderPositionId, res) => {
@@ -72,8 +73,8 @@ const updateOrdersTradeRelationParameters = async (orderId, orderTradeId, orderL
         console.log("updateData", updateData)
         console.log("isOrdersTradeDefinationParametersUpdated", isOrdersTradeDefinationParametersUpdated)
     } catch (error) {
-
-        errorResponse(res, 500)
+        throw error;
+        // errorResponse(res, 500)
     }
 }
 
@@ -97,7 +98,8 @@ const createOrderTrades = async (orderTradeObject, tradingMode, res) => {
         return orderTradeDetails
     } catch (error) {
         console.log(error)
-        return errorResponse(res, 500)
+        throw error;
+        // return errorResponse(res, 500)
     }
 }
 

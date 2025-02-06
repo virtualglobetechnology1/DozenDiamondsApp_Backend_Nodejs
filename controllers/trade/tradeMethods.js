@@ -47,7 +47,8 @@ const findPreviousTradeId = async (ladderId, userId, res) => {
     console.log("previousTrade-----", previousTrade);
     return previousTrade ? previousTrade.trade_id : null;
   } catch (error) {
-    return errorResponse(res, 500);
+    throw error;
+    // return errorResponse(res, 500);
   }
 };
 const updateCurrentTradeIdInPrevTrade = async (
@@ -64,7 +65,8 @@ const updateCurrentTradeIdInPrevTrade = async (
     // console.log("isNextTradeIdUpdated", isNextTradeIdUpdated)
   } catch (error) {
     console.log("next_trade_id", error);
-    return errorResponse(res, 500);
+    throw error;
+    // return errorResponse(res, 500);
   }
 };
 const createTrade = async (
@@ -113,8 +115,6 @@ const createTrade = async (
 
     const tradeDetails = await dd_trades.create(tradeObject);
 
-
-
     // console.log(tradeDetails.dataValues, "tradeDetails");
 
     //if prev trade id is not null
@@ -129,7 +129,8 @@ const createTrade = async (
     return { status: true, data: tradeDetails.dataValues };
   } catch (error) {
     console.log(error);
-    return errorResponse(res, 500, error);
+    throw error;
+    // return errorResponse(res, 500, error);
   }
 };
 
@@ -148,7 +149,8 @@ const updateTradeRelationParameters = async (tradeId, positionId, res) => {
     // console.log('isTradeRelationParameters', isTradeRelationParameters)
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500, error);
+    throw error;
+    // return errorResponse(res, 500, error);
   }
 };
 

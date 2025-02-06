@@ -19,7 +19,8 @@ const updateOrderRelationParameters = async (orderId, positionId, res) => {
         console.log('isOrderRelationParameters', isOrderRelationParameters)
     } catch (error) {
         console.log("error", error)
-        return errorResponse(res, 500)
+        throw error;
+        // return errorResponse(res, 500)
     }
 }
 module.exports = { updateOrderRelationParameters }

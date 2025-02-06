@@ -116,7 +116,8 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
         }
     } catch (error) {
         console.log("error", error)
-        return errorResponse(res, 500)
+        throw error;
+        // return errorResponse(res, 500)
     }
 }
 

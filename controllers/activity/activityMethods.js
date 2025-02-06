@@ -89,7 +89,8 @@ const create_user_activity = async (
     result.updatedAt = currentTime();
   } catch (error) {
     console.log("error-inside activity methods", error.message);
-    return errorResponse(res, 500, error);
+    throw error;
+    // return errorResponse(res, 500, error);
   }
 };
 module.exports = { createOrderExecuteActivity, create_user_activity };

@@ -104,7 +104,8 @@ const updateOrdersTradeStatusParameters = async (
     // console.log("Updated orders trades successfully");
   } catch (error) {
     console.log("inside OrderTrades statusParamerter", error);
-    return errorResponse(res, 500, error);
+    throw error;
+    // return errorResponse(res, 500, error);
   }
 };
 const updateOrderTradesParameters = async (

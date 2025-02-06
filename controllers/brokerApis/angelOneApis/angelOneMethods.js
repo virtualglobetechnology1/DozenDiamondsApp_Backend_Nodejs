@@ -1,5 +1,7 @@
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
+const { dd_orders } = require("../../../models/order/orderModel");
+const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { convertToCurrency } = require("../../reuse/conversion");
@@ -44,7 +46,7 @@ const angelOnePlaceOrder = async (orderObject) => {
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
         if (stockDetails == null) {
-            errorResponse(res, 404, "Stock not found.");
+            throw new NotFoundError("Stock not found.");
         }
 
         const { ticker_security_code: securityCode } = stockDetails;
@@ -90,7 +92,7 @@ const angelOnePlaceOrder = async (orderObject) => {
             throw new Error(data?.message)
         }
     } catch (error) {
-        throw new InternalServerError(error.message)
+        throw error;
     }
 }
 
@@ -339,6 +341,59 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
     }
 }
 
+const createAngelOnePlaceOrderObject = async (orderObject) => {
+    return {
+        transactiontype: orderObject.order_type,
+        ordertype: "LIMIT",
+        quantity: orderObject.order_type == "BUY" ? orderObject.order_units : -orderObject.order_units,
+        tradingsymbol: orderObject.order_stock_name,
+        price: orderObject.order_open_price,
+        userID: orderObject.order_user_id,
+        exchange: orderObject.order_exchange
+    }
+}
+
+
+const cancelRealOrder = async (userId, orderToCancel) => {
+    try {
+      if (orderToCancel) {
+        const responseFromIndividualOrderStatus = angelOneIndividualOrderStatus(userId, orderToCancel.broker_uid);
+        if (responseFromIndividualOrderStatus.message == "SUCCESS") {
+          if (responseFromIndividualOrderStatus.data.orderstatus == "rejected") {
+            await dd_orders_trades.update(
+              { ot_order_status: "CANCELED" },
+              { where: { ot_order_id: orderToCancel.order_id } }
+            );
+  
+            await dd_orders.update(
+              { order_status: "CANCELED" },
+              { where: { order_id: orderToCancel.order_id } }
+            );
+            console.log("Order rejected:", orderToCancel.order_id);
+            return;
+          }
+        }
+        const responseFromCancelOrder = await angelOneCancelOrder(orderToCancel.broker_order_id, userId);
+        if (responseFromCancelOrder.message == "SUCCESS") {
+          await dd_orders_trades.update(
+            { ot_order_status: "CANCELED" },
+            { where: { ot_order_id: orderToCancel.order_id } }
+          );
+  
+          await dd_orders.update(
+            { order_status: "CANCELED" },
+            { where: { order_id: orderToCancel.order_id } }
+          );
+        }
+      } else {
+        console.log("Order does not exist to cancel.")
+      }
+    } catch (error) {
+      console.log("error", error);
+      throw error;
+      // return errorResponse(res, 500);
+    }
+  };
 
 module.exports = {
     angelOnePlaceOrder,
@@ -348,5 +403,7 @@ module.exports = {
     angelOneFundsAndMarginsMethod,
     angelOneCreateRuleMethod,
     angelOneCancelRuleMethod,
-    ANGEL_ONE_HEADER
+    ANGEL_ONE_HEADER,
+    createAngelOnePlaceOrderObject,
+    cancelRealOrder
 }

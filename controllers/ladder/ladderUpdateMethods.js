@@ -41,7 +41,8 @@ const updateLadderStatusParameters = async (ladderId, ladderCashGain, ladderLast
         // console.log("isLadderStatusParameters", isLadderStatusParameters)
     } catch (error) {
         console.log("error", error)
-        return errorResponse(res, 500)
+        throw error;
+        // return errorResponse(res, 500)
     }
 }
 const updateLadderRelationParameters = async (ladderId, tradeId, positionId, res) => {
@@ -58,8 +59,8 @@ const updateLadderRelationParameters = async (ladderId, tradeId, positionId, res
         const isLadderDefinitionParameterUpdated = await dd_ladders_implementation.update(updateData, { where: { lad_id: ladderId } })
         // console.log("isLadderDefinitionParameterUpdated", isLadderDefinitionParameterUpdated)
     } catch (error) {
-
-        return errorResponse(res, 500)
+        throw error;
+        // return errorResponse(res, 500)
     }
 }
 const updateLadderPerformanceParameters = async (ladderId, extraCashGenerated, realizedProfit, res) => {
@@ -80,8 +81,8 @@ const updateLadderPerformanceParameters = async (ladderId, extraCashGenerated, r
         // Ladder not found
     }
     } catch (error) {
-
-        return errorResponse(res, 500)
+        throw error;
+        // return errorResponse(res, 500)
     }
 }
 const updateLadderCalculatedParameters = async (ladderId, unsoldStockCashGain, res) => {
@@ -100,8 +101,8 @@ const updateLadderCalculatedParameters = async (ladderId, unsoldStockCashGain, r
         // Ladder not found
     }
     } catch (error) {
-
-        return errorResponse(res, 500)
+        throw error;
+        // return errorResponse(res, 500)
     }
 }
 module.exports = { updateLadderStatusParameters, updateLadderRelationParameters,updateLadderPerformanceParameters,updateLadderCalculatedParameters }

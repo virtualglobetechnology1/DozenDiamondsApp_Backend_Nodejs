@@ -291,7 +291,13 @@ const handleStartTradingMode = async (
         isDeletedOrders: false,
       };
       //create order
-      const orderDetails = await createOrder(orderObject, tradingMode);
+      let orderDetails = [];
+      if (tradingMode == "REAL") {
+        orderDetails = await createRealTradingOrder(orderObject);
+      } else {
+        orderDetails = await createOrder(orderObject, tradingMode);
+      }
+
       // sendWhatsAppMessage("918956757529",orderObject)
       let orderTradeObject = {
         ot_order_type: "BUY",
@@ -320,7 +326,7 @@ const handleStartTradingMode = async (
       }
 
       //find all open order and send it to handle executeOrderForSimulation
-      const openOrderList = !isTradingActivated ? await fetchAllOpenOrder(userId, tradingMode) : await fetchAllOpenOrderOfLadder(userId, tradingMode,ladder.lad_id, ladder.lad_ticker_id, res);
+      const openOrderList = !isTradingActivated ? await fetchAllOpenOrder(userId, tradingMode) : await fetchAllOpenOrderOfLadder(userId, tradingMode, ladder.lad_id, ladder.lad_ticker_id, res);
       const initialBuy = true;
       //send openOrder list to executeOrderForSimulation
       await executeOrderForSimulation(

@@ -146,6 +146,14 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0.0,
     },
+    broker_order_id: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    broker_uid: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: DataTypes.NOW,

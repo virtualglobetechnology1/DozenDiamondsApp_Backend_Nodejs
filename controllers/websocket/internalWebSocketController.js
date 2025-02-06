@@ -150,6 +150,7 @@ const ddUserActivityWebSocket = async (userActivityWs) => {
     });
   } catch (err) {
     console.error(`Error in ddUserActivityWebSocket: ${err}`);
+    throw err;
   }
 };
 

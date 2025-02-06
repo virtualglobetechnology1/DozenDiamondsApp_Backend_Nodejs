@@ -2,7 +2,7 @@ const { dd_ladders_implementation } = require("../../models/ladder/ladderModels"
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, BadRequestError } = require("../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 
 
@@ -77,8 +77,8 @@ const handleLimitOrdersValidations = async (orderId, userId, limitOrderBuyPrice,
 
         }
         else {
-
-            return errorResponse(res, 400, "Not have enough units to create new sell order")
+            throw new BadRequestError("Not have enough units to create new sell order");
+            // return errorResponse(res, 400, "Not have enough units to create new sell order")
         }
 
         console.log("tradesToSettle", tradesToSettle)
@@ -88,7 +88,8 @@ const handleLimitOrdersValidations = async (orderId, userId, limitOrderBuyPrice,
 
     } catch (error) {
         console.log("inside handleLimitOrdersValidations", error);
-        return errorResponse(res, 500);
+        throw error;
+        // return errorResponse(res, 500);
     }
 };
 
