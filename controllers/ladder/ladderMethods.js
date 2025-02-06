@@ -11,6 +11,7 @@ const {
   createOrder,
   executeOrderForSimulation,
   fetchAllOpenOrder,
+  fetchAllOpenOrderOfLadder,
 } = require("../order/orderMethods");
 const { dd_registrations } = require("../../util/associations");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
@@ -222,7 +223,8 @@ const handleStartTradingMode = async (
   userId,
   tradingMode,
   res,
-  req
+  req,
+  isTradingActivated
 ) => {
   // performance.mark("start");
   try {
@@ -248,8 +250,6 @@ const handleStartTradingMode = async (
           tradingMode
         );
 
-        console.log("activeLadderList", activeLadderList);
-
         if (activeLadderList.length != 0) {
           return successResponse(
             res,
@@ -269,7 +269,6 @@ const handleStartTradingMode = async (
         },
       });
     }
-    console.log("allActiveLadderList", allActiveLadderList);
 
     for (const ladder of allActiveLadderList) {
       let orderObject = {
@@ -293,8 +292,6 @@ const handleStartTradingMode = async (
       };
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode);
-      console.log("orderDetails234", orderDetails);
-
       // sendWhatsAppMessage("918956757529",orderObject)
       let orderTradeObject = {
         ot_order_type: "BUY",
@@ -323,7 +320,7 @@ const handleStartTradingMode = async (
       }
 
       //find all open order and send it to handle executeOrderForSimulation
-      const openOrderList = await fetchAllOpenOrder(userId, tradingMode);
+      const openOrderList = !isTradingActivated ? await fetchAllOpenOrder(userId, tradingMode) : await fetchAllOpenOrderOfLadder(userId, tradingMode,ladder.lad_id, ladder.lad_ticker_id, res);
       const initialBuy = true;
       //send openOrder list to executeOrderForSimulation
       await executeOrderForSimulation(
@@ -333,11 +330,8 @@ const handleStartTradingMode = async (
         userId,
         tradingMode
       );
-
-      //
     }
     //send to a broker in our case i have created one simulated broker
-
     successResponse(res, 200, "Trading status updated successfully");
   } catch (error) {
     console.log(error);
@@ -345,6 +339,7 @@ const handleStartTradingMode = async (
     return errorResponse(res, 500, error);
   }
 };
+
 const handleStopTradingMode = async (
   ladderStartTradingStatus,
   userId,
