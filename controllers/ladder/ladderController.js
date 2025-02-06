@@ -741,6 +741,8 @@ const updateLadderImplementationStatus = async (req, res) => {
       where: {
         lad_user_id: userId,
         lad_status: "ACTIVE",
+        lad_deleted: 0,
+        isDeleteLadImp: false
       },
       raw: true,
     });
@@ -757,7 +759,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       userDetails.reg_trading_status
     ) {
       let tradingMode = req.current_trading_mode;
-      await handleStartTradingMode(true, userId, tradingMode, res, req);
+      await handleStartTradingMode(true, userId, tradingMode, res, req, userDetails.reg_trading_status);
     } else {
       return successResponse(
         res,
@@ -779,7 +781,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, "Server Error",error);
+    return errorResponse(res, 500, "Server Error", error);
   }
 };
 const updateLadderImplementationAllLadderStatus = async (req, res) => {
