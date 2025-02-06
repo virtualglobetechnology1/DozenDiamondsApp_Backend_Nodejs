@@ -7,6 +7,21 @@ const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods")
 const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL } = require("./angelOneApiConstant");
 const { Op } = require("sequelize");
 
+const ANGEL_ONE_HEADER = (token, apiKey) => {
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+        'X-PrivateKey': `${apiKey}`,
+        'Accept': 'application/json',
+        "Cookie": ANGEL_ONE_COOKIE.STRING,
+        'X-UserType': 'USER',
+        'X-SourceID': 'WEB',
+        'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+        'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+        'X-MACAddress': 'MAC_ADDRESS'
+    }
+}
+
 const angelOnePlaceOrder = async (orderObject) => {
     try {
         const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "price", "userID", "exchange"];
@@ -16,10 +31,10 @@ const angelOnePlaceOrder = async (orderObject) => {
         const duration = "IOC";
         const isValidated = requiredFields.every(order => orderFields.includes(order));
 
-        if(!isValidated){
+        if (!isValidated) {
             throw new BadRequestError(
                 "Missing required parameters: transactiontype, ordertype, quantity, or tradingsymbol"
-              );
+            );
         }
 
         const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange } = orderObject;
@@ -41,18 +56,7 @@ const angelOnePlaceOrder = async (orderObject) => {
         const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userID);
 
         const url = ANGEL_ONE_PLACE_ORDER_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             variety: variety,
@@ -84,11 +88,9 @@ const angelOnePlaceOrder = async (orderObject) => {
             return responseData;
         } else {
             throw new Error(data?.message)
-            // return errorResponse(res, 400, , data?.status)
         }
     } catch (error) {
         throw new InternalServerError(error.message)
-        // return errorResponse(res, 500, error.message, error);
     }
 }
 
@@ -98,18 +100,7 @@ const angelOneIndividualOrderStatus = async (userID, uniqueorderid) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL + uniqueorderid;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -139,19 +130,7 @@ const angelOneCancelOrder = async (orderid, userID) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CANCEL_ORDER_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
-
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
         const requestBody = {
             variety: variety,
             orderid: orderid,
@@ -185,18 +164,7 @@ const angelOneFundsAndMarginsMethod = async (req, next, broker_other_details, br
         const token = broker_other_details?.jwtToken;
         const apiKey = broker_api_credentials?.api_key;
         const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -250,7 +218,7 @@ const angelOneCreateRuleMethod = async (ruleDetails) => {
 
         if (!isValidated) {
             throw new BadRequestError(
-                "Missing required parameters: tradingsymbol, symboltoken, exchange, transactiontype, producttype, price, qty, triggerprice or disclosedqty"
+                "Missing required parameters: tradingsymbol, symboltoken, exchange, transactiontype, qty or triggerprice"
             );
         }
 
@@ -273,18 +241,7 @@ const angelOneCreateRuleMethod = async (ruleDetails) => {
 
         // return res.send(data1);
         const url = ANGEL_ONE_CREATE_RULE_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             tradingsymbol: data1?.fetched[0]?.tradingSymbol,
@@ -352,18 +309,7 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
         const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userID);
 
         const url = ANGEL_ONE_CANCEL_RULE_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             id: requestBodyObject.id,
@@ -401,5 +347,6 @@ module.exports = {
     handleAngelOneError,
     angelOneFundsAndMarginsMethod,
     angelOneCreateRuleMethod,
-    angelOneCancelRuleMethod
+    angelOneCancelRuleMethod,
+    ANGEL_ONE_HEADER
 }

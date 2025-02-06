@@ -8,7 +8,7 @@ const {
 
 const fs = require("fs");
 const {  dd_broker } = require("../../models/broker/brokerModel");
-
+const { BadRequestError } = require("../errorhandler/responseHandler");
 
 const getLtpStockListByTokenSymbolsAngelOne = async (tokenSymbolList, userId) => {
     try {
@@ -44,7 +44,9 @@ const getLtpStockListByTokenSymbolsAngelOne = async (tokenSymbolList, userId) =>
       });
   
       const responseData = await response.json();
-      // console.log("response.data", responseData);
+      if(responseData.errorCode){
+        throw new BadRequestError(responseData.message);
+      }
       return responseData.status ? responseData.data : responseData;
     } catch (error) {
       console.error("Error fetching LTP:", error);

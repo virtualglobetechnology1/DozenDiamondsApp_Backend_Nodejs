@@ -6,6 +6,7 @@ const fetch = require('node-fetch');
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_CUSTOMER_PROFILE_URL, ANGEL_ONE_LOG_OUT_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_POSITION_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_CONVERT_POSITION_URL, ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_MODIFY_ORDER_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_TRADE_BOOK_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_RULE_LIST_URL } = require("./angelOneApiConstant");
+const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 
 const angelOneCustomerLogin = async (req, res) => {
     try {
@@ -100,18 +101,7 @@ const angelOneCustomerProfile = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken;
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -144,18 +134,7 @@ const angelOneLogout = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken;
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_LOG_OUT_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const body = {
             clientcode: clientcode
@@ -192,18 +171,7 @@ const angelOneFundsAndMargins = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken;
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -235,18 +203,7 @@ const angelOneCustomerPortflioGetHoldings = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken;
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
         const response = await fetch(url, {
             method: 'GET',
             headers: headers
@@ -281,18 +238,7 @@ const getangelOneCustomerPortflioGetAllHoldings = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -326,18 +272,7 @@ const getangelOneCustomerPortflioGetPosition = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_POSITION_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -372,18 +307,7 @@ const convertPositionangelOneCustomerPortflio = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_CONVERT_POSITION_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             exchange: exchange,
@@ -453,18 +377,7 @@ const getAngelOnePlaceOrder = async (req, res) => {
 
         const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userID);
         const url = ANGEL_ONE_PLACE_ORDER_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             variety: variety,
@@ -516,18 +429,7 @@ const getAngelOneModifyOrder = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_MODIFY_ORDER_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             variety: variety,
@@ -579,18 +481,7 @@ const angelOneCancelOrder = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CANCEL_ORDER_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             variety: variety,
@@ -631,18 +522,7 @@ const angelOneOrderBook = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_ORDER_BOOK_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -677,18 +557,7 @@ const getAngelOneTradeBook = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_TRADE_BOOK_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -725,19 +594,7 @@ const getAngelOneLTPData = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_LTP_DATA_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
-
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             exchange: exchange,
@@ -781,18 +638,7 @@ const getAngelOneIndividualOrderStatus = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL + uniqueorderid;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
@@ -830,18 +676,7 @@ const getAngelOneLiveMarketData = async (req, res) => {
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         console.log("token", token, apiKey);
         const url = ANGEL_ONE_LIVE_MARKET_DATA_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json, application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB, WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             mode: mode,
@@ -888,7 +723,7 @@ const angelOneCreateRule = async (req, res) => {
 
         if (!isValidated) {
             throw new BadRequestError(
-                "Missing required parameters: tradingsymbol, symboltoken, exchange, transactiontype, producttype, price, qty, triggerprice or disclosedqty"
+                "Missing required parameters: tradingsymbol, symboltoken, exchange, transactiontype, price, qty, triggerprice or disclosedqty"
             );
         }
 
@@ -909,20 +744,8 @@ const angelOneCreateRule = async (req, res) => {
 
         const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userID);
 
-        // return res.send(data1);
         const url = ANGEL_ONE_CREATE_RULE_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             tradingsymbol: data1?.fetched[0]?.tradingSymbol,
@@ -966,19 +789,8 @@ const angelOneRuleDetails = async (req, res) => {
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_RULE_DETAILS_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
-
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+        
         const requestBody = {
             id: id,
         }
@@ -1009,29 +821,20 @@ const angelOneRuleDetails = async (req, res) => {
         return errorResponse(res, 500, error.message, error);
     }
 }
+
 const angelOneRuleList = async (req, res) => {
     try {
         const userID = req.params.id
-        const { page, count } = req.body
+        const { status, page, count } = req.body
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_RULE_LIST_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
-            page: page,
+            status: status,
+            page: page, 
             count: count,
         }
 
@@ -1042,8 +845,6 @@ const angelOneRuleList = async (req, res) => {
             maxBodyLength: Infinity
         });
 
-
-
         if (!response.ok) {
             throw new Error(`Error: ${response.statusText}`);
         }
@@ -1053,9 +854,7 @@ const angelOneRuleList = async (req, res) => {
             return successResponse(res, 200, "Success", data)
         } else {
             throw new BadRequestError(data.message)
-            // return errorResponse(res, 400, data?.message, data?.status)
         }
-
     } catch (error) {
         return errorResponse(res, 500, error.message, error);
     }
@@ -1094,18 +893,7 @@ const angelOneCancelRule = async (req, res) => {
 
         // return res.send(data1);
         const url = ANGEL_ONE_CANCEL_RULE_URL;
-        const headers = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-            'X-PrivateKey': `${apiKey}`,
-            'Accept': 'application/json',
-            "Cookie": ANGEL_ONE_COOKIE.STRING,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-            'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-            'X-MACAddress': 'MAC_ADDRESS'
-        }
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
             id: requestBodyObject.id,
