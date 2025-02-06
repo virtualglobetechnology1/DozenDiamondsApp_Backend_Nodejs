@@ -196,7 +196,7 @@ const angelOneFundsAndMargins = async (req, res) => {
     }
 }
 
-const angelOneCustomerPortflioGetHoldings = async (req, res) => {
+const angelOneCustomerPortfolioGetHoldings = async (req, res) => {
     try {
         const userId = req.params.id;
         const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true });
@@ -231,7 +231,7 @@ const angelOneCustomerPortflioGetHoldings = async (req, res) => {
 
 }
 
-const getangelOneCustomerPortflioGetAllHoldings = async (req, res) => {
+const getAngelOneCustomerPortfolioGetAllHoldings = async (req, res) => {
     try {
         const userID = req.params.id
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
@@ -265,7 +265,7 @@ const getangelOneCustomerPortflioGetAllHoldings = async (req, res) => {
     }
 }
 
-const getangelOneCustomerPortflioGetPosition = async (req, res) => {
+const getAngelOneCustomerPortfolioGetPosition = async (req, res) => {
     try {
         const userID = req.params.id
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
@@ -299,7 +299,7 @@ const getangelOneCustomerPortflioGetPosition = async (req, res) => {
     }
 }
 
-const convertPositionangelOneCustomerPortflio = async (req, res) => {
+const convertPositionAngelOneCustomerPortfolio = async (req, res) => {
     try {
         const userID = req.params.id
         const { exchange, symboltoken, oldproducttype, newproducttype, tradingsymbol, symbolname, instrumenttype, priceden, pricenum, genden, gennum, precision, multiplier, boardlotsize, buyqty, sellqty, buyamount, sellamount, transactiontype, quantity, type } = req.body
@@ -925,8 +925,8 @@ const angelOneCancelRule = async (req, res) => {
 }
 
 module.exports = {
-    angelOneCustomerLogin, angelOneCustomerPortflioGetHoldings,
-    getangelOneCustomerPortflioGetAllHoldings, getangelOneCustomerPortflioGetPosition, angelOneCustomerProfile,
-    convertPositionangelOneCustomerPortflio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneFundsAndMargins, angelOneLogout,
+    angelOneCustomerLogin, angelOneCustomerPortfolioGetHoldings,
+    getAngelOneCustomerPortfolioGetAllHoldings, getAngelOneCustomerPortfolioGetPosition, angelOneCustomerProfile,
+    convertPositionAngelOneCustomerPortfolio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneFundsAndMargins, angelOneLogout,
     angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneCreateRule, angelOneRuleDetails, angelOneCancelRule, angelOneRuleList
 };
