@@ -31,6 +31,7 @@ const {
 const ladder = require("../../validation/ladder");
 const { sequelizeInstance } = require("../../util/database");
 const { Sequelize, DataTypes, Model, Op, where } = require("sequelize"); //
+
 const {
   dd_ticker_with_ladder,
 } = require("../../models/tickerWithLadder/tickerWithLadderModel");
@@ -318,6 +319,7 @@ const checkCurrentSimulationMode = async (userId) => {
 };
 
 const resetUserAccountData = async (req, res) => {
+  const transaction = await sequelizeInstance.transaction();
   try {
     const userId = parseInt(req.params.id);
     const tradingMode = req.current_trading_mode
@@ -325,53 +327,84 @@ const resetUserAccountData = async (req, res) => {
   await dd_run.update({ Deleted: "yes"},{
         where: {
           userId: userId
-        }
+        },transaction
       })
-    
+ 
     const runDetails = await dd_run.create({
       userId: userId,
       TradingMode: tradingMode
+    },{ transaction })
+
+
+     await dd_recent_run.update(
+      {recent_run_id:runDetails?.dataValues?.run_id},
+      {where:{ user_id:userId,trading_mode:tradingMode},
+      transaction
     })
 
-
-    const updateRecentRun  = await dd_recent_run.update({recent_run_id:runDetails?.dataValues?.run_id},({where:{
-      user_id:userId,
-      trading_mode:tradingMode
-    }}))
     const recent_run = await dd_recent_run.findOne({
       where: { user_id: userId, trading_mode: tradingMode },
       raw: true,
+      transaction
     });
     const watchListCount = await dd_watchlist.findAll({
-      attributes: ["wl_ticker_id"],
+      attributes: ["wl_ticker_id"], 
       where: { wl_reg_id: userId },
       raw: true,
+      transaction
     });
    
     for (let i = 0; i < watchListCount.length; i++) {
       await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId);
     }
   
-    const updateladImp = await dd_ladders_implementation.update({isDeleteLadImp:true},{where:{ lad_user_id: userId, lad_trading_mode: tradingMode }})
+    await dd_ladders_implementation.update(
+      {isDeleteLadImp:true},
+      {where:{ lad_user_id: userId, lad_trading_mode: tradingMode }, transaction}
+    );
 
-    await dd_ladders_definition.update({isDeleteLadDef:true},{ where: { lad_definition_user_id: userId }})
+    await dd_ladders_definition.update(
+      {isDeleteLadDef:true},
+      { where: { lad_definition_user_id: userId }, transaction}
+    );
 
-    await dd_orders.update({isDeletedOrders:true},{ where: { order_user_id: userId , order_trading_mode :tradingMode}})
+    await dd_orders.update(
+      {isDeletedOrders:true},
+      { where: { order_user_id: userId , order_trading_mode :tradingMode}, transaction}
+    );
 
-    await dd_trades.update({isDeleteTrade:true},{ where: { trade_user_id: userId , trade_trading_mode:tradingMode}} )
+    await dd_trades.update(
+      {isDeleteTrade:true},
+      { where: { trade_user_id: userId , trade_trading_mode:tradingMode},transaction}
+     );
 
-    await dd_positions.update({ isDeletedPosition:true},{ where: { postn_user_id: userId , postn_trading_mode:tradingMode } })
+    await dd_positions.update(
+      { isDeletedPosition:true},
+      { where: { postn_user_id: userId , postn_trading_mode:tradingMode },transaction}
+    );
 
-    await dd_user_activity.update({isDeleteUserActivity:true},{ where: { act_user_id: userId  ,activity_trading_mode:tradingMode} })
+    await dd_user_activity.update(
+      {isDeleteUserActivity:true},
+      { where: { act_user_id: userId  ,activity_trading_mode:tradingMode},transaction }
+    );
 
-    await dd_user_stock.update({isDeleteUserStock:true},{ where: { user_id: userId }})
+    await dd_user_stock.update(
+      {isDeleteUserStock:true},
+      { where: { user_id: userId },transaction}
+    );
 
-    await dd_watchlist.update({isDeleteWatchList:true},{ where: { wl_reg_id: userId } } )
+    await dd_watchlist.update(
+      {isDeleteWatchList:true},
+      { where: { wl_reg_id: userId },transaction}
+     );
 
     await deleteSelectedStock({ ss_reg_id: userId });
 
-    await dd_user_account_details.update({isAccountDetailsDeleted:true},{ where: { account_user_id: userId  ,account_trading_mode:tradingMode} })
-    //update trading status
+    await dd_user_account_details.update(
+      {isAccountDetailsDeleted:true},
+      { where: { account_user_id: userId  ,account_trading_mode:tradingMode},transaction }
+    );
+  
     const isCreated = await dd_user_account_details.create(
       {
         account_funds_in_play: 1000000,
@@ -394,19 +427,20 @@ const resetUserAccountData = async (req, res) => {
         recent_run: recent_run?.recent_run_id,
         account_trading_mode:tradingMode
       },
-      
+      { transaction }
     );
   
     // console.log("isUpdated", isUpdated);
   
     await dd_registrations.update(
       { reg_trading_status: false },
-      { where: { reg_id: userId } }
+      { where: { reg_id: userId }, transaction }
     );
-   
+    await transaction.commit();
     return successResponse(res, 200, "Data deleted succesfully");
   } catch (error) {
     console.log("error", error);
+    await transaction.rollback();
     return errorResponse(res, 500);
   }
 };
@@ -569,7 +603,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
         attributes: ["ticker_price"],
         where: { ticker_id: tickerId },
       });
-
+        console.log("here is the tickerCurrentPrice",tickerId, tickerCurrentPrice.ticker_price);
       return tickerCurrentPrice.ticker_price;
     }
   } catch (error) {
