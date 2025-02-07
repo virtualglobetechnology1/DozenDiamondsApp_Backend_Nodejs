@@ -26,6 +26,7 @@ const {
   successResponse,
   errorResponse,
 } = require("../errorhandler/responseHandler.js");
+const { create_user_activity } = require("../activity/activityMethods.js");
 module.exports = {
   getUserAccount: async (req, res) => {
     const request_time = moment().format("HH:mm:ss");
@@ -33,7 +34,7 @@ module.exports = {
       const userId = parseInt(req.params.id);
 
       const accountDetails = await dd_user_account_details.findOne({
-        where: { account_user_id: userId ,isAccountDetailsDeleted:false },
+        where: { account_user_id: userId, isAccountDetailsDeleted: false },
         raw: true,
       });
 
@@ -57,7 +58,7 @@ module.exports = {
     try {
       const result = await dd_user_account_details.findOne({
         attributes: ["account_cash_left"],
-        where: { user_id: req.params.id ,isAccountDetailsDeleted:false},
+        where: { user_id: req.params.id, isAccountDetailsDeleted: false },
       });
 
       if (result) {
@@ -143,7 +144,7 @@ module.exports = {
           "account_unallocated_cash",
           "account_cash_for_new_ladders",
         ],
-        where: { account_user_id: userId, account_trading_mode: tradingMode , isAccountDetailsDeleted:false },
+        where: { account_user_id: userId, account_trading_mode: tradingMode, isAccountDetailsDeleted: false },
         raw: true,
       });
 
@@ -181,6 +182,17 @@ module.exports = {
         convertToCurrency(data.amount)
       ).toFixed(2);
 
+      await create_user_activity(
+        `Updated Account values: \nupdateAccountCashleft: ${updateAccountCashDeposite}\nupdateAccountCashleft: ${updateAccountCashleft}\nupdateAccountFundsInPlay: ${updateAccountFundsInPlay}\nupdateAccountUnallocatedCash: ${updateAccountUnallocatedCash}\nupdateAccountCashForNewLadders: ${updateAccountCashForNewLadders}`,
+        userId,
+        null,
+        {},
+        "Calculate Details",
+        2,
+        null,
+        res
+      );
+
       console.log(
         updateAccountFundsInPlay,
         updateAccountUnallocatedCash,
@@ -208,6 +220,17 @@ module.exports = {
         },
       });
     } catch (err) {
+      const userId = req.params.id;
+      await create_user_activity(
+        `Error from add Fund To User Account: ${err.message}`,
+        userId,
+        null,
+        { error: err },
+        "Logging Bugs",
+        4,
+        null,
+        res
+      );
       return res.status(500).send({
         status: false,
         message: "Server Error",
