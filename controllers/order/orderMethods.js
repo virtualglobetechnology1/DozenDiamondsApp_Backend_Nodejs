@@ -13,6 +13,8 @@ const {
 const {
   errorResponse,
   successResponse,
+  BadRequestError,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion.js");
 const {
@@ -184,7 +186,7 @@ const createRealTradingOrder = async (orderObject) => {
           createOrderList.push(orderDetails.dataValues);
 
         } else if (placeOrderDetails.orderstatus == "rejected") {
-          throw new Error("Order rejected by AngelOne");
+          throw new InternalServerError("Order rejected by AngelOne", 422);
         }
       } else {
         console.log("Error in createRealTradingOrder", response.errorcode);
@@ -5286,7 +5288,7 @@ const executeOrderForRealTrading = async (
     let brokerOrderDetails = await realTradingBroker(order);
 
     if (brokerOrderDetails.status == "Rejected") {
-      await cancelRealOrder(orderObject.order_user_id, orderObject.order_id);
+      await cancelRealOrder(orderObject.order_user_id, orderObject);
     }
 
     if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
@@ -6777,7 +6779,6 @@ const executeOrderForRealTrading = async (
   } catch (error) {
     throw error;
   }
-
 }
 
 const fetchAllOpenOrder = async (userId, tradingMode, tickerId) => {

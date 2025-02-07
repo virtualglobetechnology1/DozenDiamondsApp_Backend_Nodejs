@@ -26,7 +26,7 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
 
 const angelOnePlaceOrder = async (orderObject) => {
     try {
-        console.log("orderObject___",orderObject)
+        console.log("orderObject___", orderObject)
         const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "price", "userID", "exchange"];
         const orderFields = Object.keys(orderObject);
         const variety = "NORMAL";
@@ -76,7 +76,7 @@ const angelOnePlaceOrder = async (orderObject) => {
             stoploss: "0",
         }
 
-        console.log("requestBody____",requestBody);
+        console.log("requestBody____", requestBody);
 
         const response = await fetch(url, {
             method: 'POST',
@@ -89,7 +89,7 @@ const angelOnePlaceOrder = async (orderObject) => {
             throw new Error(`Error: ${response.statusText}`);
         }
         const responseData = await response.json();
-        console.log("responseData",responseData)
+        console.log("responseData", responseData)
         if (responseData?.message == "SUCCESS") {
             return responseData;
         } else {
@@ -360,44 +360,37 @@ const createAngelOnePlaceOrderObject = (orderObject) => {
 
 const cancelRealOrder = async (userId, orderToCancel) => {
     try {
-      if (orderToCancel) {
-        const responseFromIndividualOrderStatus = angelOneIndividualOrderStatus(userId, orderToCancel.broker_uid);
-        if (responseFromIndividualOrderStatus.message == "SUCCESS") {
-          if (responseFromIndividualOrderStatus.data.orderstatus == "rejected") {
-            await dd_orders_trades.update(
-              { ot_order_status: "CANCELED" },
-              { where: { ot_order_id: orderToCancel.order_id } }
-            );
-  
-            await dd_orders.update(
-              { order_status: "CANCELED" },
-              { where: { order_id: orderToCancel.order_id } }
-            );
-            console.log("Order rejected:", orderToCancel.order_id);
-            return;
-          }
+        if (orderToCancel) {
+            const responseFromIndividualOrderStatus = angelOneIndividualOrderStatus(userId, orderToCancel.broker_uid);
+            if (responseFromIndividualOrderStatus.message == "SUCCESS") {
+                if (responseFromIndividualOrderStatus.data.orderstatus == "rejected") {
+                    await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                    return;
+                }
+            }
+            const responseFromCancelOrder = await angelOneCancelOrder(orderToCancel.broker_order_id, userId);
+            if (responseFromCancelOrder.message == "SUCCESS") {
+                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+            }
+        } else {
+            console.log("Order does not exist to cancel.")
         }
-        const responseFromCancelOrder = await angelOneCancelOrder(orderToCancel.broker_order_id, userId);
-        if (responseFromCancelOrder.message == "SUCCESS") {
-          await dd_orders_trades.update(
-            { ot_order_status: "CANCELED" },
-            { where: { ot_order_id: orderToCancel.order_id } }
-          );
-  
-          await dd_orders.update(
-            { order_status: "CANCELED" },
-            { where: { order_id: orderToCancel.order_id } }
-          );
-        }
-      } else {
-        console.log("Order does not exist to cancel.")
-      }
     } catch (error) {
-      console.log("error", error);
-      throw error;
-      // return errorResponse(res, 500);
+        throw error;
     }
-  };
+};
+
+const cancelOrderAndOrderTradesFromDb = async (order_id) => {
+    await dd_orders_trades.update(
+        { ot_order_status: "CANCELED" },
+        { where: { ot_order_id: order_id } }
+    );
+
+    await dd_orders.update(
+        { order_status: "CANCELED" },
+        { where: { order_id: order_id } }
+    );
+}
 
 module.exports = {
     angelOnePlaceOrder,

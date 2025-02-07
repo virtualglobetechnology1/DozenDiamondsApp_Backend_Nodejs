@@ -1,6 +1,6 @@
 const { WebSocket } = require("ws");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { errorResponse, BadRequestError, AuthorizationError } = require("../errorhandler/responseHandler");
+const { errorResponse, BadRequestError, AuthorizationError, InternalServerError } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const { executeOrderForRealTrading,
     // cancelPartialExecutedOrderForRealTrading
@@ -26,7 +26,6 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         });
 
         if (!dd_broker_details || !dd_broker_details.broker_other_details.jwtToken) {
-            console.error("Authorization token not found.");
             throw new BadRequestError("Authorization token not found.");
         }
 
@@ -51,11 +50,10 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                 const response = JSON.parse(data);
                 console.log("Received message:", response);
                 if (response["order-status"]) {
-                    handleOrderStatus(response["order-status"], response);
+                    handleAngelOneOrderStatus(response["order-status"], response);
                 }
             } catch (error) {
-                console.error("Error parsing message:", error.message);
-                throw new Error(error)
+                throw error
             }
         });
 
@@ -66,27 +64,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
     }
 }
 
-const handleAngelOneWebSocketOrderStatusError = (error, reject) => {
-    try {
-        const errorMessage = error.message;
-        if (errorMessage.split(" ").includes("403")) {
-            throw new AuthorizationError("Your authorization token has expired. Please log in again with your broker account to continue.", 403);
-        } else if (errorMessage.split(" ").includes("401")) {
-            throw new AuthorizationError("Your authorization token is invalid. Please log in again with your broker account to continue.", 401);
-        } else if (errorMessage.split(" ").includes("429")) {
-            throw new AuthorizationError("Connection limit exceeded. Please try again later.", 429);
-        } else {
-            throw new Error("WebSocket error:" + errorMessage);
-            // return errorResponse(res, 500, error.message, error);
-        }
-    } catch (error) {
-        reject(error);
-    }
-
-};
-// angelOneWebsocketOrderStatus();
-
-async function handleOrderStatus(orderStatus, response) {
+async function handleAngelOneOrderStatus(orderStatus, response) {
     try {
         const brokerOrderId = response?.orderData?.orderid;
         const orderObject = await fetchOrderDetailsByBrokerOrderId(brokerOrderId);
@@ -96,6 +74,7 @@ async function handleOrderStatus(orderStatus, response) {
             case "AB00": // Order Open
                 console.log("after-successful connection", response);
                 break;
+
             case "AB01": // Order Open
                 console.log("Order created:", response);
                 break;
@@ -128,8 +107,17 @@ async function handleOrderStatus(orderStatus, response) {
                 console.log("modify after market order req received");
                 break;
 
-            case "AB09": // Order open pending ( partial executed )selectedBroker
+            case "AB09": // Order open pending ( partial executed )
                 // await handlePartialOrder(orderObject, ladderDetails);
+                break;
+
+            case "AB10": // Order open pending ( partial executed )
+                console.log("trigger pending");
+                break;
+
+            case "AB11": // Order open pending ( partial executed )
+                // await handlePartialOrder(orderObject, ladderDetails);
+                console.log("modify pending");
                 break;
 
             default:
@@ -137,26 +125,24 @@ async function handleOrderStatus(orderStatus, response) {
                 break;
         }
     } catch (error) {
-        console.log("Error in handleOrderStatus: ", error);
         throw error
     }
 }
 
 async function handleRejectedOrder(orderObject, ladderDetails) {
     try {
-        console.log("Order rejected:");
-        const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
-        await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
+        if(orderObject){
+            const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
+            await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
+        }
     } catch (error) {
         console.log("Error in handleRejectedOrder: ", error);
-        throw error
+        throw error;
     }
-
 }
 
 async function handleCompletedOrder(orderObject, ladderDetails) {
     try {
-        console.log("Order executed:");
         if (orderObject) {// order already exist
             const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
             await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
@@ -182,6 +168,23 @@ async function handlePartialOrder(orderObject, ladderDetails) {
         throw error;
     }
 }
+
+const handleAngelOneWebSocketOrderStatusError = (error, reject) => {
+    try {
+        const errorMessage = error.message;
+        if (errorMessage.split(" ").includes("403")) {
+            throw new AuthorizationError("Your authorization token has expired. Please log in again with your broker account to continue.", 403);
+        } else if (errorMessage.split(" ").includes("401")) {
+            throw new AuthorizationError("Your authorization token is invalid. Please log in again with your broker account to continue.", 401);
+        } else if (errorMessage.split(" ").includes("429")) {
+            throw new AuthorizationError("Connection limit exceeded. Please try again later.", 429);
+        } else {
+            throw new InternalServerError("WebSocket error:" + errorMessage);
+        }
+    } catch (error) {
+        reject(error);
+    }
+};
 
 async function fetchOrderDetailsByBrokerOrderId(brokerOrderId) {
     return dd_orders.findOne({ where: { broker_order_id: brokerOrderId }, raw: true });

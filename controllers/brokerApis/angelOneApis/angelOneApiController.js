@@ -366,7 +366,7 @@ const getAngelOnePlaceOrder = async (req, res) => {
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
         if (stockDetails == null) {
-            errorResponse(res, 404, "Stock not found.");
+            throw new NotFoundError("Stock not found.")
         }
 
         const { ticker_security_code: securityCode } = stockDetails;
@@ -412,12 +412,7 @@ const getAngelOnePlaceOrder = async (req, res) => {
             return errorResponse(res, 400, data?.message, data?.status)
         }
     } catch (error) {
-        return errorResponse(res, 500, "Internal Server Error", {
-            code: "SERVER_ERROR",
-            description: "An unexpected error occurred on the server.",
-            suggestion:
-                "Please try again later or contact support if the issue persists.",
-        });
+        return errorResponse(res, 500, error.message, error);
     }
 }
 
@@ -442,7 +437,6 @@ const getAngelOneModifyOrder = async (req, res) => {
             tradingsymbol: tradingsymbol,
             symboltoken: symboltoken,
             exchange: exchange,
-
         }
 
         const response = await fetch(url, {
