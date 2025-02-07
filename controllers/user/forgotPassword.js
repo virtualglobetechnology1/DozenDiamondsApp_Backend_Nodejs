@@ -9,6 +9,10 @@ const { optgenrator } = require("../../helpers/optGenrator");
 const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const { emailService } = require("../../helpers/emailHelper");
+const {
+  successResponse,
+  errorResponse,
+} = require("../errorhandler/responseHandler.js");
 module.exports = {
   forgetPassword: async (req, res) => {
     //1 email
@@ -286,6 +290,161 @@ module.exports = {
       // console.log(user)
 
       const encryptPassword = await bcrypt.hash(passWord, 10);
+      console.log(encryptPassword);
+      let configPassword = await user.update(
+        { reg_password: encryptPassword },
+        { where: { req_email: user.dataValues.reg_email } }
+      );
+
+      return res.status(200).send({
+        status: true,
+        message: "Password reset successful",
+        success: {
+          description: "The password has been reset successfully.",
+          suggestion: "You can now login with your new password.",
+        },
+      });
+    } catch (err) {
+      return res.status(500).send({
+        status: false,
+        message: "Internal Server Error",
+        error: {
+          code: "SERVER_ERROR",
+          description: "An unexpected error occurred on the server.",
+          suggestion:
+            "Please try again later or contact support if the issue persists.",
+        },
+        err: err.message,
+      });
+    }
+  },
+
+  optForResetPassword: async (req, res) => {
+    try {
+      const resetOtp = req.body.otp;
+      let token = crypto.createHash("sha256").update(resetOtp).digest("hex");
+
+      let user = await dd_registrations.findOne({
+        where: {
+          reg_otp: token,
+          reg_pass_reset_token_exp: { [Op.gt]: currentTime() },
+        },
+      });
+
+      if (!user) {
+        return res.status(400).send({
+          status: false,
+          message: "Invalid OTP",
+          error: {
+            description: "The provided OTP is invalid or has expired.",
+            suggestion: "Please request a new OTP and try again.",
+          },
+        });
+      }
+
+      let isOptExpired =
+        new Date(
+          subTimeInUtc(user.dataValues.reg_pass_reset_token_exp)
+        ).getTime() < new Date(currentTime()).getTime();
+
+      if (isOptExpired) {
+        return res.status(400).send({
+          status: false,
+          message: "OTP expired",
+          error: {
+            description: "The OTP has expired.",
+            suggestion: "Please request a new OTP and try again.",
+          },
+        });
+      }
+      return successResponse(res, 200, "The OTP has been verified");
+    } catch (err) {
+      return errorResponse(res, 500, "Internal Server Error", {
+        code: "SERVER_ERROR",
+        description: "An unexpected error occurred on the server.",
+        suggestion:
+          "Please try again later or contact support if the issue persists.",
+        error: `${err.message}`,
+      });
+    }
+  },
+  resetPasswordNew: async (req, res) => {
+    try {
+      let passWord = req.body.newPassword;
+      const passRegex =
+        /^(?=.*[A-Za-z])(?=.*\d)(?=.*[A-Z])(?=.*[!@#$%^&*()\-_=+{};:,<.>]).{8,}$/;
+      const passRegexLwChar = /^(?=.*[a-z])/;
+      const passRegexUpChar = /^(?=.*[A-Z])/;
+      const passRegexDiChar = /^(?=.*\d)/;
+      const passRegexSpChar = /^(?=.*[!@#$%^&*()\-_=+{};:,<.>])/;
+      const passRegexLgChar = /^[A-Za-z\d@$!%*?&].{7,}/;
+
+      if (!passRegexLgChar.test(passWord)) {
+        return res.status(400).send({
+          status: false,
+          message: "Password must be minimum 8 characters long",
+          error: {
+            description:
+              "Password does not meet the minimum length requirement.",
+            suggestion: "Please enter a password with at least 8 characters.",
+          },
+        });
+      }
+      if (!passRegexLwChar.test(passWord)) {
+        return res.status(400).send({
+          status: false,
+          message: "Password must contain at least one lowercase letter",
+          error: {
+            description: "Password does not contain a lowercase letter.",
+            suggestion:
+              "Please include at least one lowercase letter in the password.",
+          },
+        });
+      }
+      if (!passRegexUpChar.test(passWord)) {
+        return res.status(400).send({
+          status: false,
+          message: "Password must contain at least one uppercase letter",
+          error: {
+            description: "Password does not contain an uppercase letter.",
+            suggestion:
+              "Please include at least one uppercase letter in the password.",
+          },
+        });
+      }
+      if (!passRegexDiChar.test(passWord)) {
+        return res.status(400).send({
+          status: false,
+          message: "Password must contain at least one number",
+          error: {
+            description: "Password does not contain a number.",
+            suggestion: "Please include at least one number in the password.",
+          },
+        });
+      }
+      if (!passRegexSpChar.test(passWord)) {
+        return res.status(400).send({
+          status: false,
+          message: "Password must contain at least one special character",
+          error: {
+            description: "Password does not contain a special character.",
+            suggestion:
+              "Please include at least one special character in the password.",
+          },
+        });
+      }
+      if (req.body.newPassword != req.body.confirmPassword) {
+        return res.status(400).send({
+          status: false,
+          message: "Password mismatch",
+          error: {
+            description: "The new password and confirm password do not match.",
+            suggestion: "Please ensure that both passwords are identical.",
+          },
+        });
+      }
+      const encryptPassword = await bcrypt.hash(passWord, 10);
+
       console.log(encryptPassword);
       let configPassword = await user.update(
         { reg_password: encryptPassword },
