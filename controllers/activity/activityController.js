@@ -13,11 +13,9 @@ const { error } = require("winston");
 const { Op } = require("sequelize");
 
 const downloadActivityCsv = async (req, res) => {
-  // let data= req.params
   try {
-    //find all activity of user
     const userID = parseInt(req.params.id);
-    const tradingMode = req.current_trading_mode
+    const tradingMode = req.current_trading_mode;
     const result = await dd_user_activity.findAll({
       where: {
         [Op.and]: [
@@ -32,18 +30,10 @@ const downloadActivityCsv = async (req, res) => {
           },
         ],
       },
-      // order:[["createdAt","DESC"]],
+
       raw: true,
     });
-    const finalResult = [
-      // {
-      // stockValue: CurrentPrice * positionQty,
-      // price: currentPrice,
-      // type: "BUY/SELL",
-      // createdAt:"",
-      // remainingCash:
-      // }
-    ];
+    const finalResult = [];
     console.log(result);
     let i = 0;
     while (i < result.length) {
@@ -59,7 +49,7 @@ const downloadActivityCsv = async (req, res) => {
           account_value: parseFloat(
             parseInt(
               parseFloat(parseData.trade_execution_price) *
-              parseInt(parseData.buyQuantity)
+                parseInt(parseData.buyQuantity)
             ) + parseInt(parseData.lad_remaining_cash)
           ).toFixed(2),
           remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
@@ -79,7 +69,7 @@ const downloadActivityCsv = async (req, res) => {
           account_value: parseFloat(
             parseInt(
               parseFloat(parseData.trade_execution_price) *
-              parseInt(parseData.current_position_qty)
+                parseInt(parseData.current_position_qty)
             ) + parseInt(parseData.lad_remaining_cash)
           ).toFixed(2),
           remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
@@ -99,31 +89,30 @@ const downloadActivityCsv = async (req, res) => {
           account_value: parseFloat(
             parseInt(
               parseFloat(parseData.trade_execution_price) *
-              parseInt(parseData.current_position_qty)
+                parseInt(parseData.current_position_qty)
             ) + parseInt(parseData.lad_remaining_cash)
           ).toFixed(2),
           remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
           total_stock_quantity: parseInt(parseData.current_position_qty),
           created_at: result[i].createdAt,
         };
-        // console.log(tempObj ,tempObj.stockValue)
+
         finalResult.push(tempObj);
       }
       i++;
     }
-    // console.log(finalResult)
-    //  res.status(200).send({ message: "Success", status: true, data:finalResult })
-    // console.log(output)
+
     const userDetails = await dd_registrations.findOne({
       where: { reg_id: parseInt(req.params.id) },
     });
     let userData = {};
     userData.email = userDetails.reg_email;
     userData.name = userDetails.reg_username;
-    userData.message = processGrammarFixes(`A CSV document is attached containing user Activity records.
+    userData.message =
+      processGrammarFixes(`A CSV document is attached containing user Activity records.
                 Thank you for choosing our services. If you have any questions or require further assistance, please do
                 not hesitate to contact us.`);
-    // console.log(userEmail)
+
     console.log(userData);
     const otherAttachments = [
       {
@@ -135,16 +124,16 @@ const downloadActivityCsv = async (req, res) => {
     let emailSubject = "User-Activity-CSV";
     let fileName = `${userDetails.reg_username}-Activity`;
     let selectedTemplate = "analytics";
-    // console.log(fileName ,selectedTemplate)
+
     console.log("finalResult", finalResult);
 
     if (finalResult.length == 0) {
       return errorResponse(res, 400, "No activity data found", {
         code: "NO_DATA_FOUND",
-        description: "We could not find any activity data matching your request.",
-        suggestion: "Please contact support for further assistance."
+        description:
+          "We could not find any activity data matching your request.",
+        suggestion: "Please contact support for further assistance.",
       });
-
     }
     nodemailer.nodemailer(
       finalResult,
@@ -181,37 +170,71 @@ const downloadActivityCsv = async (req, res) => {
 const fetchAllActivityList = async (req, res) => {
   try {
     const userID = parseInt(req.params.id, 10);
+
+    if (isNaN(userID)) {
+      return errorResponse(res, 400, { message: "Invalid user ID" });
+    }
+
     const sortType = req.query.sortType || "Date";
-    const sortAs = req.query.sortAs || "ASC";
+    const sortAs = req.query.sortAs?.toUpperCase() || "ASC";
+    const levelType = req.query.levelType?.toUpperCase() || "LEVEL1";
 
-    // Fetch all user activities
+    let whereClause = {
+      act_user_id: userID,
+      isDeleteUserActivity: false,
+    };
+
+    switch (levelType) {
+      case "LEVEL1":
+        whereClause.act_level = 1;
+        break;
+      case "LEVEL2":
+        whereClause.act_level = { [Op.in]: [1, 2] };
+        break;
+      case "LEVEL3":
+        whereClause.act_level = { [Op.in]: [1, 2, 3] };
+        break;
+      case "LEVEL4":
+        whereClause.act_level = { [Op.in]: [1, 2, 3, 4] };
+        break;
+      default:
+        break;
+    }
+
     const allUserActivity = await dd_user_activity.findAll({
-      where: { act_user_id: userID ,isDeleteUserActivity:false},
+      where: whereClause,
+      raw: true,
     });
 
-    // Process results to parse subtitles and convert to plain objects
     const result = allUserActivity.map((ele) => {
-      ele.dataValues.act_message_subtitle = JSON.parse(
-        ele.dataValues.act_message_subtitle
-      );
-      return ele.dataValues;
+      try {
+        return {
+          ...ele,
+          act_message_subtitle: JSON.parse(ele.act_message_subtitle),
+        };
+      } catch (error) {
+        console.error("Error parsing subtitle:", error);
+        return {
+          ...ele,
+          act_message_subtitle: {},
+        };
+      }
     });
 
-    // Sorting logic
     const sortMapping = {
       Date: (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
       Stocks: (a, b) => a.act_message_title.localeCompare(b.act_message_title),
       Activity: (a, b) => a.act_type.localeCompare(b.act_type),
       Unit: (a, b) => {
-        const buyQuantityA = a.act_message_subtitle.buyQuantity || 0;
-        const sellQuantityA = a.act_message_subtitle.sellQuantity || 0;
-        const totalQuantityA = Math.abs(buyQuantityA + -sellQuantityA);
-
-        const buyQuantityB = b.act_message_subtitle.buyQuantity || 0;
-        const sellQuantityB = b.act_message_subtitle.sellQuantity || 0;
-        const totalQuantityB = Math.abs(buyQuantityB + -sellQuantityB);
-
-        return totalQuantityA - totalQuantityB;
+        const subA = a.act_message_subtitle;
+        const subB = b.act_message_subtitle;
+        const totalA = Math.abs(
+          (subA.buyQuantity || 0) - (subA.sellQuantity || 0)
+        );
+        const totalB = Math.abs(
+          (subB.buyQuantity || 0) - (subB.sellQuantity || 0)
+        );
+        return totalA - totalB;
       },
       Price: (a, b) => {
         const priceA =
@@ -227,26 +250,23 @@ const fetchAllActivityList = async (req, res) => {
       },
     };
 
-    result.sort(sortMapping[sortType] || sortMapping["Date"]);
+    const sorter = sortMapping[sortType] || sortMapping.Date;
+    result.sort(sorter);
 
-    // Reverse the result if sortAs is DESC
-    if (sortAs.toUpperCase() === "DESC") {
+    if (sortAs === "DESC") {
       result.reverse();
     }
 
-    // Send success response
     return successResponse(res, 200, "Success", result);
   } catch (error) {
-    console.error(error);
-    // Ensure that response is sent only once
+    console.error("Error in fetchAllActivityList:", error);
     if (!res.headersSent) {
       return errorResponse(res, 500, {
         message: "An unexpected error occurred.",
+        error: error.message,
       });
     }
   }
 };
 
 module.exports = { fetchAllActivityList, downloadActivityCsv };
-
-
