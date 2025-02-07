@@ -1179,7 +1179,8 @@ const handleLadderStartStopStatus = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500);
+    console.log("error in handleLadderStartStopStatus", error);
+    errorResponse(res, 500, error.message, error);
   }
 };
 

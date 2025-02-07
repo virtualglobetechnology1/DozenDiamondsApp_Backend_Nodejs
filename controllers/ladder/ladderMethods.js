@@ -2,6 +2,7 @@ const {
   errorResponse,
   successResponse,
   NotFoundError,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const {
   dd_ladders_implementation,
@@ -12,6 +13,7 @@ const {
   executeOrderForSimulation,
   fetchAllOpenOrder,
   fetchAllOpenOrderOfLadder,
+  createRealTradingOrder,
 } = require("../order/orderMethods");
 const { dd_registrations } = require("../../util/associations");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
@@ -258,16 +260,17 @@ const handleStartTradingMode = async (
           );
         }
       }
-      return res.status(400).send({
-        status: false,
-        message: "Bad Request",
-        error: {
-          description:
-            "The server could not understand the request because no active ladders were found.",
-          suggestion:
-            "Please ensure that at least one ladder is active before making this request.",
-        },
-      });
+      throw new BadRequestError("The server could not understand the request because no active ladders were found.");
+      // return res.status(400).send({
+      //   status: false,
+      //   message: "Bad Request",
+      //   error: {
+      //     description:
+      //       "The server could not understand the request because no active ladders were found.",
+      //     suggestion:
+      //       "Please ensure that at least one ladder is active before making this request.",
+      //   },
+      // });
     }
 
     for (const ladder of allActiveLadderList) {
@@ -340,9 +343,8 @@ const handleStartTradingMode = async (
     //send to a broker in our case i have created one simulated broker
     successResponse(res, 200, "Trading status updated successfully");
   } catch (error) {
-    console.log(error);
-
-    return errorResponse(res, 500, error);
+    throw error;
+    // return errorResponse(res, 500, error);
   }
 };
 

@@ -53,7 +53,14 @@ class NotFoundError extends Error {
   }
 }
 
+class AuthorizationError extends Error {
+  constructor(message = "Authorization error", statusCode, description) {
+    super(message);
+    this.name = "AuthorizationError";
+    this.statusCode = statusCode;
+    this.code = statusCode;
+    this.description = description || message;
+  }
+}
 
-
-
-module.exports = { errorResponse, successResponse, BadRequestError, InternalServerError, NotFoundError };
+module.exports = { errorResponse, successResponse, BadRequestError, InternalServerError, NotFoundError, AuthorizationError };

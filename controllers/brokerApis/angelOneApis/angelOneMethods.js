@@ -26,6 +26,7 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
 
 const angelOnePlaceOrder = async (orderObject) => {
     try {
+        console.log("orderObject___",orderObject)
         const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "price", "userID", "exchange"];
         const orderFields = Object.keys(orderObject);
         const variety = "NORMAL";
@@ -75,6 +76,8 @@ const angelOnePlaceOrder = async (orderObject) => {
             stoploss: "0",
         }
 
+        console.log("requestBody____",requestBody);
+
         const response = await fetch(url, {
             method: 'POST',
             headers: headers,
@@ -86,10 +89,11 @@ const angelOnePlaceOrder = async (orderObject) => {
             throw new Error(`Error: ${response.statusText}`);
         }
         const responseData = await response.json();
+        console.log("responseData",responseData)
         if (responseData?.message == "SUCCESS") {
             return responseData;
         } else {
-            throw new Error(data?.message)
+            throw new Error(responseData?.message)
         }
     } catch (error) {
         throw error;
@@ -341,7 +345,7 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
     }
 }
 
-const createAngelOnePlaceOrderObject = async (orderObject) => {
+const createAngelOnePlaceOrderObject = (orderObject) => {
     return {
         transactiontype: orderObject.order_type,
         ordertype: "LIMIT",

@@ -1,18 +1,18 @@
 const { WebSocket } = require("ws");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { errorResponse, BadRequestError } = require("../errorhandler/responseHandler");
+const { errorResponse, BadRequestError, AuthorizationError } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
-const { executeOrderForRealTrading, 
+const { executeOrderForRealTrading,
     // cancelPartialExecutedOrderForRealTrading
- } = require("../order/orderMethods");
+} = require("../order/orderMethods");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
 const { angelOneIndividualOrderStatus } = require("../brokerApis/angelOneApis/angelOneMethods");
 
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
-const user_id = 1103;
+// const user_id = 1103;
 
 let ws;
-const angelOneWebsocketOrderStatus = async () => {
+const angelOneWebsocketOrderStatus = async (user_id) => {
     try {
         console.log("In angelOneWebsocketOrderStatus");
         if (user_id && ws?.clientId === user_id) {
@@ -59,7 +59,7 @@ const angelOneWebsocketOrderStatus = async () => {
             }
         });
 
-        ws.on("error", (error) => handleAngelOneWebSocketOrderStatusError(error));
+        // ws.on("error", (error) => handleAngelOneWebSocketOrderStatusError(error));
 
     } catch (error) {
         throw error;
@@ -67,24 +67,22 @@ const angelOneWebsocketOrderStatus = async () => {
 }
 
 const handleAngelOneWebSocketOrderStatusError = (error, reject) => {
-    const errorMessage = error.message;
-    if (errorMessage.split(" ").includes("403")) {
-        console.error("Authorization token is expired.");
-        reject("Authorization token is expired.")
-        // return errorResponse(res, 403, "AUTHORIZATION_TOKEN is expired", error);
-    } else if (errorMessage.split(" ").includes("401")) {
-        console.error("Authorization token is invalid.");
-        reject("Authorization token is invalid.")
-        // return errorResponse(res, 401, "AUTHORIZATION_TOKEN is invalid", error);
-    } else if (errorMessage.split(" ").includes("429")) {
-        console.error("Connection limit breached.");
-        reject("Connection limit breached.")
-        // return errorResponse(res, 429, "Breach the connection limit", error);
-    } else {
-        console.error("WebSocket error:", errorMessage);
-        reject(errorMessage);
-        // return errorResponse(res, 500, error.message, error);
+    try {
+        const errorMessage = error.message;
+        if (errorMessage.split(" ").includes("403")) {
+            throw new AuthorizationError("Your authorization token has expired. Please log in again with your broker account to continue.", 403);
+        } else if (errorMessage.split(" ").includes("401")) {
+            throw new AuthorizationError("Your authorization token is invalid. Please log in again with your broker account to continue.", 401);
+        } else if (errorMessage.split(" ").includes("429")) {
+            throw new AuthorizationError("Connection limit exceeded. Please try again later.", 429);
+        } else {
+            throw new Error("WebSocket error:" + errorMessage);
+            // return errorResponse(res, 500, error.message, error);
+        }
+    } catch (error) {
+        reject(error);
     }
+
 };
 // angelOneWebsocketOrderStatus();
 
@@ -95,6 +93,9 @@ async function handleOrderStatus(orderStatus, response) {
         const ladderDetails = await fetchLadderDetails(orderObject?.order_ladder_id);
 
         switch (orderStatus) {
+            case "AB00": // Order Open
+                console.log("after-successful connection", response);
+                break;
             case "AB01": // Order Open
                 console.log("Order created:", response);
                 break;
@@ -115,7 +116,19 @@ async function handleOrderStatus(orderStatus, response) {
                 await handleCompletedOrder(orderObject, ladderDetails);
                 break;
 
-            case "AB09": // Order open pending ( partial executed )
+            case "AB06": // after market order req received
+                console.log("after market order req received");
+                break;
+
+            case "AB07": // cancelled after market order
+                console.log("cancelled after market order");
+                break;
+
+            case "AB08": // modify after market order req received
+                console.log("modify after market order req received");
+                break;
+
+            case "AB09": // Order open pending ( partial executed )selectedBroker
                 // await handlePartialOrder(orderObject, ladderDetails);
                 break;
 
