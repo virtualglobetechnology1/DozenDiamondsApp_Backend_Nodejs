@@ -1,8 +1,16 @@
 const nodemailer = require("nodemailer");
 const hbs = require("nodemailer-express-handlebars");
 const path = require("path");
+const AWS = require("aws-sdk");
 const { dd_email_logs } = require("../models/email/emailModels");
 require("dotenv").config();
+
+AWS.config.update({
+  accessKeyId: process.env.AWS_SES_ACCESS_KEY_ID,
+  secretAccessKey: process.env.AWS_SES_SECRET_ACCESS_KEY,
+  region: process.env.AWS_REGION,
+});
+
 const handlebarOptions = {
   viewEngine: {
     defaultLayout: undefined,
@@ -12,26 +20,9 @@ const handlebarOptions = {
 };
 
 const transporter = nodemailer.createTransport({
-  // host: 'pro.turbo-smtp.com',
-  // port: 587,
-  // secure: false,
-  // auth: {
-  //   user: 'parvezk@virtualglobetechnology.com',
-  //   pass: 'DsmQcH0F',
-  // },
-
-  host: "mail.smtp2go.com",
-  port: 587,
-  secure: false,
-  requireTLS: true,
-  auth: {
-    // user: "virtualglobetechnology.com",
-    // pass: "Fdtbbwnj2bh29s9U",
-    user: "social.media@dozendiamonds.com",
-    pass: "GJcmTo7Lhre4MkCx",
-    // user: process.env.SMTP_USERNAME1,
-    // pass: process.env.SMTP_PASSWORD1,
-  },
+  SES: new AWS.SES({
+    apiVersion: "2010-12-01",
+  }),
 });
 
 transporter.use("compile", hbs(handlebarOptions));
@@ -99,7 +90,7 @@ const sendEmailToDevelopers = async (
     to: [
       "prateek.aggarwal@dozendiamonds.com",
       "saif.rahman@dozendiamonds.com",
-      "harshal.maheshram@dozendiamonds.com"
+      "harshal.maheshram@dozendiamonds.com",
     ],
     subject: subject,
     template: template,
