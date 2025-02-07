@@ -8,31 +8,89 @@ async function checkWithPrice(
   ladderStepSize,
   ladderQuantity
 ) {
-  let valuesChanged = false;
-  const gap = lctSellPrice - lctBuyPrice;
-  const numsteps = Math.round(gap / ladderStepSize);
-  const buygap = lctActualPrice - lctBuyPrice;
-  const sellgap = lctSellPrice - lctActualPrice;
-  const bnsteps = Math.floor(buygap / ladderStepSize);
-  const snsteps = Math.floor(sellgap / ladderStepSize);
+  try {
+    if (lctSellPrice == null) {
+      const gap = lctBuyPrice - lctActualPrice;
 
-  if (lctSellPrice <= lctActualPrice || lctActualPrice <= lctBuyPrice) {
-    console.log("inside checkWithPrice");
-    const lctBuyOrSell = lctSellPrice <= lctActualPrice ? "Sell" : "Buy";
-    console.log(lctBuyOrSell);
-    [lctSellPrice, lctSellQuantity, lctBuyPrice, lctBuyQuantity] =
-      await checkWithExecutedOrder(
-        lctBuyOrSell,
-        lctActualPrice,
-        lctActualQuantity,
+      const numSteps = Math.round(gap / ladderStepSize);
+
+      if (numSteps > 1) {
+        lctSellPrice = lctBuyPrice + ladderStepSize;
+        lctSellQuantity = ladderQuantity;
+        lctBuyPrice = lctBuyPrice - numSteps * ladderStepSize;
+        lctBuyQuantity = numSteps * ladderQuantity;
+      } else {
+        lctSellPrice = lctBuyPrice + ladderStepSize;
+        lctSellQuantity = ladderQuantity;
+        lctBuyPrice = lctBuyPrice - (numSteps + 1) * ladderStepSize;
+        lctBuyQuantity = (numSteps + 1) * ladderQuantity;
+      }
+      const valuesChanged = true;
+      return [
         lctSellPrice,
-        lctBuyPrice,
         lctSellQuantity,
+        lctBuyPrice,
         lctBuyQuantity,
-        ladderStepSize,
-        ladderQuantity
-      );
-    valuesChanged = true;
+        valuesChanged,
+      ];
+    }
+    let valuesChanged = false;
+    const gap = lctSellPrice - lctBuyPrice;
+    const numsteps = Math.round(gap / ladderStepSize);
+    const buygap = lctActualPrice - lctBuyPrice;
+    const sellgap = lctSellPrice - lctActualPrice;
+    const bnsteps = Math.floor(buygap / ladderStepSize);
+    const snsteps = Math.floor(sellgap / ladderStepSize);
+
+    if (lctSellPrice <= lctActualPrice || lctActualPrice <= lctBuyPrice) {
+      console.log("inside checkWithPrice");
+      const lctBuyOrSell = lctSellPrice <= lctActualPrice ? "Sell" : "Buy";
+      console.log(lctBuyOrSell);
+      [lctSellPrice, lctSellQuantity, lctBuyPrice, lctBuyQuantity] =
+        await checkWithExecutedOrder(
+          lctBuyOrSell,
+          lctActualPrice,
+          lctActualQuantity,
+          lctSellPrice,
+          lctBuyPrice,
+          lctSellQuantity,
+          lctBuyQuantity,
+          ladderStepSize,
+          ladderQuantity
+        );
+      valuesChanged = true;
+      return [
+        lctSellPrice,
+        lctSellQuantity,
+        lctBuyPrice,
+        lctBuyQuantity,
+        valuesChanged,
+      ];
+    }
+
+    if (numsteps > 2) {
+      console.log("Numstep", numsteps);
+      console.log("bnsteps", bnsteps);
+      console.log("lctBuyQuantity", lctBuyQuantity);
+      console.log("ladderQuantity", ladderQuantity);
+      if (bnsteps > 0 && lctBuyQuantity > ladderQuantity) {
+        const bctsteps = Math.ceil(lctBuyQuantity / ladderQuantity);
+        const finbsteps = Math.min(bnsteps, bctsteps - 1);
+        console.log("finbsteps", finbsteps);
+        lctBuyPrice += finbsteps * ladderStepSize;
+        lctBuyQuantity -= ladderQuantity * finbsteps;
+        if (finbsteps > 0) valuesChanged = true;
+      }
+
+      if (snsteps > 0 && lctSellQuantity > ladderQuantity) {
+        const sctsteps = Math.ceil(lctSellQuantity / ladderQuantity);
+        const finssteps = Math.min(snsteps, sctsteps - 1);
+        lctSellPrice -= finssteps * ladderStepSize;
+        lctSellQuantity -= ladderQuantity * finssteps;
+        if (finssteps > 0) valuesChanged = true;
+      }
+    }
+
     return [
       lctSellPrice,
       lctSellQuantity,
@@ -40,38 +98,10 @@ async function checkWithPrice(
       lctBuyQuantity,
       valuesChanged,
     ];
+  } catch (err) {
+    console.error("here is the error of the checkWithPrice ", err);
+    throw err;
   }
-
-  if (numsteps > 2) {
-    console.log("Numstep", numsteps);
-    console.log("bnsteps", bnsteps);
-    console.log("lctBuyQuantity", lctBuyQuantity);
-    console.log("ladderQuantity", ladderQuantity);
-    if (bnsteps > 0 && lctBuyQuantity > ladderQuantity) {
-      const bctsteps = Math.ceil(lctBuyQuantity / ladderQuantity);
-      const finbsteps = Math.min(bnsteps, bctsteps - 1);
-      console.log("finbsteps", finbsteps);
-      lctBuyPrice += finbsteps * ladderStepSize;
-      lctBuyQuantity -= ladderQuantity * finbsteps;
-      if (finbsteps > 0) valuesChanged = true;
-    }
-
-    if (snsteps > 0 && lctSellQuantity > ladderQuantity) {
-      const sctsteps = Math.ceil(lctSellQuantity / ladderQuantity);
-      const finssteps = Math.min(snsteps, sctsteps - 1);
-      lctSellPrice -= finssteps * ladderStepSize;
-      lctSellQuantity -= ladderQuantity * finssteps;
-      if (finssteps > 0) valuesChanged = true;
-    }
-  }
-
-  return [
-    lctSellPrice,
-    lctSellQuantity,
-    lctBuyPrice,
-    lctBuyQuantity,
-    valuesChanged,
-  ];
 }
 
 async function checkWithExecutedOrder(
@@ -164,17 +194,10 @@ async function checkWithExecutedOrder(
 //   //   //   5.81,
 //   //   //   71
 //   //   // );
-//   const result = await checkWithPrice(
-//     204.55,
-//     2853,
-//     239.41,
-//     227.79,
-//     71,
-//     71,
-//     5.81,
-//     71
+//   const result = await checkWithPrice(700, 947, null, 700, null, 947, 0.84, 1);
+//   console.log(
+//     `here is the result for the function that you have asked ${result}`
 //   );
-//   console.log(result);
 //   //   const result = await checkWithPrice(
 //   //     3.53,
 //   //     145,
