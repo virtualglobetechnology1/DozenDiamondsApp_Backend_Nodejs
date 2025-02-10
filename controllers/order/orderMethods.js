@@ -407,7 +407,7 @@ const updateOrderStatusParameters = async (
 };
 
 const updateNumberOfTradesCountOfLadder = async (lad_id) => {
-  await dd_ladders_implementation.increment("no_of_trades", {
+  await dd_ladders_implementation.increment("no_of_orders", {
     by: 1,
     where: { lad_id: lad_id },
   });
