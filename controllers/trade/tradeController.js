@@ -21,11 +21,12 @@ const {
 } = require("../order/orderMethods");
 const { convertToCurrency } = require("../reuse/conversion");
 const { create_user_activity } = require("../activity/activityMethods");
-
+const nodemailer = require("../nodemailer");
 const {
   calculateCashGain,
   calculateExtraCashGenerated,
 } = require("../calculations/calculations");
+const { dd_registrations } = require("../../util/associations");
 
 const fetchAllUnsettledTrades = async (req, res) => {
   try {
@@ -318,8 +319,131 @@ const reduceTradeController = async function (req, res) {
   }
 };
 
+
+const downloadTradeCsv = async (req, res) => {
+  try {
+    let tradeData = await dd_trades.findAll({
+      attributes: [
+        "trade_status",
+        "trade_type",
+        "trade_position_id",
+        "trade_ladder_id",
+        "trade_total_units",
+        "trade_execution_price",
+        "trade_automated",
+        "trade_cash_gain",
+        "trade_realized_profit",
+        "trade_previous_trade_id",
+        "trade_ticker_id",
+        "trade_ticker",
+        "trade_unsettled_trade_units",
+        "trade_extra_cash_generated"
+      ],
+      where: {
+        trade_user_id: req.params.id,
+        trade_trading_mode: req.current_trading_mode,
+        isDeleteTrade: false,
+      },
+      raw: true,
+    });
+
+    if (tradeData.length === 0) {
+      return res.status(404).send({
+        status: false,
+        message: "No Trade data available to generate a CSV file.",
+      });
+    }
+
+    console.log(tradeData,"tradeData");
+    
+
+    let filteredCsvTradeData = tradeData.map((trade, index) => ({
+      No: index + 1,
+      Trade_Ticker: trade.trade_ticker,
+      Trade_Status: trade.trade_status,
+      Trade_Type: trade.trade_type,
+      Trade_Position_ID: trade.trade_position_id,
+      Trade_Ladder_ID: trade.trade_ladder_id,
+      Trade_Total_Units: trade.trade_total_units,
+      Trade_Execution_Price: trade.trade_execution_price,
+      Trade_Cash_Gain: trade.trade_cash_gain ? trade.trade_cash_gain : "0.00",
+      Trade_Realized_Profit: trade.trade_realized_profit ? trade.trade_realized_profit : "0.00",
+      Trade_Unsettled_Units: trade.trade_unsettled_trade_units,
+      Trade_Extra_Cash_Generated: trade.trade_extra_cash_generated,
+    }));
+
+    const userDetails = await dd_registrations.findOne({
+      where: { reg_id: req.params.id },
+      raw: true,
+    });
+
+    if (!userDetails) {
+      return res.status(404).send({ status: false, message: "User not found" });
+    }
+
+       let emailSubject = "User-Open-Order-CSV";
+       let fileName = `${userDetails.reg_username}-Open-Order`;
+       let selectedTemplate = "analytics";
+       let userData = {
+        email: userDetails.reg_email,
+        name: userDetails.reg_username,
+        message: `A CSV document is attached containing user open order records.
+                  Thank you for choosing our services. If you have any questions or require further assistance, please do
+                  not hesitate to contact us.`,
+      };
+       if (filteredCsvTradeData.length == 0) {
+         return errorResponse(res, 400, "No order data found", {
+           code: "NO_DATA_FOUND",
+           description: "We could not find any order data matching your request.",
+           suggestion: "Please contact support for further assistance.",
+         });
+       }
+       const otherAttachments = [
+        {
+          filename: "csvLogo.png",
+          path: global.__basedir + "/assets/csvLogo.png",
+          cid: "csvLogo@123",
+        },
+      ];
+       nodemailer.nodemailer(
+        filteredCsvTradeData,
+         emailSubject,
+         userData,
+         fileName,
+         selectedTemplate,
+         otherAttachments
+       );
+   
+       return res.status(200).send({
+         message:
+           "The Trade CSV file has been generated and sent to your email.",
+         success: {
+           description:
+             "The CSV file containing your requested Trade data has been successfully created and emailed to you.",
+           suggestion:
+             "Please check your email to download and review the CSV file.",
+         },
+         status: true,
+       });
+     } catch (err) {
+       res.status(500).send({
+         status: false,
+         message: "Internal Server Error",
+         error: {
+           code: "SERVER_ERROR",
+           description: "An unexpected error occurred on the server.",
+           suggestion:
+             "Please try again later or contact support if the issue persists.",
+         },
+         err: err.message,
+       });
+     }
+};
+
+
 module.exports = {
   fetchAllUnsettledTrades,
   replicateTradeController,
   reduceTradeController,
+  downloadTradeCsv
 };
