@@ -5,6 +5,8 @@ const { Op } = require("sequelize");
 const nodemailer = require("../controllers/nodemailer");
 const jwt = require("jsonwebtoken");
 const { dd_registrations } = require("../util/associations");
+const node_cron = require("node-cron");
+const { recreateRealTradingOrder } = require("../controllers/websocket/brokerWebSocketController");
 
 const convertToTimeZone = (date, timeZone) => {
   const localDate = new Date(date.toLocaleString("en-US", { timeZone }));
@@ -211,6 +213,21 @@ module.exports = {
           { where: { reg_email: notVerifiedEmaile96HoursAgo[i].reg_email } }
         );
       }
+    } catch (err) {
+      console.log(err);
+      console.log(err.message);
+    }
+  },
+
+  cronSchedulerToPlaceOrder: async () => {
+    try {
+      console.log("In cron scheduler");
+
+      node_cron.schedule(
+        "00 9 * * *",  // Runs every day at 9:30 AM IST
+        async () => { await recreateRealTradingOrder(); },
+        { timezone: "Asia/Kolkata" }
+      );
     } catch (err) {
       console.log(err);
       console.log(err.message);
