@@ -33,7 +33,7 @@ const {
   ddStockTableWs,
 } = require("./controllers/websocket/webSocketInitializer");
 const { useTreblle } = require("treblle");
-const { cronScheduler } = require("./helpers/crone");
+const { cronScheduler, cronSchedulerToPlaceOrder } = require("./helpers/crone");
 app.use(express.json());
 app.use(
   session({
@@ -259,6 +259,8 @@ wss.on("connection", (socket, req, res) => {
     console.log("WebSocket client disconnected.");
   });
 });
+
+cronSchedulerToPlaceOrder();
 
 selectedStocksWss.on("connection", async (socket, req) => {
   const params = new URLSearchParams(req.url.split("?")[1]);
