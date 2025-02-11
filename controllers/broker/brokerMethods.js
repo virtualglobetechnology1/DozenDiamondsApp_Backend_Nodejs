@@ -102,19 +102,17 @@ const realTradingBroker = async (order) => {
         let status = "Pending";
 
         const response = await angelOneIndividualOrderStatus(userId, broker_uid);
-        if (response.message == "SUCCESS") {
-            const { data } = response;
-            if (order_status == "PARTIALLY_CLOSED") {
-                status = "Partially Executed";
-                executedUnits = orderType == "BUY" ? data.filledshares : -data.filledshares;
-            } else if (data.status == "complete" || data.orderstatus == "complete") {
-                status = "Executed";
-                executedUnits = orderType == "BUY" ? data.filledshares : -data.filledshares;
-            } else if (data.status == "rejected") {
-                status = "Rejected";
-            }
-            executedPrice = data.price;
+        console.log("response in realTradingBroker", response)
+        if (order_status == "PARTIALLY_CLOSED") {
+            status = "Partially Executed";
+            executedUnits = orderType == "BUY" ? response.filledshares : -response.filledshares;
+        } else if (response.status == "complete" || response.orderstatus == "complete") {
+            status = "Executed";
+            executedUnits = orderType == "BUY" ? response.filledshares : -response.filledshares;
+        } else if (response.status == "rejected") {
+            status = "Rejected";
         }
+        executedPrice = response.price;
         return {
             executedUnits,
             executedPrice: executedPrice,
