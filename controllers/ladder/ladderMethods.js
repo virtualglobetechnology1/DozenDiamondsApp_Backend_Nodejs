@@ -13,7 +13,6 @@ const {
   executeOrderForSimulation,
   fetchAllOpenOrder,
   fetchAllOpenOrderOfLadder,
-  createRealTradingOrder,
 } = require("../order/orderMethods");
 const { dd_registrations } = require("../../util/associations");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
@@ -41,6 +40,7 @@ const {
 } = require("../whatsApp/whatsAppApiController");
 const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
+const { createRealTradingOrder } = require("../websocket/brokerWebSocketController");
 
 const updateLadderParameters = async (
   ladId,
@@ -332,13 +332,15 @@ const handleStartTradingMode = async (
       const openOrderList = !isTradingActivated ? await fetchAllOpenOrder(userId, tradingMode) : await fetchAllOpenOrderOfLadder(userId, tradingMode, ladder.lad_id, ladder.lad_ticker_id, res);
       const initialBuy = true;
       //send openOrder list to executeOrderForSimulation
-      await executeOrderForSimulation(
-        openOrderList.orderList,
-        initialBuy,
-        res,
-        userId,
-        tradingMode
-      );
+      if (tradingMode !== "REAL") {
+        await executeOrderForSimulation(
+          openOrderList.orderList,
+          initialBuy,
+          res,
+          userId,
+          tradingMode
+        );
+      }
     }
     //send to a broker in our case i have created one simulated broker
     successResponse(res, 200, "Trading status updated successfully");
