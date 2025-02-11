@@ -360,7 +360,7 @@ const convertPositionAngelOneCustomerPortfolio = async (req, res) => {
 const getAngelOnePlaceOrder = async (req, res) => {
     try {
         const userID = req.params.id
-        const { exchange, transactiontype, ordertype, variety, producttype, quantity, duration, tradingsymbol } = req.body;
+        const { exchange, transactiontype, ordertype, variety, producttype, quantity, duration, tradingsymbol, price } = req.body;
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
@@ -388,7 +388,7 @@ const getAngelOnePlaceOrder = async (req, res) => {
             ordertype: ordertype,
             producttype: producttype,
             duration: duration,
-            price: data1?.fetched[0]?.ltp,
+            price: price,
             quantity: quantity,
             squareoff: "0",
             stoploss: "0",
