@@ -122,9 +122,10 @@ async function handleAngelOneOrderStatus(orderStatus, response) {
 
             case "AB02": // Order Cancelled
                 console.log("Order cancelled:", response);
-                await handleCancelOrdersByBroker(orderObject);
+                if(response?.orderData?.text == "Exchange Mass cancel"){
+                    await handleCancelOrdersByBroker(orderObject);
+                }
                 break;
-                t
             case "AB03": // Order Rejected
                 await handleRejectedOrder(orderObject, ladderDetails);
                 break;
@@ -1843,7 +1844,7 @@ const createRealTradingOrder = async (orderObject) => {
 
 const handleCancelOrdersByBroker = async (orderObject) => {
     await dd_orders.update({ order_status: "CANCELLED_BY_BROKER", order_cancelled_by_broker: "YES", }, {
-        where: { broker_order_id: orderObject.broker_order_id }
+        where: { broker_uid: orderObject.broker_uid }
     })
 }
 
