@@ -31,7 +31,7 @@ const angelOnePlaceOrder = async (orderObject) => {
         const orderFields = Object.keys(orderObject);
         const variety = "NORMAL";
         const producttype = "DELIVERY";
-        const duration = "IOC";
+        const duration = "DAY";
         const isValidated = requiredFields.every(order => orderFields.includes(order));
 
         if (!isValidated) {
@@ -118,7 +118,8 @@ const angelOneIndividualOrderStatus = async (userID, uniqueorderid) => {
         }
 
         const responseData = await response.json();
-        if (responseData?.message == "SUCCESS") {
+        console.log("responseData in angelOneIndividualOrderStatus", responseData);
+        if (responseData?.status == true) {
             return responseData.data;
         } else {
             throw new Error(responseData.data?.message);
@@ -178,6 +179,7 @@ const angelOneFundsAndMarginsMethod = async (req, next, broker_other_details, br
         });
 
         const data = await response.json();
+        console.log("data_________ from margin", data)
         if (data?.status) {
             const { data: brokerData } = data
             const ladderDetails = await dd_ladders_implementation.findAll({
