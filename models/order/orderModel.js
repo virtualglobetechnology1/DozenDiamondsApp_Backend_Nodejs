@@ -27,7 +27,7 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
     },
     order_status: {
-      type: DataTypes.ENUM("OPEN", "CLOSED", "CANCELED"),
+      type: DataTypes.ENUM("OPEN", "CLOSED", "CANCELED", "CANCELLED_BY_BROKER"),
       allowNull: false,
     },
     order_user_id: {
@@ -153,6 +153,17 @@ const dd_orders = sequelizeInstance.define(
     broker_uid: {
       type: DataTypes.STRING(255),
       allowNull: true,
+    },
+    order_cancelled_by_broker: {
+      type: DataTypes.ENUM(
+        "YES", "NO"
+      ),
+      allowNull: false,
+      defaultValue: "NO",
+    },
+    order_original_id: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
     },
     createdAt: {
       type: DataTypes.DATE,
