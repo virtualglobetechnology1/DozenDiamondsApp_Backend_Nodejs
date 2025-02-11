@@ -290,7 +290,7 @@ module.exports = {
       // console.log(user)
 
       const encryptPassword = await bcrypt.hash(passWord, 10);
-      console.log(encryptPassword);
+
       let configPassword = await user.update(
         { reg_password: encryptPassword },
         { where: { req_email: user.dataValues.reg_email } }
@@ -370,7 +370,27 @@ module.exports = {
   },
   resetPasswordNew: async (req, res) => {
     try {
-      let passWord = req.body.newPassword;
+      const resetOtp = req.body.otp;
+      let token = crypto.createHash("sha256").update(resetOtp).digest("hex");
+
+      let user = await dd_registrations.findOne({
+        where: {
+          reg_otp: token,
+          reg_pass_reset_token_exp: { [Op.gt]: currentTime() },
+        },
+      });
+
+      if (!user) {
+        return res.status(400).send({
+          status: false,
+          message: "Invalid OTP",
+          error: {
+            description: "The provided OTP is invalid or has expired.",
+            suggestion: "Please request a new OTP and try again.",
+          },
+        });
+      }
+      let passWord = req.body.new_password;
       const passRegex =
         /^(?=.*[A-Za-z])(?=.*\d)(?=.*[A-Z])(?=.*[!@#$%^&*()\-_=+{};:,<.>]).{8,}$/;
       const passRegexLwChar = /^(?=.*[a-z])/;
@@ -433,7 +453,8 @@ module.exports = {
           },
         });
       }
-      if (req.body.newPassword != req.body.confirmPassword) {
+
+      if (req.body.new_password != req.body.confirm_password) {
         return res.status(400).send({
           status: false,
           message: "Password mismatch",
@@ -445,7 +466,6 @@ module.exports = {
       }
       const encryptPassword = await bcrypt.hash(passWord, 10);
 
-      console.log(encryptPassword);
       let configPassword = await user.update(
         { reg_password: encryptPassword },
         { where: { req_email: user.dataValues.reg_email } }
@@ -611,7 +631,6 @@ module.exports = {
         data: user,
       });
     } catch (err) {
-      console.log(err);
       return res.status(500).send({
         status: false,
         message: "Internal Server Error",
