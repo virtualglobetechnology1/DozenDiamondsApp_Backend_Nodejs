@@ -87,21 +87,7 @@ const {
   fetchAllClosedOrderTrades,
 } = require("../orderTrade/orderTradeController.js");
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
-// const { createRealTradingOrder } = require("../websocket/brokerWebSocketControllerMethods.js");
 // const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
-// const { angelOneWebsocketOrderStatus, handleCompletedOrder } = require("../websocket/brokerWebSocketController.js");
-// const { angelOnePlaceOrder, angelOneIndividualOrderStatus, createAngelOnePlaceOrderObject, cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods.js");
-// const { realTradingBroker } = require("../broker/brokerMethods.js");
-
-
-// async function fetchOrderDetailsByBrokerOrderId(brokerOrderId) {
-//   return dd_orders.findOne({ where: { broker_order_id: brokerOrderId }, raw: true });
-// }
-
-// async function fetchLadderDetails(orderLadderId) {
-//   return dd_ladders_implementation.findByPk(orderLadderId, { raw: true });
-// }
-
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -2557,7 +2543,8 @@ const handleExecutionOfReplicateTradeOrder = async (
   initialBuy,
   order,
   userId,
-  res
+  res,
+  createRealTradingOrder
 ) => {
   if (brokerOrderDetails.orderType == "BUY") {
     let type = `Replicate BUY Trade Execute`;
@@ -2810,97 +2797,74 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
-    const result = await checkWithPrice(
-      convertToCurrency(tickerActualPrice[0].us_simulated_price),
-      ladderQuantity,
-      ladderOpenOrderDetails.sellPrice,
-      ladderOpenOrderDetails.buyPrice,
-      Math.abs(ladderOpenOrderDetails.sellQty),
-      ladderOpenOrderDetails.buyQty,
-      ladderStepSize,
-      ladderDefaultBuySellQty
-    );
-
-    console.log("here is the result", result);
     if (createdTradeDetails.status == true) {
-      if (result[4] == true) {
-        const limitOrderBuyPrice = result[2];
-        const limitOrderBuyQty = result[3];
-        const limitOrderSellPrice = result[0];
-        const limitOrderSellQty = result[1];
 
-        const orderValidationDetails = await handleLimitOrdersValidations(
-          orderObject.order_id,
-          orderObject.order_user_id,
-          limitOrderBuyPrice,
-          limitOrderBuyQty,
-          limitOrderSellPrice,
-          limitOrderSellQty,
-          res
-        );
+      let type = `Trade Replication`;
+      let jsonData = {};
 
-        let type = `Trade Replication`;
-        let jsonData = {};
+      jsonData.trade_exe_price = convertToCurrency(
+        brokerOrderDetails.executedPrice
+      );
+      jsonData.ticketNumber = order.id;
+      jsonData.buyQuantity = order.units;
+      await create_user_activity(
+        `${orderObject.order_stock_name} Trade Replicated.`,
+        order.userId,
+        null,
+        jsonData,
+        type,
+        1,
+        null,
+        res
+      );
 
-        jsonData.trade_exe_price = convertToCurrency(
-          brokerOrderDetails.executedPrice
-        );
-        jsonData.ticketNumber = order.id;
-        jsonData.buyQuantity = order.units;
-        await create_user_activity(
-          `${orderObject.order_stock_name} Trade Replicated.`,
-          order.userId,
-          null,
-          jsonData,
-          type,
-          1,
-          null,
-          res
-        );
+      const sellOrderObject = {
+        order_type: "SELL",
+        order_status: "OPEN",
+        order_ladder_name: orderObject.order_ladder_name,
+        order_user_id: userId,
+        order_position_id: orderObject.order_position_id,
+        order_ladder_id: orderObject.order_ladder_id,
+        order_automated: 1,
+        order_open_price: orderObject.follow_up_price,
+        order_trading_mode: orderObject.order_trading_mode,
+        order_units: -orderObject.order_units,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: orderObject.order_exchange,
+        order_ticker_id: orderObject.order_ticker_id,
+        order_stock_name: orderObject.order_stock_name,
+        order_follow_up: orderObject.order_follow_up,
+        manual_order_trade_id: createdTradeDetails.data.trade_id,
+        previous_ladder_order_id: orderObject.order_id,
+      };
 
-        const sellOrderObject = {
-          order_type: "SELL",
-          order_status: "OPEN",
-          order_ladder_name: orderObject.order_ladder_name,
-          order_user_id: userId,
-          order_position_id: orderObject.order_position_id,
-          order_ladder_id: orderObject.order_ladder_id,
-          order_automated: 1,
-          order_open_price: orderObject.follow_up_price,
-          order_trading_mode: orderObject.order_trading_mode,
-          order_units: -orderObject.order_units,
-          order_closed_units: 0,
-          order_cash_gain: 0,
-          order_realized_profit: 0,
-          order_exchange: orderObject.order_exchange,
-          order_ticker_id: orderObject.order_ticker_id,
-          order_stock_name: orderObject.order_stock_name,
-          order_follow_up: orderObject.order_follow_up,
-          manual_order_trade_id: createdTradeDetails.data.trade_id,
-          previous_ladder_order_id: orderObject.order_id,
-        };
-
-        const sellOrderDetails = await createOrder(
+      let sellOrderDetails = null;
+      if (orderObject.order_trading_mode == "REAL") {
+        sellOrderDetails = await createRealTradingOrder(sellOrderObject);
+      }else{
+        sellOrderDetails = await createOrder(
           sellOrderObject,
           sellOrderObject.order_trading_mode,
           res
         );
-
-        type = `Open Order`;
-        jsonData = {};
-        jsonData.sell_entry = convertToCurrency(orderObject.follow_up_price);
-        jsonData.sellQuantity = convertToUnits(orderObject.order_units);
-        await create_user_activity(
-          `${sellOrderObject.order_stock_name} Replicate Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
-          sellOrderObject.order_user_id,
-          sellOrderObject.order_ladder_id,
-          jsonData,
-          type,
-          1,
-          null,
-          res
-        );
       }
+
+      type = `Open Order`;
+      jsonData = {};
+      jsonData.sell_entry = convertToCurrency(orderObject.follow_up_price);
+      jsonData.sellQuantity = convertToUnits(orderObject.order_units);
+      await create_user_activity(
+        `${sellOrderObject.order_stock_name} Replicate Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+        sellOrderObject.order_user_id,
+        sellOrderObject.order_ladder_id,
+        jsonData,
+        type,
+        1,
+        null,
+        res
+      );
     }
   } else if (brokerOrderDetails.orderType == "SELL") {
     let type = `SELL Trade Execute`;
@@ -3125,7 +3089,7 @@ const handleExecutionOfReduceTradeOrder = async (
   initialBuy,
   order,
   userId,
-  res
+  res,
 ) => {
 
   let type = `SELL Trade Execute`;
@@ -6935,7 +6899,8 @@ module.exports = {
   handleLimitOrders,
   updateCumulativeExtraCashGenerated,
   updateNumberOfTradesCountOfLadder,
-  handleExecutionOfReduceTradeOrder
+  handleExecutionOfReduceTradeOrder,
+  handleExecutionOfReplicateTradeOrder
   // createRealTradingOrder,
   // executeOrderForRealTrading
 };

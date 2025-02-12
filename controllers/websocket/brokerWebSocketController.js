@@ -2,7 +2,7 @@ const { WebSocket } = require("ws");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { errorResponse, BadRequestError, AuthorizationError, InternalServerError } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../order/orderMethods");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
@@ -278,6 +278,21 @@ const executeOrderForRealTrading = async (
 
         if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
             if (
+                brokerOrderDetails.status == "Executed" &&
+                orderObject.order_follow_up == "replicate_trade_no_follow_up"
+            ) {
+                await handleExecutionOfReplicateTradeOrder(
+                    orderObject,
+                    ladderDetails,
+                    brokerOrderDetails,
+                    isInitialBuy,
+                    order,
+                    userId,
+                    res,
+                    createRealTradingOrder
+                );
+            }
+            else if (
                 brokerOrderDetails.orderType == "BUY" &&
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "reduce_trade_no_follow_up"
@@ -873,11 +888,6 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const tickerActualPrice =
-                    await getSimulatedCurrentPriceWithTickerAndTickerId(
-                        orderObject.order_ticker_id,
-                        orderObject.order_user_id
-                    );
                 const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
                     orderObject.order_ladder_id,
                     orderObject.order_id,
@@ -972,8 +982,6 @@ const executeOrderForRealTrading = async (
                         );
                         console.log("Order Validation Details:", orderValidationDetails);
 
-                        // fetch other cancel order using previous orderId
-
                         const orderListCreated = await handleLimitOrders(
                             orderObject.order_id,
                             orderObject.order_user_id,
@@ -987,22 +995,6 @@ const executeOrderForRealTrading = async (
                             createRealTradingOrder
                         );
                         console.log("Order List Created:", orderListCreated);
-
-                        // const orderRejectedList = await executeOrderForSimulation(
-                        //   orderListCreated,
-                        //   false,
-                        //   res,
-                        //   userId,
-                        //   tradingMode,
-                        //   true
-                        // );
-                        // console.log("Order List Created:", orderListCreated);
-                        // console.log("recursion", recursion);
-                        // console.log(
-                        //   "here is the orderRejectedList ",
-                        //   orderRejectedList,
-                        //   !recursion && orderRejectedList.rejectedOrdersList.length == 1
-                        // );
                     }
                 }
             } else if (
@@ -1812,7 +1804,7 @@ const createRealTradingOrder = async (orderObject) => {
                 }
             } else {
                 console.log("Error in createRealTradingOrder", response.errorcode);
-                throw new InternalServerError(response.message,response.errorcode);
+                throw new InternalServerError(response.message, response.errorcode);
             }
 
             return {

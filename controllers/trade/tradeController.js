@@ -146,11 +146,17 @@ const replicateTradeController = async function (req, res) {
       follow_up_price: follow_up_price,
       previous_ladder_order_id: null
     };
-    const buyOrderDetails = await createOrder(
-      buyOrderObject,
-      ladderDetails.lad_trading_mode,
-      res
-    );
+
+    const buyOrderDetails = null;
+    if (ladderDetails.lad_trading_mode == "REAL") {
+      buyOrderDetails = await createRealTradingOrder(buyOrderObject);
+    } else {
+      buyOrderDetails = await createOrder(
+        buyOrderObject,
+        ladderDetails.lad_trading_mode,
+        res
+      );
+    }
 
     type = `Open Order`;
     jsonData = {};
@@ -168,25 +174,27 @@ const replicateTradeController = async function (req, res) {
       res
     );
 
-    const openOrderList = await dd_orders.findAll({
-      where: {
-        order_user_id: trade_user_id,
-        order_status: "OPEN",
-        order_trading_mode: ladderDetails.lad_trading_mode,
-        order_follow_up: "replicate_trade_no_follow_up",
-        isDeletedOrders: false
-      },
-      raw: true,
-    });
+    if (ladderDetails.lad_trading_mode !== "REAL") {
+      const openOrderList = await dd_orders.findAll({
+        where: {
+          order_user_id: trade_user_id,
+          order_status: "OPEN",
+          order_trading_mode: ladderDetails.lad_trading_mode,
+          order_follow_up: "replicate_trade_no_follow_up",
+          isDeletedOrders: false
+        },
+        raw: true,
+      });
 
-    const initialBuy = false;
-    await executeOrderForSimulation(
-      openOrderList,
-      initialBuy,
-      res,
-      trade_user_id,
-      ladderDetails.lad_trading_mode
-    );
+      const initialBuy = false;
+      await executeOrderForSimulation(
+        openOrderList,
+        initialBuy,
+        res,
+        trade_user_id,
+        ladderDetails.lad_trading_mode
+      );
+    }
 
     res.status(200).send({
       status: true,
@@ -271,14 +279,14 @@ const reduceTradeController = async function (req, res) {
 
     // create sell order
     let sellOrderDetails = null;
-    if (ladderDetails.lad_trading_mode !== "REAL") {
+    if (ladderDetails.lad_trading_mode == "REAL") {
+      sellOrderDetails = await createRealTradingOrder(sellOrderObject);
+    } else {
       sellOrderDetails = await createOrder(
         sellOrderObject,
         ladderDetails.lad_trading_mode,
         res
       );
-    } else {
-      sellOrderDetails = await createRealTradingOrder(sellOrderObject);
     }
 
     type = `Open Order`;
@@ -297,13 +305,13 @@ const reduceTradeController = async function (req, res) {
       res
     );
 
-    const openOrderList = await fetchAllOpenOrder(
-      trade_user_id,
-      ladderDetails.lad_trading_mode
-    );
-
-    const initialBuy = false;
     if (ladderDetails.lad_trading_mode !== "REAL") {
+      const openOrderList = await fetchAllOpenOrder(
+        trade_user_id,
+        ladderDetails.lad_trading_mode
+      );
+
+      const initialBuy = false;
       await executeOrderForSimulation(
         openOrderList.orderList,
         initialBuy,
