@@ -2,7 +2,7 @@ const { Op } = require("sequelize");
 const { dd_orders } = require("../../models/order/orderModel.js");
 const { dd_registrations } = require("../../util/associations.js");
 const { errorResponse } = require("../errorhandler/responseHandler.js");
-const nodemailer = require("../nodemailer.js");
+const { emailService } = require("../../helpers/emailHelper");
 const moment = require("moment");
 const { convertToCurrency } = require("../reuse/conversion.js");
 
@@ -16,14 +16,21 @@ const getPreviousOrderByStartDate = async (start, stock_name, user_id) => {
       },
       order_status: "closed",
       order_closed_units: { [Op.ne]: 0 },
-      isDeletedOrders: false
+      isDeletedOrders: false,
     },
-    raw : true
-
+    raw: true,
   });
-}
+};
 
-const getFilteredOrderFromStartDateToEndDate = async (today, start, end, momentEndDate, currentDate, stock_name, user_id) => {
+const getFilteredOrderFromStartDateToEndDate = async (
+  today,
+  start,
+  end,
+  momentEndDate,
+  currentDate,
+  stock_name,
+  user_id
+) => {
   return await dd_orders.findAll({
     where: {
       order_user_id: user_id,
@@ -34,11 +41,11 @@ const getFilteredOrderFromStartDateToEndDate = async (today, start, end, momentE
       },
       order_status: "CLOSED",
       order_closed_units: { [Op.ne]: 0 },
-      isDeletedOrders: false
+      isDeletedOrders: false,
     },
-    raw : true
+    raw: true,
   });
-}
+};
 
 const customCsvFunction = async (finalResult, userID, csv_name, res) => {
   try {
@@ -59,20 +66,24 @@ const customCsvFunction = async (finalResult, userID, csv_name, res) => {
         cid: "csvLogo@123",
       },
     ];
-    let emailSubject = `User-${csv_name.split('').join('')}-CSV`;
-    let fileName = `${userDetails.reg_username}-${csv_name.split('').join('')}`;
+    let emailSubject = `User-${csv_name.split("").join("")}-CSV`;
+    let fileName = `${userDetails.reg_username}-${csv_name.split("").join("")}`;
     let selectedTemplate = "analytics";
     // console.log("finalResult", finalResult);
 
     if (finalResult.length == 0) {
-      return errorResponse(res, 400, `No ${csv_name.toLowerCase()} data found`, {
-        code: "NO_DATA_FOUND",
-        description: `We could not find any ${csv_name.toLowerCase()} data matching your request.`,
-        suggestion: "Please contact support for further assistance."
-      });
-
+      return errorResponse(
+        res,
+        400,
+        `No ${csv_name.toLowerCase()} data found`,
+        {
+          code: "NO_DATA_FOUND",
+          description: `We could not find any ${csv_name.toLowerCase()} data matching your request.`,
+          suggestion: "Please contact support for further assistance.",
+        }
+      );
     }
-    nodemailer.nodemailer(
+    emailService(
       finalResult,
       emailSubject,
       userData,
@@ -80,9 +91,8 @@ const customCsvFunction = async (finalResult, userID, csv_name, res) => {
       selectedTemplate,
       otherAttachments
     );
-
   } catch (err) {
-    console.log(err)
+    console.log(err);
     res.status(500).send({
       status: false,
       message: "Internal Server Error",
@@ -98,22 +108,25 @@ const customCsvFunction = async (finalResult, userID, csv_name, res) => {
 };
 
 const getNextClosestSellOrder = (orderDetails, currentIndex) => {
-  for (let i = currentIndex + 1; i < orderDetails.length; i++) { // Start from the next index
+  for (let i = currentIndex + 1; i < orderDetails.length; i++) {
+    // Start from the next index
     if (orderDetails[i].order_closed_units < 0) {
       // return { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
       return true;
     }
   }
   return false; // If no next sell order is found
-}
-
+};
 
 const getClosestBuyOrder = (orderDetails, order_size) => {
-  const index = orderDetails.findIndex(order => order.order_closed_units > 0);
+  const index = orderDetails.findIndex((order) => order.order_closed_units > 0);
   if (index !== -1) {
     if (orderDetails[index].order_closed_units > order_size) {
       if (getNextClosestSellOrder(orderDetails, index)) {
-        console.log("I came orderDetails[index].order_closed_units", orderDetails[index].order_closed_units)
+        console.log(
+          "I came orderDetails[index].order_closed_units",
+          orderDetails[index].order_closed_units
+        );
         for (let i = index + 1; i < orderDetails.length; i++) {
           if (orderDetails[i].order_closed_units > 0) {
             return {
@@ -134,26 +147,36 @@ const getClosestBuyOrder = (orderDetails, order_size) => {
     };
   }
   return false;
-}
-
+};
 
 const getPreviousClosestSellOrder = (orderDetails, currentIndex) => {
   for (let i = currentIndex - 1; i >= 0; i--) {
     if (orderDetails[i].order_closed_units < 0) {
-      return { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
+      return {
+        units: orderDetails[i].order_closed_units,
+        index: i,
+        price: orderDetails[i].order_execution_price,
+      };
     }
   }
   return false;
-}
+};
 
 const getClosestSellOrderAccordingToTime = (orderDetails, currentIndex) => {
   let sellOrder = null;
 
   for (let i = currentIndex - 1; i >= 0; i--) {
     if (orderDetails[i].order_closed_units < 0) {
-      if (convertToCurrency(orderDetails[i].order_execution_price) >= convertToCurrency(orderDetails[currentIndex].order_execution_price)) {
-        sellOrder = { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
-        return sellOrder
+      if (
+        convertToCurrency(orderDetails[i].order_execution_price) >=
+        convertToCurrency(orderDetails[currentIndex].order_execution_price)
+      ) {
+        sellOrder = {
+          units: orderDetails[i].order_closed_units,
+          index: i,
+          price: orderDetails[i].order_execution_price,
+        };
+        return sellOrder;
       }
     }
   }
@@ -161,19 +184,26 @@ const getClosestSellOrderAccordingToTime = (orderDetails, currentIndex) => {
   if (!sellOrder) {
     for (let i = currentIndex + 1; i < orderDetails.length; i++) {
       if (orderDetails[i].order_closed_units < 0) {
-        if (convertToCurrency(orderDetails[i].order_execution_price) >= convertToCurrency(orderDetails[currentIndex].order_execution_price)) {
-          sellOrder = { units: orderDetails[i].order_closed_units, index: i, price: orderDetails[i].order_execution_price };
-          return sellOrder
+        if (
+          convertToCurrency(orderDetails[i].order_execution_price) >=
+          convertToCurrency(orderDetails[currentIndex].order_execution_price)
+        ) {
+          sellOrder = {
+            units: orderDetails[i].order_closed_units,
+            index: i,
+            price: orderDetails[i].order_execution_price,
+          };
+          return sellOrder;
         }
       }
     }
   }
 
   return sellOrder;
-}
+};
 
 const getRecentBuyOrder = (orderDetails, order_size) => {
-  const index = orderDetails.findIndex(order => order.order_closed_units > 0);
+  const index = orderDetails.findIndex((order) => order.order_closed_units > 0);
   if (index !== -1) {
     if (orderDetails[index].order_closed_units > order_size) {
       if (getClosestSellOrderAccordingToTime(orderDetails, index)) {
@@ -186,7 +216,7 @@ const getRecentBuyOrder = (orderDetails, order_size) => {
             };
           }
         }
-        return false
+        return false;
       } else {
         return false;
       }
@@ -198,41 +228,48 @@ const getRecentBuyOrder = (orderDetails, order_size) => {
     };
   }
   return false;
-}
+};
 
 const isSellOrderExist = (orderDetails) => {
-  const index = orderDetails.findIndex(order => order.order_closed_units < 0);
+  const index = orderDetails.findIndex((order) => order.order_closed_units < 0);
   if (index !== -1) {
-    return true
+    return true;
   }
   return false;
-}
+};
 
-const getAlpha5AndAlpha10Value = (alpha5space, alpha10space, filteredOrder, order, index) => {
+const getAlpha5AndAlpha10Value = (
+  alpha5space,
+  alpha10space,
+  filteredOrder,
+  order,
+  index
+) => {
   if (index >= 4) {
     const previousOrder = filteredOrder[alpha5space];
-    const alpha5Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price);
+    const alpha5Value =
+      (order.profit - previousOrder.profit) /
+      (order.price - previousOrder.price);
     order.alpha5 = alpha5Value;
 
     const responseOrder = {
       price: order.price,
       stock_own: order.stock_own,
       alpha5: alpha5Value,
-      alpha10: null
-    }
+      alpha10: null,
+    };
     if (index >= 9) {
       const previousOrder = filteredOrder[alpha10space];
-      const alpha10Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price)
-      responseOrder.alpha10 = alpha10Value
+      const alpha10Value =
+        (order.profit - previousOrder.profit) /
+        (order.price - previousOrder.price);
+      responseOrder.alpha10 = alpha10Value;
     }
     return responseOrder;
-  }
-
-  else {
+  } else {
     return null;
   }
-}
-
+};
 
 module.exports = {
   customCsvFunction,
@@ -243,5 +280,5 @@ module.exports = {
   getPreviousClosestSellOrder,
   getClosestSellOrderAccordingToTime,
   isSellOrderExist,
-  getAlpha5AndAlpha10Value
-}
+  getAlpha5AndAlpha10Value,
+};

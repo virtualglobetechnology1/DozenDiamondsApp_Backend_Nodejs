@@ -27,6 +27,8 @@ const {
   forgetPassword,
   resetPassword,
   emailVerify,
+  optForResetPassword,
+  resetPasswordNew,
 } = require("../../controllers/user/forgotPassword");
 
 const { generateToken } = require("../../auth/jwtJweEncryption");
@@ -142,7 +144,14 @@ userRoute.patch(
   resetPassValidator,
   resetPassword
 );
+userRoute.post(
+  "/verifyOtpForResetPassword",
+  emailLimiter,
+  auth,
+  optForResetPassword
+);
 
+userRoute.post("/resetPassword", emailLimiter, auth, resetPasswordNew);
 //verify email
 userRoute.patch("/emailverify/:token", emailLimiter, auth, emailVerify);
 

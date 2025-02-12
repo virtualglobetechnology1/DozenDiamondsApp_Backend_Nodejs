@@ -122,6 +122,9 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
         where: { ticker_id: tickerId },
       });
 
+      console.log("tickerCurrentPrice",tickerCurrentPrice);
+      
+
       return String(tickerCurrentPrice.ticker_price || 0);
     }
   } catch (error) {
@@ -293,6 +296,19 @@ const handleStartTradingMode = async (
         order_stock_name: ladder.lad_ticker,
         isDeletedOrders: false,
       };
+       
+       
+       const checkTickerPrice = await dd_stock.findOne({
+        attributes: ["ticker_price"],
+        where: { ticker_id: ladder.lad_ticker_id , ticker_name: ladder.lad_ticker},
+          raw: true
+       })
+
+
+       if (checkTickerPrice?.ticker_price == null) {
+        return res.status(200).json({ message: "Waiting for order..." });
+      }
+      
       //create order
       let orderDetails = [];
       if (tradingMode == "REAL") {
@@ -382,6 +398,8 @@ const findNameAndExchange = async (tickerId) => {
     console.log("outside the if block with the statement ", symbolDetails);
     return symbolDetails;
   } catch (error) {
+    console.log("here is the error ", error);
+    
     return { status: false, error: error, statuCode: 500 };
   }
 };

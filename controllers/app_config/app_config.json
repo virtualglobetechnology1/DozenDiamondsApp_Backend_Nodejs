@@ -27,7 +27,7 @@
   "analytics_enable_bottom_nav_bar": true,
   "logo": {
     "kosh_url": "https://images.ctfassets.net/yadj1kx9rmg0/wtrHxeu3zEoEce2MokCSi/cf6f68efdcf625fdc060607df0f3baef/quwowooybuqbl6ntboz3.jpg",
-    "dd_url": "https://api-ninjas-data.s3.us-west-2.amazonaws.com/logos/l11f3242118ff2add5d117cbf216f29ac578f6ba6.png"
+    "dd_url": "https://dozendiamonds.com/app/favicon.webp"
   },
   "subscription_enable": false,
   "real_trading_enable": false,

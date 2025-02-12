@@ -42,7 +42,7 @@ const dd_stock = sequelizeInstance.define(
     },
     ticker_price: {
       type: DataTypes.DECIMAL(10, 2),
-      allowNull: false,
+      allowNull: true,
     },
     created_at: {
       type: DataTypes.DATE,
@@ -71,8 +71,7 @@ const dd_stock = sequelizeInstance.define(
     },
     angelonenewclosedprice:{
       type: DataTypes.DECIMAL(10, 2),
-      allowNull: true,
-      defaultValue: 0
+      allowNull: true
     },
     Timestamp:{
       type: DataTypes.DATE,
