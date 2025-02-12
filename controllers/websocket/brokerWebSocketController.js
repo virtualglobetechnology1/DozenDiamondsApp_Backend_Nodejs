@@ -1861,8 +1861,12 @@ const fetchAllPreviousDayOrderCancelledByBroker = async () => {
                 [Op.gte]: startOfYesterday,
                 [Op.lte]: endOfYesterday,
             }
-        }
+        },
+        raw: true
     })
+
+    console.log(orders);
+    
     return orders;
 }
 
@@ -1882,6 +1886,7 @@ const recreateRealTradingOrder = async () => {
                 order_automated: order.order_automated,
                 order_open_price: order.order_open_price,
                 order_trading_mode: order.order_trading_mode,
+                order_units: order.order_units,
                 order_closed_units: order.order_closed_units,
                 order_cash_gain: order.order_cash_gain,
                 order_execution_price: order.order_execution_price,
@@ -1911,9 +1916,6 @@ const recreateRealTradingOrder = async () => {
         // return { status: false, message: "Error", error: error };
     }
 };
-
-
-
 
 
 module.exports = {
