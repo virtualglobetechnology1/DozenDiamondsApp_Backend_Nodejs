@@ -2,7 +2,7 @@ const { WebSocket } = require("ws");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { errorResponse, BadRequestError, AuthorizationError, InternalServerError } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../order/orderMethods");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
@@ -28,6 +28,7 @@ const { dd_positions } = require("../../models/position/positionModels");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 const moment = require('moment');
 const { Op } = require("sequelize");
+const { fetchLadderQuantity, getSimulatedCurrentPriceWithTickerAndTickerId } = require("../reuse/reusableMethods");
 
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 // const user_id = 4010;
@@ -38,7 +39,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         console.log("In angelOneWebsocketOrderStatus");
         if (user_id && ws?.clientId === user_id) {
             console.log("Connection already exists for user:", user_id);
-            console.log("Connection already exists for user:", ws);
+            // console.log("Connection already exists for user:", ws);
             setInterval(() => {
                 ws.ping();
             }, 5000)
@@ -596,7 +597,7 @@ const executeOrderForRealTrading = async (
                 brokerOrderDetails.status == "Executed" &&
                 brokerOrderDetails.orderType == "BUY"
             ) {
-                console.log("BUY Order Executed.");
+                // console.log("BUY Order Executed.");
                 // await scheduleCronJob(
                 //     userId,
                 //     orderObject.order_ladder_id,
@@ -717,7 +718,7 @@ const executeOrderForRealTrading = async (
                 await create_user_activity(
                     `Trade created having total trade units : ${createdTradeDetails.data.trade_total_units}.`,
                     order.userId,
-                    brokerOrderDetails.order_ladder_id,
+                    orderObject.order_ladder_id,
                     {},
                     "Trade created",
                     2,
@@ -734,7 +735,7 @@ const executeOrderForRealTrading = async (
                 await create_user_activity(
                     `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
                     order.userId,
-                    brokerOrderDetails.order_ladder_id,
+                    orderObject.order_ladder_id,
                     {},
                     "Calculate Details",
                     2,
@@ -916,16 +917,16 @@ const executeOrderForRealTrading = async (
                     );
                 }
 
-                let price = null;
-                if (tradingMode == "SIMULATION-PAPER") {
-                    price = tickerActualPrice[0].us_simulated_price;
-                } else if (tradingMode == "REALTIME-PAPER") {
-                    price = tickerActualPrice[0].us_ltp_provided_by_broker;
-                } else if (tradingMode == "REAL") {
-                    price = tickerActualPrice[0].us_ltp_provided_by_broker;
-                }
+                // let price = null;
+                // if (tradingMode == "SIMULATION-PAPER") {
+                //     price = tickerActualPrice[0].us_simulated_price;
+                // } else if (tradingMode == "REALTIME-PAPER") {
+                //     price = tickerActualPrice[0].us_ltp_provided_by_broker;
+                // } else if (tradingMode == "REAL") {
+                //     price = tickerActualPrice[0].us_ltp_provided_by_broker;
+                // }
                 const result = await checkWithPrice(
-                    convertToCurrency(price),
+                    convertToCurrency(brokerOrderDetails.executedPrice),
                     ladderQuantity,
                     ladderOpenOrderDetails.sellPrice,
                     ladderOpenOrderDetails.buyPrice,
@@ -1329,7 +1330,7 @@ const executeOrderForRealTrading = async (
 
                 console.log("at line number 3743");
                 const result = await checkWithPrice(
-                    convertToCurrency(tickerActualPrice[0].us_simulated_price),
+                    convertToCurrency(brokerOrderDetails.executedPrice),
                     ladderQuantity,
                     ladderOpenOrderDetails.sellPrice,
                     ladderOpenOrderDetails.buyPrice,
