@@ -2242,7 +2242,7 @@ const updateLadderTargetPrice = async (req, res) => {
           await create_user_activity(
             `${orderDetails.order_stock_name} BUY Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderDetails.order_ladder_id,
             jsonData,
             type,
             1,
@@ -2546,7 +2546,7 @@ const updateLadderTargetPrice = async (req, res) => {
           await create_user_activity(
             `${orderDetails.order_stock_name} Sell Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderDetails.order_ladder_id,
             jsonData,
             type,
             1,
@@ -2558,7 +2558,7 @@ const updateLadderTargetPrice = async (req, res) => {
           // await create_user_activity(
           //   `${orderDetails.order_stock_name} Buy Order Closed.`,
           //   order.userId,
-          //   brokerOrderDetails.order_ladder_id,
+          //   orderDetails.order_ladder_id,
           //   jsonData,
           //   type,
           //   res

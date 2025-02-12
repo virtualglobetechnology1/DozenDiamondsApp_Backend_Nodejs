@@ -26,6 +26,7 @@ const {
   calculateCashGain,
   calculateExtraCashGenerated,
 } = require("../calculations/calculations");
+const { createRealTradingOrder } = require("../websocket/brokerWebSocketController");
 
 const fetchAllUnsettledTrades = async (req, res) => {
   try {
@@ -155,7 +156,7 @@ const replicateTradeController = async function (req, res) {
     jsonData = {};
     jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
     jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
-    
+
     await create_user_activity(
       `${buyOrderObject.order_stock_name} Replicate Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
       buyOrderObject.order_user_id,
@@ -244,7 +245,7 @@ const reduceTradeController = async function (req, res) {
       ],
     });
 
-    console.log("trade_id, unit, price", trade_id, unit, price);
+    // console.log("trade_id, unit, price", trade_id, unit, price);
 
     const sellOrderObject = {
       order_type: "SELL",
@@ -269,11 +270,16 @@ const reduceTradeController = async function (req, res) {
     };
 
     // create sell order
-    const sellOrderDetails = await createOrder(
-      sellOrderObject,
-      ladderDetails.lad_trading_mode,
-      res
-    );
+    let sellOrderDetails = null;
+    if (ladderDetails.lad_trading_mode !== "REAL") {
+      sellOrderDetails = await createOrder(
+        sellOrderObject,
+        ladderDetails.lad_trading_mode,
+        res
+      );
+    } else {
+      sellOrderDetails = await createRealTradingOrder(sellOrderObject);
+    }
 
     type = `Open Order`;
     jsonData = {};
@@ -297,13 +303,15 @@ const reduceTradeController = async function (req, res) {
     );
 
     const initialBuy = false;
-    await executeOrderForSimulation(
-      openOrderList.orderList,
-      initialBuy,
-      res,
-      trade_user_id,
-      ladderDetails.lad_trading_mode
-    );
+    if (ladderDetails.lad_trading_mode !== "REAL") {
+      await executeOrderForSimulation(
+        openOrderList.orderList,
+        initialBuy,
+        res,
+        trade_user_id,
+        ladderDetails.lad_trading_mode
+      );
+    }
 
     res.status(200).send({
       status: true,

@@ -155,7 +155,7 @@ const angelOneCancelOrder = async (orderid, userID) => {
         }
 
         const responseData = await response.json();
-        if (responseData?.message == "SUCCESS") {
+        if (responseData?.status == true) {
             return responseData;
         } else {
             throw new Error(responseData?.message)
@@ -364,15 +364,13 @@ const cancelRealOrder = async (userId, orderToCancel) => {
     try {
         if (orderToCancel) {
             const responseFromIndividualOrderStatus = angelOneIndividualOrderStatus(userId, orderToCancel.broker_uid);
-            if (responseFromIndividualOrderStatus.message == "SUCCESS") {
-                if (responseFromIndividualOrderStatus.data.orderstatus == "rejected") {
-                    await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
-                    return;
-                }
-            }
-            const responseFromCancelOrder = await angelOneCancelOrder(orderToCancel.broker_order_id, userId);
-            if (responseFromCancelOrder.message == "SUCCESS") {
+            if (responseFromIndividualOrderStatus.status == "rejected") {
                 await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+            } else {
+                const responseFromCancelOrder = await angelOneCancelOrder(orderToCancel.broker_order_id, userId);
+                if (responseFromCancelOrder.status == true) {
+                    await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                }
             }
         } else {
             console.log("Order does not exist to cancel.")

@@ -229,7 +229,7 @@ module.exports = {
         { timezone: "Asia/Kolkata" }
       );
     } catch (err) {
-      console.log(err);
+      console.log("err in cronSchedulerToPlaceOrder", err);
       console.log(err.message);
     }
   },

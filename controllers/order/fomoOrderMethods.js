@@ -513,7 +513,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `${orderDetails.order_stock_name} BUY Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             jsonData,
             type,
             1,
@@ -530,7 +530,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -548,7 +548,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `Extra cash generated for order ${order.id} : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -605,7 +605,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `Trade created having total trade units : ${createdTradeDetails.data.trade_total_units}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Trade created",
             2,
@@ -621,7 +621,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -830,7 +830,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `${orderDetails.order_stock_name} Sell Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             jsonData,
             type,
             1,
@@ -847,7 +847,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -865,7 +865,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `Extra cash generated for order ${order.id} : ${extraCashGenerated}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -932,7 +932,7 @@ const executeOrderForFomoBuySellOrder = async (
           await create_user_activity(
             `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
