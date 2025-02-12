@@ -105,7 +105,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         throw error;
     }
 }
-angelOneWebsocketOrderStatus(4010);
+// angelOneWebsocketOrderStatus(4010);
 async function handleAngelOneOrderStatus(orderStatus, response) {
     try {
         const brokerOrderId = response?.orderData?.orderid;
