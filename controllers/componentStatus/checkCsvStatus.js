@@ -88,10 +88,16 @@ module.exports = {
       console.log(err);
     }
   },
-  checkIsAnyLadderActive: async (userId) => {
+  checkIsAnyLadderActive: async (userId, tradingMode) => {
     try {
       const userLadders = await dd_ladders_implementation.findAll({
-        where: { lad_user_id: userId, lad_status: "ACTIVE", lad_deleted: 0  , isDeleteLadImp: false},
+        where: {
+          lad_user_id: userId,
+          lad_status: "ACTIVE",
+          lad_deleted: 0,
+          isDeleteLadImp: false,
+          lad_trading_mode: tradingMode,
+        },
         raw: true,
       });
       let flag = false;
@@ -105,10 +111,15 @@ module.exports = {
       console.log(err);
     }
   },
-  checkAnyLadderExists: async (userId) => {
+  checkAnyLadderExists: async (userId, tradingMode) => {
     try {
       const userLadders = await dd_ladders_implementation.findOne({
-        where: { lad_user_id: userId, lad_deleted: 0 , isDeleteLadImp: false},
+        where: {
+          lad_user_id: userId,
+          lad_deleted: 0,
+          isDeleteLadImp: false,
+          lad_trading_mode: tradingMode,
+        },
       });
       return { anyLadderExists: !!userLadders };
     } catch (error) {
