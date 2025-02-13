@@ -6,6 +6,7 @@ const {
 const {
   successResponse,
   errorResponse,
+  NotFoundError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
@@ -102,9 +103,7 @@ const replicateTradeController = async function (req, res) {
     });
 
     if (!trade) {
-      return res
-        .status(404)
-        .send({ status: false, message: "Trade not found" });
+      throw new NotFoundError("Trade not found");
     }
 
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -231,9 +230,7 @@ const reduceTradeController = async function (req, res) {
     });
 
     if (!trade) {
-      return res
-        .status(400)
-        .send({ status: false, message: "Trade not found" });
+      throw new NotFoundError("Trade not found");
     }
 
     const ladderDetails = await dd_ladders_implementation.findOne({

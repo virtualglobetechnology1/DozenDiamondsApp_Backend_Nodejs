@@ -2,7 +2,7 @@ const { WebSocket } = require("ws");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { errorResponse, BadRequestError, AuthorizationError, InternalServerError } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../order/orderMethods");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
@@ -28,7 +28,8 @@ const { dd_positions } = require("../../models/position/positionModels");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 const moment = require('moment');
 const { Op } = require("sequelize");
-const { fetchLadderQuantity, getSimulatedCurrentPriceWithTickerAndTickerId } = require("../reuse/reusableMethods");
+const { fetchLadderQuantity } = require("../reuse/reusableMethods");
+const { dd_trades } = require("../../models/trade/tradeModels");
 
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 // const user_id = 4010;
@@ -40,9 +41,9 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         if (user_id && ws?.clientId === user_id) {
             console.log("Connection already exists for user:", user_id);
             // console.log("Connection already exists for user:", ws);
-            setInterval(() => {
-                ws.ping();
-            }, 5000)
+            // setInterval(() => {
+            //     ws.ping();
+            // }, 5000)
             return;
         }
 
@@ -66,18 +67,18 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                 console.log("Connected to the WebSocket server.");
                 ws.clientId = user_id;
 
-                setInterval(() => {
-                    ws.ping();
-                }, 5000)
+                // setInterval(() => {
+                //     ws.ping();
+                // }, 5000)
 
                 resolve();
 
 
             });
 
-            ws.on('pong', (heartbeat) => {
-                console.log("pong from angelOneWebsocketOrderStatus", ws?.clientId);
-            });
+            // ws.on('pong', (heartbeat) => {
+            //     console.log("pong from angelOneWebsocketOrderStatus", ws?.clientId);
+            // });
 
 
             ws.on("message", (data) => {
@@ -105,7 +106,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         throw error;
     }
 }
-// angelOneWebsocketOrderStatus(4010);
+angelOneWebsocketOrderStatus(4010);
 async function handleAngelOneOrderStatus(orderStatus, response) {
     try {
         const brokerOrderId = response?.orderData?.orderid;
@@ -279,6 +280,18 @@ const executeOrderForRealTrading = async (
         if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
             if (
                 brokerOrderDetails.status == "Executed" &&
+                orderObject.order_follow_up == "PARTIAL_NO_FOLLOW_UP"
+            ) {
+                await executePartialNoFollowUpOrderForRealTrading(
+                    res,
+                    orderObject,
+                    ladderDetails,
+                    brokerOrderDetails,
+                    order,
+                    userId,
+                );
+            } else if (
+                brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "replicate_trade_no_follow_up"
             ) {
                 await handleExecutionOfReplicateTradeOrder(
@@ -291,9 +304,8 @@ const executeOrderForRealTrading = async (
                     res,
                     createRealTradingOrder
                 );
-            }
-            else if (
-                brokerOrderDetails.orderType == "BUY" &&
+            } else if (
+                brokerOrderDetails.orderType == "SELL" &&
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "reduce_trade_no_follow_up"
             ) {
@@ -306,8 +318,7 @@ const executeOrderForRealTrading = async (
                     userId,
                     res
                 );
-            }
-            else if (
+            } else if (
                 isInitialBuy == true &&
                 brokerOrderDetails.status == "Executed" &&
                 brokerOrderDetails.orderType == "BUY"

@@ -3053,8 +3053,8 @@ const moveFundsToLadder = async (req, res) => {
 
           type = `Open Order`;
           jsonData = {};
-          jsonData.buy_entry = convertToCurrency(buyOrderObject.buyPrice);
-          jsonData.buyQuantity = convertToUnits(buyOrderObject.buyQty);
+          jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
+          jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
           await create_user_activity(
             `${buyOrderObject.order_stock_name} Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
             buyOrderObject.order_user_id,

@@ -4,8 +4,9 @@ const { dd_registrations } = require("../../util/associations");
 const {
   errorResponse,
   successResponse,
+  NotFoundError,
 } = require("../errorhandler/responseHandler");
-const { convertToUnits } = require("../reuse/conversion");
+const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
 const nodemailer = require("../nodemailer");
 const {
@@ -14,6 +15,10 @@ const {
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { create_user_activity } = require("../activity/activityMethods");
+const { cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { createRealTradingOrder } = require("../websocket/brokerWebSocketController");
+const { createOrder } = require("./orderMethods");
 
 const fetchAllOpenOrder = async (req, res) => {
   try {
@@ -234,7 +239,7 @@ const createPartialOrder = async function (req, res) {
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
-        isDeleteLadImp:false
+        isDeleteLadImp: false
       },
       attributes: [
         "lad_user_id",
@@ -256,47 +261,108 @@ const createPartialOrder = async function (req, res) {
         .send({ status: false, message: "ladderDetails not found" });
     }
 
-    const selectedStocksPrice = await dd_user_stock.findOne({
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
       where: {
         user_id: ladderDetails?.dataValues?.lad_user_id,
-        us_ticker_id: ladderDetails?.dataValues?.lad_ticker,
+        us_ticker_id: ladderDetails?.dataValues?.lad_ticker_id,
         isDeleteUserStock: false
       },
-      attributes: ["us_simulated_price"],
+      raw: true,
     });
 
-    if (!selectedStocksPrice) {
-      return res
-        .status(400)
-        .send({ status: false, message: "selectedStocksPrice not found" });
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: orderObject.order_ticker_id,
+      },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+
+    let selectedStocksPrice;
+    if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
+      selectedStocksPrice = ltpStockPrice.ticker_price; 
+    } else if (tradingMode === "SIMULATION-PAPER") {
+      selectedStocksPrice = stockData.us_simulated_price; 
     }
 
-    const orderDetails = await dd_orders.findOne({
+    if (!selectedStocksPrice) {
+      throw new NotFoundError("selectedStocksPrice not found");
+    }
+
+    const orderToCancel = await dd_orders.findOne({
       where: {
         order_id: order_id,
       },
+      raw: true,
     });
 
-    await dd_orders.update(
-      {
-        order_status: "CANCELED",
-      },
-      {
-        where: {
-          order_id: order_id,
-        },
+    if (ladderDetails.lad_trading_mode == "REAL") {
+      if (orderToCancel) {
+        await create_user_activity(
+          `Order to cancel is ${orderToCancel.order_id}.`,
+          orderToCancel.order_user_id,
+          ladderDetails.lad_id,
+          {},
+          "Calculate Details",
+          2,
+          null,
+          res
+        );
+
+        await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+        type = `sellOrderClosed`;
+        await create_user_activity(
+          `${orderToCancel.order_stock_name} ${order_type} Order Closed. ${orderToCancel.order_id}`,
+          orderToCancel.order_user_id,
+          orderToCancel.order_ladder_id,
+          {},
+          type,
+          1,
+          null,
+          res
+        );
       }
-    );
+    } else {
+      if (orderToCancel) {
+        await create_user_activity(
+          `Order to cancel is ${orderToCancel.order_id}.`,
+          orderToCancel.order_user_id,
+          ladderDetails.lad_id,
+          {},
+          "Calculate Details",
+          2,
+          null,
+          res
+        );
+
+        await dd_orders.update({ order_status: "CANCELED" }, { where: { order_id: order_id } });
+        type = `sellOrderClosed`;
+        await create_user_activity(
+          `${orderToCancel.order_stock_name} ${order_type} Order Closed. ${orderToCancel.order_id}`,
+          orderToCancel.order_user_id,
+          orderToCancel.order_ladder_id,
+          {},
+          type,
+          1,
+          null,
+          res
+        );
+      }
+
+    }
+
     let isNoFollowUpOrder = true;
     for (const order of partial_order) {
       const { units, price } = order;
       const recentRun = await dd_recent_run.findOne({
-        where:{user_id: ladderDetails?.dataValues?.lad_user_id , trading_mode:ladderDetails?.dataValues?.lad_trading_mode},
+        where: { user_id: ladderDetails?.dataValues?.lad_user_id, trading_mode: ladderDetails?.dataValues?.lad_trading_mode },
         raw: true,
       });
-      const result = await dd_orders.create({
+
+      const orderObject = {
         order_type: order_type,
-        recent_run:recentRun?.dataValues?.recent_run_id,
+        recent_run: recentRun?.dataValues?.recent_run_id,
         order_status: "OPEN",
         order_user_id: ladderDetails?.dataValues?.lad_user_id,
         order_position_id: ladderDetails?.dataValues?.lad_position_id,
@@ -306,24 +372,53 @@ const createPartialOrder = async function (req, res) {
         order_units: order_type == "SELL" ? -units : units,
         order_cash_gain: ladderDetails?.dataValues?.lad_cash_gain || 0,
         order_ladder_name: ladderDetails?.dataValues?.lad_name,
-        order_open_price: isNoFollowUpOrder
-          ? price
-          : orderDetails.order_open_price,
+        order_open_price: isNoFollowUpOrder ? price : orderToCancel.order_open_price,
         order_closed_units: 0,
         order_realized_profit: 0,
         order_exchange: ladderDetails?.dataValues?.lad_exchange || "",
-        order_ticker_id: ladderDetails?.dataValues?.lad_ticker_id || 2,
+        order_ticker_id: ladderDetails?.dataValues?.lad_ticker_id,
         order_stock_name: ladderDetails?.dataValues?.lad_ticker,
-        order_follow_up: isNoFollowUpOrder
-          ? "PARTIAL_NO_FOLLOW_UP"
-          : "Buy&Sell",
-      });
-      isNoFollowUpOrder = false;
-    }
+        order_follow_up: isNoFollowUpOrder ? "PARTIAL_NO_FOLLOW_UP" : "Buy&Sell",
+      }
 
+      let orderDetails = null;
+      if (ladderDetails.lad_trading_mode == "REAL") {
+        orderDetails = await createRealTradingOrder(orderObject);
+      } else {
+        orderDetails = await createOrder(
+          orderObject,
+          ladderDetails.lad_trading_mode,
+          res
+        );
+      }
+
+      const type = `Open Order`;
+      const jsonData = {};
+
+      if (order_type == "SELL") {
+        jsonData.sell_entry = convertToCurrency(orderObject.order_open_price);
+        jsonData.sellQuantity = convertToUnits(orderObject.order_units);
+      } else {
+        jsonData.buy_entry = convertToCurrency(orderObject.order_open_price);
+        jsonData.buyQuantity = convertToUnits(orderObject.order_units);
+      }
+
+      await create_user_activity(
+        `${orderObject.order_stock_name} ${order_type == "SELL" ? "Sell" : "Buy"} Order Created. ${orderDetails.createOrderList[0].order_id}`,
+        orderObject.order_user_id,
+        orderObject.order_ladder_id,
+        jsonData,
+        type,
+        1,
+        null,
+        res
+      );
+      isNoFollowUpOrder = false;
+
+    }
     successResponse(res, 200, "Successfully created partial order");
   } catch (e) {
-    errorResponse(res, 500, "Internal server error", e);
+    errorResponse(res, 500, e.message, e);
   }
 };
 module.exports = {
