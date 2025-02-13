@@ -2,7 +2,7 @@ const { WebSocket } = require("ws");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { errorResponse, BadRequestError, AuthorizationError, InternalServerError } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../order/orderMethods");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
@@ -279,6 +279,17 @@ const executeOrderForRealTrading = async (
 
         if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
             if (
+                brokerOrderDetails.status == "Executed" &&
+                orderObject.order_follow_up == "NO_FOLLOW_UP" &&
+                orderObject.order_ladder_id == null
+            ) {
+                await executeClosePositionSellOrderForRealTrading(
+                    res,
+                    orderObject,
+                    brokerOrderDetails,
+                    isInitialBuy
+                );
+            } else if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "PARTIAL_NO_FOLLOW_UP"
             ) {

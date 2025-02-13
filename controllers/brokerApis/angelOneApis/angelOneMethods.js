@@ -348,15 +348,21 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
 }
 
 const createAngelOnePlaceOrderObject = (orderObject) => {
-    return {
+    let productType = "LIMIT";
+    if (orderObject.productType) productType = orderObject.productType == "MARKET" ? "MARKET" : "LIMIT";
+
+    const placeOrderObject = {
         transactiontype: orderObject.order_type,
-        ordertype: "LIMIT",
+        ordertype: productType,
         quantity: orderObject.order_type == "BUY" ? orderObject.order_units : -orderObject.order_units,
         tradingsymbol: orderObject.order_stock_name,
-        price: orderObject.order_open_price,
+        // price: orderObject.order_open_price,
         userID: orderObject.order_user_id,
         exchange: orderObject.order_exchange
     }
+
+    if (productType == "LIMIT") placeOrderObject.price = orderObject.order_open_price;
+    return placeOrderObject;
 }
 
 
