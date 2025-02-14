@@ -9,8 +9,6 @@ const morgan = require("morgan");
 const dotenv = require("dotenv");
 var http = require("http");
 
-const Redis = require("ioredis");
-
 const multer = require("multer");
 var responseTime = require("response-time");
 global.__basedir = __dirname;
@@ -150,7 +148,7 @@ setInterval(() => {
   cronScheduler();
   console.log("1-hour completed");
 }, intervalForAngelOneToken);
-cronForInitialBuyOrders();
+// cronForInitialBuyOrders();
 
 // Process jobs from the queue
 // jobQueue.process(async (job) => {
