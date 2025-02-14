@@ -95,7 +95,7 @@ const {
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
 const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
-const { jobQueue } = require("./util/redisConfig");
+// const { jobQueue } = require("./util/redisConfig");
 
 const port = process.env.PORT || 3000;
 
