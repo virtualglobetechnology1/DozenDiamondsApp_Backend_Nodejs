@@ -87,24 +87,17 @@ const {
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
 const { sequelizeInstance } = require("../../util/database.js");
 
-const createOrder = async (orderObject, tradingMode, transaction = null) => {
-  let ownTransaction = false; // Flag to track if we created a transaction
-
+const createOrder = async (orderObject, tradingMode) => {
   try {
     console.log("orderObject from createOrder", orderObject);
     let duplicateOrderList = [];
     let createOrderList = [];
 
     // If transaction is not provided, create one
-    if (!transaction) {
-      transaction = await sequelizeInstance.transaction();
-      ownTransaction = true; // Mark that we created the transaction
-    }
 
     let isDuplicateOrder = await dd_orders.findOne({
       where: orderObject,
       raw: true,
-      transaction,
     });
 
     const recent_run = await dd_recent_run.findOne({
@@ -113,7 +106,6 @@ const createOrder = async (orderObject, tradingMode, transaction = null) => {
         trading_mode: orderObject?.order_trading_mode,
       },
       raw: true,
-      transaction,
     });
 
     console.log("here is the isDuplicatedOrder", isDuplicateOrder);
@@ -125,14 +117,11 @@ const createOrder = async (orderObject, tradingMode, transaction = null) => {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
 
-      const orderDetails = await dd_orders.create(orderObject, { transaction });
+      const orderDetails = await dd_orders.create(orderObject);
 
       createOrderList.push(orderDetails.dataValues);
 
       // Commit the transaction if we created it
-      if (ownTransaction) {
-        await transaction.commit();
-      }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
       await updateCountFieldsInAccountTbl(
@@ -148,16 +137,10 @@ const createOrder = async (orderObject, tradingMode, transaction = null) => {
     }
 
     // Commit transaction if no duplicate was found
-    if (ownTransaction) {
-      await transaction.commit();
-    }
   } catch (error) {
     console.log(error);
 
     // Rollback the transaction if we created it
-    if (ownTransaction && transaction) {
-      await transaction.rollback();
-    }
 
     return { status: false, message: "Error", error };
   }
