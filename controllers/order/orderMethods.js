@@ -85,16 +85,26 @@ const {
   fetchAllClosedOrderTrades,
 } = require("../orderTrade/orderTradeController.js");
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
+const { sequelizeInstance } = require("../../util/database.js");
 
-const createOrder = async (orderObject, tradingMode, transaction) => {
+const createOrder = async (orderObject, tradingMode, transaction = null) => {
+  let ownTransaction = false; // Flag to track if we created a transaction
+
   try {
     console.log("orderObject from createOrder", orderObject);
     let duplicateOrderList = [];
     let createOrderList = [];
 
+    // If transaction is not provided, create one
+    if (!transaction) {
+      transaction = await sequelizeInstance.transaction();
+      ownTransaction = true; // Mark that we created the transaction
+    }
+
     let isDuplicateOrder = await dd_orders.findOne({
       where: orderObject,
       raw: true,
+      transaction,
     });
 
     const recent_run = await dd_recent_run.findOne({
@@ -103,29 +113,53 @@ const createOrder = async (orderObject, tradingMode, transaction) => {
         trading_mode: orderObject?.order_trading_mode,
       },
       raw: true,
+      transaction,
     });
+
     console.log("here is the isDuplicatedOrder", isDuplicateOrder);
-    if (isDuplicateOrder != null) {
+
+    if (isDuplicateOrder) {
       duplicateOrderList.push(orderObject);
     } else {
       if (recent_run) {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
+
       const orderDetails = await dd_orders.create(orderObject, { transaction });
 
       createOrderList.push(orderDetails.dataValues);
 
+      // Commit the transaction if we created it
+      if (ownTransaction) {
+        await transaction.commit();
+      }
+
+      // Call updateCountFieldsInAccountTbl AFTER transaction is committed
+      await updateCountFieldsInAccountTbl(
+        orderObject.order_user_id,
+        tradingMode
+      );
+
       return {
         status: true,
-        duplicateOrderList: duplicateOrderList,
-        createOrderList: createOrderList,
+        duplicateOrderList,
+        createOrderList,
       };
+    }
 
-      await updateCountFieldsInAccountTbl(userId, tradingMode);
+    // Commit transaction if no duplicate was found
+    if (ownTransaction) {
+      await transaction.commit();
     }
   } catch (error) {
     console.log(error);
-    return { status: false, message: "Error", error: error };
+
+    // Rollback the transaction if we created it
+    if (ownTransaction && transaction) {
+      await transaction.rollback();
+    }
+
+    return { status: false, message: "Error", error };
   }
 };
 
