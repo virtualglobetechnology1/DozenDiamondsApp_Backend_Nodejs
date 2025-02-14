@@ -755,6 +755,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                   postn_user_id: userId,
                   postn_ticker_id: unsettledTrades[0].trade_ticker_id,
                   postn_position_status: "OPEN",
+                  isDeletedPosition: false
                 },
               });
 

@@ -1115,6 +1115,7 @@ const softDeleteLadderApi = async (req, res) => {
             postn_user_id: userId, // Assuming you have userId from context
             postn_ticker_id: unsettledTrades[0].trade_ticker_id, // Assuming all trades are for the same ticker
             postn_position_status: "OPEN",
+            isDeletedPosition: false
           },
         });
 
