@@ -921,6 +921,19 @@ const softDeleteLadderApi = async (req, res) => {
 
     // console.log("simulatedPrice", simulatedPrice);
     //create order
+    console.log("ladderDetails.lad_current_quantity__",ladderDetails.lad_current_quantity);
+    
+    if(ladderDetails.lad_current_quantity == 0){
+      await dd_ladders_implementation.update(
+        { lad_status: "INACTIVE", lad_deleted: 1 },
+        { where: { lad_id: ladderId } }
+      );
+
+      //update ladder-count in dd_ticker_with_ladder
+      await decrementLadderCount(ladderDetails.lad_ticker_id);
+      return successResponse(res, 200, "ladder deleted successfully.");
+    }
+
     let sellOrderObject = {
       order_type: "SELL",
       order_status: "OPEN",
