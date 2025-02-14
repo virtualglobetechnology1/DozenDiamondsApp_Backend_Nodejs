@@ -135,6 +135,7 @@ const implementTheLadder = async (req, res, next) => {
       lad_step_size,
       target_price_multiplier,
       continue_trading_after_hitting_target_price,
+      lad_cash_assigned,
     } = req.body;
 
     const newLadderName = await createLadderName(userId, lad_ticker_id);
@@ -176,6 +177,7 @@ const implementTheLadder = async (req, res, next) => {
         target_price_multiplier: target_price_multiplier,
         continue_trading_after_hitting_target_price:
           continue_trading_after_hitting_target_price,
+        lad_cash_assigned: lad_cash_assigned,
         recent_run: recentRun?.dataValues?.recent_run_id,
       },
       { transaction }
@@ -325,7 +327,7 @@ const implementTheLadder = async (req, res, next) => {
     );
 
     await transaction.rollback();
-    await errorResponse(res, 500 ,'',error);
+    await errorResponse(res, 500, "", error);
   }
 };
 
@@ -742,7 +744,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         lad_user_id: userId,
         lad_status: "ACTIVE",
         lad_deleted: 0,
-        isDeleteLadImp: false
+        isDeleteLadImp: false,
       },
       raw: true,
     });
@@ -759,7 +761,14 @@ const updateLadderImplementationStatus = async (req, res) => {
       userDetails.reg_trading_status
     ) {
       let tradingMode = req.current_trading_mode;
-      await handleStartTradingMode(true, userId, tradingMode, res, req, userDetails.reg_trading_status);
+      await handleStartTradingMode(
+        true,
+        userId,
+        tradingMode,
+        res,
+        req,
+        userDetails.reg_trading_status
+      );
     } else {
       return successResponse(
         res,
@@ -1187,20 +1196,26 @@ const validateCash = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
     const requestedCashAllocation = req.body.lad_cash_allocated;
-     
-     
+
     const accountCashDetails = await dd_user_account_details.findOne({
       attributes: ["account_cash_for_new_ladders", "account_unallocated_cash"],
-      where: { account_user_id: userId, isAccountDetailsDeleted: false , account_trading_mode: req.current_trading_mode},
+      where: {
+        account_user_id: userId,
+        isAccountDetailsDeleted: false,
+        account_trading_mode: req.current_trading_mode,
+      },
       raw: true,
     });
 
-    console.log("accountCashDetails", requestedCashAllocation,accountCashDetails)
+    console.log(
+      "accountCashDetails",
+      requestedCashAllocation,
+      accountCashDetails
+    );
     if (
       requestedCashAllocation >
       convertToCurrency(accountCashDetails.account_cash_for_new_ladders)
     ) {
-      
       errorResponse(
         res,
         400,
@@ -1222,7 +1237,7 @@ const validateCash = async (req, res, next) => {
       null,
       res
     );
-    errorResponse(res, 500 ,'',error);
+    errorResponse(res, 500, "", error);
   }
 };
 
