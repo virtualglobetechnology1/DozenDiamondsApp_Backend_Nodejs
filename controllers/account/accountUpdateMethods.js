@@ -94,7 +94,7 @@ const addLadderCashNeededInAccountUnallocatedCash = async (ladderCashNeeded, use
         const newLadderCashNeeded = convertToCurrency(userAccountDetails.account_unallocated_cash) + convertToCurrency(ladderCashNeeded)
         console.log("newLadderCashNeeded", newLadderCashNeeded)
         //update 
-        const isAccountUnallocatedCashUpdated = await dd_user_account_details.update({ account_unallocated_cash: newLadderCashNeeded, isAccountDetailsDeleted:false ,account_trading_mode: tradingMode }, { where: { account_user_id: userId } })
+        const isAccountUnallocatedCashUpdated = await dd_user_account_details.update({ account_unallocated_cash: newLadderCashNeeded }, { where: { account_user_id: userId, isAccountDetailsDeleted:false ,account_trading_mode: tradingMode } })
         console.log("isAccountUnallocatedCashUpdated", isAccountUnallocatedCashUpdated)
     } catch (error) {
         console.log("error", error)
