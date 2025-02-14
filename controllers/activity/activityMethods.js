@@ -3,13 +3,18 @@ const { dd_orders } = require("../../models/order/orderModel");
 const { dd_user_activity } = require("../../models/Activity/activityModel");
 const { errorResponse } = require("../errorhandler/responseHandler");
 const { currentTime } = require("../../helpers/moment");
-const { dd_registrations, dd_user_configurations } = require("../../util/associations");
+const {
+  dd_registrations,
+  dd_user_configurations,
+} = require("../../util/associations");
 const { web_personal } = require("../../models/web/webNotifyAboutModel");
 const {
   ddUserActivityWebSocket,
 } = require("../websocket/internalWebSocketController");
 const { userActivityWs } = require("../websocket/webSocketInitializer");
-const { sendWhatsAppMessage } = require("../../helpers/whatsApp/whatsAppApiHelper");
+const {
+  sendWhatsAppMessage,
+} = require("../../helpers/whatsApp/whatsAppApiHelper");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const createOrderExecuteActivity = async (orderId, orderType, res) => {
   try {
@@ -63,7 +68,9 @@ const create_user_activity = async (
       raw: true,
     });
 
-    const recentRun = await dd_recent_run.findOne({ where: { user_id: userID, trading_mode: tradingMode?.trading_mode } })
+    const recentRun = await dd_recent_run.findOne({
+      where: { user_id: userID, trading_mode: tradingMode?.trading_mode },
+    });
 
     data.act_message_subtitle = JSON.stringify(jsonData);
     data.act_type = actType;
@@ -71,7 +78,7 @@ const create_user_activity = async (
     data.activity_trading_mode = tradingMode?.trading_mode;
     data.act_title_color = act_title_color || "#4CAF50";
     data.act_level = act_level;
-    data.recent_run = recentRun?.dataValues?.recent_run_id
+    data.recent_run = recentRun?.dataValues?.recent_run_id;
 
     let userActivityData = await dd_user_activity.create(data);
 
