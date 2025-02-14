@@ -542,7 +542,7 @@ const executeOrderForRealTrading = async (
                     await updateOrderRelationParameters(orderObject.order_id, positionDetails.postn_id, res);
                 }
 
-                console.log("positionDetails_____", positionDetails)
+                // console.log("positionDetails_____", positionDetails)
 
                 await updateAccountPerformanceParameters(
                     orderObject,
@@ -1788,7 +1788,7 @@ const executeOrderForRealTrading = async (
     }
 }
 
-const createRealTradingOrder = async (orderObject) => {
+const createRealTradingOrder = async (orderObject,productType) => {
     try {
         console.log("IN createRealTradingOrder", orderObject)
         if (!orderObject.order_original_id) {
@@ -1810,7 +1810,7 @@ const createRealTradingOrder = async (orderObject) => {
             console.log("Going in angelOneWebsocketOrderStatus");
             await angelOneWebsocketOrderStatus(orderObject.order_user_id);
 
-            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject));
+            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, productType));
 
             console.log("response from angelOnePlaceOrder", response);
             if (response.status == true) {

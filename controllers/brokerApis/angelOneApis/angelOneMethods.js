@@ -27,7 +27,7 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
 const angelOnePlaceOrder = async (orderObject) => {
     try {
         console.log("orderObject___", orderObject)
-        const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "price", "userID", "exchange"];
+        const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "userID", "exchange"];
         const orderFields = Object.keys(orderObject);
         const variety = "NORMAL";
         const producttype = "DELIVERY";
@@ -347,9 +347,9 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
     }
 }
 
-const createAngelOnePlaceOrderObject = (orderObject) => {
+const createAngelOnePlaceOrderObject = (orderObject, product_type) => {
     let productType = "LIMIT";
-    if (orderObject.productType) productType = orderObject.productType == "MARKET" ? "MARKET" : "LIMIT";
+    if (product_type) productType = product_type == "MARKET" ? "MARKET" : "LIMIT";
 
     const placeOrderObject = {
         transactiontype: orderObject.order_type,

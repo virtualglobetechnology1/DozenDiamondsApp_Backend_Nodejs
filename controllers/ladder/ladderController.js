@@ -966,10 +966,7 @@ const softDeleteLadderApi = async (req, res) => {
 
     let sellOrderDetails = [];
     if (tradingMode == "REAL") {
-      if (productType == "MARKET") {
-        sellOrderObject.productType = "MARKET";
-      }
-      sellOrderDetails = await createRealTradingOrder(sellOrderObject);
+      sellOrderDetails = await createRealTradingOrder(sellOrderObject, productType);
     } else {
       sellOrderDetails = await createOrder(
         sellOrderObject,

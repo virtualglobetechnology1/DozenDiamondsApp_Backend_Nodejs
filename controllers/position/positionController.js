@@ -202,7 +202,6 @@ const closePosition = async (req, res) => {
       order_user_id: userId,
       order_position_id: postnId,
       order_automated: true,
-      productType: productType === "LIMIT" ? "LIMIT" : "MARKET",
       order_open_price: openPrice,
       order_trading_mode: laders[0].lad_trading_mode,
       order_units: -units,
@@ -226,7 +225,7 @@ const closePosition = async (req, res) => {
     );
 
     if (orderData.order_trading_mode == "REAL") {
-      const sellOrderDetails = await createRealTradingOrder(orderData);
+      const sellOrderDetails = await createRealTradingOrder(orderData, productType);
 
       type = `Open Order`;
       jsonData = {};

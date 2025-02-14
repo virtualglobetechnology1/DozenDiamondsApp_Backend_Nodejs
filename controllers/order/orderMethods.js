@@ -952,6 +952,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
         brokerOrderDetails.executedPrice,
         res
       );
+
       await updateNumberOfTradesCountOfLadder(
         sellOrderDetails.order_ladder_id
       );
@@ -7844,7 +7845,8 @@ const fetchAllOpenOrderOfByLadId = async (
     }
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    throw error;
+    // return errorResponse(res, 500);
   }
 };
 const cancelSimulatedOrder = async (orderId, res, executedOrderId) => {
