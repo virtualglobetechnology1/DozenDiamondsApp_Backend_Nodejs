@@ -135,6 +135,7 @@ const implementTheLadder = async (req, res, next) => {
       lad_step_size,
       target_price_multiplier,
       continue_trading_after_hitting_target_price,
+      lad_cash_assigned,
     } = req.body;
 
     const newLadderName = await createLadderName(userId, lad_ticker_id);
@@ -172,6 +173,7 @@ const implementTheLadder = async (req, res, next) => {
           lad_cash_needed + lad_initial_buy_price * lad_initial_buy_quantity,
         lad_initial_buy_price: lad_initial_buy_price,
         lad_current_quantity: 0,
+        lad_cash_assigned:lad_cash_assigned,
         lad_step_size: lad_step_size,
         target_price_multiplier: target_price_multiplier,
         continue_trading_after_hitting_target_price:
