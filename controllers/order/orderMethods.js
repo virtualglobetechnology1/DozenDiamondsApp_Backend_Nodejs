@@ -86,7 +86,7 @@ const {
 } = require("../orderTrade/orderTradeController.js");
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
 
-const createOrder = async (orderObject, tradingMode) => {
+const createOrder = async (orderObject, tradingMode, transaction) => {
   try {
     console.log("orderObject from createOrder", orderObject);
     let duplicateOrderList = [];
@@ -111,7 +111,7 @@ const createOrder = async (orderObject, tradingMode) => {
       if (recent_run) {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
-      const orderDetails = await dd_orders.create(orderObject);
+      const orderDetails = await dd_orders.create(orderObject, { transaction });
 
       createOrderList.push(orderDetails.dataValues);
 

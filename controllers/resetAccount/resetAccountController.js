@@ -1,0 +1,63 @@
+const {
+  dd_ladders_implementation,
+} = require("../../models/ladder/ladderModels");
+const { sequelizeInstance } = require("../../util/database");
+const {
+  errorResponse,
+  successResponse,
+} = require("../errorhandler/responseHandler");
+const {
+  resetAccountParameters,
+  retainLadder,
+} = require("./resetAccountMethod");
+
+const resetWithRetainLadder = async (req, res) => {
+  const transaction = await sequelizeInstance.transaction();
+  try {
+    const userId = req.params.id;
+    const tradingMode = req.current_trading_mode;
+    const ladderDetails = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        isDeleteLadImp: false,
+        lad_trading_mode: tradingMode,
+      },
+      raw: true,
+    });
+    const newRunId = await resetAccountParameters(
+      userId,
+      transaction,
+      tradingMode,
+      {
+        retainLadder: true,
+      }
+    );
+    let ladderParameters = [];
+    await Promise.all(
+      ladderDetails.map(async (ladderDetail) => {
+        ladderParameters.push(
+          await retainLadder(
+            res,
+            newRunId,
+            ladderDetail,
+            ladderDetail.lad_ticker_id,
+            transaction
+          )
+        );
+      })
+    );
+
+    transaction.commit();
+    successResponse(
+      res,
+      200,
+      "Successfully reset your account and retained the ladders",
+      ladderParameters
+    );
+  } catch (error) {
+    transaction.rollback();
+    errorResponse(res, 400, error.message, {});
+  }
+};
+
+module.exports = { resetWithRetainLadder };
