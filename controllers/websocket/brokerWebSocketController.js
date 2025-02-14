@@ -2,7 +2,7 @@ const { WebSocket } = require("ws");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { errorResponse, BadRequestError, AuthorizationError, InternalServerError } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../order/orderMethods");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
@@ -106,7 +106,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         throw error;
     }
 }
-angelOneWebsocketOrderStatus(4010);
+// angelOneWebsocketOrderStatus(4010);
 async function handleAngelOneOrderStatus(orderStatus, response) {
     try {
         const brokerOrderId = response?.orderData?.orderid;
@@ -224,6 +224,7 @@ const handleAngelOneWebSocketOrderStatusError = (error, reject) => {
         } else if (errorMessage.split(" ").includes("401")) {
             throw new AuthorizationError("Your authorization token is invalid. Please log in again with your broker account to continue.", 401);
         } else if (errorMessage.split(" ").includes("429")) {
+
             throw new AuthorizationError("Connection limit exceeded. Please try again later.", 429);
         } else {
             throw new InternalServerError("WebSocket error:" + errorMessage);
@@ -279,6 +280,19 @@ const executeOrderForRealTrading = async (
 
         if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
             if (
+                brokerOrderDetails.status == "Executed" &&
+                orderObject.order_follow_up == "NO_FOLLOW_UP" &&
+                orderObject.order_ladder_id !== null
+            ) {
+                await executeDeleteLadderSellOrderForRealTrading(
+                    res,
+                    order,
+                    orderObject,
+                    brokerOrderDetails,
+                    ladderDetails,
+                    isInitialBuy
+                );
+            } else if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "NO_FOLLOW_UP" &&
                 orderObject.order_ladder_id == null

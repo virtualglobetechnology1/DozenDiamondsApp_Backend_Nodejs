@@ -98,7 +98,8 @@ const addLadderCashNeededInAccountUnallocatedCash = async (ladderCashNeeded, use
         console.log("isAccountUnallocatedCashUpdated", isAccountUnallocatedCashUpdated)
     } catch (error) {
         console.log("error", error)
-        return errorResponse(res, 500, error)
+        // return errorResponse(res, 500, error)
+        throw error;
     }
 }
 module.exports = { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters, updateAccountStatusParameters, addLadderCashNeededInAccountUnallocatedCash }

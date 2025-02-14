@@ -66,6 +66,7 @@ const { dd_positions } = require("../../models/position/positionModels");
 const {
   errorResponse,
   successResponse,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const ladder = require("../../validation/ladder");
@@ -113,6 +114,8 @@ const {
   handleWebsocket,
 } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { cancelRealOrder, angelOneIndividualOrderStatus } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { createRealTradingOrder } = require("../websocket/brokerWebSocketController");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -325,7 +328,7 @@ const implementTheLadder = async (req, res, next) => {
     );
 
     await transaction.rollback();
-    await errorResponse(res, 500 ,'',error);
+    await errorResponse(res, 500, '', error);
   }
 };
 
@@ -878,12 +881,36 @@ const softDeleteLadderApi = async (req, res) => {
     const productType = req.body.productType;
     const limitPrice = req.body.limitPrice;
 
+    if (productType == "LIMIT") {
+      if (!limitPrice) {
+        throw new BadRequestError("limitPrice is required.")
+      }
+    }
+
     const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
       raw: true,
     });
 
     //first soft delete orders of that ladder
-    await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
+    const orderList = await dd_orders.findAll({
+      where: {
+        order_status: "OPEN",
+        order_ladder_id: ladderId,
+        isDeletedOrders: false,
+      },
+      raw: true,
+    });
+
+    if (orderList.length > 0) {
+      if (tradingMode == "REAL") {
+        await Promise.all(orderList.map(async (orderToCancel) => {
+          await cancelRealOrder(userId, orderToCancel);
+        }))
+      } else {
+        await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
+      }
+    }
+
     //add cash needed of that ladder in account_unallocated_cash
     await addLadderCashNeededInAccountUnallocatedCash(
       ladderDetails.lad_cash_needed,
@@ -894,25 +921,25 @@ const softDeleteLadderApi = async (req, res) => {
 
     //sell stocks at market price , after sell add stockQty*marketPrice in account_unallocated_cash
 
-    //fetch market price
+    let open_price;
+    if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
+      const ltpStockPrice = await dd_stock.findOne({
+        where: { ticker_id: ladderDetails.lad_ticker_id },
+        attributes: ["ticker_price"],
+        raw: true,
+      });
+      open_price = ltpStockPrice.ticker_price;
+    } else if (tradingMode === "SIMULATION-PAPER") {
+      const stockData = await dd_user_stock.findOne({
+        where: { user_id: ladderDetails.lad_user_id, us_ticker_id: ladderDetails.lad_ticker_id, isDeleteUserStock: false },
+        attributes: ["us_simulated_price"],
+        raw: true,
+      });
+      open_price = stockData.us_simulated_price;
+    }
 
-    const simulatedPriceData = await dd_user_stock.findOne({
-      attributes: ["us_simulated_price"],
-      where: {
-        us_ticker_id: ladderDetails.lad_ticker_id,
-        user_id: userId,
-        isDeleteUserStock: false,
-      },
-      raw: true,
-    });
-
-    const simulatedPrice = simulatedPriceData
-      ? convertToCurrency(simulatedPriceData.us_simulated_price)
-      : null;
-
-    // console.log("simulatedPrice", simulatedPrice);
     //create order
-    let sellOrderObject = {
+    const sellOrderObject = {
       order_type: "SELL",
       order_status: "OPEN",
       order_ladder_name: ladderDetails.lad_name,
@@ -920,7 +947,7 @@ const softDeleteLadderApi = async (req, res) => {
       order_position_id: ladderDetails.lad_position_id,
       order_ladder_id: ladderDetails.lad_id,
       order_automated: 1,
-      order_open_price: productType == "LIMIT" ? limitPrice : simulatedPrice,
+      order_open_price: productType == "LIMIT" ? limitPrice : open_price,
       order_trading_mode: ladderDetails.lad_trading_mode,
       order_units: -ladderDetails.lad_current_quantity,
       order_closed_units: 0,
@@ -936,13 +963,20 @@ const softDeleteLadderApi = async (req, res) => {
       sellOrderObject.order_follow_up = "NO_FOLLOW_UP";
     }
 
-    // console.log("sellOrderObject", sellOrderObject);
-    //create sell order
-    const sellOrderDetails = await createOrder(
-      sellOrderObject,
-      ladderDetails.lad_trading_mode,
-      res
-    );
+
+    let sellOrderDetails = [];
+    if (tradingMode == "REAL") {
+      if (productType == "MARKET") {
+        sellOrderObject.productType = "MARKET";
+      }
+      sellOrderDetails = await createRealTradingOrder(sellOrderObject);
+    } else {
+      sellOrderDetails = await createOrder(
+        sellOrderObject,
+        ladderDetails.lad_trading_mode,
+        res
+      );
+    }
 
     let type = `Open Order`;
     let jsonData = {};
@@ -960,25 +994,30 @@ const softDeleteLadderApi = async (req, res) => {
       res
     );
 
-    // console.log("sellOrderDetails", sellOrderDetails);
+    if (tradingMode == "REAL") {
+      const sellOrderStatus = await angelOneIndividualOrderStatus(sellOrderObject.order_user_id, sellOrderDetails.createOrderList[0].broker_uid);
+      if (sellOrderStatus.status == "complete") {
+        return successResponse(res, 200, "ladder deleted successfully.");
+      } else {
+        return successResponse(
+          res,
+          200,
+          "Sell order for ladder created successfully."
+        );
+      }
+    }
 
     const order = {
       units: sellOrderDetails.createOrderList[0].order_units,
-      price: simulatedPrice,
+      price: open_price,
       productType: productType == "LIMIT" ? "LIMIT" : "MARKET",
       orderType: "SELL",
       tickerId: ladderDetails.lad_ticker_id,
       userId: userId,
       tradingMode: ladderDetails.lad_trading_mode,
     };
-    // // console.log("order", order);
-    // console.log(
-    //   "simulatedPrice limitPrice----------------",
-    //   simulatedPrice,
-    //   limitPrice
-    // );
-    if (simulatedPrice < limitPrice) {
-      // console.log("Sell order for ladder created successfully.");
+
+    if (open_price < limitPrice) {
       return successResponse(
         res,
         200,
@@ -986,9 +1025,7 @@ const softDeleteLadderApi = async (req, res) => {
       );
     }
 
-    // execute sell order
     const brokerOrderDetails = await simulatedBroker(order);
-    // console.log("brokerOrderDetails", brokerOrderDetails);
 
     if (
       brokerOrderDetails.status == "Executed" &&
@@ -1051,7 +1088,7 @@ const softDeleteLadderApi = async (req, res) => {
         brokerOrderDetails.executedPrice,
         res
       );
-      await updateNumberOfTradesCountOfLadder(sellOrderDetails.order_ladder_id);
+      await updateNumberOfTradesCountOfLadder(sellOrderObject.order_ladder_id);
       //add cash needed of that ladder in account_unallocated_cash
       await addLadderCashNeededInAccountUnallocatedCash(
         cashGain,
@@ -1086,19 +1123,14 @@ const softDeleteLadderApi = async (req, res) => {
               { trade_status: "SETTLED", trade_unsettled_trade_units: 0 },
               {
                 where: {
-                  trade_ladder_id: ladderId, // replace `ladderId` with the actual ladder ID
+                  trade_ladder_id: ladderId,
                   trade_status: "UNSETTLED",
                 },
                 raw: true,
               }
             );
-
-            // Save the updated trade record
-            // await trade.save();
           })
         );
-
-        // console.log("unsettledTrades====", unsettledTrades);
 
         // Find the position for the ladder
         const position = await dd_positions.findOne({
@@ -1106,13 +1138,15 @@ const softDeleteLadderApi = async (req, res) => {
             postn_user_id: userId, // Assuming you have userId from context
             postn_ticker_id: unsettledTrades[0].trade_ticker_id, // Assuming all trades are for the same ticker
             postn_position_status: "OPEN",
+            isDeletedPosition: false
           },
         });
 
-        // Update position's total quantity
         if (position) {
           position.postn_total_quantity -= totalUnsettledUnits;
           position.postn_realized_profit += totalRealizedProfit;
+
+          console.log("position.postn_total_quantity position.postn_realized_profit", position.postn_total_quantity, position.postn_realized_profit)
           // If total quantity becomes zero, close the position
           if (position.postn_total_quantity <= 0) {
             position.postn_position_status = "CLOSED";
@@ -1131,11 +1165,9 @@ const softDeleteLadderApi = async (req, res) => {
       //update ladder-count in dd_ticker_with_ladder
       await decrementLadderCount(ladderDetails.lad_ticker_id);
 
-      //
     }
     return successResponse(res, 200, "ladder deleted successfully.");
     //after all selling reconsulate position values like qty and realized profit.
-    // await dd_ladders_implementation.update({ lad_status: "INACTIVE", lad_deleted: 1 }, { where: { lad_id: ladderId, lad_user_id: userId } })
   } catch (error) {
     console.log("error", error);
     const userId = convertToUnits(req.params.id);
@@ -1149,7 +1181,7 @@ const softDeleteLadderApi = async (req, res) => {
       null,
       res
     );
-    errorResponse(res, 500);
+    errorResponse(res, 500, error.message, error);
   }
 };
 
@@ -1188,20 +1220,20 @@ const validateCash = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
     const requestedCashAllocation = req.body.lad_cash_allocated;
-     
-     
+
+
     const accountCashDetails = await dd_user_account_details.findOne({
       attributes: ["account_cash_for_new_ladders", "account_unallocated_cash"],
-      where: { account_user_id: userId, isAccountDetailsDeleted: false , account_trading_mode: req.current_trading_mode},
+      where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: req.current_trading_mode },
       raw: true,
     });
 
-    console.log("accountCashDetails", requestedCashAllocation,accountCashDetails)
+    console.log("accountCashDetails", requestedCashAllocation, accountCashDetails)
     if (
       requestedCashAllocation >
       convertToCurrency(accountCashDetails.account_cash_for_new_ladders)
     ) {
-      
+
       errorResponse(
         res,
         400,
@@ -1223,7 +1255,7 @@ const validateCash = async (req, res, next) => {
       null,
       res
     );
-    errorResponse(res, 500 ,'',error);
+    errorResponse(res, 500, '', error);
   }
 };
 
@@ -1613,9 +1645,9 @@ const mergeLadders = async (req, res) => {
     jsonData.ladder_02 = fetchLadders[0].lad_name;
     await create_user_activity(
       "Created a merged ladder: " +
-        fetchLadders[0].lad_ticker +
-        " " +
-        newLadderName,
+      fetchLadders[0].lad_ticker +
+      " " +
+      newLadderName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -1707,9 +1739,9 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].lad_trading_status == true
           ? (
-              parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
-              parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-            ).toFixed(2)
+            parseFloat(laddder_data[i].lad_cash_gain_for_initial_purchase) +
+            parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+          ).toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
