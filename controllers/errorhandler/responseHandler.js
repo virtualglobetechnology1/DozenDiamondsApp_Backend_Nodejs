@@ -32,6 +32,16 @@ class BadRequestError extends Error {
   }
 }
 
+class SessionRequestError extends Error {
+  constructor(message, statusCode = 422, description){
+    super(message);
+    this.name = "SessionRequestError"
+    this.statusCode = statusCode;
+    this.code = statusCode;
+    this.description = description || message;
+  }
+}
+
 class InternalServerError extends Error {
   constructor(message = "Internal server error", statusCode = 500, description) {
     super(message);
@@ -63,4 +73,4 @@ class AuthorizationError extends Error {
   }
 }
 
-module.exports = { errorResponse, successResponse, BadRequestError, InternalServerError, NotFoundError, AuthorizationError };
+module.exports = { errorResponse, successResponse, BadRequestError, InternalServerError, NotFoundError, AuthorizationError ,SessionRequestError };
