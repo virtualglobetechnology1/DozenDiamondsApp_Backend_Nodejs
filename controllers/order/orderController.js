@@ -14,33 +14,15 @@ const {
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { fetchAllOpenOrder } = require("./orderMethods");
 
-const fetchAllOpenOrder = async (req, res) => {
+const getAllOpenOrderForFrontend = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
-    const orderList = await dd_orders.findAll({
-      where: {
-        order_user_id: userId,
-        order_status: "OPEN",
-        order_trading_mode: tradingMode,
-        isDeletedOrders: false
-      },
-      raw: true,
-    });
-    // const orderFollowUp = await dd_orders.findAll({ where: { order_user_id: userId, order_status: "OPEN", order_trading_mode: tradingMode, order_type: "SELL", order_follow_up: "" }})
+    const orderList = await fetchAllOpenOrder(userId, tradingMode);
 
-    for (let order of orderList) {
-      //find current price and store in order object
-
-      order.current_price = await getCurrentPrice(
-        order.order_ticker_id,
-        userId,
-        tradingMode
-      );
-    }
-    console.log();
-    successResponse(res, 200, "Success", orderList);
+    successResponse(res, 200, "Success", orderList.orderList);
   } catch (error) {
     console.log("fetchAllOrder", error);
     errorResponse(res, 500);
@@ -56,7 +38,7 @@ const fetchAllClosedOrder = async (req, res) => {
         order_user_id: userId,
         order_status: "CLOSED",
         order_trading_mode: tradingMode,
-        isDeletedOrders: false
+        isDeletedOrders: false,
       },
       raw: true,
     });
@@ -85,7 +67,7 @@ const fetchAllCanceledOrder = async (req, res) => {
         order_user_id: userId,
         order_status: "CANCELED",
         order_trading_mode: tradingMode,
-        isDeletedOrders: false
+        isDeletedOrders: false,
       },
       raw: true,
     });
@@ -98,7 +80,12 @@ const downloadOrdersCsv = async (req, res) => {
   try {
     let result = [];
     let openOrders = await dd_orders.findAll({
-      where: { order_user_id: req.params.id, order_status: "OPEN" ,isDeletedOrders:false ,order_trading_mode: req.current_trading_mode},
+      where: {
+        order_user_id: req.params.id,
+        order_status: "OPEN",
+        isDeletedOrders: false,
+        order_trading_mode: req.current_trading_mode,
+      },
       raw: true,
     });
 
@@ -134,7 +121,7 @@ const downloadOrdersCsv = async (req, res) => {
         where: {
           us_ticker_id: order.order_ticker_id,
           user_id: parseInt(order.order_user_id),
-          isDeleteUserStock: false
+          isDeleteUserStock: false,
         },
         raw: true,
       });
@@ -234,7 +221,7 @@ const createPartialOrder = async function (req, res) {
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
-        isDeleteLadImp:false
+        isDeleteLadImp: false,
       },
       attributes: [
         "lad_user_id",
@@ -260,7 +247,7 @@ const createPartialOrder = async function (req, res) {
       where: {
         user_id: ladderDetails?.dataValues?.lad_user_id,
         us_ticker_id: ladderDetails?.dataValues?.lad_ticker,
-        isDeleteUserStock: false
+        isDeleteUserStock: false,
       },
       attributes: ["us_simulated_price"],
     });
@@ -291,12 +278,15 @@ const createPartialOrder = async function (req, res) {
     for (const order of partial_order) {
       const { units, price } = order;
       const recentRun = await dd_recent_run.findOne({
-        where:{user_id: ladderDetails?.dataValues?.lad_user_id , trading_mode:ladderDetails?.dataValues?.lad_trading_mode},
+        where: {
+          user_id: ladderDetails?.dataValues?.lad_user_id,
+          trading_mode: ladderDetails?.dataValues?.lad_trading_mode,
+        },
         raw: true,
       });
       const result = await dd_orders.create({
         order_type: order_type,
-        recent_run:recentRun?.dataValues?.recent_run_id,
+        recent_run: recentRun?.dataValues?.recent_run_id,
         order_status: "OPEN",
         order_user_id: ladderDetails?.dataValues?.lad_user_id,
         order_position_id: ladderDetails?.dataValues?.lad_position_id,
@@ -328,7 +318,7 @@ const createPartialOrder = async function (req, res) {
 };
 module.exports = {
   fetchAllClosedOrder,
-  fetchAllOpenOrder,
+  getAllOpenOrderForFrontend,
   fetchAllCanceledOrder,
   downloadOrdersCsv,
   createPartialOrder,
