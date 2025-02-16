@@ -14,7 +14,8 @@ const {
   fetchAllOpenOrder,
   fetchAllClosedOrder,
   fetchAllCanceledOrder,
-  createPartialOrder
+  createPartialOrder,
+  downloadOrdersCsv
 } = require("../../controllers/order/orderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 // const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
@@ -31,12 +32,15 @@ orderRouter.use(
 orderRouter.get("/user/:id/order/fetch-all", fetchAllOpenOrder);
 orderRouter.get("/user/:id/closed-order/fetch-all", fetchAllClosedOrder);
 orderRouter.get("/user/:id/canceled-order/fetch-all", fetchAllCanceledOrder);
-orderRouter.post("/user/:id/order/partial-order", auth, isAuthenticated, validateTradingIsEnable, checkCurrentTradingMode, createPartialOrder)
+orderRouter.post("/user/:id/order/partial-order", auth, isAuthenticated, validateTradingIsEnable, checkCurrentTradingMode, createPartialOrder);
+orderRouter.get("/user/:id/order/downloadCsv",auth, checkCurrentTradingMode ,downloadOrdersCsv);
 // orderRouter.patch("/user/:id/ladder/update", auth, isAuthenticated, validateUpdateLadder, updateLadder)
 // orderRouter.patch("/user/:id/ladder/update-status", auth, isAuthenticated, validateUpdateLadStatus, updateLadderImplementationStatus)
 // orderRouter.delete("/user/:id/ladder/delete", auth, isAuthenticated, softDeleteLadderApi)
 
 //start all active ladders
-
+//ladder/openorder/partial-order
 // orderRouter.patch("/user/:id/ladder/start-stop-trading", auth, isAuthenticated, handleLadderStartStopStatus)
 module.exports = orderRouter;
+
+

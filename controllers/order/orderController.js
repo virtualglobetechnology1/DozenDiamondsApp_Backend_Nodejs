@@ -98,7 +98,7 @@ const downloadOrdersCsv = async (req, res) => {
   try {
     let result = [];
     let openOrders = await dd_orders.findAll({
-      where: { order_user_id: req.params.id, order_status: "OPEN" },
+      where: { order_user_id: req.params.id, order_status: "OPEN" ,isDeletedOrders:false ,order_trading_mode: req.current_trading_mode},
       raw: true,
     });
 
