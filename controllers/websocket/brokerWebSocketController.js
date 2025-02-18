@@ -292,7 +292,18 @@ const executeOrderForRealTrading = async (
             await cancelRealOrder(orderObject.order_user_id, orderObject);
         }
 
-        if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
+        if (orderObject.order_ladder_id == null &&
+            brokerOrderDetails.status == "Executed" &&
+            orderObject.order_follow_up == "NO_FOLLOW_UP"
+        ) {
+            await executeClosePositionSellOrderForRealTrading(
+                res,
+                orderObject,
+                brokerOrderDetails,
+                isInitialBuy
+            );
+        }
+        else if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
             if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "NO_FOLLOW_UP" &&
@@ -304,17 +315,6 @@ const executeOrderForRealTrading = async (
                     orderObject,
                     brokerOrderDetails,
                     ladderDetails,
-                    isInitialBuy
-                );
-            } else if (
-                brokerOrderDetails.status == "Executed" &&
-                orderObject.order_follow_up == "NO_FOLLOW_UP" &&
-                orderObject.order_ladder_id == null
-            ) {
-                await executeClosePositionSellOrderForRealTrading(
-                    res,
-                    orderObject,
-                    brokerOrderDetails,
                     isInitialBuy
                 );
             } else if (
@@ -1438,7 +1438,8 @@ const executeOrderForRealTrading = async (
                     );
                 }
             }
-        } else {
+        }
+        else {
             // await create_user_activity(
             //   `Checking if ${orderObject.order_type
             //   } order is executable. \nIs market price (${convertToCurrency(
