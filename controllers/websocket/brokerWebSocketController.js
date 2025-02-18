@@ -3,7 +3,7 @@ const { dd_broker } = require("../../models/broker/brokerModel");
 const { TOTP } = require("totp-generator");
 const { errorResponse, BadRequestError, AuthorizationError, InternalServerError, SessionRequestError } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../order/orderMethods");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
@@ -44,11 +44,13 @@ const {
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 // const user_id = 4010;
 
+const userSockets = {}; // Object to store WebSocket instances per user
+
 let ws;
 const angelOneWebsocketOrderStatus = async (user_id) => {
     try {
         console.log("In angelOneWebsocketOrderStatus");
-        if (user_id && ws?.clientId === user_id) {
+        if (userSockets[user_id] && userSockets[user_id].readyState === WebSocket.OPEN) {
             console.log("Connection already exists for user:", user_id);
             // console.log("Connection already exists for user:", ws);
             // setInterval(() => {
@@ -76,6 +78,8 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             ws.on("open", () => {
                 console.log("Connected to the WebSocket server.");
                 ws.clientId = user_id;
+                userSockets[user_id] = ws;
+
 
                 // setInterval(() => {
                 //     ws.ping();
@@ -103,10 +107,15 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                 }
             });
 
-            ws.on("error", (error) => handleAngelOneWebSocketOrderStatusError(error, reject));
+            ws.on("error", (error) => {
+                const user_id = Object.keys(userSockets).find((key) => userSockets[key] === ws);
+                handleAngelOneWebSocketOrderStatusError(error, user_id, reject)
+            });
 
             ws.on("close", () => {
-                console.warn("WebSocket connection closed. Reconnecting...");
+                const user_id = Object.keys(userSockets).find((key) => userSockets[key] === ws);
+                console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
+                delete userSockets[user_id];
                 setTimeout(() => angelOneWebsocketOrderStatus(user_id), 5000); // Attempt reconnection after 5 seconds
             });
 
@@ -117,6 +126,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
     }
 }
 // angelOneWebsocketOrderStatus(4010);
+// angelOneWebsocketOrderStatus(4121);
 async function handleAngelOneOrderStatus(orderStatus, response) {
     try {
         const brokerOrderId = response?.orderData?.orderid;
@@ -226,14 +236,17 @@ async function handlePartialOrder(orderObject, ladderDetails) {
     }
 }
 
-const handleAngelOneWebSocketOrderStatusError = (error, reject) => {
+const handleAngelOneWebSocketOrderStatusError = (error, user_id, reject) => {
     try {
         const errorMessage = error.message;
         if (errorMessage.split(" ").includes("403")) {
+            console.log("Your authorization token has expired. Please log in again with your broker account to continue.")
+            // implement re-login code for user to handle token expiration 
             throw new AuthorizationError("Your authorization token has expired. Please log in again with your broker account to continue.", 403);
         } else if (errorMessage.split(" ").includes("401")) {
             throw new AuthorizationError("Your authorization token is invalid. Please log in again with your broker account to continue.", 401);
         } else if (errorMessage.split(" ").includes("429")) {
+
             throw new AuthorizationError("Connection limit exceeded. Please try again later.", 429);
         } else {
             throw new InternalServerError("WebSocket error:" + errorMessage);
@@ -274,6 +287,9 @@ const executeOrderForRealTrading = async (
             order_status: order_status
         };
 
+
+        console.log("orderObject in executeOrderForRealTrading", orderObject)
+
         const ladderDetails = await dd_ladders_implementation.findByPk(
             orderObject.order_ladder_id,
             {
@@ -287,16 +303,29 @@ const executeOrderForRealTrading = async (
             await cancelRealOrder(orderObject.order_user_id, orderObject);
         }
 
-        if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
+        if (orderObject.order_ladder_id == null &&
+            brokerOrderDetails.status == "Executed" &&
+            orderObject.order_follow_up == "NO_FOLLOW_UP"
+        ) {
+            await executeClosePositionSellOrderForRealTrading(
+                res,
+                orderObject,
+                brokerOrderDetails,
+                isInitialBuy
+            );
+        }
+        else if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
             if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "NO_FOLLOW_UP" &&
-                orderObject.order_ladder_id == null
+                orderObject.order_ladder_id !== null
             ) {
-                await executeClosePositionSellOrderForRealTrading(
+                await executeDeleteLadderSellOrderForRealTrading(
                     res,
+                    order,
                     orderObject,
                     brokerOrderDetails,
+                    ladderDetails,
                     isInitialBuy
                 );
             } else if (
@@ -538,7 +567,7 @@ const executeOrderForRealTrading = async (
                     await updateOrderRelationParameters(orderObject.order_id, positionDetails.postn_id, res);
                 }
 
-                console.log("positionDetails_____", positionDetails)
+                // console.log("positionDetails_____", positionDetails)
 
                 await updateAccountPerformanceParameters(
                     orderObject,
@@ -1420,7 +1449,8 @@ const executeOrderForRealTrading = async (
                     );
                 }
             }
-        } else {
+        }
+        else {
             // await create_user_activity(
             //   `Checking if ${orderObject.order_type
             //   } order is executable. \nIs market price (${convertToCurrency(
@@ -1784,7 +1814,7 @@ const executeOrderForRealTrading = async (
     }
 }
 
-const createRealTradingOrder = async (orderObject) => {
+const createRealTradingOrder = async (orderObject, productType) => {
     try {
         console.log("IN createRealTradingOrder", orderObject)
         if (!orderObject.order_original_id) {
@@ -1806,7 +1836,7 @@ const createRealTradingOrder = async (orderObject) => {
             console.log("Going in angelOneWebsocketOrderStatus");
             await angelOneWebsocketOrderStatus(orderObject.order_user_id);
 
-            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject));
+            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, productType));
 
             console.log("response from angelOnePlaceOrder", response);
             if (response.status == true) {
@@ -1818,7 +1848,6 @@ const createRealTradingOrder = async (orderObject) => {
                 console.log("placeOrderDetails.status", placeOrderDetails.status);
 
                 if (placeOrderDetails.status == "open") {
-
                     const orderDetails = await dd_orders.create(orderObject);
                     createOrderList.push(orderDetails.dataValues);
 

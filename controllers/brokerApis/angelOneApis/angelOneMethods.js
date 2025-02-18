@@ -27,7 +27,7 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
 const angelOnePlaceOrder = async (orderObject) => {
     try {
         console.log("orderObject___", orderObject)
-        const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "price", "userID", "exchange"];
+        const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "userID", "exchange"];
         const orderFields = Object.keys(orderObject);
         const variety = "NORMAL";
         const producttype = "DELIVERY";
@@ -347,16 +347,15 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
     }
 }
 
-const createAngelOnePlaceOrderObject = (orderObject) => {
+const createAngelOnePlaceOrderObject = (orderObject, product_type) => {
     let productType = "LIMIT";
-    if (orderObject.productType) productType = orderObject.productType == "MARKET" ? "MARKET" : "LIMIT";
+    if (product_type) productType = product_type == "MARKET" ? "MARKET" : "LIMIT";
 
     const placeOrderObject = {
         transactiontype: orderObject.order_type,
         ordertype: productType,
         quantity: orderObject.order_type == "BUY" ? orderObject.order_units : -orderObject.order_units,
         tradingsymbol: orderObject.order_stock_name,
-        // price: orderObject.order_open_price,
         userID: orderObject.order_user_id,
         exchange: orderObject.order_exchange
     }
@@ -389,12 +388,12 @@ const cancelRealOrder = async (userId, orderToCancel) => {
 const cancelOrderAndOrderTradesFromDb = async (order_id) => {
     await dd_orders_trades.update(
         { ot_order_status: "CANCELED" },
-        { where: { ot_order_id: order_id } }
+        { where: { ot_order_id: order_id, ot_order_status: "OPEN" } }
     );
 
     await dd_orders.update(
         { order_status: "CANCELED" },
-        { where: { order_id: order_id } }
+        { where: { order_id: order_id, order_status: "OPEN" } }
     );
 }
 
