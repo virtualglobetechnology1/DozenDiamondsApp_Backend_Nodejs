@@ -34,11 +34,13 @@ const { dd_trades } = require("../../models/trade/tradeModels");
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 // const user_id = 4010;
 
+const userSockets = {}; // Object to store WebSocket instances per user
+
 let ws;
 const angelOneWebsocketOrderStatus = async (user_id) => {
     try {
         console.log("In angelOneWebsocketOrderStatus");
-        if (user_id && ws?.clientId === user_id) {
+        if (userSockets[user_id] && userSockets[user_id].readyState === WebSocket.OPEN) {
             console.log("Connection already exists for user:", user_id);
             // console.log("Connection already exists for user:", ws);
             // setInterval(() => {
@@ -66,6 +68,8 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             ws.on("open", () => {
                 console.log("Connected to the WebSocket server.");
                 ws.clientId = user_id;
+                userSockets[user_id] = ws;
+
 
                 // setInterval(() => {
                 //     ws.ping();
@@ -93,10 +97,15 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                 }
             });
 
-            ws.on("error", (error) => handleAngelOneWebSocketOrderStatusError(error, reject));
+            ws.on("error", (error) => {
+                const user_id = Object.keys(userSockets).find((key) => userSockets[key] === ws);
+                handleAngelOneWebSocketOrderStatusError(error, user_id, reject)
+            });
 
             ws.on("close", () => {
-                console.warn("WebSocket connection closed. Reconnecting...");
+                const user_id = Object.keys(userSockets).find((key) => userSockets[key] === ws);
+                console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
+                delete userSockets[user_id];
                 setTimeout(() => angelOneWebsocketOrderStatus(user_id), 5000); // Attempt reconnection after 5 seconds
             });
 
@@ -106,7 +115,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         throw error;
     }
 }
-// angelOneWebsocketOrderStatus(4010);
+// angelOneWebsocketOrderStatus(4121);
 async function handleAngelOneOrderStatus(orderStatus, response) {
     try {
         const brokerOrderId = response?.orderData?.orderid;
@@ -216,10 +225,12 @@ async function handlePartialOrder(orderObject, ladderDetails) {
     }
 }
 
-const handleAngelOneWebSocketOrderStatusError = (error, reject) => {
+const handleAngelOneWebSocketOrderStatusError = (error, user_id, reject) => {
     try {
         const errorMessage = error.message;
         if (errorMessage.split(" ").includes("403")) {
+            console.log("Your authorization token has expired. Please log in again with your broker account to continue.")
+            // implement re-login code for user to handle token expiration 
             throw new AuthorizationError("Your authorization token has expired. Please log in again with your broker account to continue.", 403);
         } else if (errorMessage.split(" ").includes("401")) {
             throw new AuthorizationError("Your authorization token is invalid. Please log in again with your broker account to continue.", 401);
@@ -264,6 +275,9 @@ const executeOrderForRealTrading = async (
             broker_uid: orderObject.broker_uid,
             order_status: order_status
         };
+
+
+        console.log("orderObject in executeOrderForRealTrading", orderObject)
 
         const ladderDetails = await dd_ladders_implementation.findByPk(
             orderObject.order_ladder_id,
@@ -1788,7 +1802,7 @@ const executeOrderForRealTrading = async (
     }
 }
 
-const createRealTradingOrder = async (orderObject,productType) => {
+const createRealTradingOrder = async (orderObject, productType) => {
     try {
         console.log("IN createRealTradingOrder", orderObject)
         if (!orderObject.order_original_id) {
@@ -1822,7 +1836,6 @@ const createRealTradingOrder = async (orderObject,productType) => {
                 console.log("placeOrderDetails.status", placeOrderDetails.status);
 
                 if (placeOrderDetails.status == "open") {
-
                     const orderDetails = await dd_orders.create(orderObject);
                     createOrderList.push(orderDetails.dataValues);
 

@@ -827,7 +827,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
 
     const ltpStockPrice = await dd_stock.findOne({
       where: {
-        ticker_id: ladder.lad_ticker_id,
+        ticker_id: ladderDetails.lad_ticker_id,
       },
       attributes: ["ticker_price"],
       raw: true,
@@ -847,7 +847,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
     if (orderList.length > 0) {
       if (tradingMode == "REAL") {
         await Promise.all(orderList.map(async (orderToCancel) => {
-          await cancelRealOrder(userId, orderToCancel);
+          await cancelRealOrder(orderObject.order_user_id, orderToCancel);
         }));
       } else {
         await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
@@ -856,7 +856,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
 
     await addLadderCashNeededInAccountUnallocatedCash(
       ladderDetails.lad_cash_needed,
-      userId,
+      orderObject.order_user_id,
       tradingMode,
       res
     );
@@ -866,7 +866,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       order_type: "SELL",
       order_status: "OPEN",
       order_ladder_name: orderObject.order_ladder_name,
-      order_user_id: userId,
+      order_user_id: orderObject.order_user_id,
       order_position_id: orderObject.order_position_id,
       order_ladder_id: orderObject.order_ladder_id,
       order_automated: 1,
@@ -963,7 +963,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
 
       await addLadderCashNeededInAccountUnallocatedCash(
         cashGain,
-        userId,
+        orderObject.order_user_id,
         tradingMode,
         res
       );
@@ -979,7 +979,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       await updateCumulativeExtraCashGenerated(
         sellOrderDetails.order_ladder_id,
         sellOrderDetails.order_id,
-        userId,
+        orderObject.order_user_id,
         res
       );
 
@@ -1006,7 +1006,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
 
         const position = await dd_positions.findOne({
           where: {
-            postn_user_id: userId,
+            postn_user_id: orderObject.order_user_id,
             postn_ticker_id: unsettledTrades[0].trade_ticker_id,
             postn_position_status: "OPEN",
             isDeletedPosition: false,

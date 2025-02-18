@@ -891,6 +891,47 @@ const softDeleteLadderApi = async (req, res) => {
       raw: true,
     });
 
+    //add cash needed of that ladder in account_unallocated_cash
+    await addLadderCashNeededInAccountUnallocatedCash(
+      ladderDetails.lad_cash_needed,
+      userId,
+      tradingMode,
+      res
+    );
+
+    if (!ladderDetails.lad_current_quantity) {
+      //update ladder status
+      await dd_ladders_implementation.update(
+        { lad_status: "INACTIVE", lad_deleted: 1 },
+        { where: { lad_id: ladderId } }
+      );
+
+      //update ladder-count in dd_ticker_with_ladder
+      await decrementLadderCount(ladderDetails.lad_ticker_id);
+
+      //first soft delete orders of that ladder
+      const orderList = await dd_orders.findAll({
+        where: {
+          order_status: "OPEN",
+          order_ladder_id: ladderId,
+          isDeletedOrders: false,
+        },
+        raw: true,
+      });
+
+      if (orderList.length > 0) {
+        if (tradingMode == "REAL") {
+          await Promise.all(orderList.map(async (orderToCancel) => {
+            await cancelRealOrder(userId, orderToCancel);
+          }))
+        } else {
+          await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
+        }
+      }
+
+      return successResponse(res, 200, "ladder deleted successfully.");
+    }
+
     //first soft delete orders of that ladder
     const orderList = await dd_orders.findAll({
       where: {
@@ -901,6 +942,8 @@ const softDeleteLadderApi = async (req, res) => {
       raw: true,
     });
 
+    console.log("orderList of soft delete===>", orderList)
+
     if (orderList.length > 0) {
       if (tradingMode == "REAL") {
         await Promise.all(orderList.map(async (orderToCancel) => {
@@ -910,14 +953,6 @@ const softDeleteLadderApi = async (req, res) => {
         await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
       }
     }
-
-    //add cash needed of that ladder in account_unallocated_cash
-    await addLadderCashNeededInAccountUnallocatedCash(
-      ladderDetails.lad_cash_needed,
-      userId,
-      tradingMode,
-      res
-    );
 
     //sell stocks at market price , after sell add stockQty*marketPrice in account_unallocated_cash
 
@@ -950,6 +985,7 @@ const softDeleteLadderApi = async (req, res) => {
       order_open_price: productType == "LIMIT" ? limitPrice : open_price,
       order_trading_mode: ladderDetails.lad_trading_mode,
       order_units: -ladderDetails.lad_current_quantity,
+      order_follow_up: "NO_FOLLOW_UP",
       order_closed_units: 0,
       order_cash_gain: 0,
       order_realized_profit: 0,
@@ -958,11 +994,6 @@ const softDeleteLadderApi = async (req, res) => {
       order_stock_name: ladderDetails.lad_ticker,
       previous_ladder_order_id: ladderDetails.lad_recent_order_id,
     };
-
-    if (productType == "LIMIT") {
-      sellOrderObject.order_follow_up = "NO_FOLLOW_UP";
-    }
-
 
     let sellOrderDetails = [];
     if (tradingMode == "REAL") {
