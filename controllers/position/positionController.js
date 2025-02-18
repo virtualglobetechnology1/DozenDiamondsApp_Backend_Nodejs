@@ -43,6 +43,7 @@ const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParamet
 const { updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters } = require("../ladder/ladderUpdateMethods");
 const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters } = require("../account/accountUpdateMethods");
 const { createRealTradingOrder } = require("../websocket/brokerWebSocketController");
+const { cancelRealOrder, angelOneIndividualOrderStatus } = require("../brokerApis/angelOneApis/angelOneMethods");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -216,16 +217,28 @@ const closePosition = async (req, res) => {
       recent_run: recentRun?.dataValues?.recent_run_id
     };
 
-    await dd_orders.update({ order_status: "CLOSED" },
-      {
-        where: {
-          order_position_id: postnId,
-        },
+    const orderList = await dd_orders.findAll({
+      where: {
+        order_status: "OPEN",
+        order_position_id: postnId,
+        isDeletedOrders: false,
+      },
+      raw: true,
+    });
+
+    if (orderList.length > 0) {
+      if (laders[0].lad_trading_mode == "REAL") {
+        await Promise.all(orderList.map(async (orderToCancel) => {
+          await cancelRealOrder(userId, orderToCancel);
+        }))
+      } else {
+        await dd_orders.update({ order_status: "CLOSED" },{where: {order_position_id: postnId}});
       }
-    );
+    }
 
     if (orderData.order_trading_mode == "REAL") {
       const sellOrderDetails = await createRealTradingOrder(orderData, productType);
+      const placeOrderDetails = await angelOneIndividualOrderStatus(sellOrderDetails.createOrderList[0].order_user_id, sellOrderDetails.createOrderList[0].broker_uid);
 
       type = `Open Order`;
       jsonData = {};
@@ -242,6 +255,25 @@ const closePosition = async (req, res) => {
         null,
         res
       );
+
+      
+
+      if (placeOrderDetails.status == "open") {
+        return successResponse(
+          res,
+          200,
+          "Success",
+          "Sell order for close position created."
+        );
+      } else if (placeOrderDetails.status == "complete") {
+        return successResponse(
+          res,
+          200,
+          "Success",
+          "Position closed successfully."
+        );
+      }
+
 
     } else {
       const sellOrderObject = await dd_orders.create(orderData, { plain: true });

@@ -24,11 +24,11 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
     }
 }
 
-const angelOnePlaceOrder = async (orderObject) => {
+const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
     try {
-        console.log("orderObject___", orderObject)
+        console.log("orderObject___", placeOrderObject)
         const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "userID", "exchange"];
-        const orderFields = Object.keys(orderObject);
+        const orderFields = Object.keys(placeOrderObject);
         const variety = "NORMAL";
         const producttype = "DELIVERY";
         const duration = "DAY";
@@ -40,7 +40,7 @@ const angelOnePlaceOrder = async (orderObject) => {
             );
         }
 
-        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange } = orderObject;
+        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange } = placeOrderObject;
 
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
@@ -91,6 +91,9 @@ const angelOnePlaceOrder = async (orderObject) => {
         const responseData = await response.json();
         console.log("responseData", responseData)
         if (responseData?.message == "SUCCESS") {
+            orderObject.broker_order_id = responseData.data.orderid;
+            orderObject.broker_uid = responseData.data.uniqueorderid;
+            await dd_orders.create(orderObject);
             return responseData;
         } else {
             throw new Error(responseData?.message)

@@ -138,7 +138,7 @@ async function handleAngelOneOrderStatus(orderStatus, response) {
                 }
                 break;
             case "AB03": // Order Rejected
-                await handleRejectedOrder(orderObject, ladderDetails);
+                // await handleRejectedOrder(orderObject, ladderDetails);
                 break;
 
             case "AB04": // Order modified
@@ -287,6 +287,10 @@ const executeOrderForRealTrading = async (
         );
 
         let brokerOrderDetails = await realTradingBroker(order);
+        console.log("orderObject in executeOrderForRealTrading orderObject.order_ladder_id", orderObject.order_ladder_id)
+        console.log("orderObject in executeOrderForRealTrading brokerOrderDetails.status", brokerOrderDetails.status)
+        console.log("orderObject in executeOrderForRealTrading orderObject.order_follow_up", orderObject.order_follow_up)
+
 
         if (brokerOrderDetails.status == "Rejected") {
             await cancelRealOrder(orderObject.order_user_id, orderObject);
@@ -1822,10 +1826,9 @@ const createRealTradingOrder = async (orderObject, productType) => {
         if (isDuplicateOrder != null) {
             duplicateOrderList.push(orderObject);
         } else {
-            console.log("Going in angelOneWebsocketOrderStatus");
             await angelOneWebsocketOrderStatus(orderObject.order_user_id);
 
-            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, productType));
+            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, productType), orderObject);
 
             console.log("response from angelOnePlaceOrder", response);
             if (response.status == true) {
@@ -1836,20 +1839,14 @@ const createRealTradingOrder = async (orderObject, productType) => {
                 console.log("placeOrderDetails", placeOrderDetails);
                 console.log("placeOrderDetails.status", placeOrderDetails.status);
 
-                if (placeOrderDetails.status == "open") {
-                    const orderDetails = await dd_orders.create(orderObject);
-                    createOrderList.push(orderDetails.dataValues);
+                if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
 
-                } else if (placeOrderDetails.status == "complete") {
-
-                    const orderDetails = await dd_orders.create(orderObject);
-                    // const orderObjectUsingBroker = await fetchOrderDetailsByBrokerOrderId(orderObject.broker_order_id);
-                    // const ladderDetails = await fetchLadderDetails(orderObject?.order_ladder_id);
-
-                    // await handleCompletedOrder(orderObjectUsingBroker, ladderDetails, "createRealTrading");
-                    createOrderList.push(orderDetails.dataValues);
-
-                } else if (placeOrderDetails.status == "rejected") {
+                    const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                    createOrderList.push(orderDetails);
+                    
+                }  else if (placeOrderDetails.status == "rejected") {
+                    const orderToCancel = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                    await cancelRealOrder(orderToCancel.order_user_id, orderToCancel)
                     throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
                 }
             } else {
