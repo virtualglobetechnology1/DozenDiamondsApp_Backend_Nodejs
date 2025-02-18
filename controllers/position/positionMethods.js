@@ -3,7 +3,7 @@ const { dd_orders } = require("../../models/order/orderModel")
 const { dd_positions } = require("../../models/position/positionModels")
 const { dd_trades } = require("../../models/trade/tradeModels")
 const { errorResponse } = require("../errorhandler/responseHandler")
-const { convertToCurrency } = require("../reuse/conversion")
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion")
 const { updateLadderRelationParameters } = require("../ladder/ladderUpdateMethods")
 const { updateOrderRelationParameters } = require("../order/orderUpdateMethods")
 
@@ -95,7 +95,7 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
 
             const positionDetails = await dd_positions.findOne({ where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode, isDeletedPosition: false }, raw: true });
             //update the position quantity , cash-gain , realized profit , extraCashGenerated
-            const newPositionQty = checkTickerPositionExist.postn_total_quantity + orderUnits
+            const newPositionQty = checkTickerPositionExist.postn_total_quantity + convertToUnits(orderUnits);
             const newCashGain = convertToCurrency(checkTickerPositionExist.postn_cash_gain) + cashGain;
             const newRealizedProfit = convertToCurrency(checkTickerPositionExist.postn_realized_profit) + realizedProfit;
             const newExtraCashGenerated = convertToCurrency(checkTickerPositionExist.postn_extra_cash_generated) + extraCashGenerated;
