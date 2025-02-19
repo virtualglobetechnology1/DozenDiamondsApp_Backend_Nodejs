@@ -116,6 +116,8 @@ const {
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { cancelRealOrder, angelOneIndividualOrderStatus } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { createRealTradingOrder } = require("../websocket/brokerWebSocketController");
+const { promises } = require("fs");
+const { merge } = require("../../routes/v1/positionRoutes");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -176,7 +178,7 @@ const implementTheLadder = async (req, res, next) => {
           lad_cash_needed + lad_initial_buy_price * lad_initial_buy_quantity,
         lad_initial_buy_price: lad_initial_buy_price,
         lad_current_quantity: 0,
-        lad_cash_assigned:lad_cash_assigned,
+        lad_cash_assigned: lad_cash_assigned,
         lad_step_size: lad_step_size,
         target_price_multiplier: target_price_multiplier,
         continue_trading_after_hitting_target_price:
@@ -1566,6 +1568,7 @@ const mergeLadders = async (req, res) => {
       fetchLadders[0].lad_ticker_id
     );
 
+    console.log("here is the newLadderName", newLadderName);
     await dd_ladders_implementation.update(
       { lad_deleted: true },
       { where: { lad_id: ladder_ids, lad_user_id: user_id } }
@@ -1576,11 +1579,26 @@ const mergeLadders = async (req, res) => {
       { where: { trade_ladder_id: ladder_ids, trade_user_id: user_id } }
     );
 
-    await dd_orders.update(
-      { order_status: "CANCELED" },
-      { where: { order_ladder_id: ladder_ids, order_user_id: user_id } }
-    );
+    if (tradingMode == "REAL") {
+      const orderList = await dd_orders.findAll({
+        where: {
+          order_user_id: user_id,
+          order_ladder_id: ladder_ids,
+          order_trading_mode: tradingMode
+        }
+      }, {
+        raw: true,
+      });
 
+      await Promise.all(orderList.map(async (orderToCancel) => {
+        await cancelRealOrder(user_id, orderToCancel);
+      }))
+    } else {
+      await dd_orders.update(
+        { order_status: "CANCELED" },
+        { where: { order_ladder_id: ladder_ids, order_user_id: user_id } }
+      );
+    }
     merge_ladder_data.lad_user_id = user_id;
     merge_ladder_data.merged_with_lad_ids = ladder_ids;
     merge_ladder_data.lad_name = newLadderName;
@@ -1588,106 +1606,105 @@ const mergeLadders = async (req, res) => {
     merge_ladder_data.lad_recent_trade_id =
       fetchLadders[1]?.lad_recent_trade_id;
     merge_ladder_data.lad_initial_buy_executed = 1;
+    merge_ladder_data.lad_cash_assigned = 
+      merge_ladder_data.lad_cash_allocated + merge_ladder_data.lad_cash_gain;
+    merge_ladder_data.recent_run = recentRun?.dataValues?.recent_run_id;
 
     const mergedLadder = await dd_ladders_implementation.create(
       merge_ladder_data
     );
-
+       console.log("here is the mergedLadder", mergedLadder);
+       
     let mergedLadderId = mergedLadder.lad_id;
 
-    await dd_ladders_implementation.update(
-      { recent_run: recentRun?.dataValues?.recent_run_id },
-      {
-        where: {
-          lad_id: mergedLadderId,
-          lad_user_id: user_id,
-          lad_trading_mode: tradingMode,
-        },
-      }
+    await dd_trades.update(
+      { trade_ladder_name: newLadderName , trade_ladder_id: mergedLadderId},
+      { where: { trade_ladder_id: ladder_ids, trade_user_id: user_id } }
     );
 
-    let orderData = {
+
+    const orderBaseData = {
       order_ladder_name: newLadderName,
+      order_status: "OPEN",
+      order_user_id: user_id,
+      order_position_id: merge_ladder_data.lad_position_id,
+      order_automated: true,
+      order_ladder_id: mergedLadderId,
+      order_trading_mode: merge_ladder_data.lad_trading_mode,
+      order_closed_units: 0,
+      order_cash_gain: 0,
+      order_realized_profit: 0,
+      order_exchange: merge_ladder_data.lad_exchange,
+      order_ticker_id: merge_ladder_data.lad_ticker_id,
+      order_stock_name: merge_ladder_data.lad_ticker,
+      order_follow_up: "Buy&Sell",
+      recent_run: recentRun?.dataValues?.recent_run_id,
+    };
+
+    const sellOrderData = {
+      ...orderBaseData,
       order_type: "SELL",
-      order_status: "OPEN",
-      order_user_id: user_id,
-      order_position_id: merge_ladder_data.lad_position_id,
-      order_automated: true,
-      order_ladder_id: mergedLadderId,
-      order_open_price: currentPrice + merge_ladder_data.lad_step_size,
-      order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: -merge_ladder_data.lad_default_buy_sell_quantity,
-      order_closed_units: 0,
-      order_cash_gain: 0,
-      order_realized_profit: 0,
-      order_exchange: merge_ladder_data.lad_exchange,
-      order_ticker_id: merge_ladder_data.lad_ticker_id,
-      order_stock_name: merge_ladder_data.lad_ticker,
-      order_follow_up: "Buy&Sell",
+      order_open_price: currentPrice + merge_ladder_data.lad_step_size,
     };
-    const result = await dd_orders.create(orderData);
-
-    await dd_orders.update(
-      { recent_run: recentRun?.dataValues?.recent_run_id },
-      {
-        where: {
-          order_id: result?.dataValues?.order_id,
-          order_user_id: user_id,
-          order_trading_mode: merge_ladder_data.lad_trading_mode,
-        },
-      }
-    );
-
-    orderData = {
-      order_ladder_name: newLadderName,
+    
+   
+    const buyOrderData = {
+      ...orderBaseData,
       order_type: "BUY",
-      order_status: "OPEN",
-      order_user_id: user_id,
-      order_position_id: merge_ladder_data.lad_position_id,
-      order_automated: true,
-      order_ladder_id: mergedLadderId,
-      order_open_price: currentPrice - merge_ladder_data.lad_step_size,
-      order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: merge_ladder_data.lad_default_buy_sell_quantity,
-      order_closed_units: 0,
-      order_cash_gain: 0,
-      order_realized_profit: 0,
-      order_exchange: merge_ladder_data.lad_exchange,
-      order_ticker_id: merge_ladder_data.lad_ticker_id,
-      order_stock_name: merge_ladder_data.lad_ticker,
-      order_follow_up: "Buy&Sell",
+      order_open_price: currentPrice - merge_ladder_data.lad_step_size,
     };
-    const results = await dd_orders.create(orderData);
 
-    await dd_orders.update(
-      { recent_run: recentRun?.dataValues?.recent_run_id },
-      {
-        where: {
-          order_id: results?.dataValues?.order_id,
-          order_user_id: user_id,
-          order_trading_mode: merge_ladder_data.lad_trading_mode,
-        },
+    if (tradingMode === "REAL") {
+      console.log("here is the sellOrderData", sellOrderData);
+      console.log("here is the buyOrderData", buyOrderData);
+      const sellOrderPlaced = await createRealTradingOrder(sellOrderData);
+      const buyOrderPlaced = await createRealTradingOrder(buyOrderData);
+     console.log("here is the buyOrderPlaced", buyOrderPlaced);
+     
+      if (buyOrderPlaced?.status) {
+        let jsonData = {
+          ladder_01: fetchLadders[1].lad_name,
+          ladder_02: fetchLadders[0].lad_name,
+        };
+    
+        await create_user_activity(
+          `Created a merged ladder: ${fetchLadders[0].lad_ticker} ${newLadderName}`,
+          user_id,
+          mergedLadderId,
+          jsonData,
+          "Merged Ladder",
+          1,
+          null,
+          res
+        );
+    
+        await successResponse(res, 201, "Ladder successfully merged");
       }
-    );
-    let jsonData = {};
-
-    jsonData.ladder_01 = fetchLadders[1].lad_name;
-    jsonData.ladder_02 = fetchLadders[0].lad_name;
-    await create_user_activity(
-      "Created a merged ladder: " +
-      fetchLadders[0].lad_ticker +
-      " " +
-      newLadderName,
-      user_id,
-      mergedLadderId,
-      jsonData,
-      "Merged Ladder",
-      1,
-      null,
-      res
-    );
-
-    await successResponse(res, 201, "Ladder successfully merged");
+    } else {
+      await dd_orders.create(sellOrderData);
+      await dd_orders.create(buyOrderData);
+    
+      let jsonData = {
+        ladder_01: fetchLadders[1].lad_name,
+        ladder_02: fetchLadders[0].lad_name,
+      };
+    
+      await create_user_activity(
+        `Created a merged ladder: ${fetchLadders[0].lad_ticker} ${newLadderName}`,
+        user_id,
+        mergedLadderId,
+        jsonData,
+        "Merged Ladder",
+        1,
+        null,
+        res
+      );
+    
+      await successResponse(res, 201, "Ladder successfully merged");
+    }
+    
   } catch (error) {
     console.log("merge ladder error-", error);
     const userId = req.params.id;
@@ -1706,7 +1723,6 @@ const mergeLadders = async (req, res) => {
 };
 
 const downloadLadderCsv = async (req, res) => {
-  // let data= req.params
   try {
     //attributes:["lad_ticker","lad_status","lad_initial_purchase_price","lad_initial_buy_quantity","lad_target_price","lad_minimum_price","lad_step_size","lad_default_buy_sell_quantity"]
     let laddder_data = await dd_ladders_implementation.findAll({
@@ -1864,6 +1880,7 @@ const downloadLadderCsv = async (req, res) => {
 
 const updateLadderOrderSize = async (req, res) => {
   try {
+    const tradingMode = req.current_trading_mode
     const {
       lad_id,
       lad_default_buy_sell_quantity,
@@ -1889,12 +1906,16 @@ const updateLadderOrderSize = async (req, res) => {
           order_ladder_id: lad_id,
           order_status: "OPEN",
           order_follow_up: "Buy&Sell",
+          order_trading_mode:tradingMode,
           [Op.or]: [{ order_type: "BUY" }, { order_type: "SELL" }],
         },
       });
 
       for (let order of previousOrders) {
-        await cancelSimulatedOrder(order.order_id, res);
+        await Promise.all(previousOrders.map(async (orderToCancel) => {
+          await cancelRealOrder(id, orderToCancel);
+        }))
+     //   await cancelSimulatedOrder(order.order_id, res);
       }
 
       const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, {
@@ -2167,6 +2188,7 @@ const updateLadderStepSize = async (req, res) => {
 };
 
 const updateLadderTargetPrice = async (req, res) => {
+
   try {
     const {
       lad_id,
@@ -2190,6 +2212,7 @@ const updateLadderTargetPrice = async (req, res) => {
       lad_num_of_steps_below: lad_num_of_steps_below,
     };
 
+    
     const ladderUpdate = await modifyLadder(lad_id, id, ladderObject, res);
 
     if (ladderUpdate) {

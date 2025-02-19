@@ -161,6 +161,7 @@ ladderRouter.patch(
   "/user/:id/ladder/update/ladder-orderSize",
   auth,
   isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderOrderSize
 );
 
