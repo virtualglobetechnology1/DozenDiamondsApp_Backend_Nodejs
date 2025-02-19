@@ -92,10 +92,12 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
         }
         else {
             console.log("else postion")
+            console.log("checkTickerPositionExist.postn_total_quantity",checkTickerPositionExist.postn_total_quantity)
+            console.log("orderUnits",orderUnits)
 
             const positionDetails = await dd_positions.findOne({ where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode, isDeletedPosition: false }, raw: true });
             //update the position quantity , cash-gain , realized profit , extraCashGenerated
-            const newPositionQty = checkTickerPositionExist.postn_total_quantity + convertToUnits(orderUnits);
+            const newPositionQty = convertToUnits(checkTickerPositionExist.postn_total_quantity) + convertToUnits(orderUnits);
             const newCashGain = convertToCurrency(checkTickerPositionExist.postn_cash_gain) + cashGain;
             const newRealizedProfit = convertToCurrency(checkTickerPositionExist.postn_realized_profit) + realizedProfit;
             const newExtraCashGenerated = convertToCurrency(checkTickerPositionExist.postn_extra_cash_generated) + extraCashGenerated;

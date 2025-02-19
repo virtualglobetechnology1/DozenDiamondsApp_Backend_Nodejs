@@ -784,7 +784,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, "Server Error", error);
+    return errorResponse(res, 500, error.message, error);
   }
 };
 const updateLadderImplementationAllLadderStatus = async (req, res) => {
