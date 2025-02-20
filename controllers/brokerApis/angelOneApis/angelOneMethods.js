@@ -397,6 +397,40 @@ const cancelOrderAndOrderTradesFromDb = async (order_id) => {
     );
 }
 
+
+const checkAngelOneCashDetails = async(new_cash_added,userId) =>{
+    try {
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        if (!token || !apiKey) {
+            throw new BadRequestError("Missing authentication details for AngelOne.");
+        }
+
+        const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: headers
+        });
+        const data = await response.json();
+        console.log("data_________ from margin", data)
+
+        if (data?.status && data?.data) {
+            const { data: brokerData } = data
+            if (convertToCurrency(brokerData.availablecash) >= convertToCurrency(new_cash_added)) {
+               return true;
+            } else {
+                throw new BadRequestError(`The new cash added must be less than or equal to the available cash balance in your AngelOne account.`);
+            }
+        }
+
+
+    } catch (error) {
+        throw error;
+    }
+}
 module.exports = {
     angelOnePlaceOrder,
     angelOneIndividualOrderStatus,
@@ -407,5 +441,6 @@ module.exports = {
     angelOneCancelRuleMethod,
     ANGEL_ONE_HEADER,
     createAngelOnePlaceOrderObject,
-    cancelRealOrder
+    cancelRealOrder,
+    checkAngelOneCashDetails
 }

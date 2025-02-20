@@ -35,6 +35,7 @@ const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_COOKIE } = require("../brokerApi
 const {
     SmartAPI
   } = require("smartapi-javascript");
+const { executeOrderForFomoBuySellOrderRealTrading } = require("../order/fomoOrderMethods");
   let smart_api = new SmartAPI({
     api_key: "ud748TlJ", // PROVIDE YOUR API KEY HERE
     // OPTIONAL : If user has valid access token and refresh token then it can be directly passed to the constructor.
@@ -342,6 +343,18 @@ const executeOrderForRealTrading = async (
                     brokerOrderDetails,
                     order,
                     userId,
+                );
+            }else if (
+                brokerOrderDetails.status == "Executed" &&
+                orderObject.order_follow_up == "FomoBuyOrder"
+            ) {
+                await executeOrderForFomoBuySellOrderRealTrading(
+                    orderObject,
+                    ladderDetails,
+                    res,
+                    userId,
+                    tradingMode,
+                    isInitialBuy,
                 );
             } else if (
                 brokerOrderDetails.status == "Executed" &&
