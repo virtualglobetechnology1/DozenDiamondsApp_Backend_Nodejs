@@ -219,7 +219,7 @@ async function handleCompletedOrder(orderObject, ladderDetails, from) {
         }
     } catch (error) {
         console.log("Error in handleCompletedOrder: ", error);
-        throw error;
+        // throw error;
     }
 }
 
@@ -970,7 +970,6 @@ const executeOrderForRealTrading = async (
                         order_status: "OPEN",
                         order_id: { [Op.ne]: orderObject.order_id }
                     },
-                    attributes: ["order_id", "order_stock_name", "broker_order_id", "broker_uid"],
                     raw: true,
                 });
 
@@ -1351,7 +1350,6 @@ const executeOrderForRealTrading = async (
                         order_status: "OPEN",
                         order_id: { [Op.ne]: orderObject.order_id }
                     },
-                    attributes: ["order_id", "order_stock_name"],
                     raw: true,
                 });
 
@@ -1721,7 +1719,6 @@ const executeOrderForRealTrading = async (
                             order_status: "OPEN",
                             order_id: { [Op.ne]: orderObject.order_id },
                         },
-                        attributes: ["order_id", "order_stock_name"],
                         raw: true,
                     });
 
@@ -1919,77 +1916,79 @@ const recreateRealTradingOrder = async () => {
 
         const userIds = cancelled_order.map(order => order.order_user_id);
         const loginDetails = await dd_broker.findAll({
-            where:{
-                reg_id:userIds,
+            where: {
+                reg_id: userIds,
                 broker_name: "AngelOne"
             },
             raw: true
         })
-            const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
-            const sessionData = await smart_api
-        .generateSession("AAAA921645", "0786", `${token.otp}`)
-        .catch((err) => {
-            throw new SessionRequestError(
-               "Session generation error:", 422
-              );
-        });
-        
+        const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+        const sessionData = await smart_api
+            .generateSession("AAAA921645", "0786", `${token.otp}`)
+            .catch((err) => {
+                throw new SessionRequestError(
+                    "Session generation error:", 422
+                );
+            });
+
         if (sessionData) {
-          const { jwtToken, feedToken ,refershToken} = sessionData.data;
-  
-          const updatedBrokerDetail = await dd_broker.update(
-            {
-              broker_other_details: {
-                jwtToken: jwtToken,
-                refreshToken: refershToken,
-                feedToken: feedToken,
-              },
-            },
-            {
-              where: {
-                reg_id: userIds,
-                broker_name: "AngelOne",
-              },
-            },{raw:true}
-          )
-          await processOrders(cancelled_order);
-    }} catch (error) {
+            const { jwtToken, feedToken, refershToken } = sessionData.data;
+
+            const updatedBrokerDetail = await dd_broker.update(
+                {
+                    broker_other_details: {
+                        jwtToken: jwtToken,
+                        refreshToken: refershToken,
+                        feedToken: feedToken,
+                    },
+                },
+                {
+                    where: {
+                        reg_id: userIds,
+                        broker_name: "AngelOne",
+                    },
+                }, { raw: true }
+            )
+            await processOrders(cancelled_order);
+        }
+    } catch (error) {
         console.log("Error in recreateRealTradingOrder: ", error);
         throw error;
     }
 };
+
 const processOrders = async (orders) => {
     await Promise.all(orders.map(async (order) => {
-      const orderObject = {
-        order_type: order.order_type,
-        order_status: "OPEN",
-        order_user_id: order.order_user_id,
-        order_position_id: order.order_position_id,
-        order_ladder_id: order.order_ladder_id,
-        order_automated: order.order_automated,
-        order_open_price: order.order_open_price,
-        order_trading_mode: order.order_trading_mode,
-        order_units: order.order_units,
-        order_closed_units: order.order_closed_units,
-        order_cash_gain: order.order_cash_gain,
-        order_execution_price: order.order_execution_price,
-        order_extra_cash_generated: order.order_extra_cash_generated,
-        order_realized_profit: order.order_realized_profit,
-        order_exchange: order.order_exchange,
-        order_ticker_id: order.order_ticker_id,
-        order_stock_name: order.order_stock_name,
-        order_ladder_name: order.order_ladder_name,
-        order_follow_up: order.order_follow_up,
-        next_ladder_order_id: order.next_ladder_order_id,
-        previous_ladder_order_id: order.previous_ladder_order_id,
-        manual_order_trade_id: order.manual_order_trade_id,
-        follow_up_price: order.follow_up_price,
-        cumulative_extra_cash_generated_in_ladder: order.cumulative_extra_cash_generated_in_ladder,
-        order_original_id: order.order_original_id
-      };
-      await createRealTradingOrder(orderObject);
+        const orderObject = {
+            order_type: order.order_type,
+            order_status: "OPEN",
+            order_user_id: order.order_user_id,
+            order_position_id: order.order_position_id,
+            order_ladder_id: order.order_ladder_id,
+            order_automated: order.order_automated,
+            order_open_price: order.order_open_price,
+            order_trading_mode: order.order_trading_mode,
+            order_units: order.order_units,
+            order_closed_units: order.order_closed_units,
+            order_cash_gain: order.order_cash_gain,
+            order_execution_price: order.order_execution_price,
+            order_extra_cash_generated: order.order_extra_cash_generated,
+            order_realized_profit: order.order_realized_profit,
+            order_exchange: order.order_exchange,
+            order_ticker_id: order.order_ticker_id,
+            order_stock_name: order.order_stock_name,
+            order_ladder_name: order.order_ladder_name,
+            order_follow_up: order.order_follow_up,
+            next_ladder_order_id: order.next_ladder_order_id,
+            previous_ladder_order_id: order.previous_ladder_order_id,
+            manual_order_trade_id: order.manual_order_trade_id,
+            follow_up_price: order.follow_up_price,
+            cumulative_extra_cash_generated_in_ladder: order.cumulative_extra_cash_generated_in_ladder,
+            order_original_id: order.order_original_id
+        };
+        await createRealTradingOrder(orderObject);
     }));
-  };
+};
 module.exports = {
     angelOneWebsocketOrderStatus,
     fetchOrderDetailsByBrokerOrderId,

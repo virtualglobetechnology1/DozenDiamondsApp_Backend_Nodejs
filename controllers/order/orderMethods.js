@@ -5230,7 +5230,6 @@ const executeOrderForSimulation = async (
               order_status: "OPEN",
               order_id: { [Op.ne]: orderObject.order_id },
             },
-            attributes: ["order_id", "order_stock_name"],
             raw: true,
           });
 
@@ -5669,7 +5668,6 @@ const executeOrderForSimulation = async (
               order_status: "OPEN",
               order_id: { [Op.ne]: orderObject.order_id },
             },
-            attributes: ["order_id", "order_stock_name"],
             raw: true,
           });
 
@@ -6071,7 +6069,6 @@ const executeOrderForSimulation = async (
                 order_status: "OPEN",
                 order_id: { [Op.ne]: orderObject.order_id },
               },
-              attributes: ["order_id", "order_stock_name"],
               raw: true,
             });
 
