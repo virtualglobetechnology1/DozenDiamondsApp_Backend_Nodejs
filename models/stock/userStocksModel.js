@@ -30,6 +30,10 @@ const dd_user_stock = sequelizeInstance.define('dd_user_stock', {
         type: DataTypes.INTEGER,
         allowNull: false,
     },
+    trading_mode:{
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
+        allowNull: false
+    },
     us_ticker_isin_no: {
         type: DataTypes.STRING,
         allowNull: true,

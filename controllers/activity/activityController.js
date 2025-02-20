@@ -181,12 +181,13 @@ const downloadActivityCsv = async (req, res) => {
 const fetchAllActivityList = async (req, res) => {
   try {
     const userID = parseInt(req.params.id, 10);
+    const tradingMode = req.current_trading_mode
     const sortType = req.query.sortType || "Date";
     const sortAs = req.query.sortAs || "ASC";
 
     // Fetch all user activities
     const allUserActivity = await dd_user_activity.findAll({
-      where: { act_user_id: userID ,isDeleteUserActivity:false},
+      where: { act_user_id: userID ,isDeleteUserActivity:false ,activity_trading_mode:tradingMode},
     });
 
     // Process results to parse subtitles and convert to plain objects

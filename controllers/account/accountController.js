@@ -201,7 +201,7 @@ const getUserAccountDetails = async (req, res) => {
 
     const sSList = await dd_user_stock.findAll({
       attributes: ["us_ticker"],
-      where: { user_id: userId, isDeleteUserStock: false} ,
+      where: { user_id: userId, isDeleteUserStock: false,trading_mode:tradingMode} ,
       raw: true,
     });
 
@@ -236,7 +236,7 @@ const getUserAccountDetails = async (req, res) => {
         }
       );
       currenPriceParameterList =
-        await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId);
+        await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId,tradingMode);
     } else {
       currenPriceParameterList = await getLtpStockListByTokenSymbols();
     }

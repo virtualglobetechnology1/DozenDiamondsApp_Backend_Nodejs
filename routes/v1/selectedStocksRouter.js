@@ -40,6 +40,7 @@ selectedStockRouter.get(
   "/user/:id/selected-stock/fetch",
   auth,
   isAuthenticated,
+  checkCurrentTradingMode,
   fetchStocksInSstbl
 );
 

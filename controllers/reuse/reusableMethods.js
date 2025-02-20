@@ -258,7 +258,8 @@ const updateLtpViaBroker = async (req, res, next) => {
 };
 const getSimulatedCurrentPriceWithTickerAndTickerId = async (
   tickerIdList,
-  userId
+  userId,
+  tradingMode
 ) => {
   try {
     // Fetch simulated values for the user and ticker list
@@ -268,7 +269,7 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
         "user_id",
         "us_simulated_price", // Removed duplicate us_ticker_id
       ],
-      where: { us_ticker_id: tickerIdList, user_id: userId, isDeleteUserStock: false},
+      where: { us_ticker_id: tickerIdList, user_id: userId, isDeleteUserStock: false ,trading_mode:tradingMode},
       raw: true,
     });
 
@@ -344,7 +345,7 @@ const resetUserAccountData = async (req, res) => {
     });
     const watchListCount = await dd_watchlist.findAll({
       attributes: ["wl_ticker_id"],
-      where: { wl_reg_id: userId },
+      where: { wl_reg_id: userId ,trading_mode: tradingMode },
       raw: true,
     });
    
@@ -364,11 +365,11 @@ const resetUserAccountData = async (req, res) => {
 
     await dd_user_activity.update({isDeleteUserActivity:true},{ where: { act_user_id: userId  ,activity_trading_mode:tradingMode} })
 
-    await dd_user_stock.update({isDeleteUserStock:true},{ where: { user_id: userId }})
+    await dd_user_stock.update({isDeleteUserStock:true},{ where: { user_id: userId ,trading_mode:tradingMode}})
 
-    await dd_watchlist.update({isDeleteWatchList:true},{ where: { wl_reg_id: userId } } )
+    await dd_watchlist.update({isDeleteWatchList:true},{ where: { wl_reg_id: userId,trading_mode:tradingMode } } )
 
-    await deleteSelectedStock({ ss_reg_id: userId });
+    await deleteSelectedStock({ ss_reg_id: userId ,trading_mode:tradingMode });
 
     await dd_user_account_details.update({isAccountDetailsDeleted:true},{ where: { account_user_id: userId  ,account_trading_mode:tradingMode} })
     //update trading status

@@ -23,7 +23,7 @@ const ladderFinderFunction = async (req, res) => {
     for (const ladder of laddersInTheLadderImplementationTable) {
       const findingLadder = await dd_user_stock.findAll({
         where: {
-          us_ticker_id: ladder.lad_ticker_id, isDeleteUserStock: false
+          us_ticker_id: ladder.lad_ticker_id, isDeleteUserStock: false , trading_mode:ladder.lad_trading_mode
         },
       });
 
@@ -72,6 +72,7 @@ const ladderFinderFunction = async (req, res) => {
             us_number_of_watchlist: 0,
             us_simulated_price: ladder.lad_initial_buy_price,
             us_simulated_number_of_ladder: 0,
+            trading_mode:ladder.lad_trading_mode
           });
 
           // Add or find stock

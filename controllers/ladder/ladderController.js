@@ -202,6 +202,8 @@ const implementTheLadder = async (req, res, next) => {
           us_ticker_exchange: stockExchange,
           us_simulated_price: lad_initial_buy_price,
           recent_run: recentRun?.dataValues?.recent_run_id,
+          trading_mode:tradingMode
+
         },
         { transaction }
       );
@@ -503,7 +505,7 @@ const fetchLadderCreationTickers = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
 
-    let ladderCreationTickersList = await getLadderCreationTickers(userId);
+    let ladderCreationTickersList = await getLadderCreationTickers(userId,tradingMode);
     const accountCashdetails = await dd_user_account_details.findOne({
       attributes: [
         "account_cash_for_new_ladders",
