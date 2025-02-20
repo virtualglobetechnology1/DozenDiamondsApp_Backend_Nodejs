@@ -488,9 +488,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
     }
   } catch (error) {
     console.error("Error modifying ladder", error);
-    return res
-      .status(400)
-      .json({ message: "Failed to modify ladder", error: error.message });
+    throw new BadRequestError("Failed to modify ladder")
   }
 };
 
