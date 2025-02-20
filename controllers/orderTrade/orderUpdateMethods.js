@@ -134,6 +134,8 @@ const updateOrderTradesParameters = async (
 
     // while (remainingQtyToSettle > 0) {
     // Fetch trade details
+
+    console.log("remainingQtyToSettle____",remainingQtyToSettle)
     for (const orderTrade of unsettledTrades) {
       let qtyToSettle = Math.min(
         remainingQtyToSettle,
