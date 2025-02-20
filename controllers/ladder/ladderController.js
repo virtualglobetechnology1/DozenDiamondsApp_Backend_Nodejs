@@ -67,6 +67,7 @@ const {
   errorResponse,
   successResponse,
   BadRequestError,
+  NotFoundError,
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const ladder = require("../../validation/ladder");
@@ -1529,28 +1530,29 @@ const mergeLadders = async (req, res) => {
     const { ladder_ids, merge_ladder_data } = req.body;
     console.log("here is the ladder_ids", ladder_ids, merge_ladder_data);
     if (!ladder_ids || ladder_ids.length < 2) {
-      return res
-        .status(400)
-        .json({ message: "At least two ladder IDs are required to merge." });
+      throw new BadRequestError("At least two ladder IDs are required to merge.");
     }
 
     const recentRun = await dd_recent_run.findOne({
       where: { user_id: user_id, trading_mode: tradingMode },
     });
 
-    const selectedTickerDetails = await dd_user_stock.findOne({
-      where: {
-        us_ticker_id: merge_ladder_data.lad_ticker_id,
-        user_id: user_id,
-        isDeleteUserStock: false,
-      },
-      attributes: ["us_simulated_price"],
-      raw: true,
-    });
-
-    const currentPrice = convertToCurrency(
-      selectedTickerDetails.us_simulated_price
-    );
+    let currentPrice;
+    if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
+      const ltpStockPrice = await dd_stock.findOne({
+        where: { ticker_id: merge_ladder_data.lad_ticker_id },
+        attributes: ["ticker_price"],
+        raw: true,
+      });
+      currentPrice = ltpStockPrice.ticker_price;
+    } else if (tradingMode === "SIMULATION-PAPER") {
+      const stockData = await dd_user_stock.findOne({
+        where: { user_id: user_id, us_ticker_id: merge_ladder_data.lad_ticker_id, isDeleteUserStock: false },
+        attributes: ["us_simulated_price"],
+        raw: true,
+      });
+      currentPrice = stockData.us_simulated_price;
+    }
 
     const fetchLadders = await dd_ladders_implementation.findAll({
       where: {
@@ -1574,22 +1576,19 @@ const mergeLadders = async (req, res) => {
       { where: { lad_id: ladder_ids, lad_user_id: user_id } }
     );
 
-    await dd_trades.update(
-      { trade_ladder_name: newLadderName },
-      { where: { trade_ladder_id: ladder_ids, trade_user_id: user_id } }
-    );
-
     if (tradingMode == "REAL") {
       const orderList = await dd_orders.findAll({
         where: {
           order_user_id: user_id,
           order_ladder_id: ladder_ids,
+          order_status: "OPEN",
           order_trading_mode: tradingMode
         }
       }, {
         raw: true,
       });
 
+      // console.log("orderList_____", orderList)
       await Promise.all(orderList.map(async (orderToCancel) => {
         await cancelRealOrder(user_id, orderToCancel);
       }))
@@ -1657,31 +1656,30 @@ const mergeLadders = async (req, res) => {
     };
 
     if (tradingMode === "REAL") {
-      console.log("here is the sellOrderData", sellOrderData);
-      console.log("here is the buyOrderData", buyOrderData);
+      console.log("here is the sellOrderData in mergeLadders", sellOrderData);
+      console.log("here is the buyOrderData in mergeLadders", buyOrderData);
       const sellOrderPlaced = await createRealTradingOrder(sellOrderData);
       const buyOrderPlaced = await createRealTradingOrder(buyOrderData);
-     console.log("here is the buyOrderPlaced", buyOrderPlaced);
-     
-      if (buyOrderPlaced?.status) {
-        let jsonData = {
-          ladder_01: fetchLadders[1].lad_name,
-          ladder_02: fetchLadders[0].lad_name,
-        };
-    
-        await create_user_activity(
-          `Created a merged ladder: ${fetchLadders[0].lad_ticker} ${newLadderName}`,
-          user_id,
-          mergedLadderId,
-          jsonData,
-          "Merged Ladder",
-          1,
-          null,
-          res
-        );
-    
-        await successResponse(res, 201, "Ladder successfully merged");
-      }
+      console.log("here is the buyOrderPlaced", buyOrderPlaced);
+
+      // if (buyOrderPlaced?.status) {
+      // }
+      let jsonData = {
+        ladder_01: fetchLadders[1].lad_name,
+        ladder_02: fetchLadders[0].lad_name,
+      };
+
+      await create_user_activity(
+        `Created a merged ladder: ${fetchLadders[0].lad_ticker} ${newLadderName}`,
+        user_id,
+        mergedLadderId,
+        jsonData,
+        "Merged Ladder",
+        1,
+        null,
+        res
+      );
+      await successResponse(res, 201, "Ladder successfully merged");
     } else {
       await dd_orders.create(sellOrderData);
       await dd_orders.create(buyOrderData);
@@ -2923,7 +2921,7 @@ const moveFundsToLadder = async (req, res) => {
       if (new_cash_needed < toLadderCashNeeded + fromLadderCashNeeded) {
         if (sell_units) {
         } else {
-          return errorResponse(res, 400, "Sell Units required");
+          throw new BadRequestError("Sell Units required")
         }
       } else {
         const ladderObject = {
@@ -3160,7 +3158,7 @@ const moveFundsToLadder = async (req, res) => {
         }
       }
     } else {
-      return errorResponse(res, 400, "Ladder not found");
+      throw new NotFoundError("Ladder not found");
     }
   } catch (error) {
     const userId = req.params.id;
@@ -3174,7 +3172,7 @@ const moveFundsToLadder = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(res, 500, error.message, error);
   }
 };
 const makeCashEmpty = async (req, res) => {
