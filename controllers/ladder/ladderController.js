@@ -3182,10 +3182,7 @@ const makeCashEmpty = async (req, res) => {
     const { id } = req.params;
 
     if (!id || !lad_id) {
-      return res.status(400).json({
-        status: false,
-        message: "Missing required parameters: user_id, lad_id",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, lad_id");
     }
 
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -3196,10 +3193,7 @@ const makeCashEmpty = async (req, res) => {
     });
 
     if (!ladderDetails) {
-      return res.status(400).json({
-        status: false,
-        message: "Ladder not found",
-      });
+      throw new BadRequestError("Ladder not found");
     } else {
       await dd_ladders_implementation.update(
         {
@@ -3231,6 +3225,7 @@ const makeCashEmpty = async (req, res) => {
         {
           where: {
             account_user_id: id,
+            isAccountDetailsDeleted: false
           },
         }
       );
@@ -3268,7 +3263,7 @@ const makeCashEmpty = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(res, 500, error.message, error);
   }
 };
 
