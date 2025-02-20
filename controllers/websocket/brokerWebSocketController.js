@@ -50,6 +50,9 @@ let ws;
 const angelOneWebsocketOrderStatus = async (user_id) => {
     try {
         console.log("In angelOneWebsocketOrderStatus");
+        if(!user_id){
+            throw new BadRequestError("user_id not found");
+        }
         if (userSockets[user_id] && userSockets[user_id].readyState === WebSocket.OPEN) {
             console.log("Connection already exists for user:", user_id);
             // console.log("Connection already exists for user:", ws);
