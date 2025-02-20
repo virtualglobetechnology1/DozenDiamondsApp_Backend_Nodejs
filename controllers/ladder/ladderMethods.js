@@ -1,6 +1,6 @@
 const {
   errorResponse,
-  successResponse,
+  successResponse
 } = require("../errorhandler/responseHandler");
 const {
   dd_ladders_implementation,
@@ -115,6 +115,9 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
         attributes: ["ticker_price"],
         where: { ticker_id: tickerId },
       });
+
+      console.log("tickerCurrentPrice",tickerCurrentPrice);
+      
 
       return String(tickerCurrentPrice.ticker_price || 0);
     }
@@ -288,6 +291,19 @@ const handleStartTradingMode = async (
         order_stock_name: ladder.lad_ticker,
         isDeletedOrders: false,
       };
+       
+       
+       const checkTickerPrice = await dd_stock.findOne({
+        attributes: ["ticker_price"],
+        where: { ticker_id: ladder.lad_ticker_id , ticker_name: ladder.lad_ticker},
+          raw: true
+       })
+
+
+       if (checkTickerPrice?.ticker_price == null) {
+        return res.status(200).json({ message: "Waiting for order..." });
+      }
+      
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode);
       console.log("orderDetails234", orderDetails);
@@ -374,6 +390,8 @@ const findNameAndExchange = async (tickerId) => {
     console.log("outside the if block with the statement ", symbolDetails);
     return symbolDetails;
   } catch (error) {
+    console.log("here is the error ", error);
+    
     return { status: false, error: error, statuCode: 500 };
   }
 };

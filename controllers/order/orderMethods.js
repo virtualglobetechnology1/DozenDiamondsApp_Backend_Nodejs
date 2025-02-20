@@ -370,7 +370,7 @@ const updateOrderStatusParameters = async (
       orderClosedUnits,
       orderCashGain,
       orderExecutionPrice
-    );
+    );    
     const updateData = {};
 
     if (orderStatus !== null && orderStatus !== undefined) {
@@ -398,11 +398,11 @@ const updateOrderStatusParameters = async (
 };
 
 const updateNumberOfTradesCountOfLadder = async (lad_id) => {
-  await dd_ladders_implementation.increment('no_of_trades', {
+  await dd_ladders_implementation.increment('no_of_orders', {
     by: 1,
     where: { lad_id: lad_id }
   });
-}
+}   
 
 const updateOrderPerformanceParameters = async (
   orderId,
@@ -502,11 +502,11 @@ const updateCumulativeExtraCashGenerated = async (
   }
 };
 
-const checkSellOrderForLadder = async (userId, res) => {
+const checkSellOrderForLadder = async (userId,tradingMode, res) => {
   let checkSellOrderForLadderExecuted = false;
   try {
     const ladders = await dd_ladders_implementation.findAll({
-      where: { lad_user_id: userId, isDeleteLadImp: false },
+      where: { lad_user_id: userId, isDeleteLadImp: false  ,lad_trading_mode:tradingMode},
       raw: true,
     });
     for (const ladder of ladders) {
@@ -3317,6 +3317,7 @@ const executeOrderForSimulation = async (
 
     const checkSellOrderForLadderExecuted = await checkSellOrderForLadder(
       userId,
+      tradingMode,
       res
     );
 
