@@ -6,7 +6,7 @@ const nodemailer = require("../controllers/nodemailer");
 const jwt = require("jsonwebtoken");
 const { dd_registrations } = require("../util/associations");
 const node_cron = require("node-cron");
-const { recreateRealTradingOrder } = require("../controllers/websocket/brokerWebSocketController");
+const { recreateRealTradingOrder, verifyOrderBookOfAllUser } = require("../controllers/websocket/brokerWebSocketController");
 
 const convertToTimeZone = (date, timeZone) => {
   const localDate = new Date(date.toLocaleString("en-US", { timeZone }));
@@ -233,6 +233,22 @@ module.exports = {
       console.log(err.message);
     }
   },
+
+  cronSchedulerToVerifyOrderBook: async () => {
+    try {
+      console.log("In cron scheduler");
+
+      node_cron.schedule(
+        "*/15 * * * *",  // Runs every 15 minutes
+        async () => { await verifyOrderBookOfAllUser(); },
+      );
+    } catch (err) {
+      console.log("err in cronSchedulerToVerifyOrderBook", err);
+      console.log(err.message);
+    }
+  },
+
+
 };
 
 // cron.schedule("0 0 */1 * *", () => {

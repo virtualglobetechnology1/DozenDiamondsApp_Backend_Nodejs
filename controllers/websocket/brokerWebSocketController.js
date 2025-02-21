@@ -7,7 +7,7 @@ const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOr
     // cancelPartialExecutedOrderForRealTrading
 } = require("../order/orderMethods");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
-const { angelOneIndividualOrderStatus, cancelRealOrder, createAngelOnePlaceOrderObject, angelOnePlaceOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { angelOneIndividualOrderStatus, cancelRealOrder, createAngelOnePlaceOrderObject, angelOnePlaceOrder, angelOneOrderBookMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { realTradingBroker } = require("../broker/brokerMethods");
 const { scheduleCronJob } = require("../cronScheduler/cronMethods");
@@ -28,7 +28,7 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_positions } = require("../../models/position/positionModels");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 const moment = require('moment');
-const { Op } = require("sequelize");
+const { Op, Sequelize } = require("sequelize");
 const { fetchLadderQuantity } = require("../reuse/reusableMethods");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_COOKIE } = require("../brokerApis/angelOneApis/angelOneApiConstant");
@@ -345,7 +345,7 @@ const executeOrderForRealTrading = async (
                     order,
                     userId,
                 );
-            }else if (
+            } else if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "FomoBuyOrder"
             ) {
@@ -2061,15 +2061,56 @@ const processOrders = async (orders) => {
 };
 
 const fetchOrderBookFromDb = async (userId) => {
+    const todayDate = new Date().toISOString().split("T")[0];
     const db_order_book_details = await dd_angel_one_daily_order_book.findAll({
         where: {
             reg_id: userId,
-
-        }
+            [Op.and]: Sequelize.literal(`DATE(created_at) = '${todayDate}'`)
+        },
+        raw: true
     })
+
+    return db_order_book_details;
 }
 
-const verifyOrderBook = async () => {
+const insertNewOrderBookInDb = async (orderList, userId) => {
+    if (orderList.length > 0) {
+        const newOrderIds = orderList.map((order) => { return order.uniqueorderid })
+
+        const system_generated_order_ids = await dd_orders.findAll({
+            where: { order_user_id: { [Op.in]: newOrderIds } },
+            attributes: ["broker_uid"],
+            raw: true
+        })
+
+        if (system_generated_order_ids.length < newOrderIds.length) {
+            const system_generated_order_ids_Set = new Set(system_generated_order_ids.map(order => order.broker_uid));
+
+            const newOrderBookIdsUser = newOrderIds.filter(orderId => !system_generated_order_ids_Set.has(orderId));
+
+            if (newOrderBookIdsUser.length > 0) {
+                console.log("This order is created by user", newOrderBookIdsUser);
+                const orderDetails = orderList.map((order) => { return { ...order, reg_id: userId, order_creator: "USER" } })
+                await dd_angel_one_daily_order_book.bulkCreate(orderDetails, { ignoreDuplicates: true });
+            } else {
+                const orderDetails = orderList.map((order) => { return { ...order, reg_id: userId, order_creator: "USER" } })
+                await dd_angel_one_daily_order_book.bulkCreate(orderDetails, { ignoreDuplicates: true });
+            }
+        }else{
+            const orderDetails = orderList.map((order) => { return { ...order, reg_id: userId, order_creator: "KOSH" } })
+            await dd_angel_one_daily_order_book.bulkCreate(orderDetails, { ignoreDuplicates: true });
+        }
+
+        const orderDetails = orderList.map((order) => { return { ...order, reg_id: userId } })
+        await dd_angel_one_daily_order_book.bulkCreate(orderDetails, { ignoreDuplicates: true });
+    } else {
+        // "No new orders to insert.
+        console.log("No new orders to insert.");
+        return;
+    }
+}
+
+const verifyOrderBookOfAllUser = async () => {
     try {
         const real_trading_user_ids = await dd_broker.findAll({
             where: {
@@ -2081,22 +2122,21 @@ const verifyOrderBook = async () => {
 
         for (const user of real_trading_user_ids) {
             const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
-            const db_order_book_details = await fetchOrderBookFromDb(user.reg_id);
 
             if (api_order_book_details?.status == true) {
-                console.log("api_order_book_details", api_order_book_details.data)
+                const db_order_book_details = await fetchOrderBookFromDb(user.reg_id);
+
+                const db_order_book_details_set = new Set(db_order_book_details.map(order => JSON.stringify(order.uniqueorderid)));
+
+                const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
+
+                await insertNewOrderBookInDb(newOrderBookDetails, user.reg_id);
             }
-
         }
-        // console.log("real_trading_user_ids", real_trading_user_ids);
-
     } catch (error) {
         console.log(error);
     }
-
 }
-
-// verifyOrderBook();
 
 module.exports = {
     angelOneWebsocketOrderStatus,
@@ -2105,5 +2145,6 @@ module.exports = {
     handleCompletedOrder,
     createRealTradingOrder,
     recreateRealTradingOrder,
-    handleCancelOrdersByBroker
+    handleCancelOrdersByBroker,
+    verifyOrderBookOfAllUser
 }

@@ -162,6 +162,13 @@ const dd_angel_one_daily_order_book = sequelizeInstance.define('dd_angel_one_dai
             type: DataTypes.JSON,
             allowNull: true
         },
+        order_creator: {
+            type: DataTypes.ENUM(
+                "USER",
+                "KOSH",
+            ),
+            allowNull: true
+        },
         reg_id: {
             type: DataTypes.INTEGER,
             allowNull: false,
@@ -175,7 +182,7 @@ const dd_angel_one_daily_order_book = sequelizeInstance.define('dd_angel_one_dai
             allowNull: DataTypes.NOW,
         },
     }, {
-    timestamps: true, 
+    timestamps: false,
     tableName: 'dd_angel_one_daily_order_book'
 });
 

@@ -1,3 +1,4 @@
+const { dd_angel_one_daily_order_book } = require("../../../models/AngelOneOrderBook/angelOneDailyOrderBook");
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
 const { dd_orders } = require("../../../models/order/orderModel");
@@ -7,7 +8,7 @@ const { BadRequestError, errorResponse, InternalServerError, NotFoundError } = r
 const { convertToCurrency } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL } = require("./angelOneApiConstant");
-const { Op } = require("sequelize");
+const { Op, Sequelize } = require("sequelize");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
@@ -425,9 +426,6 @@ const angelOneOrderBookMethod = async (userId) => {
     }
 }
 
-// angelOneOrderBookMethod(4121)
-
-
 const checkAngelOneCashDetails = async(new_cash_added,userId) =>{
     try {
         const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "ANGELONE" }, raw: true });
@@ -461,6 +459,76 @@ const checkAngelOneCashDetails = async(new_cash_added,userId) =>{
         throw error;
     }
 }
+
+const fetchOrderBookFromDb = async (userId) => {
+    const todayDate = new Date().toISOString().split("T")[0];
+    const db_order_book_details = await dd_angel_one_daily_order_book.findAll({
+        where: {
+            reg_id: userId,
+            [Op.and]: Sequelize.literal(`DATE(created_at) = '${todayDate}'`)
+        },
+        raw: true
+    })
+
+    return db_order_book_details;
+}
+
+const insertNewOrderBookInDb = async (orderList, userId) => {
+    if (orderList.length > 0) {
+        const newOrderIds = orderList.map((order) => { return order.uniqueorderid })
+
+        const system_generated_order_ids = await dd_orders.findAll({
+            where: { order_user_id: { [Op.in]: newOrderIds } },
+            attributes: ["broker_uid"],
+            raw: true
+        })
+
+        if (system_generated_order_ids.length < newOrderIds.length) {
+            const system_generated_order_ids_Set = new Set(system_generated_order_ids.map(order => order.broker_uid));
+
+            const newOrderBookIdsUser = newOrderIds.filter(orderId => !system_generated_order_ids_Set.has(orderId));
+
+            if (newOrderBookIdsUser.length > 0) {
+                console.log("This order is created by user", newOrderBookIdsUser);
+                const orderDetails = orderList.map((order) => { return { ...order, reg_id: userId, order_creator: "USER" } })
+                await dd_angel_one_daily_order_book.bulkCreate(orderDetails, { ignoreDuplicates: true });
+            } else {
+                const orderDetails = orderList.map((order) => { return { ...order, reg_id: userId, order_creator: "USER" } })
+                await dd_angel_one_daily_order_book.bulkCreate(orderDetails, { ignoreDuplicates: true });
+            }
+        }else{
+            const orderDetails = orderList.map((order) => { return { ...order, reg_id: userId, order_creator: "KOSH" } })
+            await dd_angel_one_daily_order_book.bulkCreate(orderDetails, { ignoreDuplicates: true });
+        }
+
+        const orderDetails = orderList.map((order) => { return { ...order, reg_id: userId } })
+        await dd_angel_one_daily_order_book.bulkCreate(orderDetails, { ignoreDuplicates: true });
+    } else {
+        // "No new orders to insert.
+        console.log("No new orders to insert.");
+        return;
+    }
+}
+
+
+const verifyOrderBookOfUser = async (userId) => {
+    try {
+        const api_order_book_details = await angelOneOrderBookMethod(userId);
+
+        if (api_order_book_details?.status == true) {
+            const db_order_book_details = await fetchOrderBookFromDb(userId);
+
+            const db_order_book_details_set = new Set(db_order_book_details.map(order => JSON.stringify(order.uniqueorderid)));
+
+            const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
+
+            await insertNewOrderBookInDb(newOrderBookDetails, userId);
+        }
+    } catch (error) {
+        console.log(error);
+    }
+}
+
 module.exports = {
     angelOnePlaceOrder,
     angelOneIndividualOrderStatus,
@@ -473,4 +541,6 @@ module.exports = {
     createAngelOnePlaceOrderObject,
     checkAngelOneCashDetails,
     cancelRealOrder,
+    angelOneOrderBookMethod,
+    verifyOrderBookOfUser
 }
