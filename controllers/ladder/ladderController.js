@@ -1911,11 +1911,9 @@ const updateLadderOrderSize = async (req, res) => {
 
 
       if (tradingMode == "REAL") {
-        for (let order of previousOrders) {
-          await Promise.all(previousOrders.map(async (orderToCancel) => {
-            await cancelRealOrder(id, orderToCancel);
-          }))
-        }
+        await Promise.all(previousOrders.map(async (orderToCancel) => {
+          await cancelRealOrder(id, orderToCancel);
+        }))
       } else {
         await cancelSimulatedOrder(order.order_id, res);
 
@@ -1960,7 +1958,7 @@ const updateLadderOrderSize = async (req, res) => {
       const buyOrderData = {
         ...orderBaseData,
         order_type: "BUY",
-        order_units: -ladderDefaultBuySellQty,
+        order_units: ladderDefaultBuySellQty,
         order_open_price:
           parseFloat(lad_last_trade_order_price) + ladderStepSize,
       };
@@ -1969,40 +1967,37 @@ const updateLadderOrderSize = async (req, res) => {
         const sellOrderPlaced = await createRealTradingOrder(sellOrderData);
         const buyOrderPlaced = await createRealTradingOrder(buyOrderData);
 
-        if (buyOrderPlaced?.status) {
+        let type = `Open Order`;
+        let jsonData = {};
+        jsonData.sell_entry = convertToCurrency(sellOrderPlaced.order_open_price);
+        jsonData.sellQuantity = convertToUnits(sellOrderPlaced.order_units);
+        await create_user_activity(
+          `${sellOrderPlaced.order_stock_name} Sell Order Created. ${sellOrderPlaced.createOrderList[0].order_id}`,
+          sellOrderPlaced.order_user_id,
+          sellOrderPlaced.order_ladder_id,
+          jsonData,
+          type,
+          1,
+          null,
+          res
+        );
+        type = `Open Order`;
+        jsonData = {};
+        jsonData.buy_entry = convertToCurrency(buyOrderPlaced.order_open_price);
+        jsonData.buyQuantity = convertToUnits(buyOrderPlaced.order_units);
+        await create_user_activity(
+          `${buyOrderPlaced.order_stock_name} Buy Order Created. ${buyOrderPlaced.createOrderList[0].order_id}`,
+          buyOrderPlaced.order_user_id,
+          buyOrderPlaced.order_ladder_id,
+          jsonData,
+          type,
+          1,
+          null,
+          res
+        );
+        await successResponse(res, 201, "Ladder successfully updated");
 
-          let type = `Open Order`;
-          let jsonData = {};
-          jsonData.sell_entry = convertToCurrency(sellOrderPlaced.order_open_price);
-          jsonData.sellQuantity = convertToUnits(sellOrderPlaced.order_units);
-          await create_user_activity(
-            `${sellOrderPlaced.order_stock_name} Sell Order Created. ${sellOrderPlaced.createOrderList[0].order_id}`,
-            sellOrderPlaced.order_user_id,
-            sellOrderPlaced.order_ladder_id,
-            jsonData,
-            type,
-            1,
-            null,
-            res
-          );
-          type = `Open Order`;
-          jsonData = {};
-          jsonData.buy_entry = convertToCurrency(buyOrderPlaced.order_open_price);
-          jsonData.buyQuantity = convertToUnits(buyOrderPlaced.order_units);
-          await create_user_activity(
-            `${buyOrderPlaced.order_stock_name} Buy Order Created. ${buyOrderPlaced.createOrderList[0].order_id}`,
-            buyOrderPlaced.order_user_id,
-            buyOrderPlaced.order_ladder_id,
-            jsonData,
-            type,
-            1,
-            null,
-            res
-          );
-          await successResponse(res, 201, "Ladder successfully updated");
-        }
       } else {
-
 
         const sellOrderDetails = await createOrder(
           sellOrderData,
@@ -2101,16 +2096,13 @@ const updateLadderStepSize = async (req, res) => {
       });
 
       if (tradingMode == "REAL") {
-        for (let order of previousOrders) {
-          await Promise.all(previousOrders.map(async (orderToCancel) => {
-            await cancelRealOrder(id, orderToCancel);
-          }))
-        }
+        await Promise.all(previousOrders.map(async (orderToCancel) => {
+          await cancelRealOrder(id, orderToCancel);
+        }));
       } else {
         for (let order of previousOrders) {
           await cancelSimulatedOrder(order.order_id, res);
         }
-
       }
       // for (let order of previousOrders) {
       //   await cancelSimulatedOrder(order.order_id, res);
@@ -2128,22 +2120,22 @@ const updateLadderStepSize = async (req, res) => {
 
       const lad_last_trade_order_price =
         ladderDetails.lad_last_trade_order_price;
-        const orderBaseData = {
-          order_ladder_name: ladderDetails.lad_name,
-          order_status: "OPEN",
-          order_user_id: id,
-          order_position_id: ladderDetails.lad_position_id,
-          order_ladder_id: ladderDetails.lad_id,
-          order_automated: 1,
-          order_trading_mode: ladderDetails.lad_trading_mode,
-          order_closed_units: 0,
-          order_cash_gain: 0,
-          order_realized_profit: 0,
-          order_exchange: ladderDetails.lad_exchange,
-          order_ticker_id: ladderDetails.lad_ticker_id,
-          order_stock_name: ladderDetails.lad_ticker,
-          previous_ladder_order_id: ladderDetails.lad_recent_order_id
-        }
+      const orderBaseData = {
+        order_ladder_name: ladderDetails.lad_name,
+        order_status: "OPEN",
+        order_user_id: id,
+        order_position_id: ladderDetails.lad_position_id,
+        order_ladder_id: ladderDetails.lad_id,
+        order_automated: 1,
+        order_trading_mode: ladderDetails.lad_trading_mode,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: ladderDetails.lad_exchange,
+        order_ticker_id: ladderDetails.lad_ticker_id,
+        order_stock_name: ladderDetails.lad_ticker,
+        previous_ladder_order_id: ladderDetails.lad_recent_order_id
+      }
 
         const sellOrderData = {
           ...orderBaseData,
@@ -2155,48 +2147,48 @@ const updateLadderStepSize = async (req, res) => {
         const buyOrderData = {
           ...orderBaseData,
           order_type: "BUY",
-          order_units: -ladderDefaultBuySellQty,
+          order_units: ladderDefaultBuySellQty,
           order_open_price:
             parseFloat(lad_last_trade_order_price) + ladderStepSize,
         };
 
-        if (tradingMode == "REAL") {
-          const sellOrderPlaced = await createRealTradingOrder(sellOrderData);
-          const buyOrderPlaced = await createRealTradingOrder(buyOrderData);
-          if (buyOrderPlaced?.status) {
+      if (tradingMode == "REAL") {
+        const sellOrderPlaced = await createRealTradingOrder(sellOrderData);
+        const buyOrderPlaced = await createRealTradingOrder(buyOrderData);
+        if (buyOrderPlaced?.status) {
 
-            let type = `Open Order`;
-            let jsonData = {};
-            jsonData.sell_entry = convertToCurrency(sellOrderPlaced.order_open_price);
-            jsonData.sellQuantity = convertToUnits(sellOrderPlaced.order_units);
-            await create_user_activity(
-              `${sellOrderPlaced.order_stock_name} Sell Order Created. ${sellOrderPlaced.createOrderList[0].order_id}`,
-              sellOrderPlaced.order_user_id,
-              sellOrderPlaced.order_ladder_id,
-              jsonData,
-              type,
-              1,
-              null,
-              res
-            );
-            type = `Open Order`;
-            jsonData = {};
-            jsonData.buy_entry = convertToCurrency(buyOrderPlaced.order_open_price);
-            jsonData.buyQuantity = convertToUnits(buyOrderPlaced.order_units);
-            await create_user_activity(
-              `${buyOrderPlaced.order_stock_name} Buy Order Created. ${buyOrderPlaced.createOrderList[0].order_id}`,
-              buyOrderPlaced.order_user_id,
-              buyOrderPlaced.order_ladder_id,
-              jsonData,
-              type,
-              1,
-              null,
-              res
-            );
-            await successResponse(res, 201, "Ladder successfully updated");
-          }
-        } else {
-          
+          let type = `Open Order`;
+          let jsonData = {};
+          jsonData.sell_entry = convertToCurrency(sellOrderPlaced.order_open_price);
+          jsonData.sellQuantity = convertToUnits(sellOrderPlaced.order_units);
+          await create_user_activity(
+            `${sellOrderPlaced.order_stock_name} Sell Order Created. ${sellOrderPlaced.createOrderList[0].order_id}`,
+            sellOrderPlaced.order_user_id,
+            sellOrderPlaced.order_ladder_id,
+            jsonData,
+            type,
+            1,
+            null,
+            res
+          );
+          type = `Open Order`;
+          jsonData = {};
+          jsonData.buy_entry = convertToCurrency(buyOrderPlaced.order_open_price);
+          jsonData.buyQuantity = convertToUnits(buyOrderPlaced.order_units);
+          await create_user_activity(
+            `${buyOrderPlaced.order_stock_name} Buy Order Created. ${buyOrderPlaced.createOrderList[0].order_id}`,
+            buyOrderPlaced.order_user_id,
+            buyOrderPlaced.order_ladder_id,
+            jsonData,
+            type,
+            1,
+            null,
+            res
+          );
+          await successResponse(res, 201, "Ladder successfully updated");
+        }
+      } else {
+
         const sellOrderDetails = await createOrder(
           sellOrderData,
           ladderDetails.lad_trading_mode,
@@ -2239,8 +2231,8 @@ const updateLadderStepSize = async (req, res) => {
           res
         );
         await successResponse(res, 201, "Ladder successfully updated");
-        }
-      
+      }
+
     } else {
       await successResponse(res, 400, "Failed to modified ladder");
     }
@@ -2329,7 +2321,38 @@ const updateLadderTargetPrice = async (req, res) => {
 
         let orderObject;
         if (tradingMode === "REAL") {
-          orderObject = await createRealTradingOrder(buyOrderObject);
+          const previousOrders = await dd_orders.findAll({
+            where: {
+              order_user_id: id,
+              order_ladder_id: lad_id,
+              order_status: "OPEN",
+              order_follow_up: "Buy&Sell",
+            },
+          });
+
+          await Promise.all(previousOrders.map(async (orderToCancel) => {
+            await cancelRealOrder(id, orderToCancel);
+          }))
+
+          orderObject = await createRealTradingOrder(buyOrderObject, "MARKET");
+
+          let jsonData = {};
+          let type = `Open Order`;
+          jsonData.sell_entry = convertToCurrency(buyOrderObject.order_open_price);
+          jsonData.sellQuantity = convertToUnits(buyOrderObject.order_units);
+          await create_user_activity(
+            `${buyOrderObject.order_stock_name} Buy Order Created. ${orderObject.createOrderList[0].order_id}`,
+            buyOrderObject.order_user_id,
+            buyOrderObject.order_ladder_id,
+            jsonData,
+            type,
+            1,
+            null,
+            res
+          );
+
+          return successResponse(res, 201, "Ladder successfully updated");
+
         } else {
           orderObject = await createOrder(buyOrderObject, ladderDetails.lad_trading_mode, res);
         }
@@ -2374,16 +2397,16 @@ const updateLadderTargetPrice = async (req, res) => {
               [Op.or]: [{ order_type: "BUY" }, { order_type: "SELL" }],
             },
           });
-  
-           if(tradingMode == "REAL"){
+
+          if (tradingMode == "REAL") {
             await Promise.all(previousOrders.map(async (orderToCancel) => {
               await cancelRealOrder(id, orderToCancel);
             }))
-           }else{
-             for (let order of previousOrders) {
-               await cancelSimulatedOrder(order.order_id, res);
-             }
-           }
+          } else {
+            for (let order of previousOrders) {
+              await cancelSimulatedOrder(order.order_id, res);
+            }
+          }
 
 
           let type = `BUY Trade Execute`;
@@ -2639,7 +2662,39 @@ const updateLadderTargetPrice = async (req, res) => {
         };
         let sellOrderDetails;
         if (tradingMode === "REAL") {
-          sellOrderDetails = await createRealTradingOrder(sellOrderObject);
+          const previousOrders = await dd_orders.findAll({
+            where: {
+              order_user_id: id,
+              order_ladder_id: lad_id,
+              order_status: "OPEN",
+              order_follow_up: "Buy&Sell",
+            },
+            raw: true
+          });
+
+          await Promise.all(previousOrders.map(async (orderToCancel) => {
+            await cancelRealOrder(id, orderToCancel);
+          }))
+
+          sellOrderDetails = await createRealTradingOrder(sellOrderObject, "MARKET");
+
+          let jsonData = {};
+          let type = `Open Order`;
+          jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
+          jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
+          await create_user_activity(
+            `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+            sellOrderObject.order_user_id,
+            sellOrderObject.order_ladder_id,
+            jsonData,
+            type,
+            1,
+            null,
+            res
+          );
+
+          return successResponse(res, 201, "Ladder successfully updated");
+
         } else {
           sellOrderDetails = await createOrder(sellOrderObject, ladderDetails.lad_trading_mode, res);
         }
@@ -2950,15 +3005,15 @@ const updateLadderTargetPrice = async (req, res) => {
           // for (let order of previousOrders) {
           //   await cancelSimulatedOrder(order.order_id, res);
           // }
-          if(tradingMode == "REAL"){
+          if (tradingMode == "REAL") {
             await Promise.all(previousOrders.map(async (orderToCancel) => {
               await cancelRealOrder(id, orderToCancel);
             }))
-           }else{
-             for (let order of previousOrders) {
-               await cancelSimulatedOrder(order.order_id, res);
-             }
-           }
+          } else {
+            for (let order of previousOrders) {
+              await cancelSimulatedOrder(order.order_id, res);
+            }
+          }
         }
       }
 
