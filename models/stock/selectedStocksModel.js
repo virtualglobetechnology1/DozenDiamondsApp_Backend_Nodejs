@@ -51,6 +51,10 @@ const dd_selected_stocks = sequelizeInstance.define('dd_selected_stocks', {
         allowNull: false,
         defaultValue: '0.00'
     },
+    trading_mode:{
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
+        allowNull: false
+    },
     ss_created_at: {
         type: DataTypes.DATE,
         allowNull: true,

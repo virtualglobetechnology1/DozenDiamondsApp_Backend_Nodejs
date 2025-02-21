@@ -26,7 +26,8 @@ const revertAUserToARunId = async (req, res) => {
   try {
     const userId = req.params.id;
     const runId = req.body.run_id;
-    await updateAllTablesRecentRuns(runId, userId);
+    const tradingMode = req.current_trading_mode;
+    await updateAllTablesRecentRuns(runId, userId,tradingMode);
     return res.status(200).json({
       status: true,
       message: "successfully updated the table",

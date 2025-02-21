@@ -60,7 +60,11 @@ const addFundToUserAccount = async (req, res) => {
           "account_cash_left",
           "account_funds_in_play",
         ],
-        where: { account_user_id: userId  , account_trading_mode: tradingMode,isAccountDetailsDeleted:false},
+        where: {
+          account_user_id: userId,
+          account_trading_mode: tradingMode,
+          isAccountDetailsDeleted: false,
+        },
         raw: true,
       });
 
@@ -117,7 +121,11 @@ const getUserAccountCashDetails = async (req, res) => {
         "account_funds_in_play",
         "account_cash_left",
       ],
-      where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false},
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
+      },
       raw: true,
     });
 
@@ -135,16 +143,20 @@ const getUserAccountDetails = async (req, res) => {
     console.log("userId", userId);
     let accountDetails = await dd_user_account_details.findOne({
       attributes: { exclude: ["createdAt", "updatedAt"] },
-      where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false},
-      raw: true,                                                           
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
+      },
+      raw: true,
     });
-    
+
     console.log("accountDetails", accountDetails);
     accountDetails.position_value_required_parameters =
-      await getPositionValueRequiredParameterList(userId) 
+      await getPositionValueRequiredParameterList(userId);
     accountDetails.unrealized_profit_required_parameters =
       await getUnrealizedProfitRequiredParameterList(userId);
-      console.log("accountDetails1234", accountDetails);
+    console.log("accountDetails1234", accountDetails);
     const ladderDetails = await dd_ladders_implementation.findOne({
       attributes: [
         [
@@ -170,9 +182,9 @@ const getUserAccountDetails = async (req, res) => {
         ],
       ],
       where: {
-        lad_user_id: userId, 
+        lad_user_id: userId,
         lad_trading_mode: tradingMode,
-        isDeleteLadImp: false
+        isDeleteLadImp: false,
       },
       raw: true,
     });
@@ -184,7 +196,7 @@ const getUserAccountDetails = async (req, res) => {
         trade_user_id: userId,
         trade_status: "UNSETTLED",
         trade_trading_mode: tradingMode,
-        isDeleteTrade: false
+        isDeleteTrade: false,
       },
       raw: true,
     });
@@ -194,14 +206,18 @@ const getUserAccountDetails = async (req, res) => {
         order_user_id: userId,
         order_status: "OPEN",
         order_trading_mode: tradingMode,
-        isDeletedOrders: false
+        isDeletedOrders: false,
       },
       raw: true,
     });
 
     const sSList = await dd_user_stock.findAll({
       attributes: ["us_ticker"],
-      where: { user_id: userId, isDeleteUserStock: false} ,
+      where: {
+        user_id: userId,
+        isDeleteUserStock: false,
+        trading_mode: tradingMode,
+      },
       raw: true,
     });
 
@@ -236,7 +252,11 @@ const getUserAccountDetails = async (req, res) => {
         }
       );
       currenPriceParameterList =
-        await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId);
+        await getSimulatedCurrentPriceWithTickerAndTickerId(
+          tickerList,
+          userId,
+          tradingMode
+        );
     } else {
       currenPriceParameterList = await getLtpStockListByTokenSymbols();
     }

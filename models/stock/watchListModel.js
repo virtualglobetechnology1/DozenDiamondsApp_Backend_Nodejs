@@ -30,6 +30,10 @@ const dd_watchlist = sequelizeInstance.define('dd_watchlist', {
         type: DataTypes.INTEGER,
         allowNull: true
     },
+    trading_mode:{
+        type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
+        allowNull: false
+    },
     wl_security_code: {
         type: DataTypes.INTEGER,
         allowNull: true,

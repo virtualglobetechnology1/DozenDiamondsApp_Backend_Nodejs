@@ -22,7 +22,7 @@ const addStockInUserStockTable = async (req, res) => {
         const userId = Number(req.params.id);
         const tickerId = requestData.tickerId;
         const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
-        const tradingMode = await dd_user_configurations.findOne({attributes: ["trading_mode"], where: {user_id: userId}})
+        const tradingMode = await dd_user_configurations.findOne({attributes: ["trading_mode"], where: {user_id: userId}, raw: true})
         const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.trading_mode}})
         if (!stockDetails) {
             return errorResponse(res, 404, "Stock not found.");
@@ -49,6 +49,7 @@ const addStockInUserStockTable = async (req, res) => {
                 us_ticker_isin_no: await generateDummyUSAISIN(),
                 us_ticker_exchange: stockDetails.ticker_exchange,
                 us_simulated_price: simulatedPrice,
+                trading_mode:tradingMode?.trading_mode
             });
          
 
@@ -66,6 +67,7 @@ const addStockInUserStockTable = async (req, res) => {
                 us_ticker_isin_no: stockDetails.ticker_isin_no,
                 us_ticker_exchange: stockDetails.ticker_exchange,
                 us_simulated_price: simulatedPrice,
+                trading_mode:tradingMode?.trading_mode
             });
 
             await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {us_id: userStock?.dataValues?.us_id ,user_id: userId } })
@@ -99,6 +101,7 @@ const addStockInUserStockTable = async (req, res) => {
                 us_ticker_isin_no: stockDetails.ticker_isin_no,
                 us_ticker_exchange: stockDetails.ticker_exchange,
                 us_simulated_price: 5000,
+                trading_mode:tradingMode?.trading_mode
             });
 
             await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {us_id: userStock?.dataValues?.us_id ,user_id: userId } })
@@ -120,6 +123,7 @@ const addStockInUserStockTable = async (req, res) => {
             us_ticker_isin_no: stockDetails.ticker_isin_no,
             us_ticker_exchange: stockDetails.ticker_exchange,
             us_simulated_price: tickerDetails.fetched[0].ltp,
+            trading_mode:tradingMode?.trading_mode
         });
 
         await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { us_id: userStock?.dataValues?.us_id ,user_id: userId } })

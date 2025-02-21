@@ -195,11 +195,7 @@ const downloadActivityCsv = async (req, res) => {
 const fetchAllActivityList = async (req, res) => {
   try {
     const userID = parseInt(req.params.id, 10);
-
-    if (isNaN(userID)) {
-      return errorResponse(res, 400, { message: "Invalid user ID" });
-    }
-
+    const tradingMode = req.current_trading_mode;
     const sortType = req.query.sortType || "Date";
     const sortAs = req.query.sortAs?.toUpperCase() || "ASC";
     const levelType = req.query.levelType?.toUpperCase() || "LEVEL1";
@@ -227,7 +223,11 @@ const fetchAllActivityList = async (req, res) => {
     }
 
     const allUserActivity = await dd_user_activity.findAll({
-      where: whereClause,
+      where: {
+        act_user_id: userID,
+        isDeleteUserActivity: false,
+        activity_trading_mode: tradingMode,
+      },
       raw: true,
     });
 

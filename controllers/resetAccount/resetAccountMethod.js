@@ -106,6 +106,7 @@ const createRetainLadder = async (
     if (!userStock) {
       userStock = await dd_user_stock.create(
         {
+          trading_mode: tradingMode,
           user_id: userId,
           us_number_of_ladder: 0,
           us_ticker: ticker,
@@ -296,7 +297,11 @@ const resetAccountParameters = async (
     });
 
     for (let i = 0; i < watchListCount.length; i++) {
-      await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId);
+      await decrementWatchlistCount(
+        watchListCount[i].wl_ticker_id,
+        userId,
+        tradingMode
+      );
     }
 
     await dd_ladders_implementation.update(

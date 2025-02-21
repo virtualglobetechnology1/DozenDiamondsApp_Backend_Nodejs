@@ -1,6 +1,6 @@
 const {
   errorResponse,
-  successResponse
+  successResponse,
 } = require("../errorhandler/responseHandler");
 const {
   dd_ladders_implementation,
@@ -117,8 +117,7 @@ const findCurrentPrice = async (tickerId, userId, tradingMode) => {
         where: { ticker_id: tickerId },
       });
 
-      console.log("tickerCurrentPrice",tickerCurrentPrice);
-      
+      console.log("tickerCurrentPrice", tickerCurrentPrice);
 
       return String(tickerCurrentPrice.ticker_price || 0);
     }
@@ -290,21 +289,22 @@ const handleStartTradingMode = async (
         order_stock_name: ladder.lad_ticker,
         isDeletedOrders: false,
       };
-       
-       
-       const checkTickerPrice = await dd_stock.findOne({
+
+      const checkTickerPrice = await dd_stock.findOne({
         attributes: ["ticker_price"],
-        where: { ticker_id: ladder.lad_ticker_id , ticker_name: ladder.lad_ticker},
-          raw: true
-       })
+        where: {
+          ticker_id: ladder.lad_ticker_id,
+          ticker_name: ladder.lad_ticker,
+        },
+        raw: true,
+      });
 
-
-       if (checkTickerPrice?.ticker_price == null) {
+      if (checkTickerPrice?.ticker_price == null) {
         return res.status(200).json({ message: "Waiting for order..." });
       }
-      
+
       //create order
-      const orderDetails = await createOrder(orderObject, tradingMode);
+      const orderDetails = await createOrder(orderObject, tradingMode, true);
       // sendWhatsAppMessage("918956757529",orderObject)
       let orderTradeObject = {
         ot_order_type: "BUY",
@@ -333,7 +333,15 @@ const handleStartTradingMode = async (
       }
 
       //find all open order and send it to handle executeOrderForSimulation
-      const openOrderList = !isTradingActivated ? await fetchAllOpenOrder(userId, tradingMode) : await fetchAllOpenOrderOfLadder(userId, tradingMode,ladder.lad_id, ladder.lad_ticker_id, res);
+      const openOrderList = !isTradingActivated
+        ? await fetchAllOpenOrder(userId, tradingMode)
+        : await fetchAllOpenOrderOfLadder(
+            userId,
+            tradingMode,
+            ladder.lad_id,
+            ladder.lad_ticker_id,
+            res
+          );
       const initialBuy = true;
       //send openOrder list to executeOrderForSimulation
       await executeOrderForSimulation(
@@ -386,7 +394,7 @@ const findNameAndExchange = async (tickerId) => {
     return symbolDetails;
   } catch (error) {
     console.log("here is the error ", error);
-    
+
     return { status: false, error: error, statuCode: 500 };
   }
 };

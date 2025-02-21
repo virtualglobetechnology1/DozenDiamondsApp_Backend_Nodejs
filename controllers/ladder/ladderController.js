@@ -204,6 +204,7 @@ const implementTheLadder = async (req, res, next) => {
           us_ticker_exchange: stockExchange,
           us_simulated_price: lad_initial_buy_price,
           recent_run: recentRun?.dataValues?.recent_run_id,
+          trading_mode: tradingMode,
         },
         { transaction }
       );
@@ -505,7 +506,10 @@ const fetchLadderCreationTickers = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
 
-    let ladderCreationTickersList = await getLadderCreationTickers(userId);
+    let ladderCreationTickersList = await getLadderCreationTickers(
+      userId,
+      tradingMode
+    );
     const accountCashdetails = await dd_user_account_details.findOne({
       attributes: [
         "account_cash_for_new_ladders",
@@ -2420,7 +2424,8 @@ const updateLadderTargetPrice = async (req, res) => {
           const tickerActualPrice =
             await getSimulatedCurrentPriceWithTickerAndTickerId(
               orderDetails.order_ticker_id,
-              orderDetails.order_user_id
+              orderDetails.order_user_id,
+              ladderDetails.lad_trading_mode
             );
           const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
             orderDetails.order_ladder_id,
@@ -2738,7 +2743,8 @@ const updateLadderTargetPrice = async (req, res) => {
           const tickerActualPrice =
             await getSimulatedCurrentPriceWithTickerAndTickerId(
               orderDetails.order_ticker_id,
-              orderDetails.order_user_id
+              orderDetails.order_user_id,
+              ladderDetails.lad_trading_mode
             );
           // const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
           //   orderDetails.order_ladder_id,
