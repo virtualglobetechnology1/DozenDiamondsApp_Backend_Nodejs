@@ -15,6 +15,7 @@ const {
   executePartialSellOrder,
 } = require("../order/fomoOrderMethods");
 const { sequelizeInstance } = require("../../util/database");
+const { checkAngelOneCashDetails } = require("../brokerApis/angelOneApis/angelOneMethods");
 
 const addFomoCash = async function (req, res) {
   try {
@@ -29,6 +30,8 @@ const addFomoCash = async function (req, res) {
       lad_id,
       time,
     } = req.body;
+
+    await checkAngelOneCashDetails(lad_user_id,new_cash_added)
 
     const currentPrice = await findTickerPriceByLadIdFromDB(
       lad_user_id,

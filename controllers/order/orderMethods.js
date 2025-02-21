@@ -1502,7 +1502,6 @@ const executeClosePositionSellOrderForRealTrading = async (
         raw: true,
       });
 
-      console.log("In executeClosePositionSellOrderForRealTrading", laders)
       // let currentExecutedUnits = 0;
       let currentExtraCashGenerated = 0;
       let currentTotalRealizedProfit = 0;
@@ -1518,7 +1517,7 @@ const executeClosePositionSellOrderForRealTrading = async (
           orderType: orderObject.order_type,
           tickerId: orderObject.order_ticker_id,
           userId: orderObject.order_user_id,
-          tradingMode: orderObject.order_trading_mode,
+          tradingMode: tradingMode,
         };
 
         if (
@@ -1673,8 +1672,6 @@ const executeClosePositionSellOrderForRealTrading = async (
           //   extraCashGenerated,
           //   res
           // );
-
-          await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
 
           const previousTradeId = await findPreviousTradeId(
             ladder.lad_id,

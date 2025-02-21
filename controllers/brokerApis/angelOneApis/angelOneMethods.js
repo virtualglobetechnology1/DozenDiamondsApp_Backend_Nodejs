@@ -24,11 +24,11 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
     }
 }
 
-const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
+const angelOnePlaceOrder = async (orderObject) => {
     try {
-        console.log("orderObject___", placeOrderObject)
+        console.log("orderObject___", orderObject)
         const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "userID", "exchange"];
-        const orderFields = Object.keys(placeOrderObject);
+        const orderFields = Object.keys(orderObject);
         const variety = "NORMAL";
         const producttype = "DELIVERY";
         const duration = "DAY";
@@ -40,7 +40,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             );
         }
 
-        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange } = placeOrderObject;
+        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange } = orderObject;
 
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
@@ -91,9 +91,6 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
         const responseData = await response.json();
         console.log("responseData", responseData)
         if (responseData?.message == "SUCCESS") {
-            orderObject.broker_order_id = responseData.data.orderid;
-            orderObject.broker_uid = responseData.data.uniqueorderid;
-            await dd_orders.create(orderObject);
             return responseData;
         } else {
             throw new Error(responseData?.message)
@@ -430,6 +427,40 @@ const angelOneOrderBookMethod = async (userId) => {
 
 // angelOneOrderBookMethod(4121)
 
+
+const checkAngelOneCashDetails = async(new_cash_added,userId) =>{
+    try {
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        if (!token || !apiKey) {
+            throw new BadRequestError("Missing authentication details for AngelOne.");
+        }
+
+        const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: headers
+        });
+        const data = await response.json();
+        console.log("data_________ from margin", data)
+
+        if (data?.status && data?.data) {
+            const { data: brokerData } = data
+            if (convertToCurrency(brokerData.availablecash) >= convertToCurrency(new_cash_added)) {
+               return true;
+            } else {
+                throw new BadRequestError(`The new cash added must be less than or equal to the available cash balance in your AngelOne account.`);
+            }
+        }
+
+
+    } catch (error) {
+        throw error;
+    }
+}
 module.exports = {
     angelOnePlaceOrder,
     angelOneIndividualOrderStatus,
@@ -440,6 +471,6 @@ module.exports = {
     angelOneCancelRuleMethod,
     ANGEL_ONE_HEADER,
     createAngelOnePlaceOrderObject,
+    checkAngelOneCashDetails,
     cancelRealOrder,
-    angelOneOrderBookMethod
 }

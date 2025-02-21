@@ -154,6 +154,7 @@ ladderRouter.patch(
   "/user/:id/ladder/update/ladder-target-price",
   auth,
   isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderTargetPrice
 );
 
@@ -169,6 +170,7 @@ ladderRouter.patch(
   "/user/:id/ladder/update/ladder-stepSize",
   auth,
   isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderStepSize
 );
 
