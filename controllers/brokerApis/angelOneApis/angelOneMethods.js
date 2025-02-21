@@ -6,7 +6,7 @@ const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { convertToCurrency } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
-const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL } = require("./angelOneApiConstant");
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL } = require("./angelOneApiConstant");
 const { Op } = require("sequelize");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
@@ -400,6 +400,36 @@ const cancelOrderAndOrderTradesFromDb = async (order_id) => {
     );
 }
 
+const angelOneOrderBookMethod = async (userId) => {
+    try {
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_ORDER_BOOK_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: headers,
+        });
+
+        if (!response.ok) {
+            return false;
+        }
+
+        const responseData = await response.json();
+        if (responseData?.status == true) {
+            return responseData;
+        } else {
+            return responseData;
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+// angelOneOrderBookMethod(4121)
+
 module.exports = {
     angelOnePlaceOrder,
     angelOneIndividualOrderStatus,
@@ -410,5 +440,6 @@ module.exports = {
     angelOneCancelRuleMethod,
     ANGEL_ONE_HEADER,
     createAngelOnePlaceOrderObject,
-    cancelRealOrder
+    cancelRealOrder,
+    angelOneOrderBookMethod
 }

@@ -34,13 +34,14 @@ const { dd_trades } = require("../../models/trade/tradeModels");
 const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_COOKIE } = require("../brokerApis/angelOneApis/angelOneApiConstant");
 const {
     SmartAPI
-  } = require("smartapi-javascript");
-  let smart_api = new SmartAPI({
+} = require("smartapi-javascript");
+const { dd_angel_one_daily_order_book } = require("../../models/AngelOneOrderBook/angelOneDailyOrderBook");
+let smart_api = new SmartAPI({
     api_key: "ud748TlJ", // PROVIDE YOUR API KEY HERE
     // OPTIONAL : If user has valid access token and refresh token then it can be directly passed to the constructor.
     // access_token: "YOUR_ACCESS_TOKEN",
     // refresh_token: "YOUR_REFRESH_TOKEN"
-  });
+});
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 // const user_id = 4010;
 
@@ -50,7 +51,7 @@ let ws;
 const angelOneWebsocketOrderStatus = async (user_id) => {
     try {
         console.log("In angelOneWebsocketOrderStatus");
-        if(!user_id){
+        if (!user_id) {
             throw new BadRequestError("user_id not found");
         }
         if (userSockets[user_id] && userSockets[user_id].readyState === WebSocket.OPEN) {
@@ -128,7 +129,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         throw error;
     }
 }
-// angelOneWebsocketOrderStatus(4010);
+// angelOneWebsocketOrderStatus(4010);  
 // angelOneWebsocketOrderStatus(4121);
 async function handleAngelOneOrderStatus(orderStatus, response) {
     try {
@@ -1854,8 +1855,8 @@ const createRealTradingOrder = async (orderObject, productType) => {
 
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     createOrderList.push(orderDetails);
-                    
-                }  else if (placeOrderDetails.status == "rejected") {
+
+                } else if (placeOrderDetails.status == "rejected") {
                     const orderToCancel = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     await cancelRealOrder(orderToCancel.order_user_id, orderToCancel)
                     throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
@@ -1989,6 +1990,45 @@ const processOrders = async (orders) => {
         await createRealTradingOrder(orderObject);
     }));
 };
+
+const fetchOrderBookFromDb = async (userId) => {
+    const db_order_book_details = await dd_angel_one_daily_order_book.findAll({
+        where: {
+            reg_id: userId,
+
+        }
+    })
+}
+
+const verifyOrderBook = async () => {
+    try {
+        const real_trading_user_ids = await dd_broker.findAll({
+            where: {
+                broker_name: "ANGELONE"
+            },
+            attributes: ["reg_id"],
+            raw: true
+        });
+
+        for (const user of real_trading_user_ids) {
+            const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
+            const db_order_book_details = await fetchOrderBookFromDb(user.reg_id);
+
+            if (api_order_book_details?.status == true) {
+                console.log("api_order_book_details", api_order_book_details.data)
+            }
+
+        }
+        // console.log("real_trading_user_ids", real_trading_user_ids);
+
+    } catch (error) {
+        console.log(error);
+    }
+
+}
+
+// verifyOrderBook();
+
 module.exports = {
     angelOneWebsocketOrderStatus,
     fetchOrderDetailsByBrokerOrderId,

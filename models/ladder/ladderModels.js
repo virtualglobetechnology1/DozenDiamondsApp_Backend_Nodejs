@@ -91,7 +91,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
     },
     lad_cash_assigned:{
       type: DataTypes.DECIMAL(13, 2), //I updated
-      allowNull: false,
+      allowNull: true,
     },
     lad_cash_left: {
       type: DataTypes.DECIMAL(13, 2), //I updated pluse in //request
