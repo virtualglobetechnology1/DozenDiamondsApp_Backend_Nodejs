@@ -220,7 +220,7 @@ async function handleCompletedOrder(orderObject, ladderDetails, from) {
         }
     } catch (error) {
         console.log("Error in handleCompletedOrder: ", error);
-        throw error;
+        // throw error;
     }
 }
 
@@ -979,7 +979,6 @@ const executeOrderForRealTrading = async (
                         order_status: "OPEN",
                         order_id: { [Op.ne]: orderObject.order_id }
                     },
-                    attributes: ["order_id", "order_stock_name", "broker_order_id", "broker_uid"],
                     raw: true,
                 });
 
@@ -1788,7 +1787,6 @@ const executeOrderForRealTrading = async (
                             order_status: "OPEN",
                             order_id: { [Op.ne]: orderObject.order_id },
                         },
-                        attributes: ["order_id", "order_stock_name"],
                         raw: true,
                     });
 
@@ -2033,6 +2031,7 @@ const recreateRealTradingOrder = async () => {
         throw error;
     }
 };
+
 const processOrders = async (orders) => {
     await Promise.all(orders.map(async (order) => {
         const orderObject = {
@@ -2064,7 +2063,7 @@ const processOrders = async (orders) => {
         };
         await createRealTradingOrder(orderObject);
     }));
-  };
+};
 module.exports = {
     angelOneWebsocketOrderStatus,
     fetchOrderDetailsByBrokerOrderId,

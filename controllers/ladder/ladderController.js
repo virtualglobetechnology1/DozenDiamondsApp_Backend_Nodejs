@@ -654,10 +654,7 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     if (ladderDetails) {
       if (ladderDetails.lad_status == "CASH-EMPTY") {
-        return res.status(400).json({
-          status: false,
-          message: "Ladder is cash empty, so it can not be activated",
-        });
+        throw new BadRequestError("Ladder is cash empty, so it can not be activated");
       }
     }
 
@@ -3106,29 +3103,8 @@ const moveFundsToLadder = async (req, res) => {
             res
           );
 
-          const fromTradeDetails = await dd_trades.findAll({
-            where: {
-              trade_ladder_id: from_lad_id,
-              trade_status: "UNSETTLED",
-            },
-          });
-
-          await Promise.all(
-            fromTradeDetails.map(async (trade, index) => {
-              await dd_trades.update(
-                {
-                  trade_ladder_id: to_lad_id,
-                  trade_ladder_name: toLadderDetails.lad_name,
-                },
-                {
-                  where: {
-                    trade_ladder_id: from_lad_id,
-                    trade_status: "UNSETTLED",
-                  },
-                  raw: true,
-                }
-              );
-            })
+          await dd_trades.update({ trade_ladder_id: to_lad_id, trade_ladder_name: toLadderDetails.lad_name, },
+            { where: { trade_ladder_id: from_lad_id, trade_status: "UNSETTLED" }, raw: true }
           );
 
           const toTradeDetails = await dd_trades.findAll({
@@ -3198,11 +3174,8 @@ const moveFundsToLadder = async (req, res) => {
             ladderStepSize;
           const buyQty = ladderDefaultBuySellQty;
 
-          const previousOrders = await dd_orders.update(
-            {
-              order_status: "CANCELED",
-            },
-            {
+          if (toLadderDetails.lad_trading_mode == "REAL") {
+            const toLadderAndFromLadderOrderDetails = await dd_orders.findAll({
               where: {
                 order_user_id: id,
                 order_status: "OPEN",
@@ -3212,8 +3185,26 @@ const moveFundsToLadder = async (req, res) => {
                   { order_ladder_id: from_lad_id },
                 ],
               },
-            }
-          );
+              raw: true
+            });
+
+            await Promise.all(toLadderAndFromLadderOrderDetails.map(async (orderToCancel) => { await cancelRealOrder(id, orderToCancel) }))
+
+          } else {
+            await dd_orders.update({ order_status: "CANCELED" },
+              {
+                where: {
+                  order_user_id: id,
+                  order_status: "OPEN",
+                  order_follow_up: "Buy&Sell",
+                  [Op.or]: [
+                    { order_ladder_id: to_lad_id },
+                    { order_ladder_id: from_lad_id },
+                  ],
+                },
+              }
+            );
+          }
 
           const sellOrderObject = {
             order_type: "SELL",
@@ -3235,11 +3226,16 @@ const moveFundsToLadder = async (req, res) => {
             previous_ladder_order_id: toLadderDetails.lad_recent_order_id,
           };
 
-          const sellOrderDetails = await createOrder(
-            sellOrderObject,
-            sellOrderObject.order_trading_mode,
-            res
-          );
+          let sellOrderDetails = [];
+          if (toLadderDetails.lad_trading_mode == "REAL") {
+            sellOrderDetails = await createRealTradingOrder(sellOrderObject);
+          } else {
+            sellOrderDetails = await createOrder(
+              sellOrderObject,
+              sellOrderObject.order_trading_mode,
+              res
+            );
+          }
 
           type = `Open Order`;
           jsonData = {};
@@ -3278,11 +3274,16 @@ const moveFundsToLadder = async (req, res) => {
             previous_ladder_order_id: toLadderDetails.lad_recent_order_id,
           };
 
-          const buyOrderDetails = await createOrder(
-            buyOrderObject,
-            buyOrderObject.order_trading_mode,
-            res
-          );
+          let buyOrderDetails = [];
+          if (toLadderDetails.lad_trading_mode == "REAL") {
+            buyOrderDetails = await createRealTradingOrder(buyOrderObject);
+          } else {
+            buyOrderDetails = await createOrder(
+              buyOrderObject,
+              buyOrderObject.order_trading_mode,
+              res
+            );
+          }
 
           type = `Open Order`;
           jsonData = {};
@@ -3304,11 +3305,11 @@ const moveFundsToLadder = async (req, res) => {
             message: "Funds successfully moved from ladder",
           });
         } else {
-          throw new Error("Failed to move funds from ladeer");
+          throw new Error("Failed to move funds from ladder");
         }
       }
     } else {
-      throw new NotFoundError("Ladder not found");
+      throw new NotFoundError("Ladder not found.");
     }
   } catch (error) {
     const userId = req.params.id;
@@ -3331,10 +3332,7 @@ const makeCashEmpty = async (req, res) => {
     const { id } = req.params;
 
     if (!id || !lad_id) {
-      return res.status(400).json({
-        status: false,
-        message: "Missing required parameters: user_id, lad_id",
-      });
+      throw new BadRequestError("Missing required parameters: user_id, lad_id");
     }
 
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -3345,10 +3343,7 @@ const makeCashEmpty = async (req, res) => {
     });
 
     if (!ladderDetails) {
-      return res.status(400).json({
-        status: false,
-        message: "Ladder not found",
-      });
+      throw new BadRequestError("Ladder not found");
     } else {
       await dd_ladders_implementation.update(
         {
@@ -3380,6 +3375,7 @@ const makeCashEmpty = async (req, res) => {
         {
           where: {
             account_user_id: id,
+            isAccountDetailsDeleted: false
           },
         }
       );
@@ -3417,7 +3413,7 @@ const makeCashEmpty = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(res, 500, error.message, error);
   }
 };
 
