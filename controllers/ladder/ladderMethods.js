@@ -615,7 +615,7 @@ const ordergenerator = async(lad_id ,tradingMode) =>{
         };
         if(tradingMode == "REAL"){
           // Crate order function
-          createRealTradingOrder(orderObject);
+          await createRealTradingOrder(orderObject, "MARKET");
         }else {
           // simultion/ Real-time paper
         let openOrderList =  createOrder(orderObject, tradingMode);

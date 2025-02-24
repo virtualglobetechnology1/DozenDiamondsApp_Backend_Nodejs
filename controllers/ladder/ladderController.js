@@ -3375,7 +3375,7 @@ const putCashEmptyLadder = async(req, res) => {
         message: "Ladder not found",
       });
     } else {
-      ordergenerator(lad_id, ladderDetails.lad_trading_mode);
+      await ordergenerator(lad_id, ladderDetails.lad_trading_mode);
     }
   } catch (error) {
     const userId = req.params.id;
