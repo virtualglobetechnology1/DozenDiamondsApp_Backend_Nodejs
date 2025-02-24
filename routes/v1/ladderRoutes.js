@@ -31,6 +31,7 @@ const {
   updateLadderTargetPrice,
   updateLadderStepSize,
   updateLadderOrderSize,
+  putCashEmptyLadder,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -135,7 +136,14 @@ ladderRouter.patch(
   checkCurrentTradingMode,
   makeCashEmpty
 );
-
+ladderRouter.patch(
+  "/user/:id/ladder/update/put-cash-empty-ladder",
+  auth,
+  isAuthenticated,
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  putCashEmptyLadder
+);
 ladderRouter.post(
   "/user/:id/ladder/add-cash",
   auth,

@@ -589,6 +589,49 @@ const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
   }
 }
 
+
+const ordergenerator = async(lad_id ,tradingMode) =>{
+   try {
+        const ladderDetails = await dd_ladders_implementation.findOne({ where: { lad_id: lad_id , lad_trading_mode: tradingMode}, raw: true });
+        const currentPrice = await findCurrentPrice(ladderDetails.lad_ticker_id, ladderDetails.lad_user_id, ladderDetails.lad_trading_mode);
+        let orderObject = {
+          order_type: "BUY",
+          order_status: "OPEN",
+          order_ladder_name: ladderDetails.lad_name,
+          order_user_id: ladderDetails.lad_user_id,
+          order_position_id: null,
+          order_ladder_id: ladderDetails.lad_id,
+          order_automated: 1,
+          order_open_price: currentPrice,
+          order_trading_mode: tradingMode,
+          order_units: ladderDetails.lad_initial_buy_quantity,
+          order_closed_units: 0,
+          order_cash_gain: 0,
+          order_realized_profit: 0,
+          order_exchange: ladderDetails.lad_exchange,
+          order_ticker_id: ladderDetails.lad_ticker_id,
+          order_stock_name: ladderDetails.lad_ticker,
+          isDeletedOrders: false,
+        };
+        if(tradingMode == "REAL"){
+          // Crate order function
+          createRealTradingOrder(orderObject);
+        }else {
+          // simultion/ Real-time paper
+        let openOrderList =  createOrder(orderObject, tradingMode);
+          const initialBuy = false;
+          await executeOrderForSimulation(
+            openOrderList,
+            initialBuy,
+            res,
+            ladderDetails.lad_user_id,
+            ladderDetails.lad_trading_mode
+          );
+        }
+   } catch (error) {
+    errorResponse(res, 500, error.message, error);
+   }
+}
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -601,5 +644,6 @@ module.exports = {
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
-  isBrokerHasEnoughCashProvideToUser
-};
+  isBrokerHasEnoughCashProvideToUser,
+  ordergenerator
+};                                                                                                                                                                                                         
