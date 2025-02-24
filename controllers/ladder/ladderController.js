@@ -3316,6 +3316,7 @@ const makeCashEmpty = async (req, res) => {
         {
           where: {
             account_user_id: id,
+            isAccountDetailsDeleted: false
           },
         }
       );
