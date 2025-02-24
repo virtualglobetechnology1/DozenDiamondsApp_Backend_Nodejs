@@ -1887,6 +1887,7 @@ const executeOrderForRealTrading = async (
     }
 }
 
+
 const createRealTradingOrder = async (orderObject, productType) => {
     try {
         console.log("IN createRealTradingOrder", orderObject)
