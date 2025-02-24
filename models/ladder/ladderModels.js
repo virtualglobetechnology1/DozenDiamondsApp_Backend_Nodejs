@@ -51,7 +51,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
     //     allowNull: false
     // },
     lad_status: {
-      type: DataTypes.ENUM("ACTIVE", "INACTIVE","CASH-EMPTY"), //request
+      type: DataTypes.ENUM("ACTIVE", "INACTIVE", "CASH-EMPTY"), //request
       allowNull: false,
       defaultValue: "INACTIVE",
     },
@@ -222,8 +222,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
     },
     no_of_orders: {
       type: DataTypes.INTEGER, //I updated
-      allowNull: true,
-      defaultValue: 0,
+      allowNull: true
     },
     createdAt: {
       type: DataTypes.DATE,
@@ -235,14 +234,18 @@ const dd_ladders_implementation = sequelizeInstance.define(
       defaultValue: DataTypes.NOW,
       allowNull: false,
     },
-    recent_run:{
+    recent_run: {
       type: DataTypes.INTEGER,
-      defaultValue: 0
+      defaultValue: 0,
     },
-    isDeleteLadImp:{
+    isDeleteLadImp: {
       type: DataTypes.BOOLEAN,
-      defaultValue: false
-    }
+      defaultValue: false,
+    },
+    lad_cash_assigned: {
+      type: DataTypes.DECIMAL(13, 2), //request
+      allowNull: false,
+    },
   },
   {
     tableName: "dd_ladders_implementation",

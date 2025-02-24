@@ -8,7 +8,6 @@ const orderTradeRouter = require("./orderTradeRoutes");
 const smartApiRouters = require("./smartApiRoutes.js");
 const accountRouter = require("./accountRoutes");
 const searchRouter = require("./searchRoutes");
-const userRouter = require("./userRoutes.js");
 const userSettingRouter = require("./userSettingsRoutes.js");
 const tradeRouter = require("./tradeRoutes.js");
 const healthRouter = require("./healthRouter.js");
@@ -46,7 +45,6 @@ const stockParameterRecommendationRouter = require("./stockParameterRecommendati
 
 const router = express.Router();
 
-router.use("/", userRouter);
 router.use("/", userSettingRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);

@@ -5,7 +5,7 @@ const {
 const { dd_selected_stocks } = require("../../util/associations");
 const { errorResponse } = require("../errorhandler/responseHandler");
 
-const getLadderCreationTickers = async (userId) => {
+const getLadderCreationTickers = async (userId,tradingMode) => {
   try {
     const ladderCreationTickerList = await dd_selected_stocks.findAll({
       attributes: [
@@ -16,7 +16,7 @@ const getLadderCreationTickers = async (userId) => {
         ["ss_simulated_price", "ss_current_price"],
         "ss_exchange",
       ],
-      where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false},
+      where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false , trading_mode:tradingMode},
       raw: true,
     });
 
@@ -31,7 +31,7 @@ const getLadderCreationTickers = async (userId) => {
         "us_number_of_ladder",
         "us_simulated_price",
       ],
-      where: { user_id: userId ,isDeleteUserStock:false},
+      where: { user_id: userId ,isDeleteUserStock:false,trading_mode:tradingMode},
       raw: true,
     });
 

@@ -20,6 +20,13 @@ const querystring = require("querystring");
 const Joi = require("joi");
 const validateCreateLadderdata = (req, res, next) => {
   try {
+    if (!req.body.lad_cash_assigned) {
+      lad_cash_allocated = parseFloat(req.body.lad_cash_allocated);
+      let divisor = Math.pow(10, Math.floor(Math.log10(lad_cash_allocated)));
+      console.log(divisor);
+      let lad_cash_assigned = Math.ceil(lad_cash_allocated / divisor) * divisor;
+      req.body.lad_cash_assigned = lad_cash_assigned;
+    }
     const { error: bodyError } = ladderSchema.validate(req.body);
     console.log("bodyError", bodyError);
     if (bodyError) {
@@ -317,13 +324,11 @@ const validateTradingIsEnable = async (req, res, next) => {
 
     // console.log("userDetails", userDetails)
     if (userDetails.reg_enable_trading == 0) {
-      return res
-        .status(403)
-        .send({
-          message:
-            "Your trading account has been blocked by the admin. Please contact support for further assistance.",
-          status: false,
-        });
+      return res.status(403).send({
+        message:
+          "Your trading account has been blocked by the admin. Please contact support for further assistance.",
+        status: false,
+      });
     } else {
       next();
     }

@@ -32,6 +32,7 @@ const {
   updateLadderStepSize,
   updateLadderOrderSize,
   putCashEmptyLadder,
+  downloadLadderCsv,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -182,6 +183,14 @@ ladderRouter.patch(
   updateLadderStepSize
 );
 
+ladderRouter.get(
+  "/user/:id/ladder/downloadCsv",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  downloadLadderCsv
+)
+
 ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
   try {
     const tickerList = await dd_ticker_with_ladder.findAll({
@@ -208,3 +217,6 @@ ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
   }
 });
 module.exports = ladderRouter;
+
+
+

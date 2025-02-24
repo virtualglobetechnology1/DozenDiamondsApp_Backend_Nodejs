@@ -8,6 +8,8 @@ const { Sequelize } = require("sequelize");
 const { convertToCurrency } = require("../reuse/conversion");
 const { calculateCashGain } = require("../calculations/calculations");
 const { updateTradesParameters } = require("../trade/tradeMethods");
+const { sequelizeInstance } = require("../../util/database");
+const { create_user_activity } = require("../activity/activityMethods");
 
 const updateOrdersTradeStatusParameters = async (
   orderId,
@@ -19,56 +21,45 @@ const updateOrdersTradeStatusParameters = async (
   res
 ) => {
   try {
-    // console.log(orderId, orderStatus, orderClosedUnits, orderCashGain);
-
     const updateData = {};
 
     if (orderStatus !== null && orderStatus !== undefined) {
       updateData.ot_order_status = orderStatus;
     }
 
-    // Fetch all unsettled trades for the given order
     const unsettledTrades = await dd_orders_trades.findAll({
       where: {
         ot_order_id: orderId,
-        ot_order_status: "OPEN", // Not fully closed trades
+        ot_order_status: "OPEN",
       },
-      order: [["createdAt", "ASC"]], // Order by creation time to settle earlier trades first
+      order: [["createdAt", "ASC"]],
       raw: true,
     });
 
-    // console.log("unsettledTrades", unsettledTrades);
-    let remainingQuantityToSettle = Math.abs(orderClosedUnits); // Use absolute value to settle the units
-    // console.log("remainingQuantityToSettle", remainingQuantityToSettle);
+    let remainingQuantityToSettle = Math.abs(orderClosedUnits);
 
     for (let trade of unsettledTrades) {
-      const orderTradeId = trade.ot_id; // Assuming 'ot_id' is the primary key of the order trade
+      const orderTradeId = trade.ot_id;
       const openUnits = trade.ot_order_units - trade.ot_order_closed_units;
-      // console.log("openUnits", openUnits); // Calculate how many units are still open for this trade
 
       let settleQuantity;
 
       if (remainingQuantityToSettle > openUnits) {
-        // Settle the full open units if the remaining quantity is greater than the open units
         settleQuantity = openUnits;
         remainingQuantityToSettle -= openUnits;
       } else {
-        // Settle the remaining quantity
         settleQuantity = remainingQuantityToSettle;
-        remainingQuantityToSettle = 0; // No more quantity left to settle after this trade
+        remainingQuantityToSettle = 0;
       }
 
-      // Handle Sell Orders (negative values)
       if (orderType === "SELL") {
-        settleQuantity = -Math.abs(settleQuantity); // Make sure to store sell orders as negative
+        settleQuantity = -Math.abs(settleQuantity);
       }
 
-      // Calculate new closed units and cash gain for this trade
       const newClosedUnits = trade.ot_order_closed_units + settleQuantity;
       const newCashGain = (trade.ot_cash_gain || 0) + (orderCashGain || 0);
       const executionPrice = orderExecutionPrice;
 
-      // Update the trade record
       await dd_orders_trades.update(
         {
           ot_order_closed_units: newClosedUnits,
@@ -80,11 +71,10 @@ const updateOrdersTradeStatusParameters = async (
         }
       );
 
-      // If all units are settled, mark the trade as closed (optional, depending on your logic)
       if (newClosedUnits === trade.ot_order_units) {
         await dd_orders_trades.update(
           {
-            ot_order_status: "CLOSED", // You can use whatever status indicates closure
+            ot_order_status: "CLOSED",
           },
           {
             where: { ot_id: orderTradeId },
@@ -93,15 +83,12 @@ const updateOrdersTradeStatusParameters = async (
       }
 
       if (remainingQuantityToSettle === 0) {
-        break; // Stop if all the quantity has been settled
+        break;
       }
     }
 
     if (remainingQuantityToSettle > 0) {
-      // console.log(`Not enough trades to settle the full quantity. Remaining: ${remainingQuantityToSettle}`);
     }
-
-    // console.log("Updated orders trades successfully");
   } catch (error) {
     console.log("inside OrderTrades statusParamerter", error);
     throw error;
@@ -114,43 +101,32 @@ const updateOrderTradesParameters = async (
   orderExecutionPrice
 ) => {
   try {
-    //find all order trades by order id
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
     const unsettledTrades = await dd_orders_trades.findAll({
       where: {
         ot_order_id: orderId,
         ot_user_id: orderDetails.order_user_id,
-        ot_order_status: "OPEN", // Not fully closed trades
+        ot_order_status: "OPEN",
       },
-      order: [["createdAt", "DESC"]], // Order by creation time to settle earlier trades first
+      order: [["createdAt", "DESC"]],
       raw: true,
     });
 
-    console.log("unsettledTrades========", unsettledTrades);
-    //
+    let remainingQtyToSettle = orderClosedUnits;
 
-    //
-    let remainingQtyToSettle = orderClosedUnits; //100
-
-    // while (remainingQtyToSettle > 0) {
-    // Fetch trade details
-
-    console.log("remainingQtyToSettle____",remainingQtyToSettle)
     for (const orderTrade of unsettledTrades) {
       let qtyToSettle = Math.min(
         remainingQtyToSettle,
         orderTrade.ot_trade_order_units
       );
-      remainingQtyToSettle -= qtyToSettle;
-      // console.log("remainingQtyToSettle", remainingQtyToSettle, qtyToSettle);
 
-      //cash gain
+      remainingQtyToSettle -= qtyToSettle;
+
       let cashGain = await calculateCashGain(orderTrade, orderExecutionPrice);
 
-      //update in order_trades tabel
       await dd_orders_trades.update(
         {
-          ot_order_closed_units: qtyToSettle,
+          ot_order_closed_units: Math.max(0, qtyToSettle),
           ot_trade_execution_price: orderExecutionPrice,
           ot_order_status: "CLOSED",
           ot_cash_gain: cashGain,
@@ -158,26 +134,30 @@ const updateOrderTradesParameters = async (
         { where: { ot_id: orderTrade.ot_id } }
       );
 
-      //update in trades tabel
       const fetchUnsettledTradeUnits = await dd_trades.findByPk(
         orderTrade.ot_trade_id,
         { raw: true }
       );
-      //doing adding bcz in sell units are store in orders tabel in negative
-      const newUnsettledTradeUnits =
+
+      let newUnsettledTradeUnits =
         convertToCurrency(
           fetchUnsettledTradeUnits.trade_unsettled_trade_units
         ) + qtyToSettle;
-      // console.log("newUnsettledTradeUnits", newUnsettledTradeUnits)
+
+      if (newUnsettledTradeUnits < 0) {
+        remainingQtyToSettle = newUnsettledTradeUnits;
+        newUnsettledTradeUnits = 0;
+      }
+
       await dd_trades.update(
         { trade_unsettled_trade_units: newUnsettledTradeUnits },
         { where: { trade_id: orderTrade.ot_trade_id } }
       );
 
-      //find if trade_unsettled_trade_units == zero update it to settled
       const tradeDetails = await dd_trades.findByPk(orderTrade.ot_trade_id, {
         raw: true,
       });
+
       if (tradeDetails.trade_unsettled_trade_units == 0) {
         await dd_trades.update(
           { trade_status: "SETTLED" },
@@ -186,14 +166,21 @@ const updateOrderTradesParameters = async (
       }
     }
 
-    //below if condition will be removed after fixed
     if (unsettledTrades.length == 0) {
       await updateTradesParameters(orderId, orderClosedUnits);
     }
-    // }
   } catch (error) {
-    console.log("updateOrderTradesParameters", error);
-    return errorResponse(res, 500);
+    await create_user_activity(
+      "Error from updateOrderTradesParameteres function",
+      "000",
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
+    throw error;
   }
 };
 module.exports = {

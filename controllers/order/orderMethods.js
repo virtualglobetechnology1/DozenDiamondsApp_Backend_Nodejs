@@ -32,6 +32,12 @@ const {
 } = require("../calculations/calculations");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 
+const dotenv = require("dotenv");
+dotenv.config();
+const Queue = require("bull");
+
+const { orderQueue } = require("../../checkQueue.js");
+
 const {
   updateLadderStatusParameters,
   updateLadderRelationParameters,
@@ -89,12 +95,16 @@ const {
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
 const { cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 // const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
+const { sequelizeInstance } = require("../../util/database.js");
 
-const createOrder = async (orderObject, tradingMode) => {
+const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
+  const transaction = await sequelizeInstance.transaction();
   try {
     console.log("orderObject from createOrder", orderObject);
     let duplicateOrderList = [];
     let createOrderList = [];
+
+    // If transaction is not provided, create one
 
     let isDuplicateOrder = await dd_orders.findOne({
       where: orderObject,
@@ -108,28 +118,47 @@ const createOrder = async (orderObject, tradingMode) => {
       },
       raw: true,
     });
+
     console.log("here is the isDuplicatedOrder", isDuplicateOrder);
-    if (isDuplicateOrder != null) {
+
+    if (isDuplicateOrder) {
       duplicateOrderList.push(orderObject);
     } else {
       if (recent_run) {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
+
       const orderDetails = await dd_orders.create(orderObject);
 
+      console.log(orderDetails, "here is the orderDetails");
       createOrderList.push(orderDetails.dataValues);
+      orderObject.order_id = orderDetails.dataValues.order_id;
+      if (isInitialBuy) {
+        console.log("Adding order to queue for processing...", orderQueue);
+        await orderQueue.add(orderObject, { delay: 20000 });
+      }
+      // Commit the transaction if we created it
+
+      // Call updateCountFieldsInAccountTbl AFTER transaction is committed
+      await updateCountFieldsInAccountTbl(
+        orderObject.order_user_id,
+        tradingMode
+      );
 
       return {
         status: true,
-        duplicateOrderList: duplicateOrderList,
-        createOrderList: createOrderList,
+        duplicateOrderList,
+        createOrderList,
       };
-
-      await updateCountFieldsInAccountTbl(userId, tradingMode);
     }
+
+    // Commit transaction if no duplicate was found
   } catch (error) {
     console.log(error);
-    return { status: false, message: "Error", error: error };
+
+    // Rollback the transaction if we created it
+
+    return { status: false, message: "Error", error };
   }
 };
 
@@ -302,7 +331,8 @@ const handleLimitOrders = async (
         const currentPrice =
           await getSimulatedCurrentPriceWithTickerAndTickerId(
             orderDetails.order_ticker_id,
-            userId
+            userId,
+            orderDetails.order_trading_mode
           );
         console.log("currentPrice000", currentPrice);
         jsonData.currentPrice = convertToCurrency(
@@ -3033,8 +3063,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
 
     const sellOrderDetails = await createOrder(
       sellOrderObject,
-      sellOrderObject.order_trading_mode,
-      res
+      sellOrderObject.order_trading_mode
     );
 
     type = `Open Order`;
@@ -3074,8 +3103,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
 
     const buyOrderDetails = await createOrder(
       buyOrderObject,
-      buyOrderObject.order_trading_mode,
-      res
+      buyOrderObject.order_trading_mode
     );
     type = `Open Order`;
     jsonData = {};
@@ -3805,7 +3833,8 @@ const handleExecutionOfReplicateTradeOrder = async (
     const tickerActualPrice =
       await getSimulatedCurrentPriceWithTickerAndTickerId(
         orderObject.order_ticker_id,
-        orderObject.order_user_id
+        orderObject.order_user_id,
+        orderObject.order_trading_mode
       );
     const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
       orderObject.order_ladder_id,
@@ -3870,8 +3899,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       } else {
         sellOrderDetails = await createOrder(
           sellOrderObject,
-          sellOrderObject.order_trading_mode,
-          res
+          sellOrderObject.order_trading_mode
         );
       }
 
@@ -5212,7 +5240,8 @@ const executeOrderForSimulation = async (
           const tickerActualPrice =
             await getSimulatedCurrentPriceWithTickerAndTickerId(
               orderObject.order_ticker_id,
-              orderObject.order_user_id
+              orderObject.order_user_id,
+              orderObject.order_trading_mode
             );
           const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
             orderObject.order_ladder_id,
@@ -5650,7 +5679,8 @@ const executeOrderForSimulation = async (
           const tickerActualPrice =
             await getSimulatedCurrentPriceWithTickerAndTickerId(
               orderObject.order_ticker_id,
-              orderObject.order_user_id
+              orderObject.order_user_id,
+              orderObject.order_trading_mode
             );
           const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
             orderObject.order_ladder_id,

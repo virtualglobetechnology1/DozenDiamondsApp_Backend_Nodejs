@@ -4,7 +4,14 @@ const fs = require("fs");
 const nodemailer = require("nodemailer");
 const hbs = require("nodemailer-express-handlebars");
 const path = require("path");
-require('dotenv').config()
+const AWS = require("aws-sdk");
+require("dotenv").config();
+
+AWS.config.update({
+  accessKeyId: process.env.AWS_SES_ACCESS_KEY_ID,
+  secretAccessKey: process.env.AWS_SES_SECRET_ACCESS_KEY,
+  region: process.env.AWS_REGION,
+});
 
 const handlebarOptions = {
   viewEngine: {
@@ -25,7 +32,7 @@ module.exports.nodemailer = async (
 ) => {
   // console.log(otherAttachments)
   // console.log(userDetails)
-  console.log("req[0]", req[0])
+  console.log("req[0]", req[0]);
   let dataKeys = Object.keys(req[0]);
   // console.log(dataKeys)
   let csvheaderData = dataKeys.map((ele, index) => {
@@ -53,7 +60,7 @@ module.exports.nodemailer = async (
   ];
   if (
     (otherAttachments != undefined || otherAttachments != null,
-      otherAttachments.length > 0)
+    otherAttachments.length > 0)
   ) {
     for (let i = 0; i < otherAttachments.length; i++) {
       attachment.push(otherAttachments[i]);
@@ -74,36 +81,12 @@ module.exports.nodemailer = async (
   csvWriter.writeRecords(LadderData).then(async (resolved) => {
     console.log("CSV file created successfully");
     //Sending mail
-    const transporter = await nodemailer.createTransport({
-      // service: 'gmail',
-      // // auth: {
-      // //         user: 'vgtemployee12@gmail.com',
-      // //         pass: 'kjgswifjxrmxvcap'
-      // //     }
-      // // host: 'pro.turbo-smtp.com',
-      // host: 'mail.smtp2go.com',
-      // // port: 587,
-      // // secure: false,
-      // auth: {
-      //     // user: 'parvezk@virtualglobetechnology.com',
-      //     // pass: 'DsmQcH0F',
-      //     // user: 'vgtemployee12@gmail.com',
-      //     // pass: 'kjgswifjxrmxvcap'
-      //     user: 'virtualglobetechnology.com',
-      //     pass: 'dFJHFw483u3nCuoX'
-      // }
-
-      host: "mail.smtp2go.com",
-      port: 587,
-      secure: false,
-      requireTLS: true,
-      auth: {
-        // user: "virtualglobetechnology.com",
-        // pass: "Fdtbbwnj2bh29s9U",
-        user: "social.media@dozendiamonds.com",
-        pass: "GJcmTo7Lhre4MkCx",
-      },
+    const transporter = nodemailer.createTransport({
+      SES: new AWS.SES({
+        apiVersion: "2010-12-01",
+      }),
     });
+
     const mailOptions = {
       from: "social.media@dozendiamonds.com", // sender address
       to: `${userDetails.email}`, // list of receivers
@@ -221,7 +204,6 @@ module.exports.sendContactFormEmail = async (
   });
 };
 
-;
 module.exports.sendRUserDetailsViaEmail = async (
   data,
   emailSubject,
@@ -240,7 +222,7 @@ module.exports.sendRUserDetailsViaEmail = async (
       user: "social.media@dozendiamonds.com",
       pass: "GJcmTo7Lhre4MkCx",
     },
-  })
+  });
   let attachment = [
     {
       filename: "appBarLogo.jpg",
@@ -341,7 +323,7 @@ module.exports.sendEmailToContact = async (
   ];
   const mailOptions = {
     from: `social.media@dozendiamonds.com`, // sender address
-    to: ['contact@dozendiamonds.com'], // list of receivers
+    to: ["contact@dozendiamonds.com"], // list of receivers
     subject: emailSubject, // Subject line
     // attachments :[ {path: `${fileName}${i}.csv`}],
     attachments: attachment,
@@ -358,9 +340,7 @@ module.exports.sendEmailToContact = async (
 };
 
 //dailyTaskCron
-module.exports.dailyTaskCron = async (
-  emailSubject
-) => {
+module.exports.dailyTaskCron = async (emailSubject) => {
   const transporter = nodemailer.createTransport({
     host: "mail.smtp2go.com",
     port: 587,
@@ -376,8 +356,8 @@ module.exports.dailyTaskCron = async (
 
   const mailOptions = {
     from: "khomesh.g@virtualglobetechnology.com",
-    to: ["parvezk@virtualglobetechnology.com", `khomeshdevta@gmail.com`,],
-    cc: ['onkar@virtualglobetechnology.com', 'info@virtualglobetechnology.com'],
+    to: ["parvezk@virtualglobetechnology.com", `khomeshdevta@gmail.com`],
+    cc: ["onkar@virtualglobetechnology.com", "info@virtualglobetechnology.com"],
     subject: emailSubject,
     html: `<p>Dear Parvez Sir,</p>
     <p>I trust this message finds you well. As part of our ongoing efforts to maintain transparency and keep you informed about project progress, I am pleased to share the daily updates for Dozen Diamonds in the attached Excel link.</p>
@@ -388,8 +368,7 @@ module.exports.dailyTaskCron = async (
     Virtual Globe Technology<br>
     +91-9970690330<br>
     Visit: <a href="http://www.virtualglobetechnology.com">www.virtualglobetechnology.com</a><br>
-    Email: <a href="mailto:khomesh.g@virtualglobetechnology.com">khomesh.g@virtualglobetechnology.com</a></p>`,// plain text body
-
+    Email: <a href="mailto:khomesh.g@virtualglobetechnology.com">khomesh.g@virtualglobetechnology.com</a></p>`, // plain text body
   };
   transporter.use("compile", hbs(handlebarOptions));
 

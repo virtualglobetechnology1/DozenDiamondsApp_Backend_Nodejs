@@ -68,7 +68,8 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: await generateRandomPrice(1000, 6000),
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
-        recent_run:recentRun?.recent_run_id
+        recent_run:recentRun?.recent_run_id,
+        trading_mode:tradingMode
       });
 
       // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
@@ -93,7 +94,8 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: await generateRandomPrice(1000, 6000),
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
-        recent_run:recentRun?.recent_run_id
+        recent_run:recentRun?.recent_run_id,
+        trading_mode:tradingMode
       });
 
       return successResponse(
@@ -130,7 +132,8 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: 5000,
         ss_ltp_provided_by_broker: 5000,
-        recent_run:recentRun?.recent_run_id
+        recent_run:recentRun?.recent_run_id,
+        trading_mode:tradingMode
       });
 
       return successResponse(
@@ -148,7 +151,8 @@ const addStockInSstbl = async (req, res) => {
       ss_exchange: stockDetails.ticker_exchange,
       ss_simulated_price: tickerDetails.fetched[0].ltp || "",
       ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp || "",
-      recent_run:recentRun?.recent_run_id
+      recent_run:recentRun?.recent_run_id,
+      trading_mode:tradingMode
     });
 
     return successResponse(
@@ -338,8 +342,9 @@ const fetchStocksInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
     const userId = Number(req.params.id);
+    const  tradingMode = req.current_trading_mode
     const selectedStockList = await dd_selected_stocks.findAll({
-      where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false},
+      where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false ,trading_mode:tradingMode},
       raw: true,
     }); 
 

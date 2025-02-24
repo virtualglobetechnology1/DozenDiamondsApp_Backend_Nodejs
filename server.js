@@ -26,7 +26,6 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ noServer: true });
-const selectedStocksWss = new WebSocket.Server({ noServer: true });
 const {
   genericWs,
   userActivityWs,
@@ -91,15 +90,12 @@ const {
 } = require("./controllers/websocket/websocketController");
 const { dd_stock } = require("./models/stock/stockModel");
 const { dd_selected_stocks } = require("./util/associations");
-const { workflows } = require("googleapis/build/src/apis/workflows");
-const {
-  ddStockWebSocket,
-  genericWebSocket,
-} = require("./controllers/websocket/internalWebSocketController");
 const {
   addDeviceLog,
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
+const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
+// const { jobQueue } = require("./util/redisConfig");
 
 const port = process.env.PORT || 3000;
 
@@ -110,6 +106,39 @@ const intervalForAngelOneToken =
 app.use("/api/v1", router);
 app.use("/user", userRoute);
 
+const { getOrderFromRedis, orderQueue } = require("./checkQueue");
+const { dd_orders } = require("./models/order/orderModel");
+const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
+
+// app.get("/add-job", async (req, res) => {
+//   try {
+//     const jobData = { name: "Example Job", timestamp: Date.now() };
+
+//     const job = await jobQueue.add(jobData);
+
+//     res.send(`Job added with ID: ${job.id}`);
+//   } catch (err) {
+//     console.error("here is the error", err);
+//   }
+// });
+
+// app.get("/job-status/:id", async (req, res) => {
+//   const job = await jobQueue.getJob(req.params.id);
+
+//   if (!job) {
+//     return res.send("Job not found");
+//   }
+
+//   const state = await job.getState();
+//   const result = await job.finished().catch((err) => "Not finished yet");
+
+//   res.json({
+//     id: job.id,
+//     data: job.data,
+//     state: state,
+//     result: result,
+//   });
+// });
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
@@ -123,6 +152,20 @@ setInterval(() => {
   cronScheduler();
   console.log("1-hour completed");
 }, intervalForAngelOneToken);
+// cronForInitialBuyOrders();
+
+// Process jobs from the queue
+// jobQueue.process(async (job) => {
+//   console.log(`Processing job with data:`, job.data);
+//   // Simulate a time-consuming task
+//   await new Promise((resolve) => setTimeout(resolve, 20000));
+//   console.log(`Finished processing job ID: ${job.id}`);
+//   return { result: "Job completed successfully" };
+// });
+
+// Add jobs to the queue through an API endpoint
+
+// Check job status
 
 app.use(morgan("combined"));
 
@@ -143,6 +186,28 @@ setInterval(async () => {
     newToken = await generateSmartApiToken();
   }
 }, intervalForAngelOneToken);
+
+orderQueue.process(async (job) => {
+  try {
+    const jobId = job.id;
+    const orderId = await getOrderFromRedis(jobId);
+    const orderDetail = await dd_orders.findOne({
+      where: { order_id: orderId },
+      raw: true,
+    });
+    console.log(orderDetail, "isExecuted");
+    if (orderDetail.order_status === "CLOSED") {
+      console.log("it is closed");
+      return Promise.resolve();
+    } else {
+      await fomoInitialBuyCash(orderDetail);
+    }
+
+    return Promise.resolve();
+  } catch (error) {
+    console.error("here is the error", error);
+  }
+});
 // 15 minutes in milliseconds
 setInterval(addDeviceLog, intervalForSocketData);
 setInterval(addPlatformActiveLog, intervalForSocketData);
@@ -152,151 +217,14 @@ app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
 
-wss.on("connection", (socket, req, res) => {
-  console.log("WebSocket client connected.");
-
-  const queryParams = url.parse(req.url, true).query;
-
-  const userId = queryParams.userId;
-  console.log("userId", userId);
-
-  socket.on("message", async (message) => {
-    const messageStr = message.toString();
-    console.log("Received:", messageStr);
-
-    if (messageStr !== "pong") {
-      try {
-        const sanitizedMessageStr = messageStr
-          .replace(/'/g, '"')
-          .replace(/"\s*"/g, "");
-
-        const messageObj = JSON.parse(sanitizedMessageStr);
-        console.log("messageObj:", messageObj);
-
-        const tokenInt = parseInt(messageObj.token);
-        console.log("token-id:", tokenInt);
-
-        const lastTradedPrice =
-          convertToCurrency(messageObj.last_traded_price) / 100;
-        const stock = await dd_selected_stocks.findOne({
-          where: {
-            ss_reg_id: userId,
-            ss_security_code: tokenInt,
-            ss_removed: 0,
-          },
-          attributes: [
-            "ss_ltp_provided_by_broker",
-            "ss_security_code",
-            "ss_ticker_id",
-          ],
-          raw: true,
-        });
-
-        console.log("stock-->", stock);
-        console.log(
-          "isPriceChange",
-          stock.ss_ltp_provided_by_broker,
-          lastTradedPrice,
-          convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice
-        );
-
-        if (
-          stock &&
-          convertToCurrency(stock.ss_ltp_provided_by_broker) != lastTradedPrice
-        ) {
-          const isPriceUpdatedInDb = await dd_selected_stocks.update(
-            { ss_ltp_provided_by_broker: lastTradedPrice },
-            {
-              where: {
-                ss_reg_id: userId,
-                ss_security_code: tokenInt,
-                ss_removed: 0,
-              },
-            }
-          );
-
-          const isRealPriceUpdatedInDb = await dd_stock.update(
-            { ticker_price: lastTradedPrice },
-            { where: { ticker_id: stock.ss_ticker_id } }
-          );
-
-          console.log(
-            "isPriceUpdatedInDb:",
-            isPriceUpdatedInDb,
-            isRealPriceUpdatedInDb
-          );
-          console.log("Price updated to:", lastTradedPrice);
-
-          const logEntry = {
-            timestamp: new Date().toISOString(),
-            subscription_mode: messageObj.subscription_mode,
-            exchange_type: messageObj.exchange_type,
-            token: tokenInt,
-            sequence_number: messageObj.sequence_number,
-            exchange_timestamp: messageObj.exchange_timestamp,
-            last_traded_price: lastTradedPrice,
-          };
-
-          const logFilePath = path.join(__dirname, "price_change_logs.log");
-          fs.appendFileSync(
-            logFilePath,
-            JSON.stringify(logEntry, null, 2) + ",\n",
-            "utf8"
-          );
-          console.log("Logged price change:", logEntry);
-
-          await handleSimulationPaper(userId, "REALTIME-PAPER", tokenInt, res);
-        } else {
-          console.log("No price change detected.");
-        }
-      } catch (err) {
-        console.error("Failed to process message:", messageStr, err);
-      }
-    }
-  });
-
-  socket.on("close", () => {
-    console.log("WebSocket client disconnected.");
-  });
-});
-
 cronSchedulerToPlaceOrder();
 cronSchedulerToVerifyOrderBook();
-
-selectedStocksWss.on("connection", async (socket, req) => {
-  const params = new URLSearchParams(req.url.split("?")[1]);
-  console.log(`here is the params ${params}`);
-  const userId = params.get("userId");
-  console.log(`here is the id ${userId}`);
-
-  console.log(`WebSocket client connected to /selected-stocks with userId:`);
-
-  socket.on("message", (message) => {
-    console.log(`Received message on /selected-stocks: ${message}`);
-    socket.send(`Echo from /selected-stocks: ${message}`);
-  });
-
-  socket.on("close", async () => {
-    await handleWebsocket(null, false);
-    console.log(
-      `WebSocket client disconnected from /selected-stocks with userId:`
-    );
-  });
-});
 
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)
     .pathname;
 
-  if (pathname === "/") {
-    wss.handleUpgrade(request, socket, head, (ws) => {
-      wss.emit("connection", ws, request);
-    });
-  } else if (pathname === "/selected-stocks") {
-    selectedStocksWss.handleUpgrade(request, socket, head, (ws) => {
-      selectedStocksWss.emit("connection", ws, request);
-    });
-  } else if (pathname == "/ddStockTable") {
+  if (pathname == "/ddStockTable") {
     ddStockTableWs.handleUpgrade(request, socket, head, (ws) => {
       ddStockTableWs.emit("connection", ws, request);
     });
@@ -312,11 +240,10 @@ server.on("upgrade", (request, socket, head) => {
     socket.destroy();
   }
 });
-
 server.listen(port, "0.0.0.0", function () {
   console.log(`Node app is running on ${port}`);
 });
 
 // Schedule a task to run every 15 minutes
 
-module.exports = { app, genericWs };
+module.exports = { app, genericWs, orderQueue };

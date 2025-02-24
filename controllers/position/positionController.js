@@ -607,6 +607,8 @@ const downloadPositionCsv = async (req, res) => {
       where: {
         postn_user_id: parseInt(req.params.id),
         postn_position_status: "OPEN",
+        isDeletedPosition: false,
+        postn_trading_mode: req.current_trading_mode
       },
       raw: true,
     });
@@ -636,6 +638,7 @@ const downloadPositionCsv = async (req, res) => {
       //   raw: true,
       // });
 
+
       let currentPrice = await dd_user_stock.findOne({
         where: {
           us_ticker_id: position.postn_ticker_id,
@@ -654,24 +657,26 @@ const downloadPositionCsv = async (req, res) => {
         where: {
           lad_user_id: parseInt(req.params.id),
           lad_ticker: position.postn_ticker,
+          lad_trading_mode: req.current_trading_mode
         },
         raw: true,
       });
-
+  
+      console.log("ladderDetails", ladderDetails);
       // Calculate total profit/loss
       let totalProfitLoss =
-        parseInt(position.pos_total_buy_qty) *
+        parseInt(position.postn_total_quantity) *
         parseFloat(currentPrice.us_simulated_price) -
-        parseFloat(ladderDetails.lad_initial_purchase_price) *
+        parseFloat(ladderDetails.lad_initial_buy_price) *
         parseInt(ladderDetails.lad_initial_buy_quantity);
 
       // Fill tempObj with calculated details
       tempObj.no = filteredPositions.length + 1;
-      tempObj.stock_name = position.pos_stock_name;
-      tempObj.quantity = position.pos_total_buy_qty;
+      tempObj.stock_name = position.postn_ticker;
+      tempObj.quantity = position.postn_total_quantity;
       tempObj.total_profit_and_loss = totalProfitLoss;
       tempObj.average_purchase_price = (
-        -Number(position.cash_gain) / Number(position.pos_total_buy_qty)
+        -Number(position.postn_cash_gain) / Number(position.postn_total_quantity)
       ).toFixed(2);
       tempObj.current_price = parseFloat(currentPrice.us_simulated_price);
       filteredPositions.push(tempObj);

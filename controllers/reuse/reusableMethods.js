@@ -45,13 +45,18 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd__run, dd_run } = require("../../models/run/runModel");
 
-const decrementWatchlistCount = async (tickerId, userId) => {
+const decrementWatchlistCount = async (tickerId, userId, tradingMode) => {
   console.log("Ticker ID and User ID:", tickerId, userId);
 
   try {
     // Handle user-specific stock (dd_user_stock)
     const userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId,isDeleteUserStock: false },
+      where: {
+        us_ticker_id: tickerId,
+        user_id: userId,
+        isDeleteUserStock: false,
+        trading_mode: tradingMode,
+      },
     });
 
     if (userStockFind) {
@@ -259,7 +264,8 @@ const updateLtpViaBroker = async (req, res, next) => {
 };
 const getSimulatedCurrentPriceWithTickerAndTickerId = async (
   tickerIdList,
-  userId
+  userId,
+  tradingMode
 ) => {
   try {
     // Fetch simulated values for the user and ticker list
@@ -269,10 +275,19 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
         "user_id",
         "us_simulated_price", // Removed duplicate us_ticker_id
       ],
-      where: { us_ticker_id: tickerIdList, user_id: userId, isDeleteUserStock: false},
+      where: {
+        us_ticker_id: tickerIdList,
+        user_id: userId,
+        isDeleteUserStock: false,
+        trading_mode: tradingMode,
+      },
       raw: true,
     });
 
+    console.log(
+      "here is the AllRequiredSimulatedValueParameterList",
+      AllRequiredSimulatedValueParameterList
+    );
     // Fetch LTP prices for the ticker list
     const getltpPrice = await dd_stock.findAll({
       attributes: ["ticker_id", "ticker_price"],
@@ -290,14 +305,14 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
     const combinedResults = AllRequiredSimulatedValueParameterList.map(
       (item) => ({
         ...item, // Spread the properties from the first query
-        us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || "0" // Match price using the map
+        us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || "0", // Match price using the map
       })
     );
 
     return combinedResults; // Return the combined results
   } catch (error) {
     console.log("Error:", error);
-    return []; // Return an empty array on error
+    throw error; // Return an empty array on error
   }
 };
 const checkCurrentSimulationMode = async (userId) => {
@@ -322,89 +337,116 @@ const resetUserAccountData = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
     const userId = parseInt(req.params.id);
-    const tradingMode = req.current_trading_mode
+    const tradingMode = req.current_trading_mode;
 
-  await dd_run.update({ Deleted: "yes"},{
+    await dd_run.update(
+      { Deleted: "yes" },
+      {
         where: {
-          userId: userId
-        },transaction
-      })
- 
-    const runDetails = await dd_run.create({
-      userId: userId,
-      TradingMode: tradingMode
-    },{ transaction })
+          userId: userId,
+        },
+        transaction,
+      }
+    );
 
+    const runDetails = await dd_run.create(
+      {
+        userId: userId,
+        TradingMode: tradingMode,
+      },
+      { transaction }
+    );
 
-     await dd_recent_run.update(
-      {recent_run_id:runDetails?.dataValues?.run_id},
-      {where:{ user_id:userId,trading_mode:tradingMode},
-      transaction
-    })
+    await dd_recent_run.update(
+      { recent_run_id: runDetails?.dataValues?.run_id },
+      { where: { user_id: userId, trading_mode: tradingMode }, transaction }
+    );
 
     const recent_run = await dd_recent_run.findOne({
       where: { user_id: userId, trading_mode: tradingMode },
       raw: true,
-      transaction
+      transaction,
     });
     const watchListCount = await dd_watchlist.findAll({
-      attributes: ["wl_ticker_id"], 
+      attributes: ["wl_ticker_id"],
       where: { wl_reg_id: userId },
       raw: true,
-      transaction
+      transaction,
     });
-   
+
     for (let i = 0; i < watchListCount.length; i++) {
-      await decrementWatchlistCount(watchListCount[i].wl_ticker_id, userId);
+      await decrementWatchlistCount(
+        watchListCount[i].wl_ticker_id,
+        userId,
+        tradingMode
+      );
     }
-  
+
     await dd_ladders_implementation.update(
-      {isDeleteLadImp:true},
-      {where:{ lad_user_id: userId, lad_trading_mode: tradingMode }, transaction}
+      { isDeleteLadImp: true },
+      {
+        where: { lad_user_id: userId, lad_trading_mode: tradingMode },
+        transaction,
+      }
     );
 
     await dd_ladders_definition.update(
-      {isDeleteLadDef:true},
-      { where: { lad_definition_user_id: userId }, transaction}
+      { isDeleteLadDef: true },
+      { where: { lad_definition_user_id: userId }, transaction }
     );
 
     await dd_orders.update(
-      {isDeletedOrders:true},
-      { where: { order_user_id: userId , order_trading_mode :tradingMode}, transaction}
+      { isDeletedOrders: true },
+      {
+        where: { order_user_id: userId, order_trading_mode: tradingMode },
+        transaction,
+      }
     );
 
     await dd_trades.update(
-      {isDeleteTrade:true},
-      { where: { trade_user_id: userId , trade_trading_mode:tradingMode},transaction}
-     );
+      { isDeleteTrade: true },
+      {
+        where: { trade_user_id: userId, trade_trading_mode: tradingMode },
+        transaction,
+      }
+    );
 
     await dd_positions.update(
-      { isDeletedPosition:true},
-      { where: { postn_user_id: userId , postn_trading_mode:tradingMode },transaction}
+      { isDeletedPosition: true },
+      {
+        where: { postn_user_id: userId, postn_trading_mode: tradingMode },
+        transaction,
+      }
     );
 
     await dd_user_activity.update(
-      {isDeleteUserActivity:true},
-      { where: { act_user_id: userId  ,activity_trading_mode:tradingMode},transaction }
+      { isDeleteUserActivity: true },
+      {
+        where: { act_user_id: userId, activity_trading_mode: tradingMode },
+        transaction,
+      }
     );
 
     await dd_user_stock.update(
-      {isDeleteUserStock:true},
-      { where: { user_id: userId },transaction}
+      { isDeleteUserStock: true },
+      { where: { user_id: userId, trading_mode: tradingMode }, transaction }
     );
 
     await dd_watchlist.update(
-      {isDeleteWatchList:true},
-      { where: { wl_reg_id: userId },transaction}
-     );
+      { isDeleteWatchList: true },
+      { where: { wl_reg_id: userId, trading_mode: tradingMode }, transaction }
+    );
 
-    await deleteSelectedStock({ ss_reg_id: userId });
+    await deleteSelectedStock({ ss_reg_id: userId, trading_mode: tradingMode });
 
     await dd_user_account_details.update(
-      {isAccountDetailsDeleted:true},
-      { where: { account_user_id: userId  ,account_trading_mode:tradingMode},transaction }
+      { isAccountDetailsDeleted: true },
+      {
+        where: { account_user_id: userId, account_trading_mode: tradingMode },
+        transaction,
+      }
     );
-  
+
     const isCreated = await dd_user_account_details.create(
       {
         account_funds_in_play: 1000000,
@@ -423,15 +465,15 @@ const resetUserAccountData = async (req, res) => {
         account_inactive_ladders_count: 0,
         account_open_orders_count: 0,
         account_realized_profit: 0.0,
-        account_user_id: userId ,
+        account_user_id: userId,
         recent_run: recent_run?.recent_run_id,
-        account_trading_mode:tradingMode
+        account_trading_mode: tradingMode,
       },
       { transaction }
     );
-  
+
     // console.log("isUpdated", isUpdated);
-  
+
     await dd_registrations.update(
       { reg_trading_status: false },
       { where: { reg_id: userId }, transaction }
@@ -590,7 +632,11 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
     if (tradingMode == "SIMULATION-PAPER") {
       const tickerCurrentPrice = await dd_user_stock.findOne({
         attributes: ["us_simulated_price"],
-        where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
+        where: {
+          us_ticker_id: tickerId,
+          user_id: userId,
+          isDeleteUserStock: false,
+        },
       });
 
       return tickerCurrentPrice.us_simulated_price;
@@ -603,7 +649,11 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
         attributes: ["ticker_price"],
         where: { ticker_id: tickerId },
       });
-        console.log("here is the tickerCurrentPrice",tickerId, tickerCurrentPrice.ticker_price);
+      console.log(
+        "here is the tickerCurrentPrice",
+        tickerId,
+        tickerCurrentPrice.ticker_price
+      );
       return tickerCurrentPrice.ticker_price;
     }
   } catch (error) {

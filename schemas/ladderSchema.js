@@ -15,6 +15,7 @@ const ladderSchema = Joi.object({
   // lad_cash_assigned: Joi.number().precision(2).positive().required(),
   target_price_multiplier: Joi.number().precision(2).positive().required(),
   continue_trading_after_hitting_target_price: Joi.boolean().required(),
+  lad_cash_assigned: Joi.number().precision(2).positive().required(),
 });
 
 const addCashToLadderSchema = Joi.object({
