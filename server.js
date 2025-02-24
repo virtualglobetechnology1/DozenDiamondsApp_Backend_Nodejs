@@ -186,12 +186,6 @@ setInterval(async () => {
     newToken = await generateSmartApiToken();
   }
 }, intervalForAngelOneToken);
-orderQueue.getJobs(["waiting", "active", "delayed"]).then((jobs) => {
-  console.log(
-    "Current jobs in queue:",
-    jobs.map((job) => job.id)
-  );
-});
 
 orderQueue.process(async (job) => {
   try {
