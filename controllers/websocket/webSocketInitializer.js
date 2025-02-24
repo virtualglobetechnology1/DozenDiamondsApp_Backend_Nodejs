@@ -44,7 +44,6 @@ ddStockTableWs.on("connection", async (socket, req) => {
     ticker_name: stock.dataValues.ticker_name,
     ticker_price: String(stock.dataValues.ticker_price),
     ticker_exchange: stock.dataValues.ticker_exchange,
-    previous_close: stock.dataValues.ticker_exchange,
   }));
 
   const initialMessage = JSON.stringify({
