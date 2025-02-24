@@ -2,11 +2,7 @@ const Redis = require("ioredis");
 const dotenv = require("dotenv");
 dotenv.config();
 const Queue = require("bull");
-const redisOptions = {
-  host: process.env.REDIS_HOST,
-  port: process.env.REDIS_PORT,
-  password: process.env.REDIS_PASSWORD, // Add the Redis password here
-};
+const { redisOptions } = require("./util/redisConfig");
 
 const orderQueue = new Queue(process.env.REDIS_INITIAL_BUY_QUEUE_NAME, {
   redis: redisOptions,
