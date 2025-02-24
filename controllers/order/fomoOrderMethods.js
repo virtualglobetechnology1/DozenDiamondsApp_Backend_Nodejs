@@ -15,7 +15,7 @@ const {
 } = require("./orderMethods.js");
 const ladder = require("../../validation/ladder.js");
 const { Op } = require("sequelize");
-const { modifyLadder } = require("../ladder/ladderMethods.js");
+// const { modifyLadder } = require("../ladder/ladderMethods.js");
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel.js");
@@ -67,6 +67,53 @@ const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 const { dd_trades } = require("../../models/trade/tradeModels.js");
 const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
+const { BadRequestError, NotFoundError } = require("../errorhandler/responseHandler.js");
+
+const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
+  try {
+    if (ladderId) {
+      if (!ladderUserId) {
+        throw new BadRequestError("lad_user_id is required.");
+      }
+    } else {
+      throw new BadRequestError("lad_id is required.");
+    }
+
+    // check whether the ladder is exist or not
+    const ladder = await dd_ladders_implementation.findOne({
+      where: { lad_id: ladderId, lad_user_id: ladderUserId },
+    });
+
+    // if ladder does not exist throw message : ladder not found or something else...
+    if (!ladder) {
+      throw new NotFoundError("Ladder not found or not modified successfully");
+    }
+
+    const ladderUpdateObject = {};
+    Object.keys(ladderObject).map((key) => {
+      if (ladderObject[key]) {
+        ladderUpdateObject[key] = ladderObject[key];
+      }
+    });
+
+    // update the ladder data that you want to update
+    const ladderUpdate = await dd_ladders_implementation.update(
+      ladderUpdateObject,
+      { where: { lad_id: ladderId, lad_user_id: ladderUserId } }
+    );
+
+    // after successfull updation of ladder return from the function
+    if (ladderUpdate) {
+      return true;
+      // return res.status(200).json({ message: "Ladder modified successfully" });
+    }
+  } catch (error) {
+    console.error("Error modifying ladder", error);
+    return res
+      .status(400)
+      .json({ message: "Failed to modify ladder", error: error.message });
+  }
+};
 
 const executePartialSellOrder = async (
   cashWithdrawn,
@@ -323,7 +370,7 @@ const executePartialBuyOrder = async (
         account_details.account_unallocated_cash
       );
       if (cashAdded > account_details.account_unallocated_cash) {
-        throw new Error("Cash Added should be smaller than Unallocated cash");
+        throw new BadRequestError("Cash Added should be smaller than Unallocated cash");
       }
 
       await dd_user_account_details.decrement(

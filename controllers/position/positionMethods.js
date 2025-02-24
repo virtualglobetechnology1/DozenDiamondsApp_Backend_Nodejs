@@ -3,7 +3,7 @@ const { dd_orders } = require("../../models/order/orderModel")
 const { dd_positions } = require("../../models/position/positionModels")
 const { dd_trades } = require("../../models/trade/tradeModels")
 const { errorResponse } = require("../errorhandler/responseHandler")
-const { convertToCurrency } = require("../reuse/conversion")
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion")
 const { updateLadderRelationParameters } = require("../ladder/ladderUpdateMethods")
 const { updateOrderRelationParameters } = require("../order/orderUpdateMethods")
 
