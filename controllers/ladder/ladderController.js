@@ -2986,6 +2986,16 @@ const updateLadderTargetPrice = async (req, res) => {
             res
           );
 
+          if (tradingMode == "REAL") {
+            await Promise.all(previousOrders.map(async (orderToCancel) => {
+              await cancelRealOrder(id, orderToCancel);
+            }))
+          } else {
+            for (let order of previousOrders) {
+              await cancelSimulatedOrder(order.order_id, res);
+            }
+          }
+
           await handleLimitOrders(
             orderDetails.order_id,
             orderDetails.order_user_id,
@@ -2999,18 +3009,6 @@ const updateLadderTargetPrice = async (req, res) => {
             createRealTradingOrder
           );
 
-          // for (let order of previousOrders) {
-          //   await cancelSimulatedOrder(order.order_id, res);
-          // }
-          if (tradingMode == "REAL") {
-            await Promise.all(previousOrders.map(async (orderToCancel) => {
-              await cancelRealOrder(id, orderToCancel);
-            }))
-          } else {
-            for (let order of previousOrders) {
-              await cancelSimulatedOrder(order.order_id, res);
-            }
-          }
         }
       }
 
@@ -3326,6 +3324,7 @@ const moveFundsToLadder = async (req, res) => {
     return errorResponse(res, 500, error.message, error);
   }
 };
+
 const makeCashEmpty = async (req, res) => {
   try {
     const { lad_id } = req.body;

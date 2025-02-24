@@ -152,6 +152,7 @@ const dd_angel_one_daily_order_book = sequelizeInstance.define('dd_angel_one_dai
         },
         uniqueorderid: {
             type: DataTypes.TEXT,
+            unique: true,
             allowNull: true
         },
         exchangeorderid: {
