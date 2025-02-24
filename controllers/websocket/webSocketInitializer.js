@@ -5,7 +5,6 @@ const {
 } = require("./internalWebSocketController");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const NSELive = require("./nseData");
 
 const userActivityWs = new WebSocket.Server({ noServer: true });
 
@@ -37,27 +36,16 @@ ddStockTableWs.on("connection", async (socket, req) => {
   });
   console.log("her is the stock values", stockDataWithPrices);
 
-  const messageData = await Promise.all(
-    stockDataWithPrices.map(async (stock) => {
-      const nse = new NSELive();
-      const quote = await nse.stockQuote(stock.dataValues.ticker_name);
-
-      const previousClose = quote?.priceInfo?.previousClose
-        ? String(quote.priceInfo.previousClose)
-        : null;
-
-      return {
-        created_at: stock.dataValues.created_at.toISOString(),
-        updated_at: stock.dataValues.updated_at.toISOString(),
-        dd_stock_id: stock.dataValues.dd_stock_id,
-        ticker_id: stock.dataValues.ticker_id,
-        ticker_name: stock.dataValues.ticker_name,
-        ticker_price: String(stock.dataValues.ticker_price),
-        ticker_exchange: stock.dataValues.ticker_exchange,
-        previous_close: previousClose,
-      };
-    })
-  );
+  const messageData = stockDataWithPrices.map((stock) => ({
+    created_at: stock.dataValues.created_at.toISOString(),
+    updated_at: stock.dataValues.updated_at.toISOString(),
+    dd_stock_id: stock.dataValues.dd_stock_id,
+    ticker_id: stock.dataValues.ticker_id,
+    ticker_name: stock.dataValues.ticker_name,
+    ticker_price: String(stock.dataValues.ticker_price),
+    ticker_exchange: stock.dataValues.ticker_exchange,
+    previous_close: stock.dataValues.ticker_exchange,
+  }));
 
   const initialMessage = JSON.stringify({
     ddStock: messageData,
