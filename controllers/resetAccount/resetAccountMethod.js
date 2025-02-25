@@ -27,6 +27,7 @@ const { decrementWatchlistCount } = require("../watchList/watchListMethod");
 const { updateCountFieldsInAccountTbl } = require("../account/accountMethods");
 const { create_user_activity } = require("../activity/activityMethods");
 const { sequelizeInstance } = require("../../util/database");
+const ladder = require("../../validation/ladder");
 
 const createRetainLadder = async (
   res,
@@ -82,7 +83,7 @@ const createRetainLadder = async (
         lad_target_price: ladder.targetPrice,
         lad_num_of_steps_above: ladder.calculatedStepsAbove,
         lad_num_of_steps_below: ladder.numberOfStepsBelow,
-        lad_cash_needed: ladder.cashNeeded,
+        lad_cash_needed: ladder.actualCashAllocated,
         lad_initial_buy_price: ladder.initialBuyPrice,
         lad_current_quantity: 0,
         lad_step_size: ladder.stepSize,
@@ -187,63 +188,6 @@ const createRetainLadder = async (
     });
 
     await updateCountFieldsInAccountTbl(userId, tradingMode, transaction);
-
-    const userAccountDetails = await dd_user_account_details.findOne({
-      where: {
-        account_user_id: userId,
-        isAccountDetailsDeleted: false,
-        account_trading_mode: tradingMode,
-      },
-      raw: true,
-    });
-    console.log("here is the userAccountDetails", userAccountDetails);
-    const currentFundsInPlay = userAccountDetails
-      ? parseFloat(userAccountDetails.account_funds_in_play)
-      : 0;
-    const unallocatedCash = userAccountDetails
-      ? parseFloat(userAccountDetails.account_unallocated_cash)
-      : 0;
-    // Log all ladder variables
-
-    // Calculate values separately and log sums
-    const updatedFundsInPlay = currentFundsInPlay + ladder.cashAssigned;
-    const updatedCashLeft = currentFundsInPlay + ladder.cashAssigned;
-    const updatedCashDeposit = currentFundsInPlay + ladder.cashAssigned;
-    const updatedUnallocatedCash =
-      unallocatedCash + (ladder.cashAssigned - ladder.actualCashAllocated);
-    const updatedCashForNewLadders =
-      unallocatedCash + (ladder.cashAssigned - ladder.actualCashAllocated);
-
-    const isCreated = await dd_user_account_details.update(
-      {
-        account_funds_in_play: updatedFundsInPlay,
-        account_cash_left: updatedFundsInPlay,
-        account_cash_deposit: updatedFundsInPlay,
-        account_unallocated_cash: updatedUnallocatedCash,
-        account_cash_for_new_ladders: updatedCashForNewLadders,
-        account_cash_left_in_ladders: 0.0,
-        account_cash_needed_for_active_ladders: ladder.actualCashAllocated,
-        account_extra_cash_left: 0.0,
-        account_extra_cash_generated: 0.0,
-        account_unsold_stocks_cash_gain: 0.0,
-        account_cash_needed_for_inactive_ladders: 0.0,
-        account_selected_tickers_count: 0,
-        account_active_ladders_count: 0,
-        account_inactive_ladders_count: 0,
-        account_open_orders_count: 0,
-        account_realized_profit: 0.0,
-        recent_run: runId,
-        account_trading_mode: tradingMode,
-      },
-      {
-        where: {
-          account_user_id: userId,
-          account_trading_mode: tradingMode,
-          isAccountDetailsDeleted: false,
-        },
-        transaction,
-      }
-    );
   } catch (err) {
     console.error("calculateAndCreateNewLadder error: ", err);
     throw err;
@@ -476,8 +420,85 @@ function calculateLadderParameters(ladderDetails, currentPrice) {
     actualCashAllocated: Number(actualCashAllocated.toFixed(2)),
   };
 }
+const updateUserAccountDetails = async (userId, tradingMode, runId) => {
+  try {
+    const ladderDetails = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        isDeleteLadImp: false,
+        lad_trading_mode: tradingMode,
+      },
+      raw: true,
+    });
+
+    if (!ladderDetails.length) {
+      console.log("No ladders found for user.");
+      return;
+    }
+
+    // Accumulate values to avoid multiple updates
+    let totalFundsInPlay = 0;
+    let totalUnallocatedCash = 0;
+    let totalCashNeededForActiveLadders = 0;
+
+    for (const ladder of ladderDetails) {
+      console.log("here is the ladder: ", ladder);
+      totalFundsInPlay += convertToCurrency(ladder.lad_cash_assigned);
+      totalUnallocatedCash +=
+        convertToCurrency(ladder.lad_cash_assigned) -
+        convertToCurrency(ladder.lad_cash_allocated);
+      totalCashNeededForActiveLadders += convertToCurrency(
+        ladder.lad_cash_allocated
+      );
+    }
+
+    console.log(
+      "here is the totalFundsInPlay: ",
+      totalFundsInPlay,
+      totalUnallocatedCash,
+      totalCashNeededForActiveLadders
+    );
+    // Perform a single update
+    const isUpdated = await dd_user_account_details.update(
+      {
+        account_funds_in_play: totalFundsInPlay,
+        account_cash_left: totalFundsInPlay,
+        account_cash_deposit: totalFundsInPlay,
+        account_unallocated_cash: totalUnallocatedCash,
+        account_cash_for_new_ladders: totalUnallocatedCash,
+        account_cash_left_in_ladders: 0.0,
+        account_cash_needed_for_active_ladders: totalCashNeededForActiveLadders,
+        account_extra_cash_left: 0.0,
+        account_extra_cash_generated: 0.0,
+        account_unsold_stocks_cash_gain: 0.0,
+        account_cash_needed_for_inactive_ladders: 0.0,
+        account_selected_tickers_count: 0,
+        account_active_ladders_count: 0,
+        account_inactive_ladders_count: 0,
+        account_open_orders_count: 0,
+        account_realized_profit: 0.0,
+        recent_run: runId,
+        account_trading_mode: tradingMode,
+      },
+      {
+        where: {
+          account_user_id: userId,
+          account_trading_mode: tradingMode,
+          isAccountDetailsDeleted: false,
+        },
+      }
+    );
+
+    console.log("User account details updated successfully:", isUpdated);
+  } catch (err) {
+    console.error("Error in updateUserAccountDetails:", err);
+    throw err;
+  }
+};
+
 module.exports = {
   createRetainLadder,
   resetAccountParameters,
+  updateUserAccountDetails,
   retainLadder,
 };
