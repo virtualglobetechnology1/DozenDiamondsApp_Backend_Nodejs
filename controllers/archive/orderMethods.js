@@ -281,7 +281,8 @@ const handleLimitOrders = async (
       let jsonData = {};
       const currentPrice = await getSimulatedCurrentPriceWithTickerAndTickerId(
         orderDetails.order_ticker_id,
-        userId
+        userId,
+        orderDetails.order_trading_mode
       );
       jsonData.currentPrice = convertToCurrency(
         currentPrice[0].ss_simulated_price
@@ -1600,7 +1601,8 @@ const executeOrderForSimulation = async (
         const tickerActualPrice =
           await getSimulatedCurrentPriceWithTickerAndTickerId(
             orderObject.order_ticker_id,
-            orderObject.order_user_id
+            orderObject.order_user_id,
+            tradingMode
           );
         const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
           orderObject.order_ladder_id,
@@ -1888,7 +1890,8 @@ const executeOrderForSimulation = async (
         const tickerActualPrice =
           await getSimulatedCurrentPriceWithTickerAndTickerId(
             orderObject.order_ticker_id,
-            orderObject.order_user_id
+            orderObject.order_user_id,
+            tradingMode
           );
         const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
           orderObject.order_ladder_id,
@@ -2208,7 +2211,8 @@ const executeOrderForSimulation = async (
           const tickerActualPrice =
             await getSimulatedCurrentPriceWithTickerAndTickerId(
               sellOrder.order_ticker_id,
-              sellOrder.order_user_id
+              sellOrder.order_user_id,
+              tradingMode
             );
           const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
             sellOrder.order_ladder_id,
