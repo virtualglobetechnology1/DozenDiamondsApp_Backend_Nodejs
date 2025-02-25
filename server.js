@@ -1,5 +1,6 @@
 url = require("url");
 
+const rateLimit = require("express-rate-limit");
 const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
@@ -143,8 +144,15 @@ app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
 });
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per window
+  message: "Too Many Requests",
+});
+
+app.use(limiter);
 app.use((req, res, next) => {
-  return res.status(429).send("To Many Requests");
+  return res.status(429).send("Invalid Route");
 });
 
 app.use(helmet());
