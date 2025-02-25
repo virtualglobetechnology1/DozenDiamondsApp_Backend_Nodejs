@@ -40,7 +40,7 @@ const {
 } = require("../whatsApp/whatsAppApiController");
 const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { createRealTradingOrder } = require("../websocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 
 const updateLadderParameters = async (
   ladId,

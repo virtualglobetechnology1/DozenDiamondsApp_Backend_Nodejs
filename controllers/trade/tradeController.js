@@ -27,7 +27,7 @@ const {
   calculateCashGain,
   calculateExtraCashGenerated,
 } = require("../calculations/calculations");
-const { createRealTradingOrder } = require("../websocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 const { dd_registrations } = require("../../util/associations");
 
 const fetchAllUnsettledTrades = async (req, res) => {
