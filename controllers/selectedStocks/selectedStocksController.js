@@ -3,7 +3,10 @@ const {
   dd_selected_stocks,
 } = require("../../models/stock/selectedStocksModel");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
-const { dd_registrations } = require("../../util/associations");
+const {
+  dd_registrations,
+  dd_user_configurations,
+} = require("../../util/associations");
 const { convertToUnits } = require("../reuse/conversion");
 const {
   errorResponse,
@@ -32,10 +35,18 @@ const addStockInSstbl = async (req, res) => {
     const selectedBroker = req.current_selected_broker;
     const selectedBrokerId = req.current_selected_broker_id;
     const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
-    const tradingMode  = req.current_trading_mode
-  
+    const tradingMode = await dd_user_configurations.findOne({
+      attributes: ["trading_mode"],
+      where: {
+        reg_id: userId,
+      },
+      raw: true,
+    });
 
-    const recentRun = await dd_recent_run.findOne({where:{user_id:userId , trading_mode:tradingMode}, raw: true})
+    const recentRun = await dd_recent_run.findOne({
+      where: { user_id: userId, trading_mode: tradingMode.trading_mode },
+      raw: true,
+    });
     console.log("selectedBroker", selectedBroker);
     console.log("selectedBrokerId", selectedBrokerId);
     console.log("stockDetails", stockDetails);
@@ -46,7 +57,13 @@ const addStockInSstbl = async (req, res) => {
     console.log("stockDetails", stockDetails);
 
     const isAlreadyAdded = await dd_selected_stocks.findOne({
-      where: { ss_ticker_id: tickerId, ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false},
+      where: {
+        trading_mode: tradingMode.trading_mode,
+        ss_ticker_id: tickerId,
+        ss_reg_id: userId,
+        ss_removed: 0,
+        isDeletedSelectedStocks: false,
+      },
       raw: true,
     });
     if (isAlreadyAdded) {
@@ -68,8 +85,8 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: await generateRandomPrice(1000, 6000),
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
-        recent_run:recentRun?.recent_run_id,
-        trading_mode:tradingMode
+        recent_run: recentRun?.recent_run_id,
+        trading_mode: tradingMode.trading_mode,
       });
 
       // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
@@ -94,8 +111,8 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: await generateRandomPrice(1000, 6000),
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
-        recent_run:recentRun?.recent_run_id,
-        trading_mode:tradingMode
+        recent_run: recentRun?.recent_run_id,
+        trading_mode: tradingMode.trading_mode,
       });
 
       return successResponse(
@@ -132,8 +149,8 @@ const addStockInSstbl = async (req, res) => {
         ss_exchange: stockDetails.ticker_exchange,
         ss_simulated_price: 5000,
         ss_ltp_provided_by_broker: 5000,
-        recent_run:recentRun?.recent_run_id,
-        trading_mode:tradingMode
+        recent_run: recentRun?.recent_run_id,
+        trading_mode: tradingMode.trading_mode,
       });
 
       return successResponse(
@@ -151,8 +168,8 @@ const addStockInSstbl = async (req, res) => {
       ss_exchange: stockDetails.ticker_exchange,
       ss_simulated_price: tickerDetails.fetched[0].ltp || "",
       ss_ltp_provided_by_broker: tickerDetails.fetched[0].ltp || "",
-      recent_run:recentRun?.recent_run_id,
-      trading_mode:tradingMode
+      recent_run: recentRun?.recent_run_id,
+      trading_mode: tradingMode.trading_mode,
     });
 
     return successResponse(
@@ -341,12 +358,26 @@ const removeStockInSstbl = async (req, res) => {
 const fetchStocksInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
+
     const userId = Number(req.params.id);
-    const  tradingMode = req.current_trading_mode
-    const selectedStockList = await dd_selected_stocks.findAll({
-      where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false ,trading_mode:tradingMode},
+    const tradingMode = await dd_user_configurations.findOne({
+      attributes: ["trading_mode"],
+      where: {
+        reg_id: userId,
+      },
       raw: true,
-    }); 
+    });
+    console.log("here is the tradingMode", tradingMode);
+    const selectedStockList = await dd_selected_stocks.findAll({
+      where: {
+        ss_reg_id: userId,
+        ss_removed: 0,
+        isDeletedSelectedStocks: false,
+        trading_mode: tradingMode.trading_mode,
+      },
+      raw: true,
+      logging: console.log,
+    });
 
     console.log("selectedStockList", selectedStockList);
     if (selectedStockList.length <= 0) {
