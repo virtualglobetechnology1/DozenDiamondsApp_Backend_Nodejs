@@ -6,7 +6,8 @@ const nodemailer = require("../controllers/nodemailer");
 const jwt = require("jsonwebtoken");
 const { dd_registrations } = require("../util/associations");
 const node_cron = require("node-cron");
-const { recreateRealTradingOrder, verifyOrderBookOfAllUser } = require("../controllers/websocket/brokerWebSocketController");
+const { recreateRealTradingOrder } = require("../controllers/websocket/brokerWebSocketController");
+const { verifyOrderBookOfAllUser } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 
 const convertToTimeZone = (date, timeZone) => {
   const localDate = new Date(date.toLocaleString("en-US", { timeZone }));
@@ -224,7 +225,7 @@ module.exports = {
       console.log("In cron scheduler");
 
       node_cron.schedule(
-        "00 9 * * *",  // Runs every day at 9:30 AM IST
+        "53 9 * * *",  // Runs every day at 9:30 AM IST
         async () => { await recreateRealTradingOrder(); },
         { timezone: "Asia/Kolkata" }
       );

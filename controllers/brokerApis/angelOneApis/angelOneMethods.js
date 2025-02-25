@@ -544,6 +544,36 @@ const verifyOrderBookOfUser = async (userId) => {
     }
 }
 
+const verifyOrderBookOfAllUser = async () => {
+    try {
+        console.log("In verifyOrderBookOfAllUser");
+        const real_trading_user_ids = await dd_broker.findAll({
+            where: {
+                broker_name: "ANGELONE"
+            },
+            attributes: ["reg_id"],
+            raw: true
+        });
+
+        for (const user of real_trading_user_ids) {
+            const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
+
+            if (api_order_book_details?.status == true) {
+                const db_order_book_details = await fetchOrderBookFromDb(user.reg_id);
+
+                const db_order_book_details_set = new Set(db_order_book_details.map(order => JSON.stringify(order.uniqueorderid)));
+
+                const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
+
+                await insertNewOrderBookInDb(newOrderBookDetails, user.reg_id);
+            }
+        }
+    } catch (error) {
+        console.log(error);
+    }
+}
+
+
 module.exports = {
     angelOnePlaceOrder,
     angelOneIndividualOrderStatus,
@@ -557,5 +587,6 @@ module.exports = {
     checkAngelOneCashDetails,
     cancelRealOrder,
     angelOneOrderBookMethod,
-    verifyOrderBookOfUser
+    verifyOrderBookOfUser,
+    verifyOrderBookOfAllUser
 }
