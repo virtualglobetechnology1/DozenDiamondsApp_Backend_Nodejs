@@ -288,8 +288,9 @@ module.exports = {
         });
       }
       // console.log(user)
+      const concatenatedPassword = passWord + user.reg_id;
 
-      const encryptPassword = await bcrypt.hash(passWord, 10);
+      const encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
 
       let configPassword = await user.update(
         { reg_password: encryptPassword },
@@ -464,7 +465,8 @@ module.exports = {
           },
         });
       }
-      const encryptPassword = await bcrypt.hash(passWord, 10);
+      const concatenatedPassword = passWord + user.reg_id;
+      const encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
 
       let configPassword = await user.update(
         { reg_password: encryptPassword },
