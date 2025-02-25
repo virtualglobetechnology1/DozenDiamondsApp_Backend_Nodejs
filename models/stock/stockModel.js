@@ -38,9 +38,13 @@ const dd_stock = sequelizeInstance.define(
     },
     stock_isin_no: {
       type: DataTypes.STRING(255),
-      allowNull: true
+      allowNull: true,
     },
     ticker_price: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: true,
+    },
+    previous_close: {
       type: DataTypes.DECIMAL(10, 2),
       allowNull: true,
     },
@@ -69,14 +73,14 @@ const dd_stock = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0,
     },
-    angelonenewclosedprice:{
+    angelonenewclosedprice: {
       type: DataTypes.DECIMAL(10, 2),
-      allowNull: true
+      allowNull: true,
     },
-    Timestamp:{
+    Timestamp: {
       type: DataTypes.DATE,
-      allowNull: true
-    }
+      allowNull: true,
+    },
   },
   {
     tableName: "dd_stock",

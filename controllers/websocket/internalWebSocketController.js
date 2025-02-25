@@ -3,6 +3,7 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_registrations } = require("../../util/associations");
 const NSELive = require("./nseData");
+const { convertToCurrency } = require("../reuse/conversion");
 
 const ddStockWebSocket = async (ddStockTableWs) => {
   try {
@@ -88,18 +89,13 @@ const ddStockWebSocket = async (ddStockTableWs) => {
               "updated_at",
               "dd_stock_id",
               "ticker_exchange",
+              "previous_close",
             ],
             where: { ticker_id: tickerIdList },
           });
-          const nse = new NSELive();
+
           const messageData = await Promise.all(
             stockDataWithPrices.map(async (stock) => {
-              const quote = await nse.stockQuote(stock.dataValues.ticker_name);
-
-              const previousClose = quote?.priceInfo?.previousClose
-                ? String(quote.priceInfo.previousClose)
-                : null;
-
               return {
                 created_at: stock.dataValues.created_at.toISOString(),
                 updated_at: stock.dataValues.updated_at.toISOString(),
@@ -108,7 +104,9 @@ const ddStockWebSocket = async (ddStockTableWs) => {
                 ticker_name: stock.dataValues.ticker_name,
                 ticker_price: String(stock.dataValues.ticker_price),
                 ticker_exchange: stock.dataValues.ticker_exchange,
-                previous_close: previousClose,
+                previous_close: convertToCurrency(
+                  stock.dataValues.previous_close
+                ),
               };
             })
           );
