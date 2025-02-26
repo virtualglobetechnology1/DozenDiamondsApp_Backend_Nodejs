@@ -314,7 +314,7 @@ const handleStartTradingMode = async (
       if (tradingMode == "REAL") {
         orderDetails = await createRealTradingOrder(orderObject);
       } else {
-        orderDetails = await createOrder(orderObject, tradingMode);
+        orderDetails = await createOrder(orderObject, tradingMode, true);
       }
 
       // sendWhatsAppMessage("918956757529",orderObject)
@@ -357,6 +357,8 @@ const handleStartTradingMode = async (
       const initialBuy = true;
       //send openOrder list to executeOrderForSimulation
       if (tradingMode !== "REAL") {
+        console.log("openOrderList_____________________",openOrderList)
+
         await executeOrderForSimulation(
           openOrderList.orderList,
           initialBuy,

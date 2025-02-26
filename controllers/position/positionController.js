@@ -31,7 +31,7 @@ const {
   updateNumberOfTradesCountOfLadder,
 } = require("../order/orderMethods");
 
-const { getPositionValueRequiredParameterList, createOrUpdatePosition } = require("./positionMethods");
+const { getPositionValueRequiredParameterList, createOrUpdatePosition, getMarketPriceOnTheBasisOfTradingMode } = require("./positionMethods");
 const nodemailer = require("../nodemailer");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
@@ -43,6 +43,7 @@ const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParamet
 const { updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters } = require("../ladder/ladderUpdateMethods");
 const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters } = require("../account/accountUpdateMethods");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -138,37 +139,9 @@ const closePosition = async (req, res) => {
     let ladderInfoAccordingToExchange = {};
     let openPrice = null;
     let exchanges = [];
-    let stockName = null;
     let ladDefaultBuySellQuantity = null;
 
-    // Access price
-    const stockData = await dd_user_stock.findOne({
-      attributes: ["us_simulated_price"],
-      where: {
-        user_id: laders[0].lad_user_id,
-        us_ticker_id: laders[0].lad_ticker_id,
-        isDeleteUserStock: false
-      },
-      raw: true,
-    });
-
-    const ltpStockPrice = await dd_stock.findOne({
-      where: {
-        ticker_id: laders[0].lad_ticker_id,
-      },
-      attributes: ["ticker_price"],
-      raw: true,
-    });
-
-    let price;
-
-    // Determine which price to use based on the trading mode
-    if (laders[0].lad_trading_mode === "REALTIME-PAPER" || laders[0].lad_trading_mode === "REAL") {
-      price = ltpStockPrice.ticker_price; // Use the broker-provided price
-    } else if (laders[0].lad_trading_mode === "SIMULATION-PAPER") {
-      console.log("stockData_____", stockData);
-      price = stockData.us_simulated_price; // Use the simulated price
-    }
+    const price = getMarketPriceOnTheBasisOfTradingMode(laders[0].lad_user_id, laders[0].lad_ticker_id, laders[0].lad_trading_mode);
 
     if (laders) {
       console.log("laders___", laders)
@@ -216,15 +189,16 @@ const closePosition = async (req, res) => {
       recent_run: recentRun?.dataValues?.recent_run_id
     };
 
-    await dd_orders.update({ order_status: "CLOSED" },
-      {
-        where: {
-          order_position_id: postnId,
-        },
-      }
-    );
-
     if (orderData.order_trading_mode == "REAL") {
+
+      const openOrderDetails = await dd_orders.findAll({ where: { order_status: "OPEN", order_position_id: postnId, isDeletedOrders: false }, raw: true })
+
+      await Promise.all(
+        openOrderDetails.map(async (orderToCancel) => {
+          await cancelRealOrder(userId, orderToCancel);
+        })
+      )
+
       const sellOrderDetails = await createRealTradingOrder(orderData, productType);
 
       type = `Open Order`;
@@ -235,7 +209,7 @@ const closePosition = async (req, res) => {
       await create_user_activity(
         `${orderData.order_stock_name} Sell Order Created for close position ${sellOrderDetails.createOrderList[0].order_id}`,
         orderData.order_user_id,
-        orderData.order_ladder_id,
+        null,
         jsonData,
         type,
         1,
@@ -243,7 +217,23 @@ const closePosition = async (req, res) => {
         res
       );
 
+      return successResponse(
+        res,
+        200,
+        "Success",
+        "Sell order for position created."
+      );
+
     } else {
+      await dd_orders.update({ order_status: "CANCELED" },
+        {
+          where: {
+            order_status: "OPEN",
+            order_position_id: postnId,
+          },
+        }
+      );
+
       const sellOrderObject = await dd_orders.create(orderData, { plain: true });
 
       type = `Open Order`;
@@ -374,7 +364,7 @@ const closePosition = async (req, res) => {
           currentExtraCashGenerated += extraCashGenerated;
 
           await create_user_activity(
-            `Extra cash generated for order ${order.id} : ${currentExtraCashGenerated}.`,
+            `Extra cash generated for order ${order.id} : ${extraCashGenerated}.`,
             order.userId,
             ladder.lad_id,
             {},
@@ -492,12 +482,7 @@ const closePosition = async (req, res) => {
             null,
             res
           );
-          console.log("at line number 3689");
-          // await updateLadderRecentOrderAndPrevNextParameters(
-          //   ladder.lad_id,
-          //   sellOrderObject.order_id
-          // );
-          console.log("at line number 3694");
+
           const positionDetails = await createOrUpdatePosition(
             cashGain,
             brokerOrderDetails.executedUnits,
@@ -507,19 +492,18 @@ const closePosition = async (req, res) => {
             totalUnsoldStockCashGain,
             res
           );
-          console.log("at line number 3704");
           await updateAccountPerformanceParameters(
             sellOrderObject,
             totalRealizedProfit,
             extraCashGenerated
           );
-          console.log("at line number 3710");
+
           await updateAccountCalculatedValuesParameters(
             sellOrderObject,
             totalUnsoldStockCashGain,
             differenceInPrevAndCurrentcashNeededOfALadder
           );
-          console.log("at line number 3716");
+
           await updateTradeRelationParameters(
             previousTradeId,
             positionDetails.postn_id,
@@ -533,14 +517,13 @@ const closePosition = async (req, res) => {
             res
           );
 
-          console.log("at line number 3754");
           // await updateCumulativeExtraCashGenerated(
           //   ladder.lad_id,
           //   orderObject.order_id,
           //   userId,
           //   res
           // );
-          console.log("at line number 3760");
+
         }
 
       }
