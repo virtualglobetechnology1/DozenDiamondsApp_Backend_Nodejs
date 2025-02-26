@@ -225,7 +225,7 @@ module.exports = {
       console.log("In cron scheduler");
 
       node_cron.schedule(
-        "53 9 * * *",  // Runs every day at 9:30 AM IST
+        "00 9 * * *",  // Runs every day at 9:30 AM IST
         async () => { await recreateRealTradingOrder(); },
         { timezone: "Asia/Kolkata" }
       );

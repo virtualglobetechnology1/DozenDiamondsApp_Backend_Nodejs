@@ -35,7 +35,7 @@ const { executeOrderForFomoBuySellOrderRealTrading } = require("../../order/fomo
 
 
 const userSockets = {}; // Object to store WebSocket instances per user
-const smart_api = new SmartAPI({ api_key: "ud748TlJ" });
+
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 
 let ws;
@@ -1878,8 +1878,8 @@ const createRealTradingOrder = async (orderObject, productType) => {
                     createOrderList.push(orderDetails);
 
                 } else if (placeOrderDetails.status == "rejected") {
-
-                    orderObject.order_status = "REJECTED_BY_BROKER"
+                    orderObject.order_status = "REJECTED_BY_BROKER";
+                    console.log("orderObject__________",orderObject);
                     await dd_orders.create(orderObject);
 
                     throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
@@ -1914,8 +1914,6 @@ const recreateRealTradingOrder = async () => {
 
         const cancelled_order = await fetchAllPreviousOrderCancelledByBroker();
 
-        console.log("cancelled_order", cancelled_order);
-
         const userIds = cancelled_order.map(order => order.order_user_id);
         const loginDetails = await dd_broker.findAll({
             where: {
@@ -1923,41 +1921,43 @@ const recreateRealTradingOrder = async () => {
                 broker_name: "AngelOne"
             },
             raw: true
-        })
-        const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
-        const sessionData = await smart_api
-            .generateSession("AAAA921645", "0786", `${token.otp}`)
-            .catch((err) => {
-                throw new SessionRequestError(
-                    "Session generation error:", 422
-                );
-            });
+        });
 
-        if (sessionData) {
-            const { jwtToken, feedToken, refershToken } = sessionData.data;
+        if (loginDetails.length > 0) {
+            for (const broker_details of loginDetails) {
+                if (broker_details?.broker_api_credentials?.api_key &&
+                    broker_details?.broker_api_credentials?.password &&
+                    broker_details?.broker_api_credentials?.client_code
+                ) {
+                    // need authenticator secret key to generate token
+                    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGC7BM34");
+                    const { client_code, password, api_key } = broker_details.broker_api_credentials;
+                    const smart_api = new SmartAPI({ api_key: api_key });
+                    const sessionData = await smart_api.generateSession(client_code, password, `${token.otp}`)
+                        .catch((err) => {
+                            throw new SessionRequestError(`Session generation error: ${err}`);
+                        });
+                    if (sessionData.status == true) {
+                        const { jwtToken, feedToken, refreshToken } = sessionData.data;
 
-            const updatedBrokerDetail = await dd_broker.update(
-                {
-                    broker_other_details: {
-                        jwtToken: jwtToken,
-                        refreshToken: refershToken,
-                        feedToken: feedToken,
-                    },
-                },
-                {
-                    where: {
-                        reg_id: userIds,
-                        broker_name: "AngelOne",
-                    },
-                }, { raw: true }
-            )
+                        await dd_broker.update(
+                            { broker_other_details: { jwtToken: jwtToken, refreshToken: refreshToken, feedToken: feedToken } },
+                            { where: { reg_id: broker_details.reg_id, broker_name: broker_details.broker_name } },
+                            { raw: true }
+                        )
+                    }
+                }
+            }
             await processOrders(cancelled_order, createRealTradingOrder);
         }
+        
     } catch (error) {
         console.log("Error in recreateRealTradingOrder: ", error);
         throw error;
     }
 };
+
+recreateRealTradingOrder()
 
 module.exports = {
     angelOneWebsocketOrderStatus,
