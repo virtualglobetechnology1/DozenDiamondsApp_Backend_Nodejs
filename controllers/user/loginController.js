@@ -107,7 +107,8 @@ const registerUser = async (req, res) => {
     if (checkEmailExistence) {
       const userIdPK = checkEmailExistence.reg_id;
       let encryptedPassword = "";
-      if (userIdPK >= 5150) {
+      const canBeUsedWithConcatenationLogic = userIdPK >= 5150;
+      if (canBeUsedWithConcatenationLogic) {
         const concatenatedPassword = password + userIdPK;
         encryptedPassword = await bcrypt.hash(concatenatedPassword, 10);
       } else {
@@ -159,7 +160,8 @@ const registerUser = async (req, res) => {
 
     const userIdPK = userRegistered.reg_id; // Get assigned user ID
     let encryptedPassword = "";
-    if (userIdPK >= 5150) {
+    const canBeUsedWithConcatenationLogic = userIdPK >= 5150;
+    if (canBeUsedWithConcatenationLogic) {
       const concatenatedPassword = password + userIdPK;
       encryptedPassword = await bcrypt.hash(concatenatedPassword, 10);
     } else {
@@ -307,7 +309,8 @@ const userLogin = async (req, res) => {
       });
     }
     let isPasswordValid = "";
-    if (user.reg_id >= 5150) {
+    const canBeUsedWithConcatenationLogic = user.reg_id >= 5150;
+    if (canBeUsedWithConcatenationLogic) {
       const concatenatedPassword = password + user.reg_id;
       isPasswordValid = await bcrypt.compare(
         concatenatedPassword,

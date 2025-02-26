@@ -466,12 +466,12 @@ module.exports = {
         });
       }
       let encryptPassword = "";
-      if (user.reg_id >= 5150) {
+      const canBeUsedWithConcatenationLogic = userIdPK >= 5150;
+      if (canBeUsedWithConcatenationLogic) {
         const concatenatedPassword = passWord + user.reg_id;
         encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
       } else {
-        const concatenatedPassword = passWord + user.reg_id;
-        encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
+        encryptPassword = await bcrypt.hash(passWord, 10);
       }
 
       let configPassword = await user.update(
