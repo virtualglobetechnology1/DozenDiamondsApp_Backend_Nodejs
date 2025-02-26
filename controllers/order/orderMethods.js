@@ -133,7 +133,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       console.log(orderDetails, "here is the orderDetails");
       createOrderList.push(orderDetails.dataValues);
       orderObject.order_id = orderDetails.dataValues.order_id;
-      if (isInitialBuy) {
+      if (isInitialBuy == true) {
         console.log("Adding order to queue for processing...", orderQueue);
         await orderQueue.add(orderObject, { delay: 20000 });
       }
@@ -214,7 +214,6 @@ const handleLimitOrders = async (
       sellOrderDetails = await createOrder(
         sellOrderObject,
         orderDetails.order_trading_mode,
-        res
       );
     }
 
@@ -1093,10 +1092,6 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
       if (orderObject.order_follow_up == "NO_FOLLOW_UP") {
         const { order_position_id: postnId, order_open_price: limitPrice } =
           orderObject;
-        const productType = "LIMIT";
-
-        let tickerName = null;
-        let tickerId = null;
 
         const laders = await dd_ladders_implementation.findAll({
           where: {
@@ -1214,7 +1209,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             );
 
             executionStatus = brokerOrderDetails.status;
-            currentExecutedPrice += brokerOrderDetails.executedPrice;
+            currentExecutedPrice = brokerOrderDetails.executedPrice;
             currentExecutedUnits += brokerOrderDetails.executedUnits;
 
             // await scheduleCronJob(
@@ -1291,7 +1286,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             currentExtraCashGenerated += extraCashGenerated;
 
             await create_user_activity(
-              `Extra cash generated for order ${order.id} : ${currentExtraCashGenerated}.`,
+              `Extra cash generated for order ${order.id} : ${extraCashGenerated}.`,
               order.userId,
               ladder.lad_id,
               {},
@@ -1643,7 +1638,7 @@ const executeClosePositionSellOrderForRealTrading = async (
           currentExtraCashGenerated += extraCashGenerated;
 
           await create_user_activity(
-            `Extra cash generated for order ${order.id} : ${currentExtraCashGenerated}.`,
+            `Extra cash generated for order ${order.id} : ${extraCashGenerated}.`,
             order.userId,
             ladder.lad_id,
             {},

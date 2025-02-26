@@ -563,9 +563,11 @@ const verifyOrderBookOfAllUser = async () => {
 
                 const db_order_book_details_set = new Set(db_order_book_details.map(order => JSON.stringify(order.uniqueorderid)));
 
-                const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
+                if (api_order_book_details.data) {
+                    const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
+                    await insertNewOrderBookInDb(newOrderBookDetails, user.reg_id);
+                }
 
-                await insertNewOrderBookInDb(newOrderBookDetails, user.reg_id);
             }
         }
     } catch (error) {

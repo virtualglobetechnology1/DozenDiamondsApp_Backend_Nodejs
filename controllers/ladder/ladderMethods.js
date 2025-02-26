@@ -263,16 +263,6 @@ const handleStartTradingMode = async (
         }
       }
       throw new BadRequestError("The server could not understand the request because no active ladders were found.");
-      // return res.status(400).send({
-      //   status: false,
-      //   message: "Bad Request",
-      //   error: {
-      //     description:
-      //       "The server could not understand the request because no active ladders were found.",
-      //     suggestion:
-      //       "Please ensure that at least one ladder is active before making this request.",
-      //   },
-      // });
     }
 
     for (const ladder of allActiveLadderList) {
