@@ -94,7 +94,6 @@ const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
 const { sequelizeInstance } = require("../../util/database.js");
 
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
-  const transaction = await sequelizeInstance.transaction();
   try {
     console.log("orderObject from createOrder", orderObject);
     let duplicateOrderList = [];
@@ -123,7 +122,34 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       if (recent_run) {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
+      const isTickMultipleOfPointZero5 = orderObject.order_open_price >= 250;
+      if (isTickMultipleOfPointZero5) {
+        const orderIsBuy = orderObject.order_type == "BUY";
+        console.log("here is the orderIsBuy", orderIsBuy);
+        let difference = orderIsBuy
+          ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+          : (
+              0.05 -
+              (convertToCurrency(orderObject.order_open_price) % 0.05)
+            ).toFixed(2);
 
+        if (convertToCurrency(difference) != 0.05) {
+          if (orderIsBuy) {
+            console.log("these is executing of the buy order");
+            let newPrice = (
+              convertToCurrency(orderObject.order_open_price) -
+              convertToCurrency(difference)
+            ).toFixed(2);
+            orderObject.order_open_price = newPrice;
+          } else {
+            let newPrice = (
+              convertToCurrency(orderObject.order_open_price) +
+              convertToCurrency(difference)
+            ).toFixed(2);
+            orderObject.order_open_price = newPrice;
+          }
+        }
+      }
       const orderDetails = await dd_orders.create(orderObject);
 
       console.log(orderDetails, "here is the orderDetails");
@@ -5394,7 +5420,40 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
   }
 };
 
+const multipleOfTick = async (orderId) => {
+  const orderObject = await dd_orders.findOne({ where: { order_id: orderId } });
+
+  const isTickMultipleOfPointZero5 = orderObject.order_open_price >= 250;
+  if (isTickMultipleOfPointZero5) {
+    const orderIsBuy = orderObject.order_type == "BUY";
+    let difference = orderIsBuy
+      ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+      : (
+          0.05 -
+          (convertToCurrency(orderObject.order_open_price) % 0.05)
+        ).toFixed(2);
+
+    if (convertToCurrency(difference) != 0.05) {
+      if (orderIsBuy) {
+        let newPrice = (
+          convertToCurrency(orderObject.order_open_price) -
+          convertToCurrency(difference)
+        ).toFixed(2);
+        orderObject.order_open_price = newPrice;
+      } else {
+        let newPrice = (
+          convertToCurrency(orderObject.order_open_price) +
+          convertToCurrency(difference)
+        ).toFixed(2);
+        orderObject.order_open_price = newPrice;
+      }
+    }
+  }
+  return orderObject.order_open_price;
+};
+
 module.exports = {
+  multipleOfTick,
   executeOrderForSimulation,
   fetchAllOpenOrder,
   updateOrderStatusParameters,
