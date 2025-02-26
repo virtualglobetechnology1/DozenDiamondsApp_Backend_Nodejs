@@ -465,8 +465,14 @@ module.exports = {
           },
         });
       }
-      const concatenatedPassword = passWord + user.reg_id;
-      const encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
+      let encryptPassword = "";
+      if (user.reg_id >= 5150) {
+        const concatenatedPassword = passWord + user.reg_id;
+        encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
+      } else {
+        const concatenatedPassword = passWord + user.reg_id;
+        encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
+      }
 
       let configPassword = await user.update(
         { reg_password: encryptPassword },

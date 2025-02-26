@@ -106,9 +106,13 @@ const registerUser = async (req, res) => {
 
     if (checkEmailExistence) {
       const userIdPK = checkEmailExistence.reg_id;
-      const concatenatedPassword = password + userIdPK;
-      const encryptedPassword = await bcrypt.hash(concatenatedPassword, 10);
-
+      let encryptedPassword = "";
+      if (userIdPK >= 5150) {
+        const concatenatedPassword = password + userIdPK;
+        encryptedPassword = await bcrypt.hash(concatenatedPassword, 10);
+      } else {
+        encryptedPassword = await bcrypt.hash(password, 10);
+      }
       await dd_registrations.update(
         {
           reg_status: "ACTIVE",
@@ -154,10 +158,13 @@ const registerUser = async (req, res) => {
     );
 
     const userIdPK = userRegistered.reg_id; // Get assigned user ID
-    const concatenatedPassword = password + userIdPK;
-
-    const encryptedPassword = await bcrypt.hash(concatenatedPassword, 10);
-
+    let encryptedPassword = "";
+    if (userIdPK >= 5150) {
+      const concatenatedPassword = password + userIdPK;
+      encryptedPassword = await bcrypt.hash(concatenatedPassword, 10);
+    } else {
+      encryptedPassword = await bcrypt.hash(password, 10);
+    }
     // Update the user record with hashed password
     await dd_registrations.update(
       { reg_password: encryptedPassword },
@@ -266,7 +273,6 @@ const userLogin = async (req, res) => {
       where: { reg_email: useremail, reg_status: "ACTIVE" },
       raw: true,
     });
-    const concatenatedPassword = password + user.reg_id;
 
     if (!user) {
       return res.status(400).json({
@@ -300,11 +306,16 @@ const userLogin = async (req, res) => {
         message: "Please verify your email address",
       });
     }
-
-    const isPasswordValid = await bcrypt.compare(
-      concatenatedPassword,
-      user.reg_password
-    );
+    let isPasswordValid = "";
+    if (user.reg_id >= 5150) {
+      const concatenatedPassword = password + user.reg_id;
+      isPasswordValid = await bcrypt.compare(
+        concatenatedPassword,
+        user.reg_password
+      );
+    } else {
+      isPasswordValid = await bcrypt.compare(password, user.reg_password);
+    }
     if (!isPasswordValid) {
       return res.status(400).json({
         status: false,
