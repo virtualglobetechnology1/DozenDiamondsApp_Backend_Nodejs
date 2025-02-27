@@ -33,7 +33,7 @@ const {
   ddStockTableWs,
 } = require("./controllers/websocket/webSocketInitializer");
 const { useTreblle } = require("treblle");
-const { cronScheduler } = require("./helpers/crone");
+const { cronScheduler, cronSchedulerToUpdatePreviousClosePriceOfTicker } = require("./helpers/crone");
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
 const { errorResponse } = require("./controllers/errorhandler/responseHandler");
@@ -184,6 +184,8 @@ app.set("view engine", "ejs");
 app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
+
+cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)
