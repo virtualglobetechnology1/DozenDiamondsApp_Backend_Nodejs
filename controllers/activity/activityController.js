@@ -11,6 +11,10 @@ const { currentTime } = require("../../helpers/moment");
 const { compareSync } = require("bcrypt");
 const { error } = require("winston");
 const { Op } = require("sequelize");
+const { dd_orders } = require("../../models/order/orderModel.js");
+const {
+  dd_ladders_implementation,
+} = require("../../models/ladder/ladderModels.js");
 
 const downloadActivityCsv = async (req, res) => {
   try {
@@ -21,6 +25,7 @@ const downloadActivityCsv = async (req, res) => {
         [Op.and]: [
           { act_user_id: userID },
           { activity_trading_mode: tradingMode },
+          { isDeleteUserActivity: false },
           {
             [Op.or]: [
               { act_type: "Execute" },
@@ -38,62 +43,82 @@ const downloadActivityCsv = async (req, res) => {
     let i = 0;
     while (i < result.length) {
       const parseData = JSON.parse(result[i].act_message_subtitle);
+      console.log("parseData", parseData);
+      const stockName = await dd_orders.findOne({
+        where: {
+          order_id: parseData.ticketNumber,
+        },
+        raw: true,
+        attributes: ["order_stock_name", "order_ladder_id"],
+      });
+
+      const ladderCurrQty = await dd_ladders_implementation.findOne({
+        where: {
+          lad_id: stockName?.order_ladder_id,
+        },
+        raw: true,
+        attributes: ["lad_current_quantity", "lad_cash_left"],
+      });
+
       if (result[i].act_type == "Execute") {
         let tempObj = {
           trade_number: i + 1,
           ticket_number: parseData.ticketNumber,
-          stock_name: parseData.stock_name,
+          stock_name: stockName?.order_stock_name,
           type: "BUY",
           quantity: parseData.buyQuantity,
-          price: convertToUnits(parseData.trade_execution_price).toFixed(2),
+          price: convertToUnits(parseData.trade_exe_price).toFixed(2),
           account_value: parseFloat(
             parseInt(
-              parseFloat(parseData.trade_execution_price) *
+              parseFloat(parseData.trade_exe_price) *
                 parseInt(parseData.buyQuantity)
-            ) + parseInt(parseData.lad_remaining_cash)
+            ) + parseInt(ladderCurrQty.lad_cash_left)
           ).toFixed(2),
-          remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
-          total_stock_quantity: parseInt(parseData.buyQuantity),
+          remaining_cash: parseInt(ladderCurrQty.lad_cash_left).toFixed(2),
+          total_stock_quantity: parseData.buyQuantity,
           created_at: result[i].createdAt,
         };
         finalResult.push(tempObj);
       }
+
       if (result[i].act_type == "BUY Trade Execute") {
         let tempObj = {
           trade_number: i + 1,
           ticket_number: parseData.ticketNumber,
-          stock_name: parseData.stock_name,
+          stock_name: stockName?.order_stock_name,
           type: "BUY",
           quantity: parseData.buyQuantity,
-          price: parseInt(parseData.trade_execution_price).toFixed(2),
+          price: parseInt(parseData.trade_exe_price).toFixed(2),
           account_value: parseFloat(
             parseInt(
-              parseFloat(parseData.trade_execution_price) *
-                parseInt(parseData.current_position_qty)
-            ) + parseInt(parseData.lad_remaining_cash)
+              parseFloat(parseData.trade_exe_price) *
+                parseInt(ladderCurrQty?.lad_current_quantity)
+            ) + parseInt(ladderCurrQty?.lad_cash_left)
           ).toFixed(2),
-          remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
-          total_stock_quantity: parseInt(parseData.current_position_qty),
+          remaining_cash: parseInt(ladderCurrQty?.lad_cash_left).toFixed(2),
+          total_stock_quantity: parseInt(ladderCurrQty?.lad_current_quantity),
           created_at: result[i].createdAt,
         };
         finalResult.push(tempObj);
       }
+      console.log("finalResult", finalResult);
+
       if (result[i].act_type == "SELL Trade Execute") {
         let tempObj = {
           trade_number: i + 1,
           ticket_number: parseData.ticketNumber,
-          stock_name: parseData.stock_name,
+          stock_name: stockName?.order_stock_name,
           type: "SELL",
           quantity: "-" + parseData.sellQuantity,
-          price: parseInt(parseData.trade_execution_price).toFixed(2),
+          price: parseInt(parseData.trade_exe_price).toFixed(2),
           account_value: parseFloat(
             parseInt(
-              parseFloat(parseData.trade_execution_price) *
-                parseInt(parseData.current_position_qty)
-            ) + parseInt(parseData.lad_remaining_cash)
+              parseFloat(parseData.trade_exe_price) *
+                parseInt(ladderCurrQty?.lad_current_quantity)
+            ) + parseInt(ladderCurrQty?.lad_cash_left)
           ).toFixed(2),
-          remaining_cash: parseInt(parseData.lad_remaining_cash).toFixed(2),
-          total_stock_quantity: parseInt(parseData.current_position_qty),
+          remaining_cash: parseInt(ladderCurrQty?.lad_cash_left).toFixed(2),
+          total_stock_quantity: parseInt(ladderCurrQty?.lad_current_quantity),
           created_at: result[i].createdAt,
         };
 
@@ -104,15 +129,15 @@ const downloadActivityCsv = async (req, res) => {
 
     const userDetails = await dd_registrations.findOne({
       where: { reg_id: parseInt(req.params.id) },
+      raw: true,
     });
     let userData = {};
     userData.email = userDetails.reg_email;
     userData.name = userDetails.reg_username;
-    userData.message =
-      processGrammarFixes(`A CSV document is attached containing user Activity records.
+    userData.message = `A CSV document is attached containing user Activity records.
                 Thank you for choosing our services. If you have any questions or require further assistance, please do
-                not hesitate to contact us.`);
-
+                not hesitate to contact us.`;
+    // console.log(userEmail)
     console.log(userData);
     const otherAttachments = [
       {
@@ -170,18 +195,14 @@ const downloadActivityCsv = async (req, res) => {
 const fetchAllActivityList = async (req, res) => {
   try {
     const userID = parseInt(req.params.id, 10);
-
-    if (isNaN(userID)) {
-      return errorResponse(res, 400, { message: "Invalid user ID" });
-    }
-
+    const tradingMode = req.current_trading_mode;
     const sortType = req.query.sortType || "Date";
     const sortAs = req.query.sortAs?.toUpperCase() || "ASC";
     const levelType = req.query.levelType?.toUpperCase() || "LEVEL1";
-
     let whereClause = {
       act_user_id: userID,
       isDeleteUserActivity: false,
+      activity_trading_mode: tradingMode,
     };
 
     switch (levelType) {

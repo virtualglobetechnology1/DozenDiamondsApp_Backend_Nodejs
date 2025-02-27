@@ -47,7 +47,7 @@ const getProfitVsPriceOrders = async (req, res) => {
       user_id
     );
 
-    console.log("previousOrders", previousOrders)
+    console.log("previousOrders", previousOrders);
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
       0
@@ -66,11 +66,14 @@ const getProfitVsPriceOrders = async (req, res) => {
       stock_name,
       user_id
     );
-    console.log("filteredOrders", filteredOrders)
-
+    console.log("filteredOrders", filteredOrders);
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     const responseData = filteredOrders.map((order, index) => ({
@@ -154,7 +157,11 @@ const getExtraCashVsPrice = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated);
@@ -252,7 +259,11 @@ const getAverageCostVsPrice = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let incrementalAverageCost = convertToCurrency(averageCost);
@@ -348,7 +359,11 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let incrementalAverageCost = convertToCurrency(averageCost);
@@ -440,7 +455,11 @@ const getPriceVsValue = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let stock_own = cumulativeClosedUnits;
@@ -535,7 +554,7 @@ const getPriceVsLaddersValue = async (req, res) => {
             (convertToCurrency(order.order_open_price) / 2) *
             Math.floor(
               convertToCurrency(order.order_open_price) /
-              convertToCurrency(ladder.lad_step_size)
+                convertToCurrency(ladder.lad_step_size)
             ) *
             ladder.lad_default_buy_sell_quantity;
           sumOfCashNeeded += cashNeeded;
@@ -554,7 +573,11 @@ const getPriceVsLaddersValue = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let stock_own = cumulativeClosedUnits;
@@ -641,12 +664,16 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
       start,
       end,
       momentEndDate,
-      currentDate,  
+      currentDate,
       stock_name,
       user_id
     );
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let cumulativeCashGain = 0;
@@ -744,7 +771,11 @@ const getUnsettledClosedBuys = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     const cumulativeClosedUnits = orderDetails.reduce(
@@ -757,7 +788,9 @@ const getUnsettledClosedBuys = async (req, res) => {
     );
     const order_size = ladder.lad_default_buy_sell_quantity;
 
-    orderDetails.sort((a, b) => b.order_execution_price - a.order_execution_price);
+    orderDetails.sort(
+      (a, b) => b.order_execution_price - a.order_execution_price
+    );
 
     if (cumulativeClosedUnits > 0) {
       let buyOrder = getClosestBuyOrder(orderDetails, order_size);
@@ -801,7 +834,7 @@ const getUnsettledClosedBuys = async (req, res) => {
             closestBuyOrderIndex = buyOrder.index;
           }
         } else {
-          buyOrder = false
+          buyOrder = false;
         }
       }
     }
@@ -813,31 +846,34 @@ const getUnsettledClosedBuys = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
       };
     });
 
     const net_cash_gain = responseData.reduce(
-      (sum, order) => sum + convertToCurrency(order.cash_gain || 0)
-      , 0)
+      (sum, order) => sum + convertToCurrency(order.cash_gain || 0),
+      0
+    );
 
     const net_stock_bought = responseData.reduce((sum, order) => {
-      if (order.units > 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
+      if (order.units > 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     const net_stock_sold = responseData.reduce((sum, order) => {
-      if (order.units < 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
+      if (order.units < 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     let total = {};
     total = {
       net_cash_gain: net_cash_gain ? net_cash_gain : 0,
       net_stock_bought: net_stock_bought ? net_stock_bought : 0,
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
-    }
+    };
 
     return res.status(200).json({
       status: true,
@@ -847,7 +883,7 @@ const getUnsettledClosedBuys = async (req, res) => {
         suggestion: "No further action required",
       },
       data: responseData,
-      total: total
+      total: total,
     });
   } catch (error) {
     return errorResponse(res, 500, error.message, error);
@@ -886,7 +922,11 @@ const getSettledClosedBuys = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     const cumulativeClosedUnits = orderDetails.reduce(
@@ -894,10 +934,14 @@ const getSettledClosedBuys = async (req, res) => {
       0
     );
 
-    const ladder = await dd_ladders_implementation.findByPk(orderDetails[0].order_ladder_id);
-    const order_size = ladder.lad_default_buy_sell_quantity
+    const ladder = await dd_ladders_implementation.findByPk(
+      orderDetails[0].order_ladder_id
+    );
+    const order_size = ladder.lad_default_buy_sell_quantity;
 
-    orderDetails.sort((a, b) => b.order_execution_price - a.order_execution_price);
+    orderDetails.sort(
+      (a, b) => b.order_execution_price - a.order_execution_price
+    );
 
     let settledClosedBuysData = [];
 
@@ -907,7 +951,10 @@ const getSettledClosedBuys = async (req, res) => {
       let closestBuyOrderIndex = buyOrder.index;
 
       while (buyOrder) {
-        const sellOrder = getPreviousClosestSellOrder(orderDetails, closestBuyOrderIndex);
+        const sellOrder = getPreviousClosestSellOrder(
+          orderDetails,
+          closestBuyOrderIndex
+        );
         let closestSellOrderUnits = sellOrder.units;
         let closestSellOrderIndex = sellOrder.index;
         if (sellOrder) {
@@ -926,7 +973,8 @@ const getSettledClosedBuys = async (req, res) => {
               closestBuyOrderUnits = buyOrder.units;
               closestBuyOrderIndex = buyOrder.index;
             } else {
-              orderDetails[closestBuyOrderIndex].order_closed_units = closestBuyOrderUnits + closestSellOrderUnits;
+              orderDetails[closestBuyOrderIndex].order_closed_units =
+                closestBuyOrderUnits + closestSellOrderUnits;
               settledClosedBuysData.push(orderDetails[closestSellOrderIndex]);
               orderDetails.splice(closestSellOrderIndex, 1);
               buyOrder = getClosestBuyOrder(orderDetails, order_size);
@@ -934,7 +982,8 @@ const getSettledClosedBuys = async (req, res) => {
               closestBuyOrderIndex = buyOrder.index;
             }
           } else {
-            orderDetails[closestSellOrderIndex].order_closed_units = closestSellOrderUnits + closestBuyOrderUnits;
+            orderDetails[closestSellOrderIndex].order_closed_units =
+              closestSellOrderUnits + closestBuyOrderUnits;
             settledClosedBuysData.push(orderDetails[closestBuyOrderIndex]);
             orderDetails.splice(closestBuyOrderIndex, 1);
             buyOrder = getClosestBuyOrder(orderDetails, order_size);
@@ -942,7 +991,7 @@ const getSettledClosedBuys = async (req, res) => {
             closestBuyOrderIndex = buyOrder.index;
           }
         } else {
-          buyOrder = false
+          buyOrder = false;
         }
       }
     }
@@ -954,32 +1003,34 @@ const getSettledClosedBuys = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
-      }
-    })
+      };
+    });
 
     const net_cash_gain = responseData.reduce(
-      (sum, order) => sum + convertToCurrency(order.cash_gain || 0)
-      , 0)
+      (sum, order) => sum + convertToCurrency(order.cash_gain || 0),
+      0
+    );
 
     const net_stock_bought = responseData.reduce((sum, order) => {
-      if (order.units > 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
-
+      if (order.units > 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     const net_stock_sold = responseData.reduce((sum, order) => {
-      if (order.units < 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
+      if (order.units < 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     let total = {};
     total = {
       net_cash_gain: net_cash_gain ? net_cash_gain : 0,
       net_stock_bought: net_stock_bought ? net_stock_bought : 0,
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
-    }
+    };
 
     return res.status(200).json({
       status: true,
@@ -989,12 +1040,12 @@ const getSettledClosedBuys = async (req, res) => {
         suggestion: "No further action required",
       },
       data: responseData,
-      total: total
+      total: total,
     });
   } catch (error) {
     return errorResponse(res, 500, error.message, error);
   }
-}
+};
 
 const getUnsettledRecentBuys = async (req, res) => {
   try {
@@ -1028,7 +1079,11 @@ const getUnsettledRecentBuys = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     const cumulativeClosedUnits = orderDetails.reduce(
@@ -1092,7 +1147,7 @@ const getUnsettledRecentBuys = async (req, res) => {
             closestBuyOrderIndex = buyOrder.index;
           }
         } else {
-          buyOrder = false
+          buyOrder = false;
         }
       }
     }
@@ -1104,33 +1159,34 @@ const getUnsettledRecentBuys = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
       };
     });
 
-
     const net_cash_gain = responseData.reduce(
-      (sum, order) => sum + convertToCurrency(order.cash_gain || 0)
-      , 0)
+      (sum, order) => sum + convertToCurrency(order.cash_gain || 0),
+      0
+    );
 
     const net_stock_bought = responseData.reduce((sum, order) => {
-      if (order.units > 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
-
+      if (order.units > 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     const net_stock_sold = responseData.reduce((sum, order) => {
-      if (order.units < 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
+      if (order.units < 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     let total = {};
     total = {
       net_cash_gain: net_cash_gain ? net_cash_gain : 0,
       net_stock_bought: net_stock_bought ? net_stock_bought : 0,
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
-    }
+    };
 
     return res.status(200).json({
       status: true,
@@ -1140,7 +1196,7 @@ const getUnsettledRecentBuys = async (req, res) => {
         suggestion: "No further action required",
       },
       data: responseData,
-      total: total
+      total: total,
     });
   } catch (error) {
     return errorResponse(res, 500, error.message, error);
@@ -1178,7 +1234,11 @@ const getSettledRecentBuys = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     const cumulativeClosedUnits = orderDetails.reduce(
@@ -1199,7 +1259,6 @@ const getSettledRecentBuys = async (req, res) => {
     orderDetails.sort((a, b) => {
       return b.createdAt - a.createdAt;
     });
-
 
     let settledClosedBuysData = [];
 
@@ -1249,7 +1308,7 @@ const getSettledRecentBuys = async (req, res) => {
             closestBuyOrderIndex = buyOrder.index;
           }
         } else {
-          buyOrder = false
+          buyOrder = false;
         }
       }
     }
@@ -1261,32 +1320,34 @@ const getSettledRecentBuys = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
-      }
-    })
+      };
+    });
 
     const net_cash_gain = responseData.reduce(
-      (sum, order) => sum + convertToCurrency(order.cash_gain || 0)
-      , 0)
+      (sum, order) => sum + convertToCurrency(order.cash_gain || 0),
+      0
+    );
 
     const net_stock_bought = responseData.reduce((sum, order) => {
-      if (order.units > 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
-
+      if (order.units > 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     const net_stock_sold = responseData.reduce((sum, order) => {
-      if (order.units < 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
+      if (order.units < 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     let total = {};
     total = {
       net_cash_gain: net_cash_gain ? net_cash_gain : 0,
       net_stock_bought: net_stock_bought ? net_stock_bought : 0,
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
-    }
+    };
 
     return res.status(200).json({
       status: true,
@@ -1296,7 +1357,7 @@ const getSettledRecentBuys = async (req, res) => {
         suggestion: "No further action required",
       },
       data: responseData,
-      total: total
+      total: total,
     });
   } catch (error) {
     return errorResponse(res, 500, error.message, error);
@@ -1334,11 +1395,17 @@ const getAllTrade = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
-    orderDetails.sort((a, b) => b.order_execution_price - a.order_execution_price)
-    orderDetails.sort((a, b) => b.createdAt - a.createdAt)
+    orderDetails.sort(
+      (a, b) => b.order_execution_price - a.order_execution_price
+    );
+    orderDetails.sort((a, b) => b.createdAt - a.createdAt);
 
     const responseData = orderDetails.map((order, index) => {
       const date = moment(order.createdAt, "YYYY-MM-DD").format("DD-MM-YYYY");
@@ -1347,32 +1414,34 @@ const getAllTrade = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
-      }
-    })
+      };
+    });
 
     const net_cash_gain = responseData.reduce(
-      (sum, order) => sum + convertToCurrency(order.cash_gain || 0)
-      , 0)
+      (sum, order) => sum + convertToCurrency(order.cash_gain || 0),
+      0
+    );
 
     const net_stock_bought = responseData.reduce((sum, order) => {
-      if (order.units > 0) return sum + convertToCurrency(order.units || 0)
+      if (order.units > 0) return sum + convertToCurrency(order.units || 0);
       else return sum + 0;
-    }, 0)
-
+    }, 0);
 
     const net_stock_sold = responseData.reduce((sum, order) => {
-      if (order.units < 0) return sum + convertToCurrency(order.units || 0)
+      if (order.units < 0) return sum + convertToCurrency(order.units || 0);
       else return sum + 0;
-    }, 0)
+    }, 0);
 
     let total = {};
     total = {
       net_cash_gain: net_cash_gain ? net_cash_gain : 0,
       net_stock_bought: net_stock_bought ? net_stock_bought : 0,
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
-    }
+    };
 
     return res.status(200).json({
       status: true,
@@ -1382,7 +1451,7 @@ const getAllTrade = async (req, res) => {
         suggestion: "No further action required",
       },
       data: responseData,
-      total: total
+      total: total,
     });
   } catch (error) {
     return errorResponse(res, 500, error.message, error);
@@ -1421,7 +1490,11 @@ const getAlphaVsPrice = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let stock_own = 0;
@@ -1435,38 +1508,47 @@ const getAlphaVsPrice = async (req, res) => {
         price: convertToCurrency(order.order_open_price),
         stock_own: stock_own,
         cumulative_cash_gain: cumulative_cash_gain,
-        profit: (convertToCurrency(order.order_open_price) * stock_own) + cumulative_cash_gain,
-      }
-    })
+        profit:
+          convertToCurrency(order.order_open_price) * stock_own +
+          cumulative_cash_gain,
+      };
+    });
 
     orderDetails.sort((a, b) => b.profit - a.profit);
 
     const filteredOrder = orderDetails.filter((order, index) => {
       if (index == orderDetails.length - 1) return true;
-      return orderDetails[index + 1].price < order.price
-    })
+      return orderDetails[index + 1].price < order.price;
+    });
 
     filteredOrder.sort((a, b) => b.profit - a.profit);
 
-    let priceVsAlpha = {}
+    let priceVsAlpha = {};
     let alpha5space = 0;
     let alpha10space = 0;
     if (filteredOrder.length >= 5) {
-      priceVsAlpha = filteredOrder.map((order, index) => {
-        return getAlpha5AndAlpha10Value(index >= 4 && alpha5space++, index >= 9 && alpha10space++, filteredOrder, order, index);
-      }).filter((order, index) => {
-        if (index >= 4) return true
-        else return false
-      })
-    }
-    else {
+      priceVsAlpha = filteredOrder
+        .map((order, index) => {
+          return getAlpha5AndAlpha10Value(
+            index >= 4 && alpha5space++,
+            index >= 9 && alpha10space++,
+            filteredOrder,
+            order,
+            index
+          );
+        })
+        .filter((order, index) => {
+          if (index >= 4) return true;
+          else return false;
+        });
+    } else {
       return successResponse(res, 200, "Insufficient data to plot the graph.");
     }
 
     const responseData = priceVsAlpha.map((order, index) => {
-      order.trade_number = index + 1
-      return order
-    })
+      order.trade_number = index + 1;
+      return order;
+    });
 
     return res.status(200).json({
       status: true,
@@ -1513,7 +1595,11 @@ const getAlphaGainVsPrice = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.")
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let stock_own = 0;
@@ -1527,60 +1613,66 @@ const getAlphaGainVsPrice = async (req, res) => {
         price: convertToCurrency(order.order_open_price),
         stock_own: stock_own,
         cumulative_cash_gain: cumulative_cash_gain,
-        profit: (convertToCurrency(order.order_open_price) * stock_own) + cumulative_cash_gain,
-      }
-    })
+        profit:
+          convertToCurrency(order.order_open_price) * stock_own +
+          cumulative_cash_gain,
+      };
+    });
 
     orderDetails.sort((a, b) => b.profit - a.profit);
 
     const filteredOrder = orderDetails.filter((order, index) => {
       if (index == orderDetails.length - 1) return true;
-      return orderDetails[index + 1].price < order.price
-    })
+      return orderDetails[index + 1].price < order.price;
+    });
 
     filteredOrder.sort((a, b) => b.profit - a.profit);
 
-    let alphaGainVsPrice = {}
+    let alphaGainVsPrice = {};
     let alpha5space = 0;
     let alpha10space = 0;
     if (filteredOrder.length >= 5) {
-      alphaGainVsPrice = filteredOrder.map((order, index) => {
-        if (index >= 4) {
-          const previousOrder = filteredOrder[alpha5space++];
-          const alpha5Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price);
-          const alpha5GainValue = alpha5Value - order.stock_own;
+      alphaGainVsPrice = filteredOrder
+        .map((order, index) => {
+          if (index >= 4) {
+            const previousOrder = filteredOrder[alpha5space++];
+            const alpha5Value =
+              (order.profit - previousOrder.profit) /
+              (order.price - previousOrder.price);
+            const alpha5GainValue = alpha5Value - order.stock_own;
 
-          const responseOrder = {
-            price: order.price,
-            stock_own: order.stock_own,
-            alpha_5_gain: alpha5GainValue,
-            alpha_10_gain: null,
+            const responseOrder = {
+              price: order.price,
+              stock_own: order.stock_own,
+              alpha_5_gain: alpha5GainValue,
+              alpha_10_gain: null,
+            };
+
+            if (index >= 9) {
+              const previousOrder = filteredOrder[alpha10space++];
+              const alpha10Value =
+                (order.profit - previousOrder.profit) /
+                (order.price - previousOrder.price);
+              responseOrder.alpha_10_gain = alpha10Value - order.stock_own;
+            }
+
+            return responseOrder;
+          } else {
+            return null;
           }
-
-          if (index >= 9) {
-            const previousOrder = filteredOrder[alpha10space++];
-            const alpha10Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price);
-            responseOrder.alpha_10_gain = alpha10Value - order.stock_own;
-          }
-
-          return responseOrder;
-        }
-        else {
-          return null;
-        }
-      }).filter((order, index) => {
-        if (index >= 4) return true
-        else return false
-      })
-    }
-    else {
-      return successResponse(res, 200, "Insufficient Data to plot the graph")
+        })
+        .filter((order, index) => {
+          if (index >= 4) return true;
+          else return false;
+        });
+    } else {
+      return successResponse(res, 200, "Insufficient Data to plot the graph");
     }
 
     const responseData = alphaGainVsPrice.map((order, index) => {
-      order.trade_number = index + 1
-      return order
-    })
+      order.trade_number = index + 1;
+      return order;
+    });
 
     return res.status(200).json({
       status: true,
@@ -1599,15 +1691,34 @@ const getAlphaGainVsPrice = async (req, res) => {
 const fetchUserVisitedTicker = async (req, res) => {
   try {
     const userId = Number(req.params.id);
-
-    const sSList = await dd_ladders_implementation.findAll({
-      attributes: ["lad_ticker"],
-      where: { lad_user_id: userId, lad_initial_buy_executed: 1, isDeleteLadImp: false },
-      raw: true,
-    });
-
+    const tradingMode = req.body.trading_mode;
+    const activeStocksOnly = req.body.active_stocks_only;
+    console.log("here is the tradingMode ", tradingMode, activeStocksOnly);
+    let sSList;
+    if (activeStocksOnly) {
+      sSList = await dd_ladders_implementation.findAll({
+        attributes: ["lad_ticker"],
+        where: {
+          lad_trading_mode: tradingMode,
+          lad_user_id: userId,
+          lad_initial_buy_executed: 1,
+          isDeleteLadImp: false,
+        },
+        raw: true,
+      });
+    } else {
+      sSList = await dd_ladders_implementation.findAll({
+        attributes: ["lad_ticker"],
+        where: {
+          lad_trading_mode: tradingMode,
+          lad_user_id: userId,
+          lad_initial_buy_executed: 1,
+        },
+        raw: true,
+      });
+    }
     const visitedTickers = [...new Set(sSList.map((ss) => ss.lad_ticker))];
-    console.log("visitedTickers", visitedTickers)
+    console.log("visitedTickers", visitedTickers);
     if (sSList.length <= 0) {
       return res.status(200).json({
         status: true,
@@ -1685,18 +1796,45 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
-    const responseData = filteredOrders.map((order, index) => ({
-      trade_number: index + 1,
-      stock_name: order.order_stock_name,
-      price: convertToCurrency(order.order_open_price),
-      execution_price: convertToCurrency(order.order_execution_price),
-      Units: order.order_closed_units,
-      type: order.order_type,
-      "cash gain": convertToCurrency(order.order_cash_gain),
-    }));
+    let cumulative_cash_gain = 0;
+    let cumulative_units = 0;
+
+    const responseData = filteredOrders.map((order, index) => {
+      const orderCashGain = convertToCurrency(order.order_cash_gain);
+
+      console.log("here is the order cash gain for download ", orderCashGain);
+      const orderUnits = order.order_closed_units;
+      console.log("here is the order units for download ", orderUnits);
+      const price = convertToCurrency(order.order_open_price);
+      console.log("here is the price for download ", price);
+
+      cumulative_cash_gain += parseFloat(orderCashGain);
+      cumulative_units += orderUnits;
+      console.log(
+        "here is the price for cumulative_cash_gain ",
+        cumulative_cash_gain
+      );
+      console.log("here is the price for cumulative_units ", cumulative_units);
+      return {
+        trade_number: index + 1,
+        stock_name: order.order_stock_name,
+        price: price,
+        execution_price: convertToCurrency(order.order_execution_price),
+        Units: orderUnits,
+        type: order.order_type,
+        "cash gain": orderCashGain,
+        cumulative_cash_gain: cumulative_cash_gain,
+        cumulative_units: cumulative_units,
+        profit: cumulative_cash_gain + price * cumulative_units,
+      };
+    });
 
     if (cumulativeCashGain > 0 || cumulativeClosedUnits > 0) {
       responseData.unshift({
@@ -1770,7 +1908,11 @@ const downloadExtraCashVsPrice = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated);
@@ -1863,7 +2005,11 @@ const downloadAverageCostVsPrice = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let incrementalAverageCost = convertToCurrency(averageCost);
@@ -1964,7 +2110,11 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let incrementalAverageCost = convertToCurrency(averageCost);
@@ -2059,7 +2209,11 @@ const downloadPriceVsValue = async (req, res) => {
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let stock_own = cumulativeClosedUnits;
@@ -2143,7 +2297,11 @@ const downloadNumberOfStocksVsValue = async (req, res) => {
       user_id
     );
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
     let stock_own = cumulativeClosedUnits;
     const responseData = filteredOrders.map((order, index) => {
@@ -2229,7 +2387,7 @@ const downloadPriceVsLaddersValue = async (req, res) => {
           (convertToCurrency(order.order_open_price) / 2) *
           Math.floor(
             convertToCurrency(order.order_open_price) /
-            convertToCurrency(ladder.lad_step_size)
+              convertToCurrency(ladder.lad_step_size)
           ) *
           ladder.lad_default_buy_sell_quantity;
         sumOfCashNeeded += sumOfCashNeeded + cashNeeded;
@@ -2245,7 +2403,11 @@ const downloadPriceVsLaddersValue = async (req, res) => {
       user_id
     );
     if (!filteredOrders || filteredOrders.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
     let stock_own = cumulativeClosedUnits;
     let incrementalExtraCash = convertToCurrency(cumulativeExtraCashGenerated);
@@ -2337,7 +2499,11 @@ const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
       user_id
     );
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let cumulativeCashGain = 0;
@@ -2436,9 +2602,12 @@ const downloadUnsettledClosedBuys = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
-
 
     const cumulativeClosedUnits = orderDetails.reduce(
       (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
@@ -2493,7 +2662,7 @@ const downloadUnsettledClosedBuys = async (req, res) => {
             closestBuyOrderIndex = buyOrder.index;
           }
         } else {
-          buyOrder = false
+          buyOrder = false;
         }
       }
     }
@@ -2505,7 +2674,9 @@ const downloadUnsettledClosedBuys = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
       };
     });
@@ -2558,7 +2729,11 @@ const downloadSettledClosedBuys = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     const cumulativeClosedUnits = orderDetails.reduce(
@@ -2566,8 +2741,10 @@ const downloadSettledClosedBuys = async (req, res) => {
       0
     );
 
-    const ladder = await dd_ladders_implementation.findByPk(orderDetails[0].order_ladder_id);
-    const order_size = ladder.lad_default_buy_sell_quantity
+    const ladder = await dd_ladders_implementation.findByPk(
+      orderDetails[0].order_ladder_id
+    );
+    const order_size = ladder.lad_default_buy_sell_quantity;
 
     orderDetails.sort((a, b) => {
       const priceA = a.order_execution_price;
@@ -2583,7 +2760,10 @@ const downloadSettledClosedBuys = async (req, res) => {
       let closestBuyOrderIndex = buyOrder.index;
 
       while (buyOrder) {
-        const sellOrder = getPreviousClosestSellOrder(orderDetails, closestBuyOrderIndex);
+        const sellOrder = getPreviousClosestSellOrder(
+          orderDetails,
+          closestBuyOrderIndex
+        );
         let closestSellOrderUnits = sellOrder.units;
         let closestSellOrderIndex = sellOrder.index;
         if (sellOrder) {
@@ -2597,7 +2777,8 @@ const downloadSettledClosedBuys = async (req, res) => {
               closestBuyOrderUnits = buyOrder.units;
               closestBuyOrderIndex = buyOrder.index;
             } else {
-              orderDetails[closestBuyOrderIndex].order_closed_units = closestBuyOrderUnits + closestSellOrderUnits;
+              orderDetails[closestBuyOrderIndex].order_closed_units =
+                closestBuyOrderUnits + closestSellOrderUnits;
               settledClosedBuysData.push(orderDetails[closestSellOrderIndex]);
               orderDetails.splice(closestSellOrderIndex, 1);
               buyOrder = getClosestBuyOrder(orderDetails, order_size);
@@ -2605,7 +2786,8 @@ const downloadSettledClosedBuys = async (req, res) => {
               closestBuyOrderIndex = buyOrder.index;
             }
           } else {
-            orderDetails[closestSellOrderIndex].order_closed_units = closestSellOrderUnits + closestBuyOrderUnits;
+            orderDetails[closestSellOrderIndex].order_closed_units =
+              closestSellOrderUnits + closestBuyOrderUnits;
             settledClosedBuysData.push(orderDetails[closestBuyOrderIndex]);
             orderDetails.splice(closestBuyOrderIndex, 1);
             buyOrder = getClosestBuyOrder(orderDetails, order_size);
@@ -2613,7 +2795,7 @@ const downloadSettledClosedBuys = async (req, res) => {
             closestBuyOrderIndex = buyOrder.index;
           }
         } else {
-          buyOrder = false
+          buyOrder = false;
         }
       }
     }
@@ -2626,8 +2808,8 @@ const downloadSettledClosedBuys = async (req, res) => {
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
         timestamp: date,
-      }
-    })
+      };
+    });
 
     const finalResult = responseData;
     const csv_name = "Settled (Table) Closest buys";
@@ -2676,7 +2858,11 @@ const downloadUnsettledRecentBuys = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     const cumulativeClosedUnits = orderDetails.reduce(
@@ -2733,7 +2919,7 @@ const downloadUnsettledRecentBuys = async (req, res) => {
             closestBuyOrderIndex = buyOrder.index;
           }
         } else {
-          buyOrder = false
+          buyOrder = false;
         }
       }
     }
@@ -2745,25 +2931,27 @@ const downloadUnsettledRecentBuys = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
       };
     });
 
     const net_cash_gain = responseData.reduce(
-      (sum, order) => sum + convertToCurrency(order.cash_gain || 0)
-      , 0)
+      (sum, order) => sum + convertToCurrency(order.cash_gain || 0),
+      0
+    );
 
     const net_stock_bought = responseData.reduce((sum, order) => {
-      if (order.units > 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
-
+      if (order.units > 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     const net_stock_sold = responseData.reduce((sum, order) => {
-      if (order.units < 0) return sum + convertToCurrency(order.units || 0)
-      else return sum + 0
-    }, 0)
+      if (order.units < 0) return sum + convertToCurrency(order.units || 0);
+      else return sum + 0;
+    }, 0);
 
     if (net_stock_bought > 0) {
       responseData.push({
@@ -2820,7 +3008,11 @@ const downloadSettledRecentBuys = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     const cumulativeClosedUnits = orderDetails.reduce(
@@ -2883,7 +3075,7 @@ const downloadSettledRecentBuys = async (req, res) => {
             closestBuyOrderIndex = buyOrder.index;
           }
         } else {
-          buyOrder = false
+          buyOrder = false;
         }
       }
     }
@@ -2895,10 +3087,12 @@ const downloadSettledRecentBuys = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
-      }
-    })
+      };
+    });
 
     const finalResult = responseData;
     const csv_name = "Settled (Table) Recent buys";
@@ -2947,7 +3141,11 @@ const downloadAllTrade = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     orderDetails.sort((a, b) => {
@@ -2967,10 +3165,12 @@ const downloadAllTrade = async (req, res) => {
         stock_name: order.order_stock_name,
         price: convertToCurrency(order.order_execution_price),
         units: order.order_closed_units,
-        cash_gain: - convertToCurrency(order.order_execution_price) * order.order_closed_units,
+        cash_gain:
+          -convertToCurrency(order.order_execution_price) *
+          order.order_closed_units,
         timestamp: date,
-      }
-    })
+      };
+    });
 
     const finalResult = responseData;
     const csv_name = "All Trade (Table)";
@@ -3019,7 +3219,11 @@ const downloadPriceVsAlpha = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let stock_own = 0;
@@ -3033,38 +3237,47 @@ const downloadPriceVsAlpha = async (req, res) => {
         price: convertToCurrency(order.order_open_price),
         stock_own: stock_own,
         cumulative_cash_gain: cumulative_cash_gain,
-        profit: (convertToCurrency(order.order_open_price) * stock_own) + cumulative_cash_gain,
-      }
-    })
+        profit:
+          convertToCurrency(order.order_open_price) * stock_own +
+          cumulative_cash_gain,
+      };
+    });
 
     orderDetails.sort((a, b) => b.profit - a.profit);
 
     const filteredOrder = orderDetails.filter((order, index) => {
       if (index == orderDetails.length - 1) return true;
-      return orderDetails[index + 1].price < order.price
-    })
+      return orderDetails[index + 1].price < order.price;
+    });
 
     filteredOrder.sort((a, b) => b.profit - a.profit);
 
-    let priceVsAlpha = {}
+    let priceVsAlpha = {};
     let alpha5space = 0;
     let alpha10space = 0;
     if (filteredOrder.length >= 5) {
-      priceVsAlpha = filteredOrder.map((order, index) => {
-        return getAlpha5AndAlpha10Value(index >= 4 && alpha5space++, index >= 9 && alpha10space++, filteredOrder, order, index);
-      }).filter((order, index) => {
-        if (index >= 4) return true
-        else return false
-      })
-    }
-    else {
+      priceVsAlpha = filteredOrder
+        .map((order, index) => {
+          return getAlpha5AndAlpha10Value(
+            index >= 4 && alpha5space++,
+            index >= 9 && alpha10space++,
+            filteredOrder,
+            order,
+            index
+          );
+        })
+        .filter((order, index) => {
+          if (index >= 4) return true;
+          else return false;
+        });
+    } else {
       return successResponse(res, 200, "Insufficient data to plot the graph.");
     }
 
     const responseData = priceVsAlpha.map((order, index) => {
-      order.trade_number = index + 1
-      return order
-    })
+      order.trade_number = index + 1;
+      return order;
+    });
 
     const finalResult = responseData;
     const csv_name = "Alpha vs Price";
@@ -3113,7 +3326,11 @@ const downloadAlphaGainVsPrice = async (req, res) => {
     );
 
     if (!orderDetails || orderDetails.length === 0) {
-      return successResponse(res, 200, "No orders found in the specified date range.");
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
     }
 
     let stock_own = 0;
@@ -3128,68 +3345,73 @@ const downloadAlphaGainVsPrice = async (req, res) => {
         price: convertToCurrency(order.order_open_price),
         stock_own: stock_own,
         cumulative_cash_gain: cumulative_cash_gain,
-        profit: (convertToCurrency(order.order_open_price) * stock_own) + cumulative_cash_gain,
+        profit:
+          convertToCurrency(order.order_open_price) * stock_own +
+          cumulative_cash_gain,
         timestamp: date,
-      }
-    })
+      };
+    });
 
     orderDetails.sort((a, b) => b.profit - a.profit);
 
     const filteredOrder = orderDetails.filter((order, index) => {
       if (index == orderDetails.length - 1) return true;
-      return orderDetails[index + 1].price < order.price
-    })
+      return orderDetails[index + 1].price < order.price;
+    });
 
     filteredOrder.sort((a, b) => b.profit - a.profit);
 
-    let priceVsAlpha = {}
+    let priceVsAlpha = {};
     let alpha5space = 0;
     let alpha10space = 0;
     if (filteredOrder.length >= 5) {
-      priceVsAlpha = filteredOrder.map((order, index) => {
-        if (index >= 4) {
-          const previousOrder = filteredOrder[alpha5space++];
-          const alpha5Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price);
-          order.alpha5 = alpha5Value;
-          const alpha5GainValue = alpha5Value - order.stock_own;
+      priceVsAlpha = filteredOrder
+        .map((order, index) => {
+          if (index >= 4) {
+            const previousOrder = filteredOrder[alpha5space++];
+            const alpha5Value =
+              (order.profit - previousOrder.profit) /
+              (order.price - previousOrder.price);
+            order.alpha5 = alpha5Value;
+            const alpha5GainValue = alpha5Value - order.stock_own;
 
-          const responseOrder = {
-            price: order.price,
-            stock_own: order.stock_own,
-            alpha_5_gain: alpha5GainValue,
-            alpha_10_gain: null,
+            const responseOrder = {
+              price: order.price,
+              stock_own: order.stock_own,
+              alpha_5_gain: alpha5GainValue,
+              alpha_10_gain: null,
+            };
+
+            if (index >= 9) {
+              const previousOrder = filteredOrder[alpha10space++];
+              const alpha10Value =
+                (order.profit - previousOrder.profit) /
+                (order.price - previousOrder.price);
+              const alpha10GainValue = alpha10Value - order.stock_own;
+              responseOrder.alpha_10_gain = alpha10GainValue;
+            }
+            return responseOrder;
+          } else {
+            const responseOrder = {
+              price: order.price,
+              stock_own: order.stock_own,
+              alpha5: null,
+              alpha10: null,
+            };
+            return responseOrder;
           }
-
-          if (index >= 9) {
-            const previousOrder = filteredOrder[alpha10space++];
-            const alpha10Value = (order.profit - previousOrder.profit) / (order.price - previousOrder.price);
-            const alpha10GainValue = alpha10Value - order.stock_own;
-            responseOrder.alpha_10_gain = alpha10GainValue;
-          }
-          return responseOrder;
-        }
-
-        else {
-          const responseOrder = {
-            price: order.price,
-            stock_own: order.stock_own,
-            alpha5: null,
-            alpha10: null
-          }
-          return responseOrder;
-        }
-
-      }).filter((order, index) => {
-        if (index >= 4) return true
-        else return false
-      })
-    }
-    else return successResponse(res, 200, "Insufficient data to plot the graph.");
+        })
+        .filter((order, index) => {
+          if (index >= 4) return true;
+          else return false;
+        });
+    } else
+      return successResponse(res, 200, "Insufficient data to plot the graph.");
 
     const responseData = priceVsAlpha.map((order, index) => {
-      order.trade_number = index + 1
-      return order
-    })
+      order.trade_number = index + 1;
+      return order;
+    });
 
     const finalResult = responseData;
     const csv_name = "Alpha Gain vs Price";
@@ -3237,5 +3459,5 @@ module.exports = {
   downloadSettledRecentBuys,
   downloadAllTrade,
   downloadPriceVsAlpha,
-  downloadAlphaGainVsPrice
+  downloadAlphaGainVsPrice,
 };

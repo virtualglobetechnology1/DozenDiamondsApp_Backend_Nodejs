@@ -16,7 +16,8 @@ const {
 } = require("../../models/userAcount/userAccountModel");
 const { dd_selected_stocks } = require("../../util/associations");
 
-const updateAllTablesRecentRuns = async (inActiveRunId, userId) => {
+
+const updateAllTablesRecentRuns = async (inActiveRunId, userId,tradingMode) => {
   try {
     console.log("here are the parameters", userId);
     const activeRunIdList = await findRunIds(false, userId);
@@ -27,7 +28,7 @@ const updateAllTablesRecentRuns = async (inActiveRunId, userId) => {
 
     // all the current active
     const ladders = await dd_ladders_implementation.findAll({
-      where: { lad_user_id: userId, recent_run: activeRunIdList },
+      where: { lad_user_id: userId, recent_run: activeRunIdList ,lad_trading_mode:tradingMode},
     });
     if (ladders.length > 0) {
       const ladderIds = ladders.map((ladder) => ladder.lad_id);
@@ -50,7 +51,7 @@ const updateAllTablesRecentRuns = async (inActiveRunId, userId) => {
       );
     }
     const orders = await dd_orders.findAll({
-      where: { order_user_id: userId, recent_run: activeRunIdList },
+      where: { order_user_id: userId, recent_run: activeRunIdList ,order_trading_mode:tradingMode},
     });
     if (orders.length > 0) {
       const orderIds = orders.map((order) => order.order_id);
@@ -61,7 +62,7 @@ const updateAllTablesRecentRuns = async (inActiveRunId, userId) => {
     }
 
     const trades = await dd_trades.findAll({
-      where: { trade_user_id: userId, recent_run: activeRunIdList },
+      where: { trade_user_id: userId, recent_run: activeRunIdList ,trade_trading_mode:tradingMode },
     });
     if (trades.length > 0) {
       const tradeIds = trades.map((trade) => trade.trade_id);
@@ -72,7 +73,7 @@ const updateAllTablesRecentRuns = async (inActiveRunId, userId) => {
     }
 
     const positions = await dd_positions.findAll({
-      where: { postn_user_id: userId, recent_run: activeRunIdList },
+      where: { postn_user_id: userId, recent_run: activeRunIdList ,postn_trading_mode:tradingMode},
     });
     if (positions.length > 0) {
       const positionIds = positions.map((position) => position.postn_id);
@@ -83,7 +84,7 @@ const updateAllTablesRecentRuns = async (inActiveRunId, userId) => {
     }
 
     const activity = await dd_user_activity.findAll({
-      where: { act_user_id: userId, recent_run: activeRunIdList },
+      where: { act_user_id: userId, recent_run: activeRunIdList ,activity_trading_mode:tradingMode},
     });
     if (activity.length > 0) {
       const activityIds = activity.map((activity) => activity.act_id);
@@ -94,7 +95,7 @@ const updateAllTablesRecentRuns = async (inActiveRunId, userId) => {
     }
 
     const user_stock = await dd_user_stock.findAll({
-      where: { user_id: userId, recent_run: activeRunIdList },
+      where: { user_id: userId, recent_run: activeRunIdList  ,trading_mode:tradingMode},
     });
     if (user_stock.length > 0) {
       const userStockIds = user_stock.map((userStock) => userStock.us_id);

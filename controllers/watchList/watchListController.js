@@ -27,12 +27,7 @@ const addStockInWatchList = async (req, res) => {
     const { ticker_id } = req.body;
     console.log("here is thetickerId", ticker_id);
     const alreadyExistsList = [];
-
-    const tradingMode = await dd_user_configurations.findOne({
-      attributes: ["trading_mode"],
-      where: { reg_id: userId },
-      raw: true,
-    });
+    const tradingMode = req.current_trading_mode;
 
     console.log("trading_____mode", tradingMode);
     const successfullyAddedList = [];
@@ -57,6 +52,7 @@ const addStockInWatchList = async (req, res) => {
           wl_security_code: tickerLists.ticker_security_code,
           wl_removed: 0,
           isDeleteWatchList: false,
+          trading_mode: tradingMode,
         },
         raw: true,
       });
@@ -74,10 +70,11 @@ const addStockInWatchList = async (req, res) => {
           wl_exchange: tickerLists.ticker_exchange,
           wl_simulated_price: 0,
           wl_ltp_provided_by_broker: tickerLists.ss_ltp_provided_by_broker,
+          trading_mode: tradingMode,
         });
 
         const recentRun = await dd_recent_run.findOne({
-          where: { user_id: userId, trading_mode: tradingMode?.trading_mode },
+          where: { user_id: userId, trading_mode: tradingMode },
         });
 
         const updateRecentRun = await dd_watchlist.update(
@@ -96,7 +93,7 @@ const addStockInWatchList = async (req, res) => {
           tickerLists.ticker_security_code,
           tickerLists.ticker_isin_no,
           tickerLists.ticker_exchange,
-          tradingMode?.trading_mode
+          tradingMode
         );
       }
     }
@@ -121,20 +118,11 @@ const addStockInWatchList = async (req, res) => {
 const fetchStocksInWatchList = async (req, res) => {
   try {
     const userId = Number(req.params.id);
+    const tradingMode = req.current_trading_mode;
     console.log("userId", userId);
 
-    const tradingMode = await dd_user_configurations.findOne({
-      attributes: ["trading_mode"],
-      where: { reg_id: userId },
-      raw: true,
-    });
-
-    if (!tradingMode) {
-      return successResponse(res, 404, "User configuration not found");
-    }
-
     const priceAttribute =
-      tradingMode?.trading_mode === "SIMULATION-PAPER"
+      tradingMode === "SIMULATION-PAPER"
         ? "wl_simulated_price"
         : "wl_ltp_provided_by_broker";
 
@@ -150,7 +138,12 @@ const fetchStocksInWatchList = async (req, res) => {
         "wl_ltp_provided_by_broker",
         priceAttribute,
       ],
-      where: { wl_reg_id: userId, wl_removed: 0, isDeleteWatchList: false },
+      where: {
+        wl_reg_id: userId,
+        wl_removed: 0,
+        isDeleteWatchList: false,
+        trading_mode: tradingMode,
+      },
       raw: true,
     });
     console.log("here is the watchList", userId, watchList);
@@ -208,11 +201,16 @@ const removeStockInWatchList = async (req, res) => {
   try {
     const requestData = req.body;
     const userId = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
 
     const wl_id = requestData.wl_id;
 
     const istickerIdPresentInWatchList = await dd_watchlist.findOne({
-      where: { wl_id: wl_id, isDeleteWatchList: false },
+      where: {
+        wl_id: wl_id,
+        isDeleteWatchList: false,
+        trading_mode: tradingMode,
+      },
       raw: true,
     });
 
@@ -229,7 +227,8 @@ const removeStockInWatchList = async (req, res) => {
 
     await decrementWatchlistCount(
       istickerIdPresentInWatchList?.wl_ticker_id,
-      userId
+      userId,
+      tradingMode
     );
 
     return successResponse(

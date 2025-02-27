@@ -5,6 +5,7 @@ const { errorResponse } = require("../errorhandler/responseHandler.js");
 const { emailService } = require("../../helpers/emailHelper");
 const moment = require("moment");
 const { convertToCurrency } = require("../reuse/conversion.js");
+const { nodemailer } = require("../nodemailer.js");
 
 const getPreviousOrderByStartDate = async (start, stock_name, user_id) => {
   return await dd_orders.findAll({
@@ -83,7 +84,7 @@ const customCsvFunction = async (finalResult, userID, csv_name, res) => {
         }
       );
     }
-    emailService(
+    nodemailer(
       finalResult,
       emailSubject,
       userData,

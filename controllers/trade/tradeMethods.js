@@ -22,7 +22,11 @@ const getUnrealizedProfitRequiredParameterList = async (userId) => {
         "trade_ticker_id",
         "trade_user_id",
       ],
-      where: { trade_user_id: userId, trade_status: "OPEN", isDeleteTrade:false },
+      where: {
+        trade_user_id: userId,
+        trade_status: "OPEN",
+        isDeleteTrade: false,
+      },
       raw: true,
     });
     return AllRequiredTradeValueParameterList;
@@ -85,7 +89,12 @@ const createTrade = async (
     );
 
     console.log("previousTradeId====", previousTradeId);
-    const recentRun = await dd_recent_run.findOne({where:{user_id:orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
+    const recentRun = await dd_recent_run.findOne({
+      where: {
+        user_id: orderDetails.order_user_id,
+        trading_mode: orderDetails.order_trading_mode,
+      },
+    });
 
     const tradeObject = {
       trade_order_ticket_number: orderId,
@@ -108,12 +117,10 @@ const createTrade = async (
       trade_unsettled_trade_units: orderDetails.order_units,
       trade_extra_cash_generated: tradeExtraCashGenerated,
       trade_previous_trade_id: previousTradeId,
-      recent_run:recentRun?.dataValues?.recent_run_id
+      recent_run: recentRun?.dataValues?.recent_run_id,
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);
-
-
 
     // console.log(tradeDetails.dataValues, "tradeDetails");
 
@@ -199,7 +206,11 @@ const updateTradesUnits = async (
     //update units in trades tabel
     const updateData = {};
 
-    if (executedUnits !== null && executedUnits !== undefined) {
+    if (
+      executedUnits !== null &&
+      executedUnits !== undefined &&
+      executedUnits > 0
+    ) {
       updateData.trade_unsettled_trade_units = executedUnits;
     }
     if (cashGain !== null && cashGain !== undefined) {
@@ -294,7 +305,7 @@ const updateTradesParameters = async (orderId, qtyToSettle, res) => {
       );
     }
   } catch (error) {
-    console.log("error in updateTradesParameters",error);
+    console.log("error in updateTradesParameters", error);
     return errorResponse(res, 500);
   }
 };
@@ -310,7 +321,12 @@ const createTradeforReplicate = async function (
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
 
     const previousTradeId = orderDetails.manual_order_trade_id;
-    const recentRun = await dd_recent_run.findOne({where:{user_id:orderDetails.order_user_id , trading_mode:orderDetails.order_trading_mode}})
+    const recentRun = await dd_recent_run.findOne({
+      where: {
+        user_id: orderDetails.order_user_id,
+        trading_mode: orderDetails.order_trading_mode,
+      },
+    });
 
     const tradeObject = {
       trade_type: "REPLICATE",
@@ -332,7 +348,7 @@ const createTradeforReplicate = async function (
       trade_unsettled_trade_units: orderDetails.order_units,
       trade_extra_cash_generated: tradeExtraCashGenerated,
       trade_previous_trade_id: previousTradeId,
-      recent_run:recentRun?.dataValues?.recent_run_id  
+      recent_run: recentRun?.dataValues?.recent_run_id,
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);

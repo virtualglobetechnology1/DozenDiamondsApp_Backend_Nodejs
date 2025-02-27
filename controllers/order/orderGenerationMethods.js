@@ -11,10 +11,8 @@ async function checkWithPrice(
   try {
     if (lctSellPrice == null) {
       const gap = lctBuyPrice - lctActualPrice;
-
-      const numSteps = Math.round(gap / ladderStepSize);
-
-      if (numSteps > 1) {
+      const numSteps = Math.floor(gap / ladderStepSize);
+      if (numSteps >= 1) {
         lctSellPrice = lctBuyPrice + ladderStepSize;
         lctSellQuantity = ladderQuantity;
         lctBuyPrice = lctBuyPrice - numSteps * ladderStepSize;
@@ -194,10 +192,12 @@ async function checkWithExecutedOrder(
 //   //   //   5.81,
 //   //   //   71
 //   //   // );
-//   const result = await checkWithPrice(700, 947, null, 700, null, 947, 0.84, 1);
-//   console.log(
-//     `here is the result for the function that you have asked ${result}`
-//   );
+//   for (let i = 50; i > 20; i--) {
+//     const result = await checkWithPrice(i, 1000, null, 50, null, 1000, 5, 10);
+//     console.log(
+//       `here is the result for the function that you have asked ${i} is ${result}`
+//     );
+//   }
 //   //   const result = await checkWithPrice(
 //   //     3.53,
 //   //     145,

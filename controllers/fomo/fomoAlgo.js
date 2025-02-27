@@ -3,22 +3,29 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_stock } = require("../../models/stock/stockModel");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_selected_stocks } = require("../../util/associations");
 const { sequelizeInstance } = require("../../util/database");
-const { createOrder } = require("../order/orderMethods");
+const {
+  createOrder,
+  fetchAllOpenOrder,
+  fetchAllOpenOrderOfLadder,
+  executeOrderForSimulation,
+} = require("../order/orderMethods");
 const { convertToCurrency } = require("../reuse/conversion");
 
-const fomoInitialBuyCash = async (order) => {
+const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
   const transaction = await sequelizeInstance.transaction();
 
   try {
     let currentPrice;
     if (order.order_trading_mode == "SIMULATION-PAPER") {
-      currentPrice = await dd_selected_stocks.findOne({
-        attributes: ["ss_simulated_price"],
+      currentPrice = await dd_user_stock.findOne({
+        attributes: ["us_simulated_price"],
         where: {
-          ss_ticker_id: order.order_ticker_id,
-          ss_reg_id: order.order_user_id,
+          us_ticker_id: order.order_ticker_id,
+          user_id: order.order_user_id,
+          isDeleteUserStock: false,
         },
         raw: true,
       });
@@ -32,23 +39,22 @@ const fomoInitialBuyCash = async (order) => {
         raw: true,
       });
     }
+
     if (!currentPrice) {
       throw new Error(
-        "Current price not found for the given ticker and exchange."
+        "❌ Current price not found for the given ticker and exchange."
       );
     }
+
     const price =
       order.order_trading_mode === "SIMULATION-PAPER"
-        ? currentPrice.ss_simulated_price
+        ? currentPrice.us_simulated_price
         : currentPrice.ticker_price;
 
     const differenceBetweenOrderPriceAndCurrentPrice =
       convertToCurrency(price) - convertToCurrency(order.order_open_price);
 
-    if (
-      differenceBetweenOrderPriceAndCurrentPrice > 0 &&
-      order.order_user_id == 3201
-    ) {
+    if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
       const ladderParameters = await dd_ladders_implementation.findOne({
         attributes: ["lad_step_size", "lad_target_price", "lad_cash_allocated"],
         where: { lad_id: order.order_ladder_id },
@@ -56,7 +62,9 @@ const fomoInitialBuyCash = async (order) => {
       });
 
       if (!ladderParameters) {
-        throw new Error("Ladder parameters not found for the given ladder ID.");
+        throw new Error(
+          "❌ Ladder parameters not found for the given ladder ID."
+        );
       }
 
       const { lad_step_size, lad_target_price, lad_cash_allocated } =
@@ -67,11 +75,6 @@ const fomoInitialBuyCash = async (order) => {
       );
 
       if (stepMultipler > 0) {
-        console.log(
-          "Here are the ladder parameters:",
-          ladderParameters,
-          differenceBetweenOrderPriceAndCurrentPrice
-        );
         const newInitialBuyPrice =
           convertToCurrency(order.order_open_price) +
           lad_step_size * stepMultipler;
@@ -92,12 +95,14 @@ const fomoInitialBuyCash = async (order) => {
           },
           { where: { lad_id: order.order_ladder_id }, raw: true, transaction }
         );
+
         await dd_orders.update(
           {
             order_status: "CANCELED",
           },
           { where: { order_id: order.order_id }, raw: true, transaction }
         );
+
         let buyOrderObject = {
           order_type: "BUY",
           order_status: "OPEN",
@@ -117,17 +122,36 @@ const fomoInitialBuyCash = async (order) => {
           order_stock_name: order.order_stock_name,
           previous_ladder_order_id: order.order_id,
         };
-        await createOrder(
-          buyOrderObject,
-          order.order_trading_mode,
-          transaction
-        );
+
+        await createOrder(buyOrderObject, order.order_trading_mode, true);
+
         await transaction.commit();
+
+        const openOrderList = !isTradingActivated
+          ? await fetchAllOpenOrder(
+              order.order_user_id,
+              order.order_trading_mode
+            )
+          : await fetchAllOpenOrderOfLadder(
+              order.order_user_id,
+              order.order_trading_mode,
+              order.order_ladder_id,
+              order.order_ticker_id,
+              res
+            );
+        const initialBuy = true;
+        await executeOrderForSimulation(
+          openOrderList.orderList,
+          initialBuy,
+          res,
+          order.order_user_id,
+          order.order_trading_mode
+        );
       }
     }
   } catch (error) {
     await transaction.rollback();
-    console.error("Error in fomoInitialBuyCash:", error.message);
+    throw error;
   }
 };
 

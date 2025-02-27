@@ -28,7 +28,7 @@ const {
   downloadPriceVsAlpha,
   getAlphaGainVsPrice,
   downloadAlphaGainVsPrice,
-  getAlphaVsPrice
+  getAlphaVsPrice,
 } = require("../../controllers/analytics/analyticsController");
 const express = require("express");
 const analyticsRoutes = express.Router();
@@ -56,11 +56,7 @@ analyticsRoutes.post(
   getAverageCostVsNumberOfStocks
 );
 
-analyticsRoutes.post(
-  "/user/:id/analytics/priceVsValue",
-  auth,
-  getPriceVsValue
-);
+analyticsRoutes.post("/user/:id/analytics/priceVsValue", auth, getPriceVsValue);
 analyticsRoutes.post(
   "/user/:id/analytics/price-vs-laddersValue",
   auth,
@@ -92,11 +88,7 @@ analyticsRoutes.post(
   auth,
   getSettledRecentBuys
 );
-analyticsRoutes.post(
-  "/user/:id/analytics/all-trade",
-  auth,
-  getAllTrade
-);
+analyticsRoutes.post("/user/:id/analytics/all-trade", auth, getAllTrade);
 analyticsRoutes.post(
   "/user/:id/analytics/price-vs-alpha",
   auth,
@@ -185,6 +177,6 @@ analyticsRoutes.post(
   downloadAlphaGainVsPrice
 );
 
-analyticsRoutes.get("/user/:id/analytics", auth, fetchUserVisitedTicker);
+analyticsRoutes.post("/user/:id/analytics", auth, fetchUserVisitedTicker);
 
 module.exports = analyticsRoutes;
