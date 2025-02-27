@@ -199,10 +199,10 @@ const fetchAllActivityList = async (req, res) => {
     const sortType = req.query.sortType || "Date";
     const sortAs = req.query.sortAs?.toUpperCase() || "ASC";
     const levelType = req.query.levelType?.toUpperCase() || "LEVEL1";
-
     let whereClause = {
       act_user_id: userID,
       isDeleteUserActivity: false,
+      activity_trading_mode: tradingMode,
     };
 
     switch (levelType) {
@@ -223,11 +223,7 @@ const fetchAllActivityList = async (req, res) => {
     }
 
     const allUserActivity = await dd_user_activity.findAll({
-      where: {
-        act_user_id: userID,
-        isDeleteUserActivity: false,
-        activity_trading_mode: tradingMode,
-      },
+      where: whereClause,
       raw: true,
     });
 
