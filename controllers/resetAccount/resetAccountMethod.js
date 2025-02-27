@@ -28,6 +28,7 @@ const { updateCountFieldsInAccountTbl } = require("../account/accountMethods");
 const { create_user_activity } = require("../activity/activityMethods");
 const { sequelizeInstance } = require("../../util/database");
 const ladder = require("../../validation/ladder");
+const { updatePrevClosePriceInDDStockTbl } = require("../smartAPIs/smartApiFunctions");
 
 const createRetainLadder = async (
   res,
@@ -160,6 +161,8 @@ const createRetainLadder = async (
         },
         { transaction }
       );
+
+      await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockExchange);
     }
 
     await dd_stock.update(

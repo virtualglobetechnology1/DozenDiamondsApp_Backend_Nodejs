@@ -113,6 +113,7 @@ const {
   handleWebsocket,
 } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { updatePrevClosePriceInDDStockTbl } = require("../smartAPIs/smartApiFunctions");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -248,6 +249,8 @@ const implementTheLadder = async (req, res, next) => {
         },
         { transaction }
       );
+
+      await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockExchange);
     }
 
     await dd_stock.update(
