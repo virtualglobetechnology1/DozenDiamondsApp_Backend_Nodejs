@@ -280,7 +280,7 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
         return null;
       });
     console.log("sessionData", sessionData);
-    if (sessionData) {
+    if (sessionData.data) {
       const { jwtToken, feedToken } = sessionData.data;
 
       if (tradingStatus) {
