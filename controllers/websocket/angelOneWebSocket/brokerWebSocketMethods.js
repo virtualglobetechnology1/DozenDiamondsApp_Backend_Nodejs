@@ -99,14 +99,20 @@ const handleAngelOneWebSocketOrderStatusError = (error, user_id, reject) => {
             throw new InternalServerError("WebSocket error:" + errorMessage);
         }
     } catch (error) {
-        reject(error);
+        throw error
+        // reject(error);
     }
 };
+
+const checkUserOpenOrder = async (user_id, trading_mode) => {
+    return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode } });
+}
 
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
     fetchOrderDetailsByBrokerOrderId,
     fetchLadderDetails,
     processOrders,
-    handleAngelOneWebSocketOrderStatusError
+    handleAngelOneWebSocketOrderStatusError,
+    checkUserOpenOrder
 }

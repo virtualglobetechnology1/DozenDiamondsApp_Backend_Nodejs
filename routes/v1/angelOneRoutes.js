@@ -3,7 +3,7 @@ const angelOneRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
-const { angelOneCustomerLogin, angelOneCustomerPortfolioGetHoldings, getAngelOneCustomerPortfolioGetAllHoldings, getAngelOneCustomerPortfolioGetPosition, convertPositionAngelOneCustomerPortfolio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneFundsAndMargins, angelOneCustomerProfile, angelOneLogout, angelOneCreateRule, angelOneRuleDetails, angelOneCancelRule, angelOneRuleList } = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
+const { angelOneCustomerLogin, angelOneCustomerPortfolioGetHoldings, getAngelOneCustomerPortfolioGetAllHoldings, getAngelOneCustomerPortfolioGetPosition, convertPositionAngelOneCustomerPortfolio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneFundsAndMargins, angelOneCustomerProfile, angelOneLogout, angelOneCreateRule, angelOneRuleDetails, angelOneCancelRule, angelOneRuleList, handleAngelOneOrderStatusWS  } = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
 angelOneRouter.use(
   "/user/:id",
@@ -56,6 +56,6 @@ angelOneRouter.post('/user/:id/order/angelOneRuleList', angelOneRuleList);
 
 angelOneRouter.post('/user/:id/order/angelOneCancelRule', angelOneCancelRule);
 
-
+angelOneRouter.post('/user/:id/order/handleAngelOneOrderStatusWS', handleAngelOneOrderStatusWS );
 
 module.exports = angelOneRouter;

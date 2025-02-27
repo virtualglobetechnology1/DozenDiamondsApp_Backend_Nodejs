@@ -7,6 +7,7 @@ const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods")
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_CUSTOMER_PROFILE_URL, ANGEL_ONE_LOG_OUT_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_POSITION_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_CONVERT_POSITION_URL, ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_MODIFY_ORDER_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_TRADE_BOOK_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_RULE_LIST_URL } = require("./angelOneApiConstant");
 const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
+const { closeWebSocketConnection, angelOneWebsocketOrderStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
 
 const angelOneCustomerLogin = async (req, res) => {
     try {
@@ -784,7 +785,7 @@ const angelOneRuleDetails = async (req, res) => {
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_RULE_DETAILS_URL;
         const headers = ANGEL_ONE_HEADER(token, apiKey);
-        
+
         const requestBody = {
             id: id,
         }
@@ -828,7 +829,7 @@ const angelOneRuleList = async (req, res) => {
 
         const requestBody = {
             status: status,
-            page: page, 
+            page: page,
             count: count,
         }
 
@@ -918,9 +919,25 @@ const angelOneCancelRule = async (req, res) => {
     }
 }
 
+const handleAngelOneOrderStatusWS  = async (req, res) => {
+    try {
+        const { closeOrOpen, userId } = req.body;
+        if (closeOrOpen == true) {
+            await angelOneWebsocketOrderStatus(userId);
+            res.status(200).send({ message: "Open user socket connection successfull..." })
+        } else {
+            closeWebSocketConnection(userId);
+            res.status(200).send({ message: "Closed user socket connection successfull..." })
+        }
+    } catch (error) {
+        errorResponse(error, 500, error.message, error);
+    }
+}
+
 module.exports = {
     angelOneCustomerLogin, angelOneCustomerPortfolioGetHoldings,
     getAngelOneCustomerPortfolioGetAllHoldings, getAngelOneCustomerPortfolioGetPosition, angelOneCustomerProfile,
     convertPositionAngelOneCustomerPortfolio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneFundsAndMargins, angelOneLogout,
-    angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneCreateRule, angelOneRuleDetails, angelOneCancelRule, angelOneRuleList
+    angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneCreateRule, angelOneRuleDetails, angelOneCancelRule, angelOneRuleList,
+    handleAngelOneOrderStatusWS 
 };

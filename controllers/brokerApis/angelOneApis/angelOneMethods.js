@@ -517,7 +517,6 @@ const insertNewOrderBookInDb = async (orderList, userId) => {
     }
 }
 
-
 const verifyOrderBookOfUser = async (userId) => {
     try {
         console.log("In verifyOrderBookOfUser")
@@ -532,12 +531,13 @@ const verifyOrderBookOfUser = async (userId) => {
 
             const db_order_book_details_set = new Set(db_order_book_details.map(order => JSON.stringify(order.uniqueorderid)));
             // console.log("db_order_book_details_set", db_order_book_details_set)
+            if (api_order_book_details.data) {
+                const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
 
-            const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
+                const message = await insertNewOrderBookInDb(newOrderBookDetails, userId);
 
-            const message = await insertNewOrderBookInDb(newOrderBookDetails, userId);
-
-            return message;
+                return message;
+            }
         }
     } catch (error) {
         throw error;
@@ -565,7 +565,8 @@ const verifyOrderBookOfAllUser = async () => {
 
                 if (api_order_book_details.data) {
                     const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
-                    await insertNewOrderBookInDb(newOrderBookDetails, user.reg_id);
+                    const message = await insertNewOrderBookInDb(newOrderBookDetails, user.reg_id);
+                    return message;
                 }
 
             }

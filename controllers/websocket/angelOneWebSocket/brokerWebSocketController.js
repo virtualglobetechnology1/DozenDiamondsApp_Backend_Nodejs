@@ -30,7 +30,7 @@ const { fetchLadderQuantity } = require("../../reuse/reusableMethods");
 const { dd_trades } = require("../../../models/trade/tradeModels");
 const { SmartAPI } = require("smartapi-javascript");
 
-const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError } = require("./brokerWebSocketMethods");
+const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, checkUserOpenOrder } = require("./brokerWebSocketMethods");
 const { executeOrderForFomoBuySellOrderRealTrading } = require("../../order/fomoOrderMethods");
 
 
@@ -38,20 +38,14 @@ const userSockets = {}; // Object to store WebSocket instances per user
 
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 
-let ws;
 const angelOneWebsocketOrderStatus = async (user_id) => {
     try {
         console.log("In angelOneWebsocketOrderStatus");
         if (!user_id) {
-            // throw new BadRequestError("user_id not found");
-            return;
+            throw new BadRequestError("user_id not found");
         }
         if (user_id && userSockets[user_id] && userSockets[user_id].readyState === WebSocket.OPEN) {
             console.log("Connection already exists for user:", user_id);
-            // console.log("Connection already exists for user:", ws);
-            // setInterval(() => {
-            //     ws.ping();
-            // }, 5000)
             return;
         }
 
@@ -64,51 +58,88 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             throw new BadRequestError("Authorization token not found.");
         }
 
-        await new Promise((resolve, reject) => {
-            ws = new WebSocket(WEBSOCKET_URL, {
-                headers: {
-                    Authorization: `Bearer ${dd_broker_details.broker_other_details.jwtToken}`,
-                },
-            });
-
-            ws.on("open", () => {
-                console.log("Connected to the WebSocket server.");
-                ws.clientId = user_id;
-                userSockets[user_id] = ws;
-                resolve();
-            });
-
-            ws.on("message", (data) => {
-                try {
-                    const response = JSON.parse(data);
-                    console.log("Received message:", response);
-                    if (response["order-status"]) {
-                        handleAngelOneOrderStatus(response["order-status"], response);
-                    }
-                } catch (error) {
-                    throw error
-                }
-            });
-
-            ws.on("error", (error) => {
-                const user_id = Object.keys(userSockets).find((key) => userSockets[key] === ws);
-                handleAngelOneWebSocketOrderStatusError(error, user_id, reject)
-            });
-
-            ws.on("close", () => {
-                const user_id = Object.keys(userSockets).find((key) => userSockets[key] === ws);
-                console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
-                delete userSockets[user_id];
-                setTimeout(() => angelOneWebsocketOrderStatus(user_id), 5000); // Attempt reconnection after 5 seconds
-            });
-
+        const ws = new WebSocket(WEBSOCKET_URL, {
+            headers: {
+                Authorization: `Bearer ${dd_broker_details.broker_other_details.jwtToken}`,
+            },
         });
+
+        ws.on("open", () => {
+            console.log("Connected to the WebSocket server.");
+            ws.clientId = user_id;
+            userSockets[user_id] = ws;
+            setInterval(() => {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.ping();
+                    console.log("Sent ping");
+                }
+            }, 1000);
+        });
+
+        ws.on("message", (data) => {
+            try {
+                const response = JSON.parse(data);
+                console.log("Received message:", response);
+                if (response["order-status"]) {
+                    handleAngelOneOrderStatus(response["order-status"], response);
+                }
+            } catch (error) {
+                throw error;
+            }
+        });
+
+        ws.on('pong', () => {
+            console.log("Received pong, connection is alive");
+        });
+
+        ws.on("error", (error) => {
+            try {
+                const user_id = ws.clientId
+                handleAngelOneWebSocketOrderStatusError(error, user_id)
+            } catch (error) {
+                throw error;
+            }
+        });
+
+        ws.on("close", () => {
+            const user_id = ws.clientId;
+            console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
+            console.warn(`ws.closedByUser:  ${ws.closedByUser} `);
+            
+            if (ws.closedByUser != true) {
+                angelOneWebsocketOrderStatus(user_id);
+            } else {
+                delete userSockets[user_id];
+                console.warn("socket disconnected....")
+            }
+        });
+
 
     } catch (error) {
         throw error;
     }
 }
+
 // angelOneWebsocketOrderStatus(4121);
+
+const closeWebSocketConnection = (user_id) => {
+    if (userSockets[user_id]) {
+        console.log(`Closing WebSocket connection for user ${user_id}`);
+
+        const closeSocketTimeout = setTimeout(() => {
+            userSockets[user_id].closedByUser = true;
+            userSockets[user_id].close();
+            delete userSockets[user_id];
+        }, 5000);
+
+        const previousCloseSocketTimeout = userSockets[user_id].closeSocketTimeout;
+        clearInterval(previousCloseSocketTimeout); 
+
+        userSockets[user_id].closeSocketTimeout = closeSocketTimeout;
+        
+    }
+}
+
 async function handleAngelOneOrderStatus(orderStatus, response) {
     try {
         const brokerOrderId = response?.orderData?.orderid;
@@ -180,7 +211,11 @@ async function handleRejectedOrder(orderObject, ladderDetails) {
     try {
         if (orderObject) {
             const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
-            await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
+            const openOrderList = await checkUserOpenOrder(orderObject.order_user_id, "REAL");
+            if (openOrderList.length == 0) {
+                closeWebSocketConnection(orderObject.order_user_id);
+            }
+            // await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
         }
     } catch (error) {
         console.log("Error in handleRejectedOrder: ", error);
@@ -253,9 +288,9 @@ const executeOrderForRealTrading = async (
 
         let brokerOrderDetails = await realTradingBroker(order);
 
-        if (brokerOrderDetails.status == "Rejected") {
-            await cancelRealOrder(orderObject.order_user_id, orderObject);
-        }
+        // if (brokerOrderDetails.status == "Rejected") {
+        //     await cancelRealOrder(orderObject.order_user_id, orderObject);
+        // }
 
         if (orderObject.order_ladder_id == null &&
             brokerOrderDetails.status == "Executed" &&
@@ -1831,6 +1866,11 @@ const executeOrderForRealTrading = async (
             }
         }
 
+        const openOrderList = await checkUserOpenOrder(orderObject.order_user_id, "REAL");
+        if (openOrderList.length == 0) {
+            closeWebSocketConnection(user_id);
+        }
+
     } catch (error) {
         throw error;
     }
@@ -1858,8 +1898,12 @@ const createRealTradingOrder = async (orderObject, productType) => {
             console.log("Going in angelOneWebsocketOrderStatus");
             await angelOneWebsocketOrderStatus(orderObject.order_user_id);
 
-            const message = verifyOrderBookOfUser(orderObject.order_user_id);
+            const message = await verifyOrderBookOfUser(orderObject.order_user_id);
             console.log("message", message);
+
+            // before creating new order clear timeOut if there is any close socket connection exist
+            const previousCloseSocketTimeout = userSockets[orderObject.order_user_id].closeSocketTimeout;
+            clearTimeout(previousCloseSocketTimeout);
 
             const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, productType), orderObject);
 
@@ -1878,9 +1922,9 @@ const createRealTradingOrder = async (orderObject, productType) => {
                     createOrderList.push(orderDetails);
 
                 } else if (placeOrderDetails.status == "rejected") {
-                    orderObject.order_status = "REJECTED_BY_BROKER";
-                    console.log("orderObject__________",orderObject);
-                    await dd_orders.create(orderObject);
+                    
+                    const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                    await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
 
                     throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
                 }
@@ -1888,6 +1932,8 @@ const createRealTradingOrder = async (orderObject, productType) => {
                 console.log("Error in createRealTradingOrder", response.errorcode);
                 throw new InternalServerError(response.message, response.errorcode);
             }
+
+
 
             return {
                 status: true,
@@ -1950,14 +1996,12 @@ const recreateRealTradingOrder = async () => {
             }
             await processOrders(cancelled_order, createRealTradingOrder);
         }
-        
+
     } catch (error) {
         console.log("Error in recreateRealTradingOrder: ", error);
         throw error;
     }
 };
-
-recreateRealTradingOrder()
 
 module.exports = {
     angelOneWebsocketOrderStatus,
@@ -1965,4 +2009,5 @@ module.exports = {
     createRealTradingOrder,
     recreateRealTradingOrder,
     handleCancelOrdersByBroker,
+    closeWebSocketConnection
 }
