@@ -113,6 +113,7 @@ const {
   handleWebsocket,
 } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { updatePrevClosePriceInDDStockTbl } = require("../smartAPIs/smartApiFunctions");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -248,6 +249,8 @@ const implementTheLadder = async (req, res, next) => {
         },
         { transaction }
       );
+
+      await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockExchange);
     }
 
     await dd_stock.update(
@@ -927,6 +930,19 @@ const softDeleteLadderApi = async (req, res) => {
 
     // console.log("simulatedPrice", simulatedPrice);
     //create order
+    console.log("ladderDetails.lad_current_quantity__",ladderDetails.lad_current_quantity);
+    
+    if(ladderDetails.lad_current_quantity == 0){
+      await dd_ladders_implementation.update(
+        { lad_status: "INACTIVE", lad_deleted: 1 },
+        { where: { lad_id: ladderId } }
+      );
+
+      //update ladder-count in dd_ticker_with_ladder
+      await decrementLadderCount(ladderDetails.lad_ticker_id);
+      return successResponse(res, 200, "ladder deleted successfully.");
+    }
+
     let sellOrderObject = {
       order_type: "SELL",
       order_status: "OPEN",
@@ -1121,6 +1137,7 @@ const softDeleteLadderApi = async (req, res) => {
             postn_user_id: userId, // Assuming you have userId from context
             postn_ticker_id: unsettledTrades[0].trade_ticker_id, // Assuming all trades are for the same ticker
             postn_position_status: "OPEN",
+            isDeletedPosition: false
           },
         });
 
