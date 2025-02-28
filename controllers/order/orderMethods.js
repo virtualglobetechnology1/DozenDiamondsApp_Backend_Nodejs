@@ -327,16 +327,28 @@ const handleLimitOrders = async (
       ) {
         let type = `Open Order`;
         let jsonData = {};
-        const currentPrice =
-          await getSimulatedCurrentPriceWithTickerAndTickerId(
-            orderDetails.order_ticker_id,
-            userId,
-            orderDetails.order_trading_mode
+
+        if (orderDetails.order_trading_mode !== "REAL") {
+          const currentPrice =
+            await getSimulatedCurrentPriceWithTickerAndTickerId(
+              orderDetails.order_ticker_id,
+              userId,
+              orderDetails.order_trading_mode
+            );
+          console.log("currentPrice000", currentPrice);
+          jsonData.currentPrice = convertToCurrency(
+            currentPrice[0].us_simulated_price
           );
-        console.log("currentPrice000", currentPrice);
-        jsonData.currentPrice = convertToCurrency(
-          currentPrice[0].us_simulated_price
-        );
+        } else {
+          const getltpPrice = await dd_stock.findOne({
+            attributes: ["ticker_id", "ticker_price"],
+            where: { ticker_id: orderDetails.order_ticker_id },
+            raw: true,
+          });
+          console.log("getltpPrice000", getltpPrice);
+          jsonData.currentPrice = convertToCurrency(getltpPrice.ticker_price);
+        }
+
         jsonData.sell_entry = convertToCurrency(limitOrderSellPrice);
         jsonData.sellQuantity = -convertToUnits(limitOrderSellQty);
         jsonData.buy_entry = convertToCurrency(limitOrderBuyPrice);

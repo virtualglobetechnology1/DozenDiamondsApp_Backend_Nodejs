@@ -35,6 +35,7 @@ const { executeOrderForFomoBuySellOrderRealTrading } = require("../../order/fomo
 
 
 const userSockets = {}; // Object to store WebSocket instances per user
+const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
 
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -42,12 +43,20 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
     try {
         console.log("In angelOneWebsocketOrderStatus");
         if (!user_id) {
-            throw new BadRequestError("user_id not found");
+            console.log("userId not found.......");
+            return
         }
-        if (user_id && userSockets[user_id] && userSockets[user_id].readyState === WebSocket.OPEN) {
-            console.log("Connection already exists for user:", user_id);
+        if (user_id && userSockets[user_id] && (userSockets[user_id].readyState === WebSocket.OPEN || userSockets[user_id].readyState === WebSocket.CONNECTING)) {
+            console.log("Connection already exists or is being established for user:", user_id);
             return;
         }
+
+        if (userSocketConnecting[user_id]) {
+            console.log("WebSocket is already in the process of connecting for user:", user_id);
+            return;
+        }
+
+        userSocketConnecting[user_id] = true;
 
         const dd_broker_details = await dd_broker.findOne({
             where: { reg_id: user_id, broker_name: "AngelOne" },
@@ -68,6 +77,8 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             console.log("Connected to the WebSocket server.");
             ws.clientId = user_id;
             userSockets[user_id] = ws;
+            delete userSocketConnecting[user_id];
+
             setInterval(() => {
                 if (ws.readyState === WebSocket.OPEN) {
                     ws.ping();
@@ -94,10 +105,9 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
 
         ws.on("error", (error) => {
             try {
-                const user_id = ws.clientId
-                handleAngelOneWebSocketOrderStatusError(error, user_id)
-            } catch (error) {
-                throw error;
+                handleAngelOneWebSocketOrderStatusError(error);
+            } catch (err) {
+                console.log("error_________________________________", err)
             }
         });
 
@@ -133,10 +143,10 @@ const closeWebSocketConnection = (user_id) => {
         }, 5000);
 
         const previousCloseSocketTimeout = userSockets[user_id].closeSocketTimeout;
-        clearInterval(previousCloseSocketTimeout); 
+        clearInterval(previousCloseSocketTimeout);
 
         userSockets[user_id].closeSocketTimeout = closeSocketTimeout;
-        
+
     }
 }
 
@@ -1902,8 +1912,13 @@ const createRealTradingOrder = async (orderObject, productType) => {
             console.log("message", message);
 
             // before creating new order clear timeOut if there is any close socket connection exist
-            const previousCloseSocketTimeout = userSockets[orderObject.order_user_id].closeSocketTimeout;
-            clearTimeout(previousCloseSocketTimeout);
+
+            console.log("userSockets[orderObject.order_user_id]?.closeSocketTimeout",userSockets[orderObject.order_user_id]?.closeSocketTimeout)
+            console.log("userSockets[orderObject.order_user_id]",userSockets[orderObject.order_user_id])
+            if(userSockets[orderObject.order_user_id]?.closeSocketTimeout){
+                const previousCloseSocketTimeout = userSockets[orderObject.order_user_id].closeSocketTimeout;
+                clearTimeout(previousCloseSocketTimeout);
+            }
 
             const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, productType), orderObject);
 
@@ -1922,7 +1937,7 @@ const createRealTradingOrder = async (orderObject, productType) => {
                     createOrderList.push(orderDetails);
 
                 } else if (placeOrderDetails.status == "rejected") {
-                    
+
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
 
@@ -1969,6 +1984,8 @@ const recreateRealTradingOrder = async () => {
             raw: true
         });
 
+        console.log("cancelled_order___________________",cancelled_order)
+
         if (loginDetails.length > 0) {
             for (const broker_details of loginDetails) {
                 if (broker_details?.broker_api_credentials?.api_key &&
@@ -1976,16 +1993,18 @@ const recreateRealTradingOrder = async () => {
                     broker_details?.broker_api_credentials?.client_code
                 ) {
                     // need authenticator secret key to generate token
-                    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGC7BM34");
+                    // console.log("broker_details..",broker_details)
+
+                    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
                     const { client_code, password, api_key } = broker_details.broker_api_credentials;
                     const smart_api = new SmartAPI({ api_key: api_key });
                     const sessionData = await smart_api.generateSession(client_code, password, `${token.otp}`)
                         .catch((err) => {
                             throw new SessionRequestError(`Session generation error: ${err}`);
                         });
+                    // console.log("sessionData....................", sessionData);
                     if (sessionData.status == true) {
                         const { jwtToken, feedToken, refreshToken } = sessionData.data;
-
                         await dd_broker.update(
                             { broker_other_details: { jwtToken: jwtToken, refreshToken: refreshToken, feedToken: feedToken } },
                             { where: { reg_id: broker_details.reg_id, broker_name: broker_details.broker_name } },

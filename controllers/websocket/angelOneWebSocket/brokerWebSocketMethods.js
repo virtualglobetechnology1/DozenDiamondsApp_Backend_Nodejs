@@ -83,7 +83,7 @@ const processOrders = async (orders, createRealTradingOrder) => {
     }
 };
 
-const handleAngelOneWebSocketOrderStatusError = (error, user_id, reject) => {
+const handleAngelOneWebSocketOrderStatusError = (error) => {
     try {
         const errorMessage = error.message;
         if (errorMessage.split(" ").includes("403")) {
