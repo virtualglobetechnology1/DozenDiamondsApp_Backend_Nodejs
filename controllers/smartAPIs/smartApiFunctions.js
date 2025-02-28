@@ -142,10 +142,8 @@ module.exports = {
 
       const responseData = await response.json();
 
-      console.log("responseData______________",responseData)
       if (responseData?.message == "SUCCESS") {
         const prevClosePrice = responseData.data[0][4];
-        console.log("stock_details.dd_stock_id",stock_details.dd_stock_id, prevClosePrice)
         await dd_stock.update({ previous_close: prevClosePrice }, {
           where: { dd_stock_id: stock_details.dd_stock_id }
         })
