@@ -33,7 +33,10 @@ const {
   ddStockTableWs,
 } = require("./controllers/websocket/webSocketInitializer");
 const { useTreblle } = require("treblle");
-const { cronScheduler, cronSchedulerToUpdatePreviousClosePriceOfTicker } = require("./helpers/crone");
+const {
+  cronScheduler,
+  cronSchedulerToUpdatePreviousClosePriceOfTicker,
+} = require("./helpers/crone");
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
 const { errorResponse } = require("./controllers/errorhandler/responseHandler");
