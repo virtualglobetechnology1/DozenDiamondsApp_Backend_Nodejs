@@ -1912,9 +1912,6 @@ const createRealTradingOrder = async (orderObject, productType) => {
             console.log("message", message);
 
             // before creating new order clear timeOut if there is any close socket connection exist
-
-            console.log("userSockets[orderObject.order_user_id]?.closeSocketTimeout",userSockets[orderObject.order_user_id]?.closeSocketTimeout)
-            console.log("userSockets[orderObject.order_user_id]",userSockets[orderObject.order_user_id])
             if(userSockets[orderObject.order_user_id]?.closeSocketTimeout){
                 const previousCloseSocketTimeout = userSockets[orderObject.order_user_id].closeSocketTimeout;
                 clearTimeout(previousCloseSocketTimeout);
@@ -1929,15 +1926,12 @@ const createRealTradingOrder = async (orderObject, productType) => {
 
                 const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
                 console.log("placeOrderDetails", placeOrderDetails);
-                console.log("placeOrderDetails.status", placeOrderDetails.status);
 
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
-
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     createOrderList.push(orderDetails);
 
                 } else if (placeOrderDetails.status == "rejected") {
-
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
 
@@ -1947,8 +1941,6 @@ const createRealTradingOrder = async (orderObject, productType) => {
                 console.log("Error in createRealTradingOrder", response.errorcode);
                 throw new InternalServerError(response.message, response.errorcode);
             }
-
-
 
             return {
                 status: true,
