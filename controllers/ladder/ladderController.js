@@ -113,7 +113,9 @@ const {
   handleWebsocket,
 } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const { updatePrevClosePriceInDDStockTbl } = require("../smartAPIs/smartApiFunctions");
+const {
+  updatePrevClosePriceInDDStockTbl,
+} = require("../smartAPIs/smartApiFunctions");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -249,7 +251,6 @@ const implementTheLadder = async (req, res, next) => {
         },
         { transaction }
       );
-
     }
 
     await dd_stock.update(
@@ -472,7 +473,7 @@ const getImplementedLadders = async (req, res) => {
       null,
       res
     );
-    await errorResponse(res, 500);
+    await errorResponse(res, 500, error);
   }
 };
 
@@ -931,9 +932,12 @@ const softDeleteLadderApi = async (req, res) => {
 
     // console.log("simulatedPrice", simulatedPrice);
     //create order
-    console.log("ladderDetails.lad_current_quantity__",ladderDetails.lad_current_quantity);
-    
-    if(ladderDetails.lad_current_quantity == 0){
+    console.log(
+      "ladderDetails.lad_current_quantity__",
+      ladderDetails.lad_current_quantity
+    );
+
+    if (ladderDetails.lad_current_quantity == 0) {
       await dd_ladders_implementation.update(
         { lad_status: "INACTIVE", lad_deleted: 1 },
         { where: { lad_id: ladderId } }
@@ -1138,7 +1142,7 @@ const softDeleteLadderApi = async (req, res) => {
             postn_user_id: userId, // Assuming you have userId from context
             postn_ticker_id: unsettledTrades[0].trade_ticker_id, // Assuming all trades are for the same ticker
             postn_position_status: "OPEN",
-            isDeletedPosition: false
+            isDeletedPosition: false,
           },
         });
 
@@ -3230,7 +3234,51 @@ const makeCashEmpty = async (req, res) => {
   }
 };
 
+const getIndividualLadderDetails = async (req, res) => {
+  try {
+    const userId = req.params.id;
+    const ladId = req.body.lad_id;
+
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      where: { lad_id: ladId, lad_user_id: userId, isDeleteLadImp: false },
+      raw: true,
+    });
+    if (!ladderDetails) {
+      return errorResponse(res, 400, "Ladder not Found");
+    }
+    let response = {
+      lad_ladder_name: ladderDetails.lad_name,
+      lad_stock_name: ladderDetails.lad_ticker,
+      lad_initial_buy_quantity: ladderDetails.lad_initial_buy_quantity,
+      lad_initial_purchase_price: ladderDetails.lad_initial_buy_price,
+      lad_target_price: ladderDetails.lad_target_price,
+      lad_default_buy_sell_quantity:
+        ladderDetails.lad_default_buy_sell_quantity,
+      lad_minimum_price: ladderDetails.lad_minimum_price,
+      lad_status: ladderDetails.lad_status,
+      lad_cash_initial_allocated: ladderDetails.lad_cash_allocated,
+      lad_step_size: ladderDetails.lad_step_size,
+    };
+
+    return successResponse(
+      res,
+      200,
+      "Ladder details fetched successfully",
+      response
+    );
+  } catch (err) {
+    return errorResponse(
+      res,
+      500,
+      "Internal server error",
+      err,
+      req.originalUrl
+    );
+    // throw err;
+  }
+};
 module.exports = {
+  getIndividualLadderDetails,
   getLadderdefinition,
   saveLadderDefinition,
   validateCash,
