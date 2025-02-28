@@ -251,11 +251,6 @@ const implementTheLadder = async (req, res, next) => {
         },
         { transaction }
       );
-
-      await updatePrevClosePriceInDDStockTbl(
-        stockDetails.ticker_security_code,
-        stockExchange
-      );
     }
 
     await dd_stock.update(
@@ -282,6 +277,8 @@ const implementTheLadder = async (req, res, next) => {
       where: { ticker_id: lad_ticker_id },
       transaction,
     });
+
+    await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockExchange);
 
     await updateCountFieldsInAccountTbl(userId, tradingMode, transaction);
 

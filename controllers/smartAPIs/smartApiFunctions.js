@@ -100,9 +100,13 @@ module.exports = {
       raw: true
     });
 
+    if(!stock_details){
+      return;
+    }
+
     if (!stock_details.previous_close) {
       const jwtToken = await generateSmartApiToken()
-      const api_key = "ud748TlJ";
+      const api_key = process.env.API_KEY;
       const url = ANGEL_ONE_CANDLE_DATA;
       const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
 
@@ -118,6 +122,7 @@ module.exports = {
 
       const fromDate = `${previousDayDate} 00:00`
       const toDate = `${previousDayDate} 23:59`
+      const interval = "ONE_DAY"
 
       const requestBody = {
         exchange: exchange,
@@ -134,7 +139,9 @@ module.exports = {
         maxBodyLength: Infinity
       });
 
+
       const responseData = await response.json();
+
       if (responseData?.message == "SUCCESS") {
         const prevClosePrice = responseData.data[0][4];
         await dd_stock.update({ previous_close: prevClosePrice }, {

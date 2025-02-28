@@ -68,8 +68,6 @@ const incrementWatchListCount = async (
         number_of_watchlist: 1, // Initial value
       });
 
-      await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockDetails.ticker_exchange);
-
     } else {
       // Increment watchlist count if the record exists
       await dd_stock.update(
@@ -94,6 +92,8 @@ const incrementWatchListCount = async (
         where: { ticker_id: tickerId },
       });
     }
+
+    await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockDetails.ticker_exchange);
 
     console.log(
       ` Watchlist count for ticker ${tickerName} updated successfully!`
