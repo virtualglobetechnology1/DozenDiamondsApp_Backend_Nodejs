@@ -161,8 +161,6 @@ const createRetainLadder = async (
         },
         { transaction }
       );
-
-      await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockExchange);
     }
 
     await dd_stock.update(
@@ -183,6 +181,8 @@ const createRetainLadder = async (
         transaction,
       }
     );
+
+    await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockExchange);
 
     await dd_stock.increment("number_of_ladder", {
       by: 1,

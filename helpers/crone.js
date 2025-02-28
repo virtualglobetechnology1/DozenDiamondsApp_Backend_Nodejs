@@ -8,6 +8,7 @@ const { dd_registrations } = require("../util/associations");
 const { dd_stock } = require("../models/stock/stockModel");
 const moment = require("moment");
 const { HOLIDAYS_2025 } = require("../controllers/brokerApis/angelOneApis/angelOneApiConstant");
+const node_cron = require("node-cron");
 
 const convertToTimeZone = (date, timeZone) => {
   const localDate = new Date(date.toLocaleString("en-US", { timeZone }));
@@ -229,8 +230,8 @@ module.exports = {
         async () => {
 
           const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD").toString();
-
-          if (!HOLIDAYS_2025[today]) {
+           
+          if (!HOLIDAYS_2025[today] && moment(today).day() !== 0 && moment(today).day() !== 6) {
             // current day is not holiday
             const stockList = await dd_stock.findAll({ attributes: ["dd_stock_id", "stock_security_code", "ticker_price", "previous_close"] });
             for (const stock of stockList) {
