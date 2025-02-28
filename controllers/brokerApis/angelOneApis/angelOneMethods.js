@@ -521,21 +521,14 @@ const verifyOrderBookOfUser = async (userId) => {
     try {
         console.log("In verifyOrderBookOfUser")
         const api_order_book_details = await angelOneOrderBookMethod(userId);
-
-        // console.log("api_order_book_details", api_order_book_details);
-
         if (api_order_book_details?.status == true) {
+            
             const db_order_book_details = await fetchOrderBookFromDb(userId);
-
-            // console.log("db_order_book_details", db_order_book_details);
-
-            const db_order_book_details_set = new Set(db_order_book_details.map(order => JSON.stringify(order.uniqueorderid)));
-            // console.log("db_order_book_details_set", db_order_book_details_set)
+            const db_order_book_details_set = new Set(db_order_book_details.map(order => order.uniqueorderid));
+           
             if (api_order_book_details.data) {
-                const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
-
+                const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(order.uniqueorderid));
                 const message = await insertNewOrderBookInDb(newOrderBookDetails, userId);
-
                 return message;
             }
         }
@@ -547,28 +540,28 @@ const verifyOrderBookOfUser = async (userId) => {
 const verifyOrderBookOfAllUser = async () => {
     try {
         console.log("In verifyOrderBookOfAllUser");
-        const real_trading_user_ids = await dd_broker.findAll({
-            where: {
-                broker_name: "ANGELONE"
-            },
+        const real_trading_users = await dd_broker.findAll({
+            where: { broker_name: "ANGELONE" },
             attributes: ["reg_id"],
             raw: true
         });
 
-        for (const user of real_trading_user_ids) {
-            const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
+        if (!real_trading_users.length) {
+            console.log("No users found for AngelOne.");
+            return;
+        }
 
+        for (const user of real_trading_users) {
+            const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
             if (api_order_book_details?.status == true) {
                 const db_order_book_details = await fetchOrderBookFromDb(user.reg_id);
-
-                const db_order_book_details_set = new Set(db_order_book_details.map(order => JSON.stringify(order.uniqueorderid)));
+                const db_order_book_details_set = new Set(db_order_book_details.map(order => order.uniqueorderid));
 
                 if (api_order_book_details.data) {
-                    const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(JSON.stringify(order.uniqueorderid)));
+                    const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(order.uniqueorderid));
                     const message = await insertNewOrderBookInDb(newOrderBookDetails, user.reg_id);
                     return message;
                 }
-
             }
         }
     } catch (error) {
