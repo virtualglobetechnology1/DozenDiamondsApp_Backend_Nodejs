@@ -157,7 +157,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       orderObject.order_id = orderDetails.dataValues.order_id;
       if (isInitialBuy) {
         console.log("Adding order to queue for processing...", orderQueue);
-        await orderQueue.add(orderObject, { delay: 20000 });
+        await orderQueue.add(orderObject, { delay: 120000 });
       }
       // Commit the transaction if we created it
 
@@ -579,7 +579,12 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
       },
       raw: true,
     });
+    console.log(
+      "here are the ladders from the checkSellOrderForLadder",
+      ladders
+    );
     for (const ladder of ladders) {
+      console.log("here is the single ladder", ladder);
       const tradingMode = ladder.lad_trading_mode;
       const ladderId = ladder.lad_id;
       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
@@ -608,7 +613,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
         },
         raw: true,
       });
-
+      console.log("here is the ladder ticker id", ladder.lad_ticker_id);
       const ltpStockPrice = await dd_stock.findOne({
         where: {
           ticker_id: ladder.lad_ticker_id,
@@ -809,7 +814,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                   postn_user_id: userId,
                   postn_ticker_id: unsettledTrades[0].trade_ticker_id,
                   postn_position_status: "OPEN",
-                  isDeletedPosition: false
+                  isDeletedPosition: false,
                 },
               });
 
@@ -3412,6 +3417,7 @@ const executeOrderForSimulation = async (
 ) => {
   try {
     console.log("orderList111", orderList);
+    console.log("here is the tradingMode", tradingMode, userId);
     const isSellOrderForPositionExecuted =
       await checkSellOrderForPositionReachedToSimulatedPrice(
         orderList,
@@ -4751,7 +4757,7 @@ const executeOrderForSimulation = async (
 
           console.log("at line number 3743");
           const result = await checkWithPrice(
-            convertToCurrency(tickerActualPrice[0].us_simulated_price),
+            convertToCurrency(price),
             ladderQuantity,
             ladderOpenOrderDetails.sellPrice,
             ladderOpenOrderDetails.buyPrice,
