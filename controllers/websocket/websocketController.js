@@ -15,7 +15,7 @@ const {
 const { dd_selected_stocks } = require("../../util/associations");
 const { executeOrderForSimulation } = require("../order/orderMethods");
 const {
-  handleSimulationPaper,
+  handleRealTimePaper,
 } = require("../ladder/ladderPracticeMarketMethods");
 let smart_api = new SmartAPI({
   api_key: "1eJAppsH",
@@ -131,11 +131,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
           await Promise.all([
             ddStockWebSocket(ddStockTableWs),
             userId &&
-              handleSimulationPaper(
-                userId,
-                "REALTIME-PAPER",
-                Array.from(updates.map((u) => u.tokenInt))
-              ),
+              handleRealTimePaper(Array.from(updates.map((u) => u.tokenInt))),
           ]);
         } catch (error) {
           console.error("Batch processing error:", error);
@@ -273,13 +269,21 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
     console.log("userId", userId, tradingStatus);
 
     const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
-    const sessionData = await smart_api
+    let sessionData = await smart_api
       .generateSession("P481181", "2023", `${token.otp}`)
       .catch((err) => {
         console.error("Session generation error:", err);
         return null;
       });
     console.log("sessionData", sessionData);
+    while (!sessionData.data) {
+      sessionData = await smart_api
+        .generateSession("P481181", "2023", `${token.otp}`)
+        .catch((err) => {
+          console.error("Session generation error:", err);
+          return null;
+        });
+    }
     if (sessionData.data) {
       const { jwtToken, feedToken } = sessionData.data;
 
