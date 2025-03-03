@@ -1,49 +1,189 @@
+const { Sequelize } = require("sequelize");
+const {
+  dd_ladders_implementation,
+} = require("../../models/ladder/ladderModels");
+const { dd_orders } = require("../../models/order/orderModel");
 const { errorResponse } = require("../errorhandler/responseHandler");
-const { executeOrderForSimulation, cancelSimulatedOrder, fetchAllOpenOrderOfLadder } = require("../order/orderMethods");
-const { fetchAllActiveLaddersWhoseInitialBuyisExecyted } = require("./ladderMethods");
+const {
+  executeOrderForSimulation,
+  cancelSimulatedOrder,
+  fetchAllOpenOrderOfLadder,
+} = require("../order/orderMethods");
+const {
+  fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+} = require("./ladderMethods");
+//To do: here the function is going to be designed as if all the orders of that ticker and not by the user.
+
+const handleRealTimePaperWithOrder = async (tickerId, res) => {
+  try {
+    const tradingMode = "REALTIME-PAPER";
+    const allOpenRealTimeTradingOrders = await dd_orders.findAll({
+      where: {
+        order_ticker_id: tickerId,
+        order_trading_mode: tradingMode,
+        isDeletedOrders: false,
+        order_status: "OPEN",
+      },
+      raw: true,
+    });
+
+    const groupedOrders = allOpenRealTimeTradingOrders.reduce((acc, order) => {
+      const { order_ladder_id } = order;
+      if (!acc.length == 0) {
+        acc.push(order);
+      }
+
+      if (!acc[order_ladder_id]) {
+        acc[order_ladder_id] = [];
+      }
+      acc[order_ladder_id].push(order);
+      return acc;
+    }, {});
+
+    const orderLists = Object.values(groupedOrders);
+    for (let orderList of orderLists) {
+      console.log("here is a single orderList", orderList);
+      console.log("---------------");
+      const orderRejectedList = await executeOrderForSimulation(
+        orderList,
+        false,
+        res,
+        orderList[0].order_user_id,
+        tradingMode
+      );
+      console.log("here is the rejectOrdersList", orderRejectedList);
+    }
+  } catch (err) {
+    throw err;
+  }
+};
+
+const handleRealTimePaper = async (tickerId, res) => {
+  // Author: Saif Rahman
+  // Date: 01/03/2025
+  try {
+    console.log("inside handleSimulationPaper");
+    const tradingMode = "REALTIME-PAPER";
+    // Fetch all active user IDs
+    const userIds = await dd_ladders_implementation.findAll({
+      attributes: ["lad_user_id"],
+      where: {
+        isDeleteLadImp: false,
+        lad_status: "ACTIVE",
+        lad_ticker_id: tickerId,
+      },
+      raw: true,
+    });
+
+    for (const { lad_user_id } of userIds) {
+      console.log(`Processing for user: ${lad_user_id}`);
+
+      // Fetch active ladders where initial buy is executed
+      const initialBuyLadderList =
+        await fetchAllActiveLaddersWhoseInitialBuyisExecyted(
+          lad_user_id,
+          tradingMode
+        );
+
+      console.log("initialBuyLadderList:", initialBuyLadderList);
+
+      for (const ladder of initialBuyLadderList) {
+        // Fetch open orders for the ladder
+        const openOrderList = await fetchAllOpenOrderOfLadder(
+          lad_user_id,
+          tradingMode,
+          ladder.lad_id,
+          tickerId,
+          res
+        );
+
+        console.log("openOrderList:", openOrderList);
+
+        if (
+          !openOrderList ||
+          !openOrderList.orderList ||
+          openOrderList.orderList.length === 0
+        ) {
+          console.log("No open orders found for this ladder.");
+          continue;
+        }
+
+        // Execute orders for simulation
+        const orderRejectedList = await executeOrderForSimulation(
+          openOrderList.orderList,
+          false,
+          res,
+          lad_user_id,
+          tradingMode
+        );
+
+        if (!orderRejectedList || !orderRejectedList.rejectedOrdersList) {
+          console.log("Error executing orders or no rejected orders found.");
+          continue;
+        }
+
+        console.log("Rejected Orders:", orderRejectedList.rejectedOrdersList);
+
+        // Cancel all rejected orders
+        for (const rejectedOrder of orderRejectedList.rejectedOrdersList) {
+          await cancelSimulatedOrder(rejectedOrder.order_id, res);
+          console.log(`Cancelled rejected order: ${rejectedOrder.order_id}`);
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Error in handleRealTimePaper:", error);
+    return {
+      error: error.message || error,
+      status: false,
+    };
+  }
+};
 
 const handleSimulationPaper = async (userId, tradingMode, tickerId, res) => {
+  try {
+    console.log("inside handleSimulationPaper");
+    const initialBuyLadderList =
+      await fetchAllActiveLaddersWhoseInitialBuyisExecyted(userId, tradingMode);
+    console.log("initialBuyLadderList", initialBuyLadderList);
+    for (const ladder of initialBuyLadderList) {
+      const openOrderList = await fetchAllOpenOrderOfLadder(
+        userId,
+        tradingMode,
+        ladder.lad_id,
+        tickerId,
+        res
+      );
+      console.log("openOrderList", openOrderList);
+      //send openOrder list to executeOrderForSimulation
+      const orderRejectedList = await executeOrderForSimulation(
+        openOrderList.orderList,
+        false,
+        res,
+        userId,
+        tradingMode
+      );
 
-    try {
-        console.log("inside handleSimulationPaper")
-        const initialBuyLadderList =
-            await fetchAllActiveLaddersWhoseInitialBuyisExecyted(userId, tradingMode);
-        console.log("initialBuyLadderList", initialBuyLadderList)
-        for (const ladder of initialBuyLadderList) {
-
-            const openOrderList = await fetchAllOpenOrderOfLadder(
-                userId,
-                tradingMode,
-                ladder.lad_id,
-                tickerId,
-                res
-            );
-            console.log("openOrderList", openOrderList)
-            //send openOrder list to executeOrderForSimulation
-            const orderRejectedList = await executeOrderForSimulation(
-                openOrderList.orderList,
-                false,
-                res,
-                userId,
-                tradingMode
-            );
-
-            // cancel rejected orders
-            if (orderRejectedList.rejectedOrdersList.length == 1) {
-                // cancel rejected orders
-                await cancelSimulatedOrder(
-                    orderRejectedList.rejectedOrdersList[0].order_id,
-                    res
-                );
-            }
-        }
-    } catch (error) {
-        console.log("error", error)
-        return {
-            error: error, status: false
-        }
+      // cancel rejected orders
+      if (orderRejectedList.rejectedOrdersList.length == 1) {
+        // cancel rejected orders
+        await cancelSimulatedOrder(
+          orderRejectedList.rejectedOrdersList[0].order_id,
+          res
+        );
+      }
     }
-}
+  } catch (error) {
+    console.log("error", error);
+    return {
+      error: error,
+      status: false,
+    };
+  }
+};
 
-
-module.exports = { handleSimulationPaper }
+module.exports = {
+  handleSimulationPaper,
+  handleRealTimePaper,
+  handleRealTimePaperWithOrder,
+};
