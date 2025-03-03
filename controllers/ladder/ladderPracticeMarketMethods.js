@@ -1,4 +1,4 @@
-const { Sequelize } = require("sequelize");
+const { Sequelize, Op } = require("sequelize");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
@@ -12,6 +12,7 @@ const {
 const {
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
 } = require("./ladderMethods");
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 //To do: here the function is going to be designed as if all the orders of that ticker and not by the user.
 
 const handleRealTimePaperWithOrder = async (tickerId, res) => {
@@ -58,76 +59,93 @@ const handleRealTimePaperWithOrder = async (tickerId, res) => {
   }
 };
 
-const handleRealTimePaper = async (tickerId, res) => {
+const handleRealTimePaper = async (securityCodes, res) => {
   // Author: Saif Rahman
   // Date: 01/03/2025
   try {
-    console.log("inside handleSimulationPaper");
+    console.log("inside handleSimulationPaper", securityCodes);
     const tradingMode = "REALTIME-PAPER";
     // Fetch all active user IDs
-    const userIds = await dd_ladders_implementation.findAll({
-      attributes: ["lad_user_id"],
-      where: {
-        isDeleteLadImp: false,
-        lad_status: "ACTIVE",
-        lad_ticker_id: tickerId,
-      },
-      raw: true,
-    });
+    for (let securityCode of securityCodes) {
+      const tickerList = await dd_ticker_list.findOne({
+        attributes: ["ticker_id"],
+        where: { ticker_security_code: securityCode },
+        raw: true,
+      });
+      const tickerId = tickerList.ticker_id;
+      console.log("here is the tickerId", tickerId);
+      if (tickerId == 9418) {
+        console.log("hello world is the program");
+      }
+      const userId = await dd_ladders_implementation.findAll({
+        attributes: ["lad_user_id"],
+        where: {
+          isDeleteLadImp: false,
+          lad_status: "ACTIVE",
+          lad_ticker_id: tickerId,
+          lad_trading_mode: "REALTIME-PAPER",
+        },
+        raw: true,
+      });
+      console.log("here is the userId: ", userId);
 
-    for (const { lad_user_id } of userIds) {
-      console.log(`Processing for user: ${lad_user_id}`);
+      for (const { lad_user_id } of userId) {
+        console.log(`Processing for user: ${lad_user_id}`);
 
-      // Fetch active ladders where initial buy is executed
-      const initialBuyLadderList =
-        await fetchAllActiveLaddersWhoseInitialBuyisExecyted(
-          lad_user_id,
-          tradingMode
-        );
+        // Fetch active ladders where initial buy is executed
+        const initialBuyLadderList =
+          await fetchAllActiveLaddersWhoseInitialBuyisExecyted(
+            lad_user_id,
+            tradingMode
+          );
 
-      console.log("initialBuyLadderList:", initialBuyLadderList);
+        console.log("initialBuyLadderList:", initialBuyLadderList);
 
-      for (const ladder of initialBuyLadderList) {
-        // Fetch open orders for the ladder
-        const openOrderList = await fetchAllOpenOrderOfLadder(
-          lad_user_id,
-          tradingMode,
-          ladder.lad_id,
-          tickerId,
-          res
-        );
+        for (const ladder of initialBuyLadderList) {
+          // Fetch open orders for the ladder
+          const openOrderList = await fetchAllOpenOrderOfLadder(
+            lad_user_id,
+            tradingMode,
+            ladder.lad_id,
+            tickerId,
+            res
+          );
 
-        console.log("openOrderList:", openOrderList);
+          console.log("openOrderList:", openOrderList);
 
-        if (
-          !openOrderList ||
-          !openOrderList.orderList ||
-          openOrderList.orderList.length === 0
-        ) {
-          console.log("No open orders found for this ladder.");
-          continue;
-        }
+          if (
+            !openOrderList ||
+            !openOrderList.orderList ||
+            openOrderList.orderList.length === 0
+          ) {
+            console.log("No open orders found for this ladder.");
+            continue;
+          }
 
-        // Execute orders for simulation
-        const orderRejectedList = await executeOrderForSimulation(
-          openOrderList.orderList,
-          false,
-          res,
-          lad_user_id,
-          tradingMode
-        );
+          // Execute orders for simulation
+          const orderRejectedList = await executeOrderForSimulation(
+            openOrderList.orderList,
+            false,
+            res,
+            lad_user_id,
+            tradingMode
+          );
 
-        if (!orderRejectedList || !orderRejectedList.rejectedOrdersList) {
-          console.log("Error executing orders or no rejected orders found.");
-          continue;
-        }
+          if (!orderRejectedList || !orderRejectedList.rejectedOrdersList) {
+            console.log("Error executing orders or no rejected orders found.");
+            continue;
+          }
 
-        console.log("Rejected Orders:", orderRejectedList.rejectedOrdersList);
+          console.log("Rejected Orders:", orderRejectedList.rejectedOrdersList);
 
-        // Cancel all rejected orders
-        for (const rejectedOrder of orderRejectedList.rejectedOrdersList) {
-          await cancelSimulatedOrder(rejectedOrder.order_id, res);
-          console.log(`Cancelled rejected order: ${rejectedOrder.order_id}`);
+          // Cancel all rejected orders
+          if (orderRejectedList.rejectedOrdersList.length == 1) {
+            // cancel rejected orders
+            await cancelSimulatedOrder(
+              orderRejectedList.rejectedOrdersList[0].order_id,
+              res
+            );
+          }
         }
       }
     }
