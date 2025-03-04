@@ -219,7 +219,7 @@ app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
 
-cronJobs()
+cronJobs();
 initializeSocketsForOpenOrders();
 
 server.on("upgrade", (request, socket, head) => {
