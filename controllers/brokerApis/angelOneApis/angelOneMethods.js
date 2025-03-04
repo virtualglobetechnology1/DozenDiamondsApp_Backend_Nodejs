@@ -31,7 +31,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
         const requiredFields = ["transactiontype", "ordertype", "quantity", "tradingsymbol", "userID", "exchange"];
         const orderFields = Object.keys(placeOrderObject);
         const variety = "NORMAL";
-        const producttype = "DELIVERY";
+        
         const duration = "DAY";
         const isValidated = requiredFields.every(order => orderFields.includes(order));
 
@@ -41,7 +41,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             );
         }
 
-        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange } = placeOrderObject;
+        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange , productType} = placeOrderObject;
 
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
@@ -69,7 +69,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             transactiontype: transactiontype,
             exchange: exchange,
             ordertype: ordertype,
-            producttype: producttype,
+            producttype: productType,
             duration: duration,
             price: price,
             quantity: quantity,
@@ -351,20 +351,31 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
     }
 }
 
-const createAngelOnePlaceOrderObject = (orderObject, product_type) => {
-    let productType = "LIMIT";
-    if (product_type) productType = product_type == "MARKET" ? "MARKET" : "LIMIT";
+
+
+const createAngelOnePlaceOrderObject = (orderObject,  options = {}) => {
+    // let orderType = "LIMIT"; // Still deciding order type (LIMIT or MARKET)
+    // if (product_type === "MARKET") orderType = "MARKET" ? "MARKET" : "LIMIT";
+
+    // let productType = "DELIVERY"; // Default to DELIVERY
+    // if (product_type === "INTRADAY") productType = "INTRADAY" ? "INTRADAY" : "DELIVERY";
+    // if (product_type) productType = product_type == "MARKET" ? "MARKET" : "LIMIT";
+    
+    const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
+    const productType = options?.productType === "INTRADAY" ? "INTRADAY" : "DELIVERY";
+    console.log("options", productType);
 
     const placeOrderObject = {
         transactiontype: orderObject.order_type,
-        ordertype: productType,
+        ordertype: orderType,
         quantity: orderObject.order_type == "BUY" ? orderObject.order_units : -orderObject.order_units,
         tradingsymbol: orderObject.order_stock_name,
         userID: orderObject.order_user_id,
-        exchange: orderObject.order_exchange
+        exchange: orderObject.order_exchange,
+        productType:productType
     }
 
-    if (productType == "LIMIT") placeOrderObject.price = orderObject.order_open_price;
+    if (orderType == "LIMIT") placeOrderObject.price = orderObject.order_open_price;
     return placeOrderObject;
 }
 
