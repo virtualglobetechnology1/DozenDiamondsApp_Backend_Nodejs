@@ -198,8 +198,8 @@ const closePosition = async (req, res) => {
           await cancelRealOrder(userId, orderToCancel);
         })
       )
-
-      const sellOrderDetails = await createRealTradingOrder(orderData, productType);
+      const options = { orderType: productType }
+      const sellOrderDetails = await createRealTradingOrder(orderData, options);
 
       type = `Open Order`;
       jsonData = {};
@@ -644,7 +644,7 @@ const downloadPositionCsv = async (req, res) => {
         },
         raw: true,
       });
-  
+
       console.log("ladderDetails", ladderDetails);
       // Calculate total profit/loss
       let totalProfitLoss =

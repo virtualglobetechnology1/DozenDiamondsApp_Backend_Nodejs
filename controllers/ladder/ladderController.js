@@ -1014,7 +1014,7 @@ const softDeleteLadderApi = async (req, res) => {
 
     let sellOrderDetails = [];
     if (tradingMode == "REAL") {
-      sellOrderDetails = await createRealTradingOrder(sellOrderObject, productType);
+      sellOrderDetails = await createRealTradingOrder(sellOrderObject, { orderType: productType });
     } else {
       sellOrderDetails = await createOrder(
         sellOrderObject,
@@ -2374,8 +2374,8 @@ const updateLadderTargetPrice = async (req, res) => {
           await Promise.all(previousOrders.map(async (orderToCancel) => {
             await cancelRealOrder(id, orderToCancel);
           }))
-
-          orderObject = await createRealTradingOrder(buyOrderObject, "MARKET");
+          const options = { orderType: "MARKET" }
+          orderObject = await createRealTradingOrder(buyOrderObject, options);
 
           let jsonData = {};
           let type = `Open Order`;
@@ -2720,8 +2720,8 @@ const updateLadderTargetPrice = async (req, res) => {
           await Promise.all(previousOrders.map(async (orderToCancel) => {
             await cancelRealOrder(id, orderToCancel);
           }))
-
-          sellOrderDetails = await createRealTradingOrder(sellOrderObject, "MARKET");
+          const options = { orderType: "MARKET" }
+          sellOrderDetails = await createRealTradingOrder(sellOrderObject, options);
 
           let jsonData = {};
           let type = `Open Order`;
