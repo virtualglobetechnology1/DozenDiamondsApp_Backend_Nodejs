@@ -5,7 +5,7 @@ const { convertToUnits } = require("../../reuse/conversion");
 const fetch = require('node-fetch');
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
-const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_CUSTOMER_PROFILE_URL, ANGEL_ONE_LOG_OUT_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_POSITION_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_CONVERT_POSITION_URL, ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_MODIFY_ORDER_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_TRADE_BOOK_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_RULE_LIST_URL } = require("./angelOneApiConstant");
+const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_CUSTOMER_PROFILE_URL, ANGEL_ONE_LOG_OUT_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_POSITION_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_CONVERT_POSITION_URL, ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_MODIFY_ORDER_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_TRADE_BOOK_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_RULE_LIST_URL, ANGEL_ONE_CANDLE_DATA } = require("./angelOneApiConstant");
 const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 const { closeWebSocketConnection, angelOneWebsocketOrderStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
 
@@ -817,6 +817,7 @@ const angelOneRuleDetails = async (req, res) => {
     }
 }
 
+
 const angelOneRuleList = async (req, res) => {
     try {
         const userID = req.params.id
@@ -919,7 +920,7 @@ const angelOneCancelRule = async (req, res) => {
     }
 }
 
-const handleAngelOneOrderStatusWS  = async (req, res) => {
+const handleAngelOneOrderStatusWS = async (req, res) => {
     try {
         const { closeOrOpen, userId } = req.body;
         if (closeOrOpen == true) {
@@ -934,10 +935,60 @@ const handleAngelOneOrderStatusWS  = async (req, res) => {
     }
 }
 
+const getAngelOnePreviousDayCloseTickerPrice = async (req, res) => {
+    try {
+        const userID = req.params.id
+        const { exchange, symboltoken, fromdate, todate } = req.body
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_CANDLE_DATA;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const fromDate = `${fromdate} 00:00`
+        const toDate = `${todate} 23:59`
+        const interval = "ONE_DAY";
+
+        const requestBody = {
+            exchange: exchange,
+            symboltoken: symboltoken,
+            interval: interval,
+            fromdate: fromDate,
+            todate: toDate
+          }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+
+
+        if (!response.ok) {
+            throw new Error(`Error: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        console.log("response", data);
+        if (data?.status == true) {
+            return successResponse(res, 200, "Success", data)
+        } else {
+            throw new NotFoundError(data.message)
+            // return errorResponse(res, 400, data?.message, data?.status)
+        }
+
+    } catch (error) {
+        return errorResponse(res, 500, error.message, error);
+    }
+}
+
+
 module.exports = {
     angelOneCustomerLogin, angelOneCustomerPortfolioGetHoldings,
     getAngelOneCustomerPortfolioGetAllHoldings, getAngelOneCustomerPortfolioGetPosition, angelOneCustomerProfile,
     convertPositionAngelOneCustomerPortfolio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneFundsAndMargins, angelOneLogout,
     angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneCreateRule, angelOneRuleDetails, angelOneCancelRule, angelOneRuleList,
-    handleAngelOneOrderStatusWS 
+    handleAngelOneOrderStatusWS, getAngelOnePreviousDayCloseTickerPrice
 };
