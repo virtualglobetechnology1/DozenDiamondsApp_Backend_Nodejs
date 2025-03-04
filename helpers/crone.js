@@ -230,8 +230,10 @@ module.exports = {
         async () => {
 
           const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD").toString();
-           
-          if (!HOLIDAYS_2025[today] && moment(today).day() !== 0 && moment(today).day() !== 6) {
+          const todaySplitFormat = today.split('-');
+          const formattedTodayDate = `${todaySplitFormat[2]}-${todaySplitFormat[1]}-${todaySplitFormat[0]}`; // dd-mm-yyyy
+
+          if (!HOLIDAYS_2025[formattedTodayDate] && moment(today).day() !== 0 && moment(today).day() !== 6) {
             // current day is not holiday
             const stockList = await dd_stock.findAll({ attributes: ["dd_stock_id", "stock_security_code", "ticker_price", "previous_close"] });
             for (const stock of stockList) {

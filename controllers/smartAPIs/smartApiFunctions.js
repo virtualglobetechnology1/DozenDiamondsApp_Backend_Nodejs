@@ -111,12 +111,19 @@ module.exports = {
       const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
 
       const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD").toString();
+      const todaySplitFormat = today.split('-');
+      let formattedDate = `${todaySplitFormat[2]}-${todaySplitFormat[1]}-${todaySplitFormat[0]}`;
       let previousDayDate = moment(today, "YYYY-MM-DD").format("YYYY-MM-DD").toString();
 
-      if (HOLIDAYS_2025[today]) {
+      if (HOLIDAYS_2025[formattedDate]) {
         // for holiday 
-        while (HOLIDAYS_2025[previousDayDate] || moment(previousDayDate).day() === 0 || moment(previousDayDate).day() === 6) {
+        let splitFormat = previousDayDate.split('-');
+        formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
+
+        while (HOLIDAYS_2025[formattedDate] || moment(previousDayDate).day() === 0 || moment(previousDayDate).day() === 6) {
           previousDayDate = moment(previousDayDate, "YYYY-MM-DD").format("YYYY-MM-DD").toString();
+          splitFormat = previousDayDate.split('-');
+          formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
         }
       }
 
