@@ -32,7 +32,7 @@ const {
   ddStockTableWs,
 } = require("./controllers/websocket/webSocketInitializer");
 const { useTreblle } = require("treblle");
-const { cronScheduler, cronSchedulerToPlaceOrder, cronSchedulerToVerifyOrderBook } = require("./helpers/crone");
+const { cronScheduler } = require("./helpers/crone");
 app.use(express.json());
 app.use(
   session({
@@ -110,6 +110,7 @@ const { getOrderFromRedis, orderQueue } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { initializeSocketsForOpenOrders } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const { cronJobs } = require("./helpers/cronJobs/cronJobs");
 
 // app.get("/add-job", async (req, res) => {
 //   try {
@@ -218,8 +219,7 @@ app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
 
-cronSchedulerToPlaceOrder();
-cronSchedulerToVerifyOrderBook();
+cronJobs()
 initializeSocketsForOpenOrders();
 
 server.on("upgrade", (request, socket, head) => {

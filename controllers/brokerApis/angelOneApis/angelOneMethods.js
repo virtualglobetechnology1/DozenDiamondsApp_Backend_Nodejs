@@ -569,6 +569,71 @@ const verifyOrderBookOfAllUser = async () => {
     }
 }
 
+const fetchUserOpenOrder = async (user_id, trading_mode) => {
+    return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode }, raw: true });
+}
+
+const getUserIdsWithOpenOrders = async () => {
+    try {
+        const userIds = await dd_orders.findAll({ where: { order_status: "OPEN", order_trading_mode: "REAL", isDeletedOrders: false }, attributes: ["order_user_id"], raw: true });
+        const userIdsSet = new Set(userIds.map((user) => user.order_user_id));
+        if (userIdsSet.size > 0) return [...userIdsSet];
+        else return []
+
+    } catch (error) {
+        throw error;
+    }
+}
+
+const handleCancelOrdersByBroker = async (orderObject) => {
+    await dd_orders.update({ order_status: "CANCELLED_BY_BROKER", order_cancelled_by_broker: "YES", }, {
+        where: { broker_uid: orderObject.broker_uid }
+    })
+}
+
+
+const verifyOrderCancelledByBroker = async () => {
+    try {
+        console.log("In verifyOrderBookOfAllUser");
+        const userIds = await getUserIdsWithOpenOrders();
+
+        if (userIds.length > 0) {
+            for (const user_id of userIds) {
+                try {
+                    const openOrderList = await fetchUserOpenOrder(user_id, "REAL");
+                    if (openOrderList.length > 0) {
+                        const order_book_details = await angelOneOrderBookMethod(user_id);
+                        const order_book_details_set = new Set();
+                        if (order_book_details.data) {
+                            order_book_details.data.forEach((order_book) => {
+                                if (order_book.status == "cancelled" || order_book.orderstatus == "cancelled") {
+                                    order_book_details_set.add(order_book.uniqueorderid);
+                                }
+                            })
+                        }
+
+                        if (order_book_details_set.size > 0) {
+                            for (const order of openOrderList) {
+                                // check open order is cancelled by broker
+                                if (order_book_details_set.has(order.broker_uid)) {
+                                    await handleCancelOrdersByBroker(order);
+                                } else {
+                                    await handleCancelOrdersByBroker(order);
+                                }
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.log("error in verifyOrderCancelledByBroker", error)
+                }
+
+            }
+        }
+
+    } catch (error) {
+        console.log("error in verifyOrderCancelledByBroker", error);
+    }
+}
 
 module.exports = {
     angelOnePlaceOrder,
@@ -584,5 +649,6 @@ module.exports = {
     cancelRealOrder,
     angelOneOrderBookMethod,
     verifyOrderBookOfUser,
-    verifyOrderBookOfAllUser
+    verifyOrderBookOfAllUser,
+    verifyOrderCancelledByBroker
 }
