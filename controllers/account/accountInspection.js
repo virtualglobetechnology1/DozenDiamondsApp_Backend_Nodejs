@@ -12,7 +12,12 @@ const blockingAccount = async (req, res, genericWs) => {
         .status(400)
         .send({ success: false, message: "User ID is required" });
     }
+    const user = await dd_registrations.findAll({
+      where: { reg_id: userId },
+      raw: true,
+    });
 
+    console.log("here is your userdata", user);
     const [rowsUpdated] = await dd_registrations.update(
       {
         reg_account_status: isBlocking ? "BLOCKED" : "UNBLOCKED",
@@ -25,7 +30,12 @@ const blockingAccount = async (req, res, genericWs) => {
     if (rowsUpdated === 0) {
       return res
         .status(404)
-        .send({ success: false, message: "User not found" });
+        .send({
+          success: false,
+          message: isBlocking
+            ? "User is already blocked"
+            : "User is already unblocked",
+        });
     }
     await genericWebSocket(userId, genericWs);
     return res.status(200).send({
