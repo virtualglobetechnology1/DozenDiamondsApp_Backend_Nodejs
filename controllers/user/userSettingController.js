@@ -1,8 +1,13 @@
+const { dd_broker } = require("../../models/broker/brokerModel");
+const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
 const { dd_user_configurations } = require("../../util/associations");
+const { angelOneIndividualOrderStatus } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { errorResponse, successResponse } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 
 
 const toggleTradingMode = async (req, res) => {
@@ -55,4 +60,131 @@ const toggleTradingMode = async (req, res) => {
     }
 }
 
-module.exports = { toggleTradingMode }
+const authenicationCSDLNSDL = async(req,res) =>{
+    try {
+        
+        const {nsdl_csdl_status} =req.body;
+        const tradingMode =req.current_trading_mode;
+        const userId = convertToUnits(req.params.id);
+        const authStatus = await dd_broker.findOne({
+            where: {
+              reg_id: userId,
+              broker_name: "AngelOne"
+            }, raw: true
+          });
+      
+        if(tradingMode == "REAL" && authStatus?.auth_status == "not_authorized" && nsdl_csdl_status == "YES"){
+            const ladderDetails = await dd_ladders_implementation.findAll({
+                attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
+                where: {
+                  lad_user_id: userId,
+                  lad_deleted: 0,
+                  lad_trading_mode: tradingMode,
+                  isDeleteLadImp: false,
+                },
+                raw: true,
+              });
+      
+
+              if(ladderDetails.length > 0){
+                console.log("ladderDetails", ladderDetails)
+
+                const currentPrice = await dd_stock.findOne({
+                    where: { ticker_id: ladderDetails[0].lad_ticker_id, ticker_name: ladderDetails[0].lad_ticker },
+                    raw: true
+                  })
+
+                  const currentPriceIncreased = (currentPrice?.previous_close * 1.099).toFixed(2);
+                  console.log("currentPriceIncreased", currentPriceIncreased);
+                  const sellOrderObject = {
+                    order_type: "SELL",
+                    order_status: "OPEN",
+                    order_ladder_name: ladderDetails[0].lad_name,
+                    order_user_id: userId,
+                    order_position_id: ladderDetails[0].lad_position_id,
+                    order_ladder_id: ladderDetails[0].lad_id,
+                    order_automated: 1,
+                    order_open_price: currentPriceIncreased,
+                    order_trading_mode:ladderDetails[0].lad_trading_mode,
+                    order_units: -1,
+                    order_closed_units: 0,
+                    order_cash_gain: 0,
+                    order_realized_profit: 0,
+                    order_exchange: ladderDetails[0].lad_exchange,
+                    order_ticker_id: ladderDetails[0].lad_ticker_id,
+                    order_stock_name: ladderDetails[0].lad_ticker,
+                    isDeletedOrders: false,
+                  };
+
+                  let orderDetails = await createRealTradingOrder(sellOrderObject,{ productType: "INTRADAY"});
+
+                  let checkOrderStatus = await angelOneIndividualOrderStatus(userId, orderDetails.createOrderList[0]?.broker_uid);
+                  console.log("checkOrderStatus", checkOrderStatus);
+                  if (checkOrderStatus?.status == "open" || checkOrderStatus?.orderstatus == "open") {
+                    const updatedBroker =  await dd_broker.update({
+                       auth_status: "authorized",
+                     }, {
+                       where: {
+                         reg_id: userId,
+                         broker_name: "AngelOne"
+                       }, raw: true
+                     });
+
+                     return successResponse(res, 200, "Broker Authorized", {
+                        auth_status: "authorized"})
+                    }            
+            
+              } 
+              else{
+                const currentPrice = await dd_stock.findOne({
+                    where: { ticker_id:10075, ticker_name: "SUZLON" },
+                    raw: true
+                  })
+
+                const currentPriceIncreased = (currentPrice?.previous_close * 1.099).toFixed(2);
+
+                const sellOrderObject = {
+                    order_type: "SELL",
+                    order_status: "OPEN",
+                    order_ladder_name: "",
+                    order_user_id: userId,
+                    order_position_id: null,
+                    order_ladder_id: null,
+                    order_automated: 1,
+                    order_open_price:currentPriceIncreased,
+                    order_trading_mode: "REAL",
+                    order_units: -1,
+                    order_closed_units: 0,
+                    order_cash_gain: 0,
+                    order_realized_profit: 0,
+                    order_exchange: "BSE",
+                    order_ticker_id: "532667",
+                    order_stock_name: "SUZLON",
+                    isDeletedOrders: false,
+                  };
+
+                  let orderDetails = await createRealTradingOrder(sellOrderObject,{ productType: "INTRADAY"});
+
+                  let checkOrderStatus = await angelOneIndividualOrderStatus(userId, orderDetails.createOrderList[0]?.broker_uid);
+                  if (checkOrderStatus?.status == "open" || checkOrderStatus?.orderstatus == "open") {
+                    const updatedBroker =  await dd_broker.update({
+                       auth_status: "authorized",
+                     }, {
+                       where: {
+                         reg_id: userId,
+                         broker_name: "AngelOne"
+                       }, raw: true
+                     });
+
+                     return successResponse(res, 200, "Broker Authorized", {
+                        auth_status: "authorized"})
+                    }            
+              }
+        }
+    } catch (error) {
+        console.log(error);
+        return errorResponse(res, 500, "Server Error", error)
+    }
+}
+
+module.exports = { toggleTradingMode ,authenicationCSDLNSDL}

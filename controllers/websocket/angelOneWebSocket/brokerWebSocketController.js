@@ -1886,7 +1886,8 @@ const executeOrderForRealTrading = async (
     }
 }
 
-const createRealTradingOrder = async (orderObject, productType) => {
+const createRealTradingOrder = async (orderObject, options = {}) => {
+    
     try {
         console.log("IN createRealTradingOrder", orderObject)
         if (!orderObject.order_original_id) {
@@ -1917,7 +1918,7 @@ const createRealTradingOrder = async (orderObject, productType) => {
                 clearTimeout(previousCloseSocketTimeout);
             }
 
-            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, productType), orderObject);
+            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, options), orderObject);
 
             console.log("response from angelOnePlaceOrder", response);
             if (response.status == true) {

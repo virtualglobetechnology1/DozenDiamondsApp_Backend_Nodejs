@@ -143,6 +143,11 @@ const dd_broker = sequelizeInstance.define('dd_broker',
             type: DataTypes.DATE,
             defaultValue: DataTypes.NOW,
         },
+        auth_status: {
+            type: DataTypes.ENUM,
+            values: ["authorized", "not_authorized"],
+            defaultValue: "not_authorized",
+        },
     }, {
     tableName: 'dd_broker',
     timestamps: true,  // Automatically handles created_at and updated_at

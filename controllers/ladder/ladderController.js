@@ -67,6 +67,7 @@ const { dd_positions } = require("../../models/position/positionModels");
 const {
   errorResponse,
   successResponse,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const ladder = require("../../validation/ladder");
@@ -114,7 +115,9 @@ const {
   handleWebsocket,
 } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const { cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { cancelRealOrder, angelOneIndividualOrderStatus } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { dd_broker } = require("../../models/broker/brokerModel");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -1235,68 +1238,31 @@ const handleLadderStartStopStatus = async (req, res) => {
     let ladderStartTradingMode = requestedData.reg_trading_status;
     let tradingMode = req.current_trading_mode;
 
-    console.log("tradingMode1001", tradingMode);
 
     const authStatus = await dd_broker.findOne({
       where: {
         reg_id: userId,
         broker_name: "AngelOne"
-      }, raw:true
+      }, raw: true
     });
 
+
+
     if (tradingMode == "REAL" && authStatus?.auth_status == "not_authorized") {
-            const currentPrice = await dd_stock.findOne({
-              where: { ticker_id: "9844" , ticker_name:"YESBANK" },
-              raw: true
-            })
-            const sellOrderObject = {
-                order_type: "SELL",
-                order_status: "OPEN",
-                order_ladder_name: "001",
-                order_user_id: userId,
-                order_position_id: null,
-                order_ladder_id: "4213", 
-                order_automated: 1,
-                order_open_price:currentPrice?.ticker_price,
-                order_trading_mode: "REAL",
-                order_units: -1,
-                order_closed_units: 0,
-                order_cash_gain: 0,
-                order_realized_profit: 0,
-                order_exchange: "BSE",
-                order_ticker_id: "9844",
-                order_stock_name: "YESBANK",
-                isDeletedOrders: true,
-              };
+      return errorResponse(
+        res,
+        400,
+        "Please authorize CDSL and NSDL first."
+      );
 
-         let orderDetails = await createRealTradingOrder(sellOrderObject);
+    } else {
 
-         let checkOrderStatus = await angelOneIndividualOrderStatus(userId, orderDetails?.order_original_id);
-
-
-         await dd_broker.update({
-            auth_status: "authorized",
-         }, {
-            where: {
-               reg_id: userId,
-               broker_name: "AngelOne"
-            },raw: true
-         })
-
-         
-         
-         return res.status(400).json({
-           success: false,
-           message: "You need to authorize your broker account before proceeding."
-          });
-        }else{
-          
-          if (ladderStartTradingMode) {
-            await handleStartTradingMode(true, userId, tradingMode, res, req);
-          } else {
-            await handleStopTradingMode(false, userId, tradingMode, res);
-          }
-        }
+      if (ladderStartTradingMode) {
+        await handleStartTradingMode(true, userId, tradingMode, res, req);
+      } else {
+        await handleStopTradingMode(false, userId, tradingMode, res);
+      }
+    }
     // return successResponse(res, 200, 'Success.')
   } catch (error) {
     const userId = convertToUnits(req.params.id);
@@ -1846,8 +1812,8 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].continue_trading_after_hitting_target_price == true
           ? parseFloat(laddder_data[i].lad_cash_gain)
-              // parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-              .toFixed(2)
+            // parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+            .toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
