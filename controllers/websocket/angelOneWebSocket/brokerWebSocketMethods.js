@@ -104,9 +104,22 @@ const handleAngelOneWebSocketOrderStatusError = (error) => {
     }
 };
 
-const checkUserOpenOrder = async (user_id, trading_mode) => {
-    return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode } });
+const fetchUserOpenOrder = async (user_id, trading_mode) => {
+    return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode } , raw: true});
 }
+
+const getUserIdsWithOpenOrders = async () => {
+    try {
+        const userIds = await dd_orders.findAll({ where: { order_status: "OPEN", order_trading_mode: "REAL", isDeletedOrders: false }, attributes: ["order_user_id"], raw: true });
+        const userIdsSet = new Set(userIds.map((user) => user.order_user_id));
+        if (userIdsSet.size > 0) return [...userIdsSet];
+        else return []
+
+    } catch (error) {
+        throw error;
+    }
+}
+
 
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
@@ -114,5 +127,6 @@ module.exports = {
     fetchLadderDetails,
     processOrders,
     handleAngelOneWebSocketOrderStatusError,
-    checkUserOpenOrder
+    fetchUserOpenOrder,
+    getUserIdsWithOpenOrders
 }

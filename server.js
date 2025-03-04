@@ -109,6 +109,7 @@ app.use("/user", userRoute);
 const { getOrderFromRedis, orderQueue } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
+const { initializeSocketsForOpenOrders } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 
 // app.get("/add-job", async (req, res) => {
 //   try {
@@ -219,6 +220,7 @@ app.get("/", function (req, res) {
 
 cronSchedulerToPlaceOrder();
 cronSchedulerToVerifyOrderBook();
+initializeSocketsForOpenOrders();
 
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)

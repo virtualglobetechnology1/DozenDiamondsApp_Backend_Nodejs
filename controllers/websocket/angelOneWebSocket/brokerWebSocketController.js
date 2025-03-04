@@ -7,7 +7,7 @@ const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOr
     // cancelPartialExecutedOrderForRealTrading
 } = require("../../order/orderMethods");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
-const { angelOneIndividualOrderStatus, cancelRealOrder, createAngelOnePlaceOrderObject, angelOnePlaceOrder, verifyOrderBookOfUser } = require("../../brokerApis/angelOneApis/angelOneMethods");
+const { angelOneIndividualOrderStatus, cancelRealOrder, createAngelOnePlaceOrderObject, angelOnePlaceOrder, verifyOrderBookOfUser, angelOneOrderBookMethod } = require("../../brokerApis/angelOneApis/angelOneMethods");
 const { realTradingBroker } = require("../../broker/brokerMethods");
 const { scheduleCronJob } = require("../../cronScheduler/cronMethods");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
@@ -30,7 +30,7 @@ const { fetchLadderQuantity } = require("../../reuse/reusableMethods");
 const { dd_trades } = require("../../../models/trade/tradeModels");
 const { SmartAPI } = require("smartapi-javascript");
 
-const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, checkUserOpenOrder } = require("./brokerWebSocketMethods");
+const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, fetchUserOpenOrder, getUserIdsWithOpenOrders } = require("./brokerWebSocketMethods");
 const { executeOrderForFomoBuySellOrderRealTrading } = require("../../order/fomoOrderMethods");
 
 
@@ -79,12 +79,12 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             userSockets[user_id] = ws;
             delete userSocketConnecting[user_id];
 
-            setInterval(() => {
-                if (ws.readyState === WebSocket.OPEN) {
-                    ws.ping();
-                    console.log("Sent ping");
-                }
-            }, 1000);
+            // setInterval(() => {
+            //     if (ws.readyState === WebSocket.OPEN) {
+            //         ws.ping();
+            //         console.log("Sent ping");
+            //     }
+            // }, 1000);
         });
 
         ws.on("message", (data) => {
@@ -92,16 +92,16 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                 const response = JSON.parse(data);
                 console.log("Received message:", response);
                 if (response["order-status"]) {
-                    handleAngelOneOrderStatus(response["order-status"], response);
+                    handleAngelOneOrderStatus(response["order-status"], response, ws.clientId);
                 }
             } catch (error) {
                 throw error;
             }
         });
 
-        ws.on('pong', () => {
-            console.log("Received pong, connection is alive");
-        });
+        // ws.on('pong', () => {
+        //     console.log("Received pong, connection is alive");
+        // });
 
         ws.on("error", (error) => {
             try {
@@ -115,7 +115,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             const user_id = ws.clientId;
             console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
             console.warn(`ws.closedByUser:  ${ws.closedByUser} `);
-            
+
             if (ws.closedByUser != true) {
                 angelOneWebsocketOrderStatus(user_id);
             } else {
@@ -150,7 +150,7 @@ const closeWebSocketConnection = (user_id) => {
     }
 }
 
-async function handleAngelOneOrderStatus(orderStatus, response) {
+async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
     try {
         const brokerOrderId = response?.orderData?.orderid;
         const orderObject = await fetchOrderDetailsByBrokerOrderId(brokerOrderId);
@@ -159,6 +159,7 @@ async function handleAngelOneOrderStatus(orderStatus, response) {
         switch (orderStatus) {
             case "AB00": // Order Open
                 console.log("after-successful connection", response);
+                await handleExecutedOrdersOnRestart(user_id);
                 break;
 
             case "AB01": // Order Open
@@ -221,7 +222,7 @@ async function handleRejectedOrder(orderObject, ladderDetails) {
     try {
         if (orderObject) {
             const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
-            const openOrderList = await checkUserOpenOrder(orderObject.order_user_id, "REAL");
+            const openOrderList = await fetchUserOpenOrder(orderObject.order_user_id, "REAL");
             if (openOrderList.length == 0) {
                 closeWebSocketConnection(orderObject.order_user_id);
             }
@@ -1876,7 +1877,7 @@ const executeOrderForRealTrading = async (
             }
         }
 
-        const openOrderList = await checkUserOpenOrder(orderObject.order_user_id, "REAL");
+        const openOrderList = await fetchUserOpenOrder(orderObject.order_user_id, "REAL");
         if (openOrderList.length == 0) {
             closeWebSocketConnection(user_id);
         }
@@ -1912,7 +1913,7 @@ const createRealTradingOrder = async (orderObject, productType) => {
             console.log("message", message);
 
             // before creating new order clear timeOut if there is any close socket connection exist
-            if(userSockets[orderObject.order_user_id]?.closeSocketTimeout){
+            if (userSockets[orderObject.order_user_id]?.closeSocketTimeout) {
                 const previousCloseSocketTimeout = userSockets[orderObject.order_user_id].closeSocketTimeout;
                 clearTimeout(previousCloseSocketTimeout);
             }
@@ -1976,7 +1977,7 @@ const recreateRealTradingOrder = async () => {
             raw: true
         });
 
-        console.log("cancelled_order___________________",cancelled_order)
+        console.log("cancelled_order___________________", cancelled_order)
 
         if (loginDetails.length > 0) {
             for (const broker_details of loginDetails) {
@@ -2014,11 +2015,65 @@ const recreateRealTradingOrder = async () => {
     }
 };
 
+const initializeSocketsForOpenOrders = async () => {
+    try {
+        const userIds = await getUserIdsWithOpenOrders();
+        if (userIds.length > 0) {
+            await Promise.all(userIds.map(async (user_id) => await angelOneWebsocketOrderStatus(user_id)));
+        }
+    } catch (error) {
+        console.log("error in initializeSocketsForOpenOrders", error);
+    }
+}
+
+const handleExecutedOrdersOnRestart = async (user_id) => {
+    try {
+        
+        if (user_id) {
+            console.log("user_id in handleExecutedOrdersOnRestart", user_id)
+            try {
+                const order_book_details = await angelOneOrderBookMethod(user_id);
+                const db_open_order = await fetchUserOpenOrder(user_id, "REAL");
+
+                const order_book_set = new Set();
+
+                if (order_book_details.data) {
+                    for (const order of order_book_details.data) {
+                        if (order.status == "complete" || order.orderstatus == "complete") {
+                            order_book_set.add(order.uniqueorderid);
+                        }
+                    }
+                }
+
+                if (order_book_set.size > 0) {
+                    for (const order of db_open_order) {
+                        if (order_book_set.has(order.broker_uid)) {
+                            try {
+                                const ladderDetails = await fetchLadderDetails(order?.order_ladder_id);
+                                await handleCompletedOrder(order, ladderDetails, "ExecutedOrdersOnRestart");
+                            } catch (error) {
+                                console.log("error in handleExecutedOrdersOnRestart", error);
+                            }
+                        }
+                    }
+                }
+            } catch (userError) {
+                console.error(`err:`, userError);
+            }
+        }
+    } catch (error) {
+        console.log("error in handleExecutedOrdersOnRestart", error);
+        // throw error;
+    }
+}
+
 module.exports = {
     angelOneWebsocketOrderStatus,
     handleCompletedOrder,
     createRealTradingOrder,
     recreateRealTradingOrder,
     handleCancelOrdersByBroker,
-    closeWebSocketConnection
+    closeWebSocketConnection,
+    handleExecutedOrdersOnRestart,
+    initializeSocketsForOpenOrders
 }
