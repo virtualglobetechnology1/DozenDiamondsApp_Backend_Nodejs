@@ -416,13 +416,19 @@ function calculateLadderParameters(ladderDetails, currentPrice) {
     if (numOfStepsAbove === 0) {
       numOfStepsAbove = 40; // Default fallback
     }
-    orderSize = initialBuyQuantity / numOfStepsAbove;
+    orderSize = Math.floor(initialBuyQuantity / numOfStepsAbove);
   }
 
-  const calculatedStepsAbove = initialBuyQuantity / orderSize;
-  const stepSize =
-    (targetPrice - initialBuyPrice) / (calculatedStepsAbove || 1); // Prevent division by zero
-
+  let calculatedStepsAbove = initialBuyQuantity / orderSize;
+  let stepSize = Number(
+    ((targetPrice - initialBuyPrice) / (calculatedStepsAbove || 1)).toFixed(2)
+  );
+  if (stepSize == 0) {
+    let numOfStepsAbove = 40;
+    orderSize = Math.floor(initialBuyQuantity / numOfStepsAbove);
+    calculatedStepsAbove = initialBuyQuantity / orderSize;
+    stepSize = (targetPrice - initialBuyPrice) / (calculatedStepsAbove || 1);
+  }
   const numberOfStepsBelow =
     stepSize > 0 ? Math.floor(initialBuyPrice / stepSize) : 0;
   const cashNeeded = (initialBuyPrice / 2) * orderSize * numberOfStepsBelow;
@@ -523,13 +529,13 @@ const updateUserAccountDetails = async (userId, tradingMode, runId) => {
 
 // (async () => {
 //   let ladderDetails = await dd_ladders_implementation.findOne({
-//     where: { lad_id: 4480 },
+//     where: { lad_id: 4516 },
 //     raw: true,
 //   });
 
 //   if (ladderDetails) {
 //     // Convert Sequelize object to plain JS object
-//     let result = calculateLadderParameters(ladderDetails, 360.21);
+//     let result = calculateLadderParameters(ladderDetails, 1.66);
 //     console.log(result);
 //   } else {
 //     console.log("Ladder details not found.");
