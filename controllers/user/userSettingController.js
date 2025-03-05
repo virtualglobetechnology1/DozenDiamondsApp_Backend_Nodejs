@@ -87,7 +87,15 @@ const authenicationCSDLNSDL = async(req,res) =>{
       
 
               if(ladderDetails.length > 0){
-                console.log("ladderDetails", ladderDetails)
+                await dd_broker.update({
+                  auth_status: "in-process",
+                }, {
+                  where: {
+                    reg_id: userId,
+                    broker_name: "AngelOne"
+                  }, raw: true
+                });
+
 
                 const currentPrice = await dd_stock.findOne({
                     where: { ticker_id: ladderDetails[0].lad_ticker_id, ticker_name: ladderDetails[0].lad_ticker },
@@ -136,6 +144,15 @@ const authenicationCSDLNSDL = async(req,res) =>{
             
               } 
               else{
+                await dd_broker.update({
+                  auth_status: "in-process",
+                }, {
+                  where: {
+                    reg_id: userId,
+                    broker_name: "AngelOne"
+                  }, raw: true
+                });
+
                 const currentPrice = await dd_stock.findOne({
                     where: { ticker_id:10075, ticker_name: "SUZLON" },
                     raw: true
@@ -187,4 +204,20 @@ const authenicationCSDLNSDL = async(req,res) =>{
     }
 }
 
-module.exports = { toggleTradingMode ,authenicationCSDLNSDL}
+
+const getAuthenicationCSDLNSDL = async (req, res) => {
+    try {
+        const userId = convertToUnits(req.params.id);
+        const authStatus = await dd_broker.findOne({
+          where: {
+            reg_id: userId,
+            broker_name: "AngelOne"
+          }, raw: true
+        });
+        return res.status(200).send({ status: true, message: "Broker Authorized Status",  data: {"broker_status": authStatus?.auth_status} });
+      } catch (error) {
+        console.log(error);
+        return errorResponse(res, 500, "Server Error", error)
+      }
+}
+module.exports = { toggleTradingMode ,authenicationCSDLNSDL,getAuthenicationCSDLNSDL}
