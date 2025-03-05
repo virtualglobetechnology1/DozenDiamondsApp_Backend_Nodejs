@@ -1,4 +1,4 @@
-// /src/routes/v1/index.js  
+// /src/routes/v1/index.js
 const express = require("express");
 const positionRoutes = require("./positionRoutes");
 const selectedStockRouter = require("./selectedStocksRouter");
@@ -89,9 +89,6 @@ router.use("/", cron);
 // >>>>>>> master
 
 // static health point
-router.use("/",(req,res)=>{
-  res.status(200).json({message: "UAT Server is healthy...."});
-});
 
 //payment gateway for subscription
 router.use("/", appConfigRouter);
@@ -119,5 +116,9 @@ router.use("/", recentRunRouter);
 
 //parameters recommendation
 router.use("/", stockParameterRecommendationRouter);
+
+router.use("/", (req, res) => {
+  res.status(200).json({ message: "UAT Server is healthy...." });
+});
 
 module.exports = { router };
