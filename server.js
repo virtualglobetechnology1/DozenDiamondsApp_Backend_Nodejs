@@ -113,6 +113,9 @@ app.use((req, res, next) => {
 app.use("/api/v1", router);
 app.use("/user", userRoute);
 
+// added path of static health
+app.use("/health",router);
+
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
