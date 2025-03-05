@@ -22,23 +22,23 @@ jobs:
 
       - name: Get Latest Launch Template Version
         run: |
-          LATEST_VERSION=$(aws ec2 describe-launch-templates --launch-template-names "Your-Launch-Template-Name" --query "LaunchTemplates[0].LatestVersionNumber" --output text)
+          LATEST_VERSION=$(aws ec2 describe-launch-templates --launch-template-names "dd-uat-api-lt" --query "LaunchTemplates[0].LatestVersionNumber" --output text)
           echo "Latest Launch Template Version: $LATEST_VERSION"
           echo "LATEST_VERSION=$LATEST_VERSION" >> $GITHUB_ENV
 
       - name: Create New Launch Template Revision
         run: |
-          NEW_VERSION=$(aws ec2 create-launch-template-version --launch-template-name "Your-Launch-Template-Name" --source-version $LATEST_VERSION --query "LaunchTemplateVersion.VersionNumber" --output text)
+          NEW_VERSION=$(aws ec2 create-launch-template-version --launch-template-name "dd-uat-api-lt" --source-version $LATEST_VERSION --query "LaunchTemplateVersion.VersionNumber" --output text)
           echo "Created new launch template version: $NEW_VERSION"
           echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_ENV
 
       - name: Update Auto Scaling Group to Use New Launch Template
         run: |
-          aws autoscaling update-auto-scaling-group --auto-scaling-group-name "Your-ASG-Name" --launch-template LaunchTemplateName="Your-Launch-Template-Name",Version=$NEW_VERSION
+          aws autoscaling update-auto-scaling-group --auto-scaling-group-name "dd-uat-api-asg" --launch-template LaunchTemplateName="dd-uat-api-lt",Version=$NEW_VERSION
 
       - name: Terminate Old Instances to Force New Deployment
         run: |
-          INSTANCE_IDS=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-name "Your-ASG-Name" --query "AutoScalingGroups[0].Instances[*].InstanceId" --output text)
+          INSTANCE_IDS=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-name "dd-uat-api-asg" --query "AutoScalingGroups[0].Instances[*].InstanceId" --output text)
           for INSTANCE_ID in $INSTANCE_IDS; do
             echo "Terminating instance: $INSTANCE_ID"
             aws ec2 terminate-instances --instance-ids $INSTANCE_ID
