@@ -46,6 +46,20 @@ jobs:
             --auto-scaling-group-name "dd-uat-api-asg" \
             --launch-template LaunchTemplateName="dd-uat-api-lt",Version=$NEW_VERSION
 
+      - name: Cancel Any Ongoing ASG Instance Refresh (If Running)
+        run: |
+          REFRESH_ID=$(aws autoscaling describe-instance-refreshes \
+            --auto-scaling-group-name "dd-uat-api-asg" \
+            --query "InstanceRefreshes[0].InstanceRefreshId" --output text)
+          
+          if [[ "$REFRESH_ID" != "None" ]]; then
+            echo "Cancelling ongoing Instance Refresh: $REFRESH_ID"
+            aws autoscaling cancel-instance-refresh --auto-scaling-group-name "dd-uat-api-asg"
+            sleep 10  # Give AWS time to cancel the refresh
+          else
+            echo "No active Instance Refresh found."
+          fi
+
       - name: Force Delete All Instances in ASG
         run: |
           INSTANCE_IDS=$(aws autoscaling describe-auto-scaling-groups \
