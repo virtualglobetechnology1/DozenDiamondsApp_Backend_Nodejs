@@ -22,12 +22,12 @@ jobs:
 
       - name: Force Auto Scaling Group (ASG) Instance Refresh
         run: |
-          aws autoscaling start-instance-refresh --auto-scaling-group-name "Your-ASG-Name"
+          aws autoscaling start-instance-refresh --auto-scaling-group-name "dd-uat-api-asg"
 
       - name: Wait for Instance Refresh to Complete
         run: |
           while true; do
-            STATUS=$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "Your-ASG-Name" --query "InstanceRefreshes[0].Status" --output text)
+            STATUS=$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "dd-uat-api-asg" --query "InstanceRefreshes[0].Status" --output text)
             echo "Instance Refresh Status: $STATUS"
             if [[ "$STATUS" == "Successful" ]]; then
               echo "Instance refresh completed!"
