@@ -1,4 +1,4 @@
-name: Deploy to AWS EC2 (ASG Refresh)
+name: Deploy to AWS EC2 (ASG with Launch Template Update)
 
 on:
   push:
@@ -18,23 +18,28 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ap-south-1  # Change to your AWS region
+          aws-region: ap-south-1  # Change this if needed
 
-      - name: Force Auto Scaling Group (ASG) Instance Refresh
+      - name: Get Latest Launch Template Version
         run: |
-          aws autoscaling start-instance-refresh --auto-scaling-group-name "dd-uat-api-asg"
+          LATEST_VERSION=$(aws ec2 describe-launch-templates --launch-template-names "Your-Launch-Template-Name" --query "LaunchTemplates[0].LatestVersionNumber" --output text)
+          echo "Latest Launch Template Version: $LATEST_VERSION"
+          echo "LATEST_VERSION=$LATEST_VERSION" >> $GITHUB_ENV
 
-      - name: Wait for Instance Refresh to Complete
+      - name: Create New Launch Template Revision
         run: |
-          while true; do
-            STATUS=$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "dd-uat-api-asg" --query "InstanceRefreshes[0].Status" --output text)
-            echo "Instance Refresh Status: $STATUS"
-            if [[ "$STATUS" == "Successful" ]]; then
-              echo "Instance refresh completed!"
-              break
-            elif [[ "$STATUS" == "Failed" ]]; then
-              echo "Instance refresh failed!"
-              exit 1
-            fi
-            sleep 20
+          NEW_VERSION=$(aws ec2 create-launch-template-version --launch-template-name "Your-Launch-Template-Name" --source-version $LATEST_VERSION --query "LaunchTemplateVersion.VersionNumber" --output text)
+          echo "Created new launch template version: $NEW_VERSION"
+          echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_ENV
+
+      - name: Update Auto Scaling Group to Use New Launch Template
+        run: |
+          aws autoscaling update-auto-scaling-group --auto-scaling-group-name "Your-ASG-Name" --launch-template LaunchTemplateName="Your-Launch-Template-Name",Version=$NEW_VERSION
+
+      - name: Terminate Old Instances to Force New Deployment
+        run: |
+          INSTANCE_IDS=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-name "Your-ASG-Name" --query "AutoScalingGroups[0].Instances[*].InstanceId" --output text)
+          for INSTANCE_ID in $INSTANCE_IDS; do
+            echo "Terminating instance: $INSTANCE_ID"
+            aws ec2 terminate-instances --instance-ids $INSTANCE_ID
           done
