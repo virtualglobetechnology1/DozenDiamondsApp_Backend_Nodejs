@@ -3,7 +3,7 @@ name: Deploy to AWS EC2 (ASG with Launch Template Update)
 on:
   push:
     branches:
-      - master-01  # Runs on every commit to master-01
+      - master-01  # Runs on every commit to master-01 
 
 jobs:
   deploy:
