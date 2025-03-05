@@ -46,13 +46,29 @@ jobs:
             --auto-scaling-group-name "dd-uat-api-asg" \
             --launch-template LaunchTemplateName="dd-uat-api-lt",Version=$NEW_VERSION
 
-      - name: Terminate Old Instances to Force Deployment
+      - name: Start Auto Scaling Group Instance Refresh (Auto-Replaces Instances)
         run: |
-          INSTANCE_IDS=$(aws autoscaling describe-auto-scaling-groups \
+          aws autoscaling start-instance-refresh \
             --auto-scaling-group-name "dd-uat-api-asg" \
-            --query "AutoScalingGroups[0].Instances[*].InstanceId" --output text)
-          
-          for INSTANCE_ID in $INSTANCE_IDS; do
-            echo "Terminating instance: $INSTANCE_ID"
-            aws ec2 terminate-instances --instance-ids $INSTANCE_ID
+            --preferences MinHealthyPercentage=50
+
+      - name: Wait for Instance Refresh to Complete
+        run: |
+          while true; do
+            STATUS=$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "dd-uat-api-asg" --query "InstanceRefreshes[0].Status" --output text)
+            echo "Instance Refresh Status: $STATUS"
+            if [[ "$STATUS" == "Successful" ]]; then
+              echo "Deployment completed!"
+              break
+            elif [[ "$STATUS" == "Failed" ]]; then
+              echo "Deployment failed!"
+              exit 1
+            fi
+            sleep 10
           done
+
+      - name: Invalidate CloudFront Cache (E38X1GX9SCFJRF)
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id E38X1GX9SCFJRF \
+            --paths "/*"
