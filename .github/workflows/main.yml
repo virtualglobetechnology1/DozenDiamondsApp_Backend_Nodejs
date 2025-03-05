@@ -46,11 +46,22 @@ jobs:
             --auto-scaling-group-name "dd-uat-api-asg" \
             --launch-template LaunchTemplateName="dd-uat-api-lt",Version=$NEW_VERSION
 
+      - name: Force Delete All Instances in ASG
+        run: |
+          INSTANCE_IDS=$(aws autoscaling describe-auto-scaling-groups \
+            --auto-scaling-group-name "dd-uat-api-asg" \
+            --query "AutoScalingGroups[0].Instances[*].InstanceId" --output text)
+          
+          for INSTANCE_ID in $INSTANCE_IDS; do
+            echo "Terminating instance: $INSTANCE_ID"
+            aws ec2 terminate-instances --instance-ids $INSTANCE_ID
+          done
+
       - name: Start Auto Scaling Group Instance Refresh (Auto-Replaces Instances)
         run: |
           aws autoscaling start-instance-refresh \
             --auto-scaling-group-name "dd-uat-api-asg" \
-            --preferences MinHealthyPercentage=50
+            --preferences MinHealthyPercentage=0
 
       - name: Wait for Instance Refresh to Complete
         run: |
