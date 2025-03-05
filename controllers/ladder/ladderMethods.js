@@ -36,6 +36,7 @@ const {
 const {
   sendWhatsAppMessageToUser,
 } = require("../whatsApp/whatsAppApiController");
+const { cashHoldingOrder } = require("../order/cashNeededholding");
 
 const updateLadderParameters = async (
   ladId,
@@ -305,6 +306,27 @@ const handleStartTradingMode = async (
 
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode, true);
+      let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( ladder.lad_cash_needed , checkTickerPrice.ticker_price);
+
+      let HoldingOrder = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_ladder_name: ladder.lad_name,
+        order_user_id: userId,
+        order_position_id: null,
+        order_ladder_id: ladder.lad_id,
+        order_automated: 1,
+        order_open_price: actualLowerBuyOrderPrice,
+        order_trading_mode: tradingMode,
+        order_units: unitsToBuyAtLowerPrice,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: ladder.lad_exchange,
+        order_ticker_id: ladder.lad_ticker_id,
+        order_stock_name: ladder.lad_ticker,
+        isDeletedOrders: false,
+      }
       // sendWhatsAppMessage("918956757529",orderObject)
       let orderTradeObject = {
         ot_order_type: "BUY",
