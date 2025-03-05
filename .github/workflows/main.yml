@@ -1,0 +1,40 @@
+name: Deploy to AWS EC2 (ASG Refresh)
+
+on:
+  push:
+    branches:
+      - master-01  # Runs on every commit to master-01
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v3
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1  # Change to your AWS region
+
+      - name: Force Auto Scaling Group (ASG) Instance Refresh
+        run: |
+          aws autoscaling start-instance-refresh --auto-scaling-group-name "Your-ASG-Name"
+
+      - name: Wait for Instance Refresh to Complete
+        run: |
+          while true; do
+            STATUS=$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "Your-ASG-Name" --query "InstanceRefreshes[0].Status" --output text)
+            echo "Instance Refresh Status: $STATUS"
+            if [[ "$STATUS" == "Successful" ]]; then
+              echo "Instance refresh completed!"
+              break
+            elif [[ "$STATUS" == "Failed" ]]; then
+              echo "Instance refresh failed!"
+              exit 1
+            fi
+            sleep 20
+          done
