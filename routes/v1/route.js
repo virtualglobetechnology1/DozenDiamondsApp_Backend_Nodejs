@@ -90,7 +90,7 @@ router.use("/", cron);
 
 // static health point
 router.use("/",(req,res)=>{
-  res.status(200).json({message: "UAT Server is healthy..."});
+  res.status(200).json({message: "UAT Server is healthy...."});
 });
 
 //payment gateway for subscription
