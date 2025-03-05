@@ -87,19 +87,24 @@ function startTrade(investment, currentPrice, stepSize, limitPrice) {
 }
 
 function cashHoldingOrder(cashNeeded, stockPrice) {
+  let isGreaterthan250 = false;
+  if (stockPrice >= 250) {
+    isGreaterthan250 = true;
+  }
   const lowerBuyOrderPrice = stockPrice / 10;
   const unitsToBuyAtLowerPrice = Math.floor(cashNeeded / lowerBuyOrderPrice);
-  console.log(
-    "here is the units to buy at lower price",
-    cashNeeded / lowerBuyOrderPrice
-  );
-  const actualLowerBuyOrderPrice = convertToCurrency(
+
+  let actualLowerBuyOrderPrice = convertToCurrency(
     (cashNeeded / unitsToBuyAtLowerPrice).toFixed(2)
   );
-  console.log(
-    "actual cash Needed holded: ",
-    unitsToBuyAtLowerPrice * actualLowerBuyOrderPrice
-  );
+  if (isGreaterthan250) {
+    let difference = convertToCurrency(
+      (actualLowerBuyOrderPrice % 0.05).toFixed(2)
+    );
+    if (difference != 0.05) {
+      actualLowerBuyOrderPrice = actualLowerBuyOrderPrice - difference;
+    }
+  }
   return {
     actualLowerBuyOrderPrice,
     unitsToBuyAtLowerPrice,
