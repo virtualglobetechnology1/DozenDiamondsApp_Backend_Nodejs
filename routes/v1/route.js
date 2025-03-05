@@ -88,6 +88,11 @@ router.use("/", cron);
 // router.use("/", iciciBreezeRouter);
 // >>>>>>> master
 
+// static health point
+router.use("/",(req,res)=>{
+  res.status(200).json({message: "UAT Server is healthy"});
+});
+
 //payment gateway for subscription
 router.use("/", appConfigRouter);
 router.use("/", subscriptionRouter);
