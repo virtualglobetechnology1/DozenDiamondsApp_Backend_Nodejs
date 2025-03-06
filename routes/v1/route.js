@@ -118,7 +118,7 @@ router.use("/", recentRunRouter);
 router.use("/", stockParameterRecommendationRouter);
 
 router.use("/", (req, res) => {
-  res.status(200).json({ message: "UAT Server is healthy" });
+  res.status(200).json({ message: "UAT Server is healthy..." });
 });
 
 module.exports = { router };
