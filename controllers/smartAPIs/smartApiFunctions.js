@@ -15,26 +15,28 @@ const moment = require("moment");
 const fs = require("fs");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { generateSmartApiToken } = require("../cronScheduler/corn");
-const { ANGEL_ONE_COOKIE, ANGEL_ONE_CANDLE_DATA, HOLIDAYS_2025 } = require("../brokerApis/angelOneApis/angelOneApiConstant");
+const {
+  ANGEL_ONE_COOKIE,
+  ANGEL_ONE_CANDLE_DATA,
+  HOLIDAYS_2025,
+} = require("../brokerApis/angelOneApis/angelOneApiConstant");
 const { BadRequestError } = require("../errorhandler/responseHandler");
 //DLoIJVNO //xPBSOnJE
 
-
 const ANGEL_ONE_HEADER = (token, apiKey) => {
   return {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`,
-    'X-PrivateKey': `${apiKey}`,
-    'Accept': 'application/json',
-    "Cookie": ANGEL_ONE_COOKIE.STRING,
-    'X-UserType': 'USER',
-    'X-SourceID': 'WEB',
-    'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-    'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-    'X-MACAddress': 'MAC_ADDRESS'
-  }
-}
-
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+    "X-PrivateKey": `${apiKey}`,
+    Accept: "application/json",
+    Cookie: ANGEL_ONE_COOKIE.STRING,
+    "X-UserType": "USER",
+    "X-SourceID": "WEB",
+    "X-ClientLocalIP": "CLIENT_LOCAL_IP",
+    "X-ClientPublicIP": "CLIENT_PUBLIC_IP",
+    "X-MACAddress": "MAC_ADDRESS",
+  };
+};
 
 module.exports = {
   getLtpStockListByTokenSymbols: async (
@@ -93,81 +95,98 @@ module.exports = {
 
   updatePrevClosePriceInDDStockTbl: async (security_code, exchange) => {
     // get ticker price
-
-    const stock_details = await dd_stock.findOne({
-      where: { stock_security_code: security_code },
-      attributes: ["previous_close", "dd_stock_id"],
-      raw: true
-    });
-
-    if(!stock_details){
-      return;
-    }
-
-    if (!stock_details.previous_close) {
-      const jwtToken = await generateSmartApiToken()
-      const api_key = process.env.API_KEY;
-      const url = ANGEL_ONE_CANDLE_DATA;
-      const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
-
-      const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD").toString();
-      const todaySplitFormat = today.split('-');
-      let formattedDate = `${todaySplitFormat[2]}-${todaySplitFormat[1]}-${todaySplitFormat[0]}`;
-      let previousDayDate = moment(today, "YYYY-MM-DD").format("YYYY-MM-DD").toString();
-
-      if (HOLIDAYS_2025[formattedDate]) {
-        // for holiday 
-        let splitFormat = previousDayDate.split('-');
-        formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
-
-        while (HOLIDAYS_2025[formattedDate] || moment(previousDayDate).day() === 0 || moment(previousDayDate).day() === 6) {
-          previousDayDate = moment(previousDayDate, "YYYY-MM-DD").format("YYYY-MM-DD").toString();
-          splitFormat = previousDayDate.split('-');
-          formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
-        }
-      }
-
-      const fromDate = `${previousDayDate} 00:00`
-      const toDate = `${previousDayDate} 23:59`
-      const interval = "ONE_DAY"
-
-      const requestBody = {
-        exchange: exchange,
-        symboltoken: security_code,
-        interval: interval,
-        fromdate: fromDate,
-        todate: toDate
-      }
-
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify(requestBody),
-        maxBodyLength: Infinity
-      });
-
-
-      const responseData = await response.json();
-
-      if (responseData?.message == "SUCCESS") {
-        const prevClosePrice = responseData.data[0][4];
-        await dd_stock.update({ previous_close: prevClosePrice }, {
-          where: { dd_stock_id: stock_details.dd_stock_id }
-        })
-        return prevClosePrice;
-      } else {
-        throw new BadRequestError(responseData?.message);
-      }
-
-    } else {
+    try {
       const stock_details = await dd_stock.findOne({
         where: { stock_security_code: security_code },
-        attributes: ["previous_close"],
-        raw: true
+        attributes: ["previous_close", "dd_stock_id"],
+        raw: true,
       });
 
-      return stock_details.previous_close;
-    }
+      if (!stock_details) {
+        return;
+      }
 
-  }
+      if (!stock_details.previous_close) {
+        const jwtToken = await generateSmartApiToken();
+        const api_key = process.env.API_KEY;
+        const url = ANGEL_ONE_CANDLE_DATA;
+        const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
+
+        const today = moment(new Date(), "YYYY-MM-DD")
+          .format("YYYY-MM-DD")
+          .toString();
+        const todaySplitFormat = today.split("-");
+        let formattedDate = `${todaySplitFormat[2]}-${todaySplitFormat[1]}-${todaySplitFormat[0]}`;
+        let previousDayDate = moment(today, "YYYY-MM-DD")
+          .format("YYYY-MM-DD")
+          .toString();
+
+        if (HOLIDAYS_2025[formattedDate]) {
+          // for holiday
+          let splitFormat = previousDayDate.split("-");
+          formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
+
+          while (
+            HOLIDAYS_2025[formattedDate] ||
+            moment(previousDayDate).day() === 0 ||
+            moment(previousDayDate).day() === 6
+          ) {
+            previousDayDate = moment(previousDayDate, "YYYY-MM-DD")
+              .format("YYYY-MM-DD")
+              .toString();
+            splitFormat = previousDayDate.split("-");
+            formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
+          }
+        }
+
+        const fromDate = `${previousDayDate} 00:00`;
+        const toDate = `${previousDayDate} 23:59`;
+        const interval = "ONE_DAY";
+
+        const requestBody = {
+          exchange: exchange,
+          symboltoken: security_code,
+          interval: interval,
+          fromdate: fromDate,
+          todate: toDate,
+        };
+
+        const response = await fetch(url, {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify(requestBody),
+          maxBodyLength: Infinity,
+        });
+
+        const responseData = await response.json();
+
+        if (responseData?.message == "SUCCESS") {
+          const prevClosePrice = responseData.data[0][4];
+          // await dd_stock.update(
+          //   { previous_close: prevClosePrice },
+          //   {
+          //     where: { dd_stock_id: stock_details.dd_stock_id },
+          //   }
+          // );
+          return prevClosePrice;
+        } else {
+          throw new BadRequestError(responseData?.message);
+        }
+      } else {
+        const stock_details = await dd_stock.findOne({
+          where: { stock_security_code: security_code },
+          attributes: ["previous_close"],
+          raw: true,
+        });
+
+        return stock_details.previous_close;
+      }
+    } catch (err) {
+      console.error(
+        "here is the error from the updatePrevClosePriceInDDStockTbl ",
+        err
+      );
+      throw err;
+    }
+  },
 };
