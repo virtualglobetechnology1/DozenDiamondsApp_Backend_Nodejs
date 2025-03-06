@@ -218,7 +218,7 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
   }
 };
 
-const handleStartTradingMode = async (
+const  handleStartTradingMode = async (
   ladderStartTradingStatus,
   userId,
   tradingMode,
@@ -306,9 +306,11 @@ const handleStartTradingMode = async (
 
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode, true);
-      let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( ladder.lad_cash_needed , checkTickerPrice.ticker_price);
-
-      let HoldingOrder = {
+      
+      let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( Number(ladder.lad_cash_needed) , Number( ladder.lad_initial_buy_price));
+    
+    
+      let holdingOrderDetails = {
         order_type: "BUY",
         order_status: "OPEN",
         order_ladder_name: ladder.lad_name,
@@ -325,8 +327,14 @@ const handleStartTradingMode = async (
         order_exchange: ladder.lad_exchange,
         order_ticker_id: ladder.lad_ticker_id,
         order_stock_name: ladder.lad_ticker,
+        order_follow_up:"Cash_holding_order",
         isDeletedOrders: false,
       }
+      console.log("orderHoldingDetail",holdingOrderDetails);
+
+      const orderHoldingDetail = await createOrder(holdingOrderDetails, tradingMode, true);
+
+      console.log("orderHoldingDetail",orderHoldingDetail);
       // sendWhatsAppMessage("918956757529",orderObject)
       let orderTradeObject = {
         ot_order_type: "BUY",
@@ -347,13 +355,13 @@ const handleStartTradingMode = async (
         ot_exchange: ladder.lad_exchange,
       };
 
+      
       if (orderDetails.createOrderList.length != 0) {
         //insert order_id in orderTradeObject
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
         //create entry in orders-trades tabel
         await createOrderTrades(orderTradeObject, tradingMode, res);
       }
-
       //find all open order and send it to handle executeOrderForSimulation
       const openOrderList = !isTradingActivated
         ? await fetchAllOpenOrder(userId, tradingMode)
