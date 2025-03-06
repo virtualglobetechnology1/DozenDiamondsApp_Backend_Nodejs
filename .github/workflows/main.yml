@@ -46,7 +46,21 @@ jobs:
             --auto-scaling-group-name "dd-uat-api-asg" \
             --launch-template LaunchTemplateName="dd-uat-api-lt",Version=$NEW_VERSION
 
-      - name: Terminate Old Instances to Force Deployment
+      - name: Cancel Any Ongoing ASG Instance Refresh (If Running)
+        run: |
+          REFRESH_STATUS=$(aws autoscaling describe-instance-refreshes \
+            --auto-scaling-group-name "dd-uat-api-asg" \
+            --query "InstanceRefreshes[0].Status" --output text)
+          
+          if [[ "$REFRESH_STATUS" == "Pending" || "$REFRESH_STATUS" == "InProgress" ]]; then
+            echo "Cancelling existing instance refresh..."
+            aws autoscaling cancel-instance-refresh --auto-scaling-group-name "dd-uat-api-asg"
+            sleep 20  # Wait for AWS to fully cancel it
+          else
+            echo "No active instance refresh found."
+          fi
+
+      - name: Force Delete All Instances in ASG
         run: |
           INSTANCE_IDS=$(aws autoscaling describe-auto-scaling-groups \
             --auto-scaling-group-name "dd-uat-api-asg" \
@@ -56,3 +70,30 @@ jobs:
             echo "Terminating instance: $INSTANCE_ID"
             aws ec2 terminate-instances --instance-ids $INSTANCE_ID
           done
+
+      - name: Start Auto Scaling Group Instance Refresh (Auto-Replaces Instances)
+        run: |
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name "dd-uat-api-asg" \
+            --preferences MinHealthyPercentage=0
+
+      - name: Wait for Instance Refresh to Complete
+        run: |
+          while true; do
+            STATUS=$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "dd-uat-api-asg" --query "InstanceRefreshes[0].Status" --output text)
+            echo "Instance Refresh Status: $STATUS"
+            if [[ "$STATUS" == "Successful" ]]; then
+              echo "Deployment completed!"
+              break
+            elif [[ "$STATUS" == "Failed" ]]; then
+              echo "Deployment failed!"
+              exit 1
+            fi
+            sleep 10
+          done
+
+      - name: Invalidate CloudFront Cache (E38X1GX9SCFJRF)
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id E38X1GX9SCFJRF \
+            --paths "/*"
