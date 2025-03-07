@@ -3,11 +3,12 @@ const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
 const { dd_orders } = require("../../../models/order/orderModel");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
+const { dd_stock } = require("../../../models/stock/stockModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { convertToCurrency } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
-const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL } = require("./angelOneApiConstant");
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_LTP_DATA_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
@@ -41,7 +42,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             );
         }
 
-        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange , productType} = placeOrderObject;
+        const { transactiontype, ordertype, quantity, tradingsymbol, price, userID, exchange, productType } = placeOrderObject;
 
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
@@ -92,9 +93,12 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
         const responseData = await response.json();
         console.log("responseData", responseData)
         if (responseData?.message == "SUCCESS") {
-            orderObject.broker_order_id = responseData.data.orderid;
-            orderObject.broker_uid = responseData.data.uniqueorderid;
-            await dd_orders.create(orderObject);
+            if(orderObject){
+                orderObject.broker_order_id = responseData.data.orderid;
+                orderObject.broker_uid = responseData.data.uniqueorderid;
+                await dd_orders.create(orderObject);
+                return responseData;
+            }
             return responseData;
         } else {
             throw new Error(responseData?.message)
@@ -353,7 +357,7 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
 
 
 
-const createAngelOnePlaceOrderObject = (orderObject,  options = {}) => {
+const createAngelOnePlaceOrderObject = (orderObject, options = {}) => {
     // let orderType = "LIMIT"; // Still deciding order type (LIMIT or MARKET)
     // if (product_type === "MARKET") orderType = "MARKET" ? "MARKET" : "LIMIT";
 
@@ -608,10 +612,13 @@ const verifyOrderCancelledByBroker = async () => {
         console.log("In verifyOrderBookOfAllUser");
         const userIds = await getUserIdsWithOpenOrders();
 
+        console.log("userIds__",userIds)
+
         if (userIds.length > 0) {
             for (const user_id of userIds) {
                 try {
                     const openOrderList = await fetchUserOpenOrder(user_id, "REAL");
+                    console.log("openOrderList__",openOrderList)
                     if (openOrderList.length > 0) {
                         const order_book_details = await angelOneOrderBookMethod(user_id);
                         const order_book_details_set = new Set();
@@ -646,6 +653,47 @@ const verifyOrderCancelledByBroker = async () => {
     }
 }
 
+const getAngelOneLTPData = async (requestData, userId) => {
+    try {
+        const userID = userId;
+        const { exchange, tradingsymbol, symboltoken } = requestData
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_LTP_DATA_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const requestBody = {
+            exchange: exchange,
+            tradingsymbol: tradingsymbol,
+            symboltoken: symboltoken
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+        if (!response.ok) {
+            throw new BadRequestError(`Error: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        if (responseData?.message == "SUCCESS") {
+            return responseData.data;
+        } else {
+            throw new InternalServerError(responseData.message, responseData.errorcode);
+        }
+
+    } catch (error) {
+        throw error;
+    }
+}
+
+
+
 module.exports = {
     angelOnePlaceOrder,
     angelOneIndividualOrderStatus,
@@ -661,5 +709,6 @@ module.exports = {
     angelOneOrderBookMethod,
     verifyOrderBookOfUser,
     verifyOrderBookOfAllUser,
-    verifyOrderCancelledByBroker
+    verifyOrderCancelledByBroker,
+    getAngelOneLTPData
 }

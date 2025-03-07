@@ -273,14 +273,22 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
     console.log("userId", userId, tradingStatus);
 
     const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
-    const sessionData = await smart_api
+    let sessionData = await smart_api
       .generateSession("P481181", "2023", `${token.otp}`)
       .catch((err) => {
         console.error("Session generation error:", err);
         return null;
       });
     console.log("sessionData", sessionData);
-    if (sessionData) {
+    while (!sessionData.data) {
+      sessionData = await smart_api
+        .generateSession("P481181", "2023", `${token.otp}`)
+        .catch((err) => {
+          console.error("Session generation error:", err);
+          return null;
+        });
+    }
+    if (sessionData.data) {
       const { jwtToken, feedToken } = sessionData.data;
 
       if (tradingStatus) {

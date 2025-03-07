@@ -7,7 +7,7 @@ const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOr
     // cancelPartialExecutedOrderForRealTrading
 } = require("../../order/orderMethods");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
-const { angelOneIndividualOrderStatus, cancelRealOrder, createAngelOnePlaceOrderObject, angelOnePlaceOrder, verifyOrderBookOfUser, angelOneOrderBookMethod } = require("../../brokerApis/angelOneApis/angelOneMethods");
+const { angelOneIndividualOrderStatus, cancelRealOrder, createAngelOnePlaceOrderObject, angelOnePlaceOrder, verifyOrderBookOfUser, angelOneOrderBookMethod, getAngelOneLTPData } = require("../../brokerApis/angelOneApis/angelOneMethods");
 const { realTradingBroker } = require("../../broker/brokerMethods");
 const { scheduleCronJob } = require("../../cronScheduler/cronMethods");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
@@ -32,6 +32,9 @@ const { SmartAPI } = require("smartapi-javascript");
 
 const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, fetchUserOpenOrder, getUserIdsWithOpenOrders } = require("./brokerWebSocketMethods");
 const { executeOrderForFomoBuySellOrderRealTrading } = require("../../order/fomoOrderMethods");
+const { dd_stock } = require("../../../models/stock/stockModel");
+const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
+const { dd_stock_price_range } = require("../../../models/stock/stockPriceRangeModel");
 
 
 const userSockets = {}; // Object to store WebSocket instances per user
@@ -169,11 +172,13 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
             case "AB02": // Order Cancelled
                 console.log("Order cancelled:", response);
                 if (response?.orderData?.text == "Exchange Mass cancel") {
-                    await handleCancelOrdersByBroker(orderObject);
+                    if (orderObject) { // if this order is KOSH's app, then cancel
+                        await handleCancelOrdersByBroker(orderObject);
+                    }
                 }
                 break;
             case "AB03": // Order Rejected
-                await handleRejectedOrder(orderObject, ladderDetails);
+                await handleRejectedOrder(orderObject, ladderDetails, response);
                 break;
 
             case "AB04": // Order modified
@@ -218,7 +223,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
     }
 }
 
-async function handleRejectedOrder(orderObject, ladderDetails) {
+async function handleRejectedOrder(orderObject, ladderDetails, response) {
     try {
         if (orderObject) {
             const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
@@ -227,6 +232,75 @@ async function handleRejectedOrder(orderObject, ladderDetails) {
                 closeWebSocketConnection(orderObject.order_user_id);
             }
             // await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
+        } else {
+            const message = response.orderData.text;
+            const match = message.match(/Low Price Range:(\d+\.\d+)\s+High Price Range:(\d+\.\d+)/);
+
+            console.log("responseData_________ in verifyRangeOfStock match", match);
+            if (match) {
+                const lowPrice = parseFloat(match[1]);
+                const highPrice = parseFloat(match[2]);
+                console.log("Low Price Range:", lowPrice);
+                console.log("High Price Range:", highPrice);
+                const ticker_details = await dd_ticker_list.findOne({
+                    where: {
+                        ticker_security_code: response.orderData.symboltoken
+                    },
+                    raw: true
+                });
+
+                const stock_price_range_details = await dd_stock_price_range.findOne({
+                    where: {
+                        ticker_id: ticker_details.ticker_id
+                    },
+                    order: [['created_at', 'DESC']],
+                    raw: true
+                });
+
+                if (stock_price_range_details) {
+                    const requestObj = {
+                        exchange: ticker_details.ticker_exchange,
+                        tradingsymbol: `${ticker_details.ticker}-EQ`,
+                        symboltoken: ticker_details.ticker_security_code
+                    }
+                    const priceData = await getAngelOneLTPData(requestObj, 4121);
+
+                    // ****** compare upper circuit limit and lower
+                    if (convertToCurrency(stock_price_range_details.lowerCircuitPrice) != lowPrice && convertToCurrency(stock_price_range_details.upperCircuitPrice) != highPrice) {
+                        const price_range_obj = {
+                            ticker_id: ticker_details.ticker_id,
+                            price: convertToCurrency(priceData.ltp),
+                            upperCircuitPrice: highPrice,
+                            lowerCircuitPrice: lowPrice,
+                            ticker_name: ticker_details.ticker,
+                            ticker_exchange: ticker_details.ticker_exchange
+                        }
+                        await dd_stock_price_range.create(price_range_obj);
+                    } else {
+                        // don't do anything 
+                    }
+
+                } else { // else if not exist insert price range in table
+                    const requestObj = {
+                        exchange: ticker_details.ticker_exchange,
+                        tradingsymbol: `${ticker_details.ticker}-EQ`,
+                        symboltoken: ticker_details.ticker_security_code
+                    }
+                    const priceData = await getAngelOneLTPData(requestObj, 4121);
+
+                    // take upper and lower circuit limit from response data
+                    const price_range_obj = {
+                        ticker_id: ticker_details.ticker_id,
+                        price: convertToCurrency(priceData.ltp),
+                        upperCircuitPrice: highPrice,
+                        lowerCircuitPrice: lowPrice,
+                        ticker_name: ticker_details.ticker,
+                        ticker_exchange: ticker_details.ticker_exchange
+                    }
+                    await dd_stock_price_range.create(price_range_obj);
+                }
+            }
+
         }
     } catch (error) {
         console.log("Error in handleRejectedOrder: ", error);
@@ -1351,117 +1425,75 @@ const executeOrderForRealTrading = async (
                     raw: true,
                 });
 
-                if (openOrderDetails.length < 2) {
-                    await updateOrderPerformanceParameters(
-                        orderObject.order_id,
-                        totalRealizedProfit,
-                        extraCashGenerated,
-                        res
-                    );
+                // if (openOrderDetails.length < 2) {
+                //     await updateOrderPerformanceParameters(
+                //         orderObject.order_id,
+                //         totalRealizedProfit,
+                //         extraCashGenerated,
+                //         res
+                //     );
 
-                    await updateCumulativeExtraCashGenerated(
-                        orderObject.order_ladder_id,
-                        orderObject.order_id,
-                        userId,
-                        res
-                    );
+                //     await updateCumulativeExtraCashGenerated(
+                //         orderObject.order_ladder_id,
+                //         orderObject.order_id,
+                //         userId,
+                //         res
+                //     );
 
-                    const ladderOpenOrderDetails = {
-                        sellPrice:
-                            ladderStepSize + parseFloat(orderObject.order_open_price),
-                        buyPrice:
-                            parseFloat(orderObject.order_open_price) - ladderStepSize,
-                        buyQty: ladderDefaultBuySellQty,
-                        sellQty: -ladderDefaultBuySellQty,
-                    };
+                //     const ladderOpenOrderDetails = {
+                //         sellPrice:
+                //             ladderStepSize + parseFloat(orderObject.order_open_price),
+                //         buyPrice:
+                //             parseFloat(orderObject.order_open_price) - ladderStepSize,
+                //         buyQty: ladderDefaultBuySellQty,
+                //         sellQty: ladderDefaultBuySellQty,
+                //     };
 
-                    const orderValidationDetails = await handleLimitOrdersValidations(
-                        orderObject.order_id,
-                        orderObject.order_user_id,
-                        ladderOpenOrderDetails.buyPrice,
-                        ladderOpenOrderDetails.buyQty,
-                        ladderOpenOrderDetails.sellPrice,
-                        ladderOpenOrderDetails.sellQty,
-                        res
-                    );
+                //     const orderValidationDetails = await handleLimitOrdersValidations(
+                //         orderObject.order_id,
+                //         orderObject.order_user_id,
+                //         ladderOpenOrderDetails.buyPrice,
+                //         ladderOpenOrderDetails.buyQty,
+                //         ladderOpenOrderDetails.sellPrice,
+                //         ladderOpenOrderDetails.sellQty,
+                //         res
+                //     );
 
-                    await handleLimitOrders(
-                        orderObject.order_id,
-                        orderObject.order_user_id,
-                        previousTradeId,
-                        ladderOpenOrderDetails.buyPrice,
-                        ladderOpenOrderDetails.buyQty,
-                        ladderOpenOrderDetails.sellPrice,
-                        ladderOpenOrderDetails.sellQty,
-                        orderValidationDetails.tradesToSettle,
-                        res,
-                        createRealTradingOrder
-                    );
+                //     await handleLimitOrders(
+                //         orderObject.order_id,
+                //         orderObject.order_user_id,
+                //         previousTradeId,
+                //         ladderOpenOrderDetails.buyPrice,
+                //         ladderOpenOrderDetails.buyQty,
+                //         ladderOpenOrderDetails.sellPrice,
+                //         ladderOpenOrderDetails.sellQty,
+                //         orderValidationDetails.tradesToSettle,
+                //         res,
+                //         createRealTradingOrder
+                //     );
 
-                } else {
-                    const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
-                        orderObject.order_ladder_id,
-                        orderObject.order_id,
-                        "SELL",
-                        res
-                    );
+                // } 
+                // else {
+                const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
+                    orderObject.order_ladder_id,
+                    orderObject.order_id,
+                    "SELL",
+                    res
+                );
 
 
-                    const orderToCancel = await dd_orders.findOne({
-                        where: {
-                            previous_ladder_order_id: orderObject.previous_ladder_order_id,
-                            order_status: "OPEN",
-                            order_id: { [Op.ne]: orderObject.order_id }
-                        },
-                        raw: true,
-                    });
+                const orderToCancel = await dd_orders.findOne({
+                    where: {
+                        previous_ladder_order_id: orderObject.previous_ladder_order_id,
+                        order_status: "OPEN",
+                        order_id: { [Op.ne]: orderObject.order_id }
+                    },
+                    raw: true,
+                });
 
-                    if (orderToCancel) {
-                        await create_user_activity(
-                            `Order to cancel is ${orderToCancel.order_id}.`,
-                            userId,
-                            ladderDetails.lad_id,
-                            {},
-                            "Calculate Details",
-                            2,
-                            null,
-                            res
-                        );
-                        await cancelRealOrder(orderObject.order_user_id, orderToCancel);
-
-                        type = `buyOrderClosed`;
-                        await create_user_activity(
-                            `${orderToCancel.order_stock_name} Buy Order Closed. ${orderToCancel.order_id}`,
-                            order.userId,
-                            orderObject.order_ladder_id,
-                            jsonData,
-                            type,
-                            1,
-                            null,
-                            res
-                        );
-                    }
-
-                    await updateOrderPerformanceParameters(
-                        orderObject.order_id,
-                        totalRealizedProfit,
-                        extraCashGenerated,
-                        res
-                    );
-
-                    console.log("at line number 3743");
-                    const result = await checkWithPrice(
-                        convertToCurrency(brokerOrderDetails.executedPrice),
-                        ladderQuantity,
-                        ladderOpenOrderDetails.sellPrice,
-                        ladderOpenOrderDetails.buyPrice,
-                        Math.abs(ladderOpenOrderDetails.sellQty),
-                        ladderOpenOrderDetails.buyQty,
-                        ladderStepSize,
-                        ladderDefaultBuySellQty
-                    );
+                if (orderToCancel) {
                     await create_user_activity(
-                        `Validating new limit order: \nBuy Price: ${result[2]} and Buy Quantity: ${result[3]}, \nSell Price: ${result[0]} and Sell Quantity: ${result[1]}`,
+                        `Order to cancel is ${orderToCancel.order_id}.`,
                         userId,
                         ladderDetails.lad_id,
                         {},
@@ -1470,52 +1502,95 @@ const executeOrderForRealTrading = async (
                         null,
                         res
                     );
-                    console.log("at line number 3754");
-                    await updateCumulativeExtraCashGenerated(
+                    await cancelRealOrder(orderObject.order_user_id, orderToCancel);
+
+                    type = `buyOrderClosed`;
+                    await create_user_activity(
+                        `${orderToCancel.order_stock_name} Buy Order Closed. ${orderToCancel.order_id}`,
+                        order.userId,
                         orderObject.order_ladder_id,
-                        orderObject.order_id,
-                        userId,
+                        jsonData,
+                        type,
+                        1,
+                        null,
                         res
                     );
-                    console.log("at line number 3760");
-                    if (result[4] == true) {
-                        const limitOrderBuyPrice = result[2];
-                        let limitOrderBuyQty = result[3];
-                        const limitOrderSellPrice = result[0];
-                        let limitOrderSellQty = result[1];
+                }
 
-                        if (
-                            ladderQuantity <= ladderDefaultBuySellQty &&
-                            ladderQuantity != 0
-                        ) {
-                            limitOrderSellQty = ladderQuantity;
-                            limitOrderBuyQty = ladderDefaultBuySellQty;
-                        }
-                        console.log("at line number 3774");
-                        const orderValidationDetails = await handleLimitOrdersValidations(
-                            orderObject.order_id,
-                            orderObject.order_user_id,
-                            limitOrderBuyPrice,
-                            limitOrderBuyQty,
-                            limitOrderSellPrice,
-                            limitOrderSellQty,
-                            res
-                        );
-                        console.log("at line number 3784", orderValidationDetails);
+                await updateOrderPerformanceParameters(
+                    orderObject.order_id,
+                    totalRealizedProfit,
+                    extraCashGenerated,
+                    res
+                );
 
-                        await handleLimitOrders(
-                            orderObject.order_id,
-                            orderObject.order_user_id,
-                            previousTradeId,
-                            limitOrderBuyPrice,
-                            limitOrderBuyQty,
-                            limitOrderSellPrice,
-                            limitOrderSellQty,
-                            orderValidationDetails.tradesToSettle,
-                            res,
-                            createRealTradingOrder
-                        );
+                console.log("at line number 3743");
+                const result = await checkWithPrice(
+                    convertToCurrency(brokerOrderDetails.executedPrice),
+                    ladderQuantity,
+                    ladderOpenOrderDetails.sellPrice,
+                    ladderOpenOrderDetails.buyPrice,
+                    Math.abs(ladderOpenOrderDetails.sellQty),
+                    ladderOpenOrderDetails.buyQty,
+                    ladderStepSize,
+                    ladderDefaultBuySellQty
+                );
+                await create_user_activity(
+                    `Validating new limit order: \nBuy Price: ${result[2]} and Buy Quantity: ${result[3]}, \nSell Price: ${result[0]} and Sell Quantity: ${result[1]}`,
+                    userId,
+                    ladderDetails.lad_id,
+                    {},
+                    "Calculate Details",
+                    2,
+                    null,
+                    res
+                );
+                console.log("at line number 3754");
+                await updateCumulativeExtraCashGenerated(
+                    orderObject.order_ladder_id,
+                    orderObject.order_id,
+                    userId,
+                    res
+                );
+                console.log("at line number 3760");
+                if (result[4] == true) {
+                    const limitOrderBuyPrice = result[2];
+                    let limitOrderBuyQty = result[3];
+                    const limitOrderSellPrice = result[0];
+                    let limitOrderSellQty = result[1];
+
+                    if (
+                        ladderQuantity <= ladderDefaultBuySellQty &&
+                        ladderQuantity != 0
+                    ) {
+                        limitOrderSellQty = ladderQuantity;
+                        limitOrderBuyQty = ladderDefaultBuySellQty;
                     }
+                    console.log("at line number 3774");
+                    const orderValidationDetails = await handleLimitOrdersValidations(
+                        orderObject.order_id,
+                        orderObject.order_user_id,
+                        limitOrderBuyPrice,
+                        limitOrderBuyQty,
+                        limitOrderSellPrice,
+                        limitOrderSellQty,
+                        res
+                    );
+                    console.log("at line number 3784", orderValidationDetails);
+
+                    await handleLimitOrders(
+                        orderObject.order_id,
+                        orderObject.order_user_id,
+                        previousTradeId,
+                        limitOrderBuyPrice,
+                        limitOrderBuyQty,
+                        limitOrderSellPrice,
+                        limitOrderSellQty,
+                        orderValidationDetails.tradesToSettle,
+                        res,
+                        createRealTradingOrder
+                    );
+                    // }
                 }
             }
         }
@@ -1879,7 +1954,7 @@ const executeOrderForRealTrading = async (
 
         const openOrderList = await fetchUserOpenOrder(orderObject.order_user_id, "REAL");
         if (openOrderList.length == 0) {
-            closeWebSocketConnection(user_id);
+            closeWebSocketConnection(orderObject.order_user_id);
         }
 
     } catch (error) {
@@ -1967,17 +2042,21 @@ const recreateRealTradingOrder = async () => {
         console.log("IN recreateRealTradingOrder");
 
         const cancelled_order = await fetchAllPreviousOrderCancelledByBroker();
+        const sortedOrder = []
+        for (const ticker_id in cancelled_order) {
+            const stock = await dd_stock.findOne({ where: { ticker_id: ticker_id }, raw: true })
+            const currentPrice = stock.ticker_price;
 
-        const userIds = cancelled_order.map(order => order.order_user_id);
-        const loginDetails = await dd_broker.findAll({
-            where: {
-                reg_id: userIds,
-                broker_name: "AngelOne"
-            },
-            raw: true
-        });
+            cancelled_order[ticker_id] = cancelled_order[ticker_id].sort((a, b) => {
+                const diffA = Math.abs(a.order_open_price - currentPrice);
+                const diffB = Math.abs(b.order_open_price - currentPrice);
+                return diffB - diffA;
+            })
+            sortedOrder.push(...cancelled_order[ticker_id])
+        }
 
-        console.log("cancelled_order___________________", cancelled_order)
+        const userIds = sortedOrder.map(order => order.order_user_id);
+        const loginDetails = await dd_broker.findAll({ where: { reg_id: userIds, broker_name: "AngelOne" }, raw: true });
 
         if (loginDetails.length > 0) {
             for (const broker_details of loginDetails) {
@@ -2006,7 +2085,7 @@ const recreateRealTradingOrder = async () => {
                     }
                 }
             }
-            await processOrders(cancelled_order, createRealTradingOrder);
+            await processOrders(sortedOrder, createRealTradingOrder);
         }
 
     } catch (error) {
@@ -2067,6 +2146,39 @@ const handleExecutedOrdersOnRestart = async (user_id) => {
     }
 }
 
+const verifyRangeOfStock = async () => {
+    try {
+        console.log("In verifyRangeOfStock")
+        const stockList = ["YESBANK", "SUZLON", "PRAKASHSTL", "TCS", "NDL", "WIPRO", "COALINDIA", "TATVA", "UCOBANK"]
+        const stockDetails = await dd_ticker_list.findAll({
+            where: {
+                ticker: stockList
+            },
+            raw: true
+        });
+
+        for (const ticker_details of stockDetails) {
+            const orderObject = {
+                order_type: "BUY",
+                order_units: 1,
+                order_stock_name: ticker_details.ticker,
+                order_exchange: ticker_details.ticker_exchange,
+                order_user_id: 4121,
+                order_open_price: 0.1
+            }
+
+            try {
+                await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject));
+            } catch (error) {
+                console.log("error____", error);
+            }
+        }
+
+    } catch (error) {
+        console.log("error in verifyOrderCancelledByBroker", error);
+    }
+}
+
 module.exports = {
     angelOneWebsocketOrderStatus,
     handleCompletedOrder,
@@ -2075,5 +2187,6 @@ module.exports = {
     handleCancelOrdersByBroker,
     closeWebSocketConnection,
     handleExecutedOrdersOnRestart,
-    initializeSocketsForOpenOrders
+    initializeSocketsForOpenOrders,
+    verifyRangeOfStock
 }
