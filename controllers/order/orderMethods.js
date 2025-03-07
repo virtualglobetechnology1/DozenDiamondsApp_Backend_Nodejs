@@ -96,6 +96,8 @@ const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
 const { cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 // const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
 const { sequelizeInstance } = require("../../util/database.js");
+const { cashHoldingOrder } = require("./cashNeededholding.js");
+const { createRealCashHoldingOrder, modifyRealCashHoldingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController.js");
 
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
   const transaction = await sequelizeInstance.transaction();
@@ -276,17 +278,47 @@ const handleLimitOrders = async (
     };
     console.log("here the buy order is being created");
     console.log("buyOrderObject in handleLimitOrders", buyOrderObject);
+    const ladderDetails = await dd_ladders_implementation.findOne({where:{lad_id:orderDetails.order_ladder_id},raw:true})
+    console.log(ladderDetails,"iii");
+    
+    let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( Number(ladderDetails.lad_cash_needed) , Number( ladderDetails.lad_initial_buy_price));
+        console.log("I am here handleLimitOrders")
+    let holdingOrderDetails = {
+      order_type: "BUY",
+      order_status: "OPEN",
+      order_ladder_name: ladderDetails.lad_name,
+      order_user_id: userId,
+      order_position_id: null,
+      order_ladder_id: ladderDetails.lad_id,
+      order_automated: 1,
+      order_open_price: actualLowerBuyOrderPrice,
+      order_trading_mode: ladderDetails.lad_trading_mode,
+      order_units: unitsToBuyAtLowerPrice,
+      order_closed_units: 0,
+      order_cash_gain: 0,
+      order_realized_profit: 0,
+      order_exchange: ladderDetails.lad_exchange,
+      order_ticker_id: ladderDetails.lad_ticker_id,
+      order_stock_name: ladderDetails.lad_ticker,
+      order_follow_up:"Cash_holding_order",
+      isDeletedOrders: false,
+    }
+    console.log("orderHoldingDetail",holdingOrderDetails);
     let buyorderDetails = null;
     if (orderDetails.order_trading_mode == "REAL") {
       buyorderDetails = await createRealTradingOrder(
         buyOrderObject,
       );
+      // await createRealTradingOrder(holdingOrderDetails)
     } else {
       buyorderDetails = await createOrder(
         buyOrderObject,
         orderDetails.order_trading_mode,
         res
       );
+      // await dd_orders.update({isDeletedOrders:true , order_status:"CLOSED"},{where:{order_type:"BUY" ,order_follow_up:"Cash_holding_order" , order_ladder_id:ladderDetails.lad_id , order_user_id:userId}})
+      await createOrder(holdingOrderDetails, ladderDetails.lad_trading_mode, true);
+      await modifyRealCashHoldingOrder(holdingOrderDetails);
     }
 
     console.log("buyorderDetails--------------------------", buyorderDetails);

@@ -7,7 +7,7 @@ const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { convertToCurrency } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
-const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL } = require("./angelOneApiConstant");
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_LIST_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
@@ -220,9 +220,10 @@ const handleAngelOneError = (errorCode) => {
     return false;
 }
 
-const angelOneCreateRuleMethod = async (ruleDetails) => {
-    try {
-        const userID = req.params.id;
+const angelOneCreateRuleMethod = async (ruleDetails,orderObject) => {
+    try {  
+        console.log("ruleDetails in angelOneCreateRuleMethod", ruleDetails);
+       
         const allowedFields = ["tradingsymbol", "symboltoken", "exchange", "transactiontype", "qty", "triggerprice", "disclosedqty"];
         const requestBodyObject = ruleDetails;
 
@@ -235,7 +236,7 @@ const angelOneCreateRuleMethod = async (ruleDetails) => {
         }
 
         const { exchange, tradingsymbol, transactiontype, triggerprice, qty } = ruleDetails;
-        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+        const accessToken = await dd_broker.findOne({ where: { reg_id: orderObject.order_user_id, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
@@ -249,9 +250,8 @@ const angelOneCreateRuleMethod = async (ruleDetails) => {
             BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
         };
 
-        const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userID);
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, orderObject.order_user_id);
 
-        // return res.send(data1);
         const url = ANGEL_ONE_CREATE_RULE_URL;
         const headers = ANGEL_ONE_HEADER(token, apiKey);
 
@@ -277,17 +277,121 @@ const angelOneCreateRuleMethod = async (ruleDetails) => {
             throw new Error(`Error: ${response.statusText}`);
         }
 
-        const data = await response.json();
-        console.log("response____", data)
-        if (data?.status == true) {
-            return res.status(200).send({ data: data })
+        const responseData = await response.json();
+        console.log("response____", responseData)
+        if (responseData?.message == "SUCCESS") {
+            console.log("283", responseData?.data?.id);
+            orderObject.broker_gtt_id = responseData?.data?.id;
+            await dd_orders.create(orderObject);
+            return responseData;
         } else {
-            throw new BadRequestError(data?.message)
+            throw new BadRequestError(responseData?.message)
         }
     } catch (error) {
         throw error;
     }
 }
+
+const angelOneListRuleMethod = async (userID,id) => {
+    try {
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_RULE_LIST_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+        const requestBody = { id:id};
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+        if (!response.ok) {
+            throw new Error(`Error: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        if (responseData?.message == "SUCCESS") {
+            return responseData?.data;
+        } else {
+            throw new BadRequestError(responseData?.message)
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+const angelOneModifyRuleMethod = async(ruleDetails) => {
+    try {
+        const userID = req.params.id
+        const allowedFields = ["id", "tradingsymbol", "exchange"]
+        const requestBodyObject = ruleDetails;
+
+        const isValidated = Object.keys(requestBodyObject).every(keys => allowedFields.includes(keys));
+
+        if (!isValidated) {
+            throw new BadRequestError(
+                "Missing required parameters: id, tradingsymbol, or exchange"
+            );
+        }
+
+        const { exchange, tradingsymbol } = ruleDetails;
+        const accessToken = await dd_broker.findOne({ where: { reg_id: ruleDetails.id, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
+        if (stockDetails == null) {
+            throw new NotFoundError("Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+        const tokenSymbolList = {
+            NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+            BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+        };
+
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, ruleDetails.id);
+
+        const url = ANGEL_ONE_MODIFY_RULE_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const requestBody = {
+            id: ruleDetails.id,
+            tradingsymbol: data1?.fetched[0]?.tradingSymbol,
+            symboltoken: data1?.fetched[0]?.symbolToken,
+            exchange: exchange,
+            transactiontype: ruleDetails.transactiontype,
+            producttype: "DELIVERY",
+            price: data1?.fetched[0]?.ltp,
+            qty: ruleDetails.qty,
+            triggerprice: ruleDetails.triggerprice,
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+        if (!response.ok) {
+            throw new Error(`Error: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        if (responseData?.message == "SUCCESS") {
+            orderObject.broker_gtt_id = response?.data?.id;
+            return responseData;
+        } else {
+            throw new BadRequestError(responseData?.message)
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
 
 const angelOneCancelRuleMethod = async (ruleDetails) => {
     try {
@@ -595,5 +699,7 @@ module.exports = {
     cancelRealOrder,
     angelOneOrderBookMethod,
     verifyOrderBookOfUser,
-    verifyOrderBookOfAllUser
+    verifyOrderBookOfAllUser,
+    angelOneListRuleMethod,
+    angelOneModifyRuleMethod
 }

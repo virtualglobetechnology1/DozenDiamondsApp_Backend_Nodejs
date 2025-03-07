@@ -40,7 +40,7 @@ const {
 } = require("../whatsApp/whatsAppApiController");
 const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { createRealTradingOrder, createRealCashHoldingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
 
 const updateLadderParameters = async (
@@ -328,10 +328,11 @@ const handleStartTradingMode = async (
       let orderDetails = [];
       if (tradingMode == "REAL") {
         orderDetails = await createRealTradingOrder(orderObject);
-        await createRealTradingOrder(holdingOrderDetails)
+        // await createRealCashHoldingOrder(holdingOrderDetails)
       } else {
         orderDetails = await createOrder(orderObject, tradingMode, true);
          await createOrder(holdingOrderDetails, tradingMode, true);
+         await createRealCashHoldingOrder(holdingOrderDetails)
       }
 
       // sendWhatsAppMessage("918956757529",orderObject)
