@@ -30,7 +30,7 @@ const StockPriceHistory = require("../../models/StockPriceHistory/StockPriceHist
 const { log } = require("console");
 const StockPriceInsertLog = require("../../models/StockPriceHistory/StockPriceInsertLog.model");
 
-const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
+const openAngelOneWebSocket = async (jwtToken, feedToken) => {
   // 1. Get user's selected stocks
   const userSelectedStocks = await dd_stock.findAll({
     attributes: [
@@ -264,7 +264,7 @@ const handleWebsocketStartStop = async (req, res) => {
     return errorResponse(res, 500, "Server Error", error);
   }
 };
-const handleWebsocket = async (userId, tradingStatus, socket) => {
+const handleWebsocket = async (userId, tradingStatus) => {
   try {
     console.log("userId", userId, tradingStatus);
 
@@ -288,7 +288,7 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
       const { jwtToken, feedToken } = sessionData.data;
 
       if (tradingStatus) {
-        await openAngelOneWebSocket(userId, jwtToken, feedToken, socket);
+        await openAngelOneWebSocket(jwtToken, feedToken);
       } else {
         await closeAngelOneWebSocket(userId, jwtToken, feedToken);
       }
