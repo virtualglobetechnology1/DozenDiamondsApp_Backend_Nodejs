@@ -1,4 +1,3 @@
-const { Sequelize } = require("sequelize");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
@@ -7,7 +6,6 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_selected_stocks } = require("../../util/associations");
 const { sequelizeInstance } = require("../../util/database");
-const ladder = require("../../validation/ladder");
 const {
   createOrder,
   fetchAllOpenOrder,
@@ -58,58 +56,42 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
 
     if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
       const ladderParameters = await dd_ladders_implementation.findOne({
-        attributes: [
-          "lad_initial_buy_price",
-          "lad_step_size",
-          "lad_target_price",
-          "lad_cash_allocated",
-          "lad_num_of_steps_below",
-          "lad_default_buy_sell_quantity",
-        ],
+        attributes: ["lad_step_size", "lad_target_price", "lad_cash_allocated"],
         where: { lad_id: order.order_ladder_id },
         raw: true,
       });
-      console.log("here is the ladderParameters", ladderParameters);
+
       if (!ladderParameters) {
         throw new Error(
           "❌ Ladder parameters not found for the given ladder ID."
         );
       }
 
-      const {
-        lad_step_size,
-        lad_target_price,
-        lad_cash_allocated,
-        lad_num_of_steps_below,
-        lad_default_buy_sell_quantity,
-      } = ladderParameters;
+      const { lad_step_size, lad_target_price, lad_cash_allocated } =
+        ladderParameters;
 
       const stepMultipler = Math.ceil(
         differenceBetweenOrderPriceAndCurrentPrice / lad_step_size
       );
+
       if (stepMultipler > 0) {
         const newInitialBuyPrice =
           convertToCurrency(order.order_open_price) +
           lad_step_size * stepMultipler;
 
         const result = await fomoInitialBuyCashAlgo(
+          order.order_id,
           newInitialBuyPrice,
+          lad_target_price,
           lad_step_size,
-          lad_default_buy_sell_quantity,
-          lad_cash_allocated,
-          lad_num_of_steps_below,
-          stepMultipler
+          lad_cash_allocated
         );
-        console.log("here is the result", result);
+
         await dd_ladders_implementation.update(
           {
-            lad_cash_needed: result.cashNeededAtThesePrice,
-            lad_target_price: result.targetPrice,
             lad_initial_buy_price: result.newInitialBuyPrice,
             lad_initial_buy_quantity: result.initialBuyQuantity,
-            lad_extra_cash_generated: Sequelize.literal(
-              `lad_extra_cash_generated + ${result.extraCashGeneratedFromRemainingCash}`
-            ),
+            lad_default_buy_sell_quantity: result.orderSize,
           },
           { where: { lad_id: order.order_ladder_id }, raw: true, transaction }
         );
@@ -174,61 +156,35 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
 };
 
 const fomoInitialBuyCashAlgo = async (
+  orderId,
   newInitialBuyPrice,
+  targetPrice,
   stepSize,
-  orderSize,
-  cashAllocated,
-  numberOfStepsBelow,
-  stepMultipler
+  cashAllocated
 ) => {
-  // extra cash Started in the initial buy itself
-  //
   try {
-    const noOfStepsBelowAtThesePrice = numberOfStepsBelow + stepMultipler;
-    const cashNeededAtThesePrice =
-      (newInitialBuyPrice / 2) * orderSize * noOfStepsBelowAtThesePrice;
+    const k = targetPrice / newInitialBuyPrice;
 
-    const initialBuyCash = cashAllocated - cashNeededAtThesePrice;
+    const initialBuyCash = (cashAllocated * (2 * k - 2)) / (2 * k - 1);
     const initialBuyQuantity = Math.floor(initialBuyCash / newInitialBuyPrice);
     const actualBuyCash = initialBuyQuantity * newInitialBuyPrice;
-    const extraCashGeneratedFromRemainingCash = initialBuyCash - actualBuyCash;
-    console.log(
-      "here is the orderSize and stepSize and newInitialBuy",
-      orderSize,
-      stepSize,
-      newInitialBuyPrice
+
+    const orderSize = Math.floor(
+      initialBuyQuantity / ((targetPrice - newInitialBuyPrice) / stepSize)
     );
-    const targetPrice =
-      (initialBuyQuantity / orderSize) * stepSize + newInitialBuyPrice;
+
     return {
-      targetPrice,
+      k,
       initialBuyCash,
       initialBuyQuantity,
       actualBuyCash,
+      orderSize,
       newInitialBuyPrice,
-      cashNeededAtThesePrice,
-      extraCashGeneratedFromRemainingCash,
     };
   } catch (error) {
     console.error("Error in fomoInitialBuyCashAlgo:", error.message);
     throw error;
   }
 };
-// (async () => {
-//   try {
-//     const orderDetail = await dd_orders.findOne({
-//       where: { order_id: 82437 },
-//       raw: true,
-//     });
-
-//     if (orderDetail) {
-//       await fomoInitialBuyCash(orderDetail, true);
-//     } else {
-//       console.log("Order not found.");
-//     }
-//   } catch (error) {
-//     console.error("Error fetching order details:", error);
-//   }
-// })();
 
 module.exports = { fomoInitialBuyCash };
