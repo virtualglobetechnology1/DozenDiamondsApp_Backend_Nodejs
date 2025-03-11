@@ -1,12 +1,16 @@
 const { Sequelize } = require("sequelize");
 
 const sequelizeInstance = new Sequelize(
-  "dozendiamonds",
-  "dbadmin",
-  "supersecretpassword",
+  // "dozendiamonds",
+  // "dbadmin",
+  // "supersecretpassword",
+  "developer_dozen_diamonds",
+  "admin",
+  "123#dozenDiamonds",
   {
     dialect: "mysql",
-    host: "mjp-rds-db.cquf5wjduj4w.ap-south-1.rds.amazonaws.com",
+    // host: "mjp-rds-db.cquf5wjduj4w.ap-south-1.rds.amazonaws.com",
+    host: "database-1.czawuikwk0ob.ap-south-1.rds.amazonaws.com",
     port: 3306,
     pool: {
       max: 20, // Maximum number of connections in the pool
