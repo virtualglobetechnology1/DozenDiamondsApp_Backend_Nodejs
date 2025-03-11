@@ -391,9 +391,14 @@ const retainLadder = async (
 };
 
 function calculateLadderParameters(ladderDetails, currentPrice) {
+  console.log("Starting calculateLadderParameters...");
+  console.log("Input ladderDetails:", ladderDetails);
+  console.log("Current Price:", currentPrice);
+
   const targetMultiplier = convertToCurrency(
     ladderDetails.target_price_multiplier
   );
+  let stepSize = convertToCurrency(ladderDetails.lad_step_size);
   const cashAssigned = convertToCurrency(ladderDetails.lad_cash_assigned);
   const initialBuyPrice = convertToCurrency(currentPrice);
   const orderSizeFromDetails = convertToCurrency(
@@ -401,14 +406,50 @@ function calculateLadderParameters(ladderDetails, currentPrice) {
   );
   let orderSize = orderSizeFromDetails;
 
-  const targetPrice = initialBuyPrice * targetMultiplier;
+  console.log("Target Multiplier:", targetMultiplier);
+  console.log("Step Size:", stepSize);
+  console.log("Cash Assigned:", cashAssigned);
+  console.log("Initial Buy Price:", initialBuyPrice);
+  console.log("Order Size from Details:", orderSizeFromDetails);
+
+  const differenceBetweenOrderPriceAndCurrentPrice =
+    initialBuyPrice - convertToCurrency(ladderDetails.lad_initial_buy_price);
+
+  console.log(
+    "Difference Between Order Price and Current Price:",
+    differenceBetweenOrderPriceAndCurrentPrice
+  );
+
+  const stepMultipler = Math.ceil(
+    differenceBetweenOrderPriceAndCurrentPrice / stepSize
+  );
+  console.log("Step Multiplier:", stepMultipler);
+
+  const noOfStepsBelowAtThesePrice =
+    ladderDetails.lad_num_of_steps_below + stepMultipler;
+  console.log("No of Steps Below at This Price:", noOfStepsBelowAtThesePrice);
+
+  const cashNeededAtThesePrice =
+    (initialBuyPrice / 2) * orderSize * noOfStepsBelowAtThesePrice;
+  console.log("Cash Needed at This Price:", cashNeededAtThesePrice);
 
   const initialBuyCash =
-    (cashAssigned * (2 * targetMultiplier - 2)) / (2 * targetMultiplier - 1);
-  const initialBuyQuantity = Math.floor(initialBuyCash / initialBuyPrice);
-  const actualBuyCash = initialBuyQuantity * initialBuyPrice;
+    ladderDetails.lad_cash_allocated - cashNeededAtThesePrice;
+  console.log("Initial Buy Cash:", initialBuyCash);
 
-  // Handle case where order size is 0
+  const initialBuyQuantity = Math.floor(initialBuyCash / initialBuyPrice);
+  console.log("Initial Buy Quantity:", initialBuyQuantity);
+
+  const actualBuyCash = initialBuyQuantity * initialBuyPrice;
+  console.log("Actual Buy Cash:", actualBuyCash);
+
+  const targetPrice =
+    (initialBuyQuantity / orderSize) * stepSize + initialBuyPrice;
+  console.log("Target Price:", targetPrice);
+
+  let calculatedStepsAbove = initialBuyQuantity / orderSize;
+  console.log("Calculated Steps Above:", calculatedStepsAbove);
+
   if (orderSize === 0) {
     let numOfStepsAbove = convertToCurrency(
       ladderDetails.lad_num_of_steps_above
@@ -417,22 +458,49 @@ function calculateLadderParameters(ladderDetails, currentPrice) {
       numOfStepsAbove = 40; // Default fallback
     }
     orderSize = Math.floor(initialBuyQuantity / numOfStepsAbove);
+    if (orderSize == 0) {
+      orderSize = 1;
+    }
+    console.log("Adjusted Order Size:", orderSize);
   }
 
-  let calculatedStepsAbove = initialBuyQuantity / orderSize;
-  let stepSize = Number(
-    ((targetPrice - initialBuyPrice) / (calculatedStepsAbove || 1)).toFixed(2)
-  );
   if (stepSize == 0) {
     let numOfStepsAbove = 40;
     orderSize = Math.floor(initialBuyQuantity / numOfStepsAbove);
+    if (orderSize == 0) {
+      orderSize = 1;
+    }
     calculatedStepsAbove = initialBuyQuantity / orderSize;
     stepSize = (targetPrice - initialBuyPrice) / (calculatedStepsAbove || 1);
+
+    console.log("Adjusted Step Size:", stepSize);
   }
+
   const numberOfStepsBelow =
     stepSize > 0 ? Math.floor(initialBuyPrice / stepSize) : 0;
+  console.log("Number of Steps Below:", numberOfStepsBelow);
+
   const cashNeeded = (initialBuyPrice / 2) * orderSize * numberOfStepsBelow;
+  console.log("Cash Needed:", cashNeeded);
+
   const actualCashAllocated = actualBuyCash + cashNeeded;
+  console.log("Actual Cash Allocated:", actualCashAllocated);
+
+  console.log("Final Calculated Parameters:", {
+    cashAssigned: Number(cashAssigned.toFixed(2)),
+    targetPriceMultiplier: Number(targetMultiplier.toFixed(2)),
+    initialBuyPrice: Number(initialBuyPrice.toFixed(2)),
+    targetPrice: Number(targetPrice.toFixed(2)),
+    initialBuyCash: Number(initialBuyCash.toFixed(2)),
+    initialBuyQuantity,
+    actualBuyCash: Number(actualBuyCash.toFixed(2)),
+    orderSize: Number(orderSize.toFixed(2)),
+    calculatedStepsAbove: Number(calculatedStepsAbove.toFixed(2)),
+    stepSize: Number(stepSize.toFixed(2)),
+    numberOfStepsBelow,
+    cashNeeded: Number(cashNeeded.toFixed(2)),
+    actualCashAllocated: Number(actualCashAllocated.toFixed(2)),
+  });
 
   return {
     cashAssigned: Number(cashAssigned.toFixed(2)),
