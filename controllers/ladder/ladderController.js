@@ -108,10 +108,7 @@ const {
 } = require("../reuse/reuseable2Methods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
-const {
-  openAngelOneWebSocket,
-  handleWebsocket,
-} = require("../websocket/websocketController");
+
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const {
   updatePrevClosePriceInDDStockTbl,
@@ -278,7 +275,10 @@ const implementTheLadder = async (req, res, next) => {
       transaction,
     });
 
-    await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockExchange);
+    await updatePrevClosePriceInDDStockTbl(
+      stockDetails.ticker_security_code,
+      stockExchange
+    );
 
     await updateCountFieldsInAccountTbl(userId, tradingMode, transaction);
 
@@ -300,7 +300,6 @@ const implementTheLadder = async (req, res, next) => {
         ladderImplementationDetails.dataValues.lad_cash_left
       ),
     };
-    await handleWebsocket(userId, tradingMode);
     await create_user_activity(
       `${ladderImplementationDetails.dataValues.lad_ticker} ${ladderImplementationDetails.dataValues.lad_name} Created.`,
       ladderImplementationDetails.dataValues.lad_user_id,

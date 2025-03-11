@@ -16,7 +16,6 @@ const {
   decrementWatchlistCount,
 } = require("./watchListMethod");
 const { processGrammarFixes } = require("../reuse/textCorrectionService");
-const { handleWebsocket } = require("../websocket/websocketController");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 
@@ -174,11 +173,7 @@ const fetchStocksInWatchList = async (req, res) => {
           raw: true,
         });
         console.log("tickerDetails", tickerDetails, tickerPrice);
-        try {
-          await handleWebsocket(userId, tradingMode?.trading_mode);
-        } catch (wsError) {
-          console.error("Error sending data via WebSocket:", wsError);
-        }
+
         return {
           ...stock,
           exchange: tickerDetails?.ticker_exchange || "Not Found",

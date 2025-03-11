@@ -43,9 +43,7 @@ const { errorResponse } = require("./controllers/errorhandler/responseHandler");
 const {
   handleSimulationPaper,
 } = require("./controllers/ladder/ladderPracticeMarketMethods");
-const {
-  handleWebsocket,
-} = require("./controllers/websocket/websocketController");
+
 const { dd_stock } = require("./models/stock/stockModel");
 const { dd_selected_stocks } = require("./util/associations");
 const {
@@ -114,7 +112,7 @@ app.use("/api/v1", router);
 app.use("/user", userRoute);
 
 // added path of static health
-app.use("/health",router);
+app.use("/health", router);
 
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
