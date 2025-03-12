@@ -128,6 +128,103 @@ const getUserIdsWithOpenOrders = async () => {
     }
 }
 
+const createAngelOneGTTOrderObject = (orderObject, options = {}) => {
+    const gtt_order_obj = {
+        exchange: orderObject.order_exchange,
+        tradingsymbol: orderObject.order_stock_name,
+        transactiontype: orderObject.order_type,
+        triggerprice: orderObject.order_open_price,
+        qty: orderObject.order_type == "BUY" ? orderObject.order_units : -orderObject.order_units
+    }
+    return gtt_order_obj;
+}
+
+const gttToLimitOrder = (orderObject) => {
+    const limitOrder = {
+        order_type: orderObject.order_type,
+        order_status: "OPEN",
+        order_user_id: orderObject.order_user_id,
+        order_position_id: orderObject.order_position_id,
+        order_ladder_id: orderObject.order_ladder_id,
+        order_automated: orderObject.order_automated,
+        order_open_price: orderObject.order_open_price,
+        order_trading_mode: orderObject.order_trading_mode,
+        order_units: orderObject.order_units,
+        order_closed_units: orderObject.order_closed_units,
+        order_cash_gain: orderObject.order_cash_gain,
+        order_execution_price: orderObject.order_execution_price,
+        order_extra_cash_generated: orderObject.order_extra_cash_generated,
+        order_realized_profit: orderObject.order_realized_profit,
+        order_exchange: orderObject.order_exchange,
+        order_ticker_id: orderObject.order_ticker_id,
+        order_stock_name: orderObject.order_stock_name,
+        order_ladder_name: orderObject.order_ladder_name,
+        order_follow_up: orderObject.order_follow_up,
+        next_ladder_order_id: orderObject.next_ladder_order_id,
+        previous_ladder_order_id: orderObject.previous_ladder_order_id,
+        manual_order_trade_id: orderObject.manual_order_trade_id,
+        follow_up_price: orderObject.follow_up_price,
+        cumulative_extra_cash_generated_in_ladder: orderObject.cumulative_extra_cash_generated_in_ladder,
+        order_original_id: orderObject.order_original_id
+    };
+    return limitOrder;
+}
+const limitOrderToGtt = (orderObject) => {
+    const gtt_order = {
+        order_type: orderObject.order_type,
+        order_status: "OPEN",
+        order_user_id: orderObject.order_user_id,
+        order_position_id: orderObject.order_position_id,
+        order_ladder_id: orderObject.order_ladder_id,
+        order_automated: orderObject.order_automated,
+        order_open_price: orderObject.order_open_price,
+        order_trading_mode: orderObject.order_trading_mode,
+        order_units: orderObject.order_units,
+        order_closed_units: orderObject.order_closed_units,
+        order_cash_gain: orderObject.order_cash_gain,
+        order_execution_price: orderObject.order_execution_price,
+        order_extra_cash_generated: orderObject.order_extra_cash_generated,
+        order_realized_profit: orderObject.order_realized_profit,
+        order_exchange: orderObject.order_exchange,
+        order_ticker_id: orderObject.order_ticker_id,
+        order_stock_name: orderObject.order_stock_name,
+        order_ladder_name: orderObject.order_ladder_name,
+        order_follow_up: orderObject.order_follow_up,
+        next_ladder_order_id: orderObject.next_ladder_order_id,
+        previous_ladder_order_id: orderObject.previous_ladder_order_id,
+        manual_order_trade_id: orderObject.manual_order_trade_id,
+        follow_up_price: orderObject.follow_up_price,
+        cumulative_extra_cash_generated_in_ladder: orderObject.cumulative_extra_cash_generated_in_ladder,
+        order_original_id: orderObject.order_original_id
+    };
+    return gtt_order;
+}
+
+const fetchGttOpenOrderList = async () => {
+    const gttOpenOrderList = await dd_orders.findAll({
+        where: {
+            order_status: "OPEN",
+            order_trading_mode: "REAL",
+            isDeletedOrders: false,
+            broker_gtt_id: { [Op.ne]: null }
+        },
+        raw: true
+    });
+    return gttOpenOrderList;
+}
+const fetchGttOpenOrderListByTickerIds = async (tickerIds) => {
+    const gttOpenOrderList = await dd_orders.findAll({
+        where: {
+            order_status: "OPEN",
+            order_trading_mode: "REAL",
+            isDeletedOrders: false,
+            order_ticker_id: tickerIds,
+            broker_gtt_id: { [Op.ne]: null }
+        },
+        raw: true
+    });
+    return gttOpenOrderList;
+}
 
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
@@ -136,5 +233,10 @@ module.exports = {
     processOrders,
     handleAngelOneWebSocketOrderStatusError,
     fetchUserOpenOrder,
-    getUserIdsWithOpenOrders
+    getUserIdsWithOpenOrders,
+    createAngelOneGTTOrderObject,
+    gttToLimitOrder,
+    limitOrderToGtt,
+    fetchGttOpenOrderList,
+    fetchGttOpenOrderListByTickerIds
 }
