@@ -224,9 +224,9 @@ const handleAngelOneError = (errorCode) => {
     return false;
 }
 
-const angelOneCreateRuleMethod = async (ruleDetails) => {
+const angelOneCreateRuleMethod = async (ruleDetails, orderObject) => {
     try {
-        const userID = req.params.id;
+        const userID = orderObject.order_user_id;
         const allowedFields = ["tradingsymbol", "symboltoken", "exchange", "transactiontype", "qty", "triggerprice", "disclosedqty"];
         const requestBodyObject = ruleDetails;
 
@@ -278,24 +278,28 @@ const angelOneCreateRuleMethod = async (ruleDetails) => {
         });
 
         if (!response.ok) {
-            throw new Error(`Error: ${response.statusText}`);
+            throw new BadRequestError(`Error: ${response.statusText}`);
         }
 
-        const data = await response.json();
-        console.log("response____", data)
-        if (data?.status == true) {
-            return res.status(200).send({ data: data })
+        const responseData = await response.json();
+        console.log("response____", responseData);
+        if (responseData?.status == true) {
+            if (orderObject) {
+                orderObject.broker_gtt_id = responseData.data.id;
+                await dd_orders.create(orderObject);
+                return responseData;
+            }
+            return responseData;
         } else {
-            throw new BadRequestError(data?.message)
+            throw new BadRequestError(responseData?.message)
         }
     } catch (error) {
         throw error;
     }
 }
 
-const angelOneCancelRuleMethod = async (ruleDetails) => {
+const angelOneCancelRuleMethod = async (userID, ruleDetails) => {
     try {
-        const userID = req.params.id
         const allowedFields = ["id", "tradingsymbol", "exchange"]
         const requestBodyObject = ruleDetails;
 
@@ -341,21 +345,19 @@ const angelOneCancelRuleMethod = async (ruleDetails) => {
         });
 
         if (!response.ok) {
-            throw new Error(`Error: ${response.statusText}`);
+            throw new BadRequestError(`Error: ${response.statusText}`);
         }
 
-        const data = await response.json();
-        if (data?.status == true) {
-            return res.status(200).send({ data: data })
+        const responseData = await response.json();
+        if (responseData?.status == true) {
+            return responseData;
         } else {
-            throw new BadRequestError(data?.message)
+            throw new BadRequestError(responseData?.message)
         }
     } catch (error) {
         throw error;
     }
 }
-
-
 
 const createAngelOnePlaceOrderObject = (orderObject, options = {}) => {
     // let orderType = "LIMIT"; // Still deciding order type (LIMIT or MARKET)
@@ -395,6 +397,26 @@ const cancelRealOrder = async (userId, orderToCancel) => {
                 if (responseFromCancelOrder.status == true) {
                     await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
                 }
+            }
+        } else {
+            console.log("Order does not exist to cancel.")
+        }
+    } catch (error) {
+        throw error;
+    }
+};
+
+const cancelGTTRealOrder = async (orderToCancel) => {
+    try {
+        if (orderToCancel) {
+            const ruleDetails = {
+                id: orderToCancel.broker_gtt_id,
+                tradingsymbol: orderToCancel.order_stock_name,
+                exchange: orderToCancel.order_exchange
+            }
+            const cancelGttOrderResponse = await angelOneCancelRuleMethod(orderToCancel.order_user_id, ruleDetails);
+            if (cancelGttOrderResponse.status == true) {
+                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
             }
         } else {
             console.log("Order does not exist to cancel.")
@@ -710,5 +732,6 @@ module.exports = {
     verifyOrderBookOfUser,
     verifyOrderBookOfAllUser,
     verifyOrderCancelledByBroker,
-    getAngelOneLTPData
+    getAngelOneLTPData,
+    cancelGTTRealOrder
 }
