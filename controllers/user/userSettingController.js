@@ -4,7 +4,7 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
 const { dd_user_configurations } = require("../../util/associations");
-const { angelOneIndividualOrderStatus } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { angelOneIndividualOrderStatus, cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { errorResponse, successResponse } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
@@ -65,6 +65,8 @@ const authenicationCSDLNSDL = async(req,res) =>{
         
         const {nsdl_csdl_status} =req.body;
         const tradingMode =req.current_trading_mode;
+        console.log("nsdl_csdl_status",tradingMode);
+        
         const userId = convertToUnits(req.params.id);
         const authStatus = await dd_broker.findOne({
             where: {
@@ -87,7 +89,15 @@ const authenicationCSDLNSDL = async(req,res) =>{
       
 
               if(ladderDetails.length > 0){
-                console.log("ladderDetails", ladderDetails)
+                await dd_broker.update({
+                  auth_status: "in-process",
+                }, {
+                  where: {
+                    reg_id: userId,
+                    broker_name: "AngelOne"
+                  }, raw: true
+                });
+
 
                 const currentPrice = await dd_stock.findOne({
                     where: { ticker_id: ladderDetails[0].lad_ticker_id, ticker_name: ladderDetails[0].lad_ticker },
@@ -104,7 +114,7 @@ const authenicationCSDLNSDL = async(req,res) =>{
                     order_position_id: ladderDetails[0].lad_position_id,
                     order_ladder_id: ladderDetails[0].lad_id,
                     order_automated: 1,
-                    order_open_price: currentPriceIncreased,
+                    order_open_price: currentPrice?.ticker_price,
                     order_trading_mode:ladderDetails[0].lad_trading_mode,
                     order_units: -1,
                     order_closed_units: 0,
@@ -129,13 +139,22 @@ const authenicationCSDLNSDL = async(req,res) =>{
                          broker_name: "AngelOne"
                        }, raw: true
                      });
-
+                     cancelRealOrder(userId, checkOrderStatus);
                      return successResponse(res, 200, "Broker Authorized", {
-                        auth_status: "authorized"})
+                      broker_status: "authorized"})
                     }            
             
               } 
               else{
+                await dd_broker.update({
+                  auth_status: "in-process",
+                }, {
+                  where: {
+                    reg_id: userId,
+                    broker_name: "AngelOne"
+                  }, raw: true
+                });
+
                 const currentPrice = await dd_stock.findOne({
                     where: { ticker_id:10075, ticker_name: "SUZLON" },
                     raw: true
@@ -151,14 +170,14 @@ const authenicationCSDLNSDL = async(req,res) =>{
                     order_position_id: null,
                     order_ladder_id: null,
                     order_automated: 1,
-                    order_open_price:currentPriceIncreased,
+                    order_open_price:currentPrice?.ticker_price,
                     order_trading_mode: "REAL",
                     order_units: -1,
                     order_closed_units: 0,
                     order_cash_gain: 0,
                     order_realized_profit: 0,
                     order_exchange: "BSE",
-                    order_ticker_id: "532667",
+                    order_ticker_id: "9335",
                     order_stock_name: "SUZLON",
                     isDeletedOrders: false,
                   };
@@ -175,9 +194,9 @@ const authenicationCSDLNSDL = async(req,res) =>{
                          broker_name: "AngelOne"
                        }, raw: true
                      });
-
+                     cancelRealOrder(userId, checkOrderStatus);
                      return successResponse(res, 200, "Broker Authorized", {
-                        auth_status: "authorized"})
+                      broker_status: "authorized"})
                     }            
               }
         }
@@ -187,4 +206,20 @@ const authenicationCSDLNSDL = async(req,res) =>{
     }
 }
 
-module.exports = { toggleTradingMode ,authenicationCSDLNSDL}
+
+const getAuthenicationCSDLNSDL = async (req, res) => {
+    try {
+        const userId = convertToUnits(req.params.id);
+        const authStatus = await dd_broker.findOne({
+          where: {
+            reg_id: userId,
+            broker_name: "AngelOne"
+          }, raw: true
+        });
+        return res.status(200).send({ status: true, message: "Broker Authorized Status",  data: {"broker_status": authStatus?.auth_status} });
+      } catch (error) {
+        console.log(error);
+        return errorResponse(res, 500, "Server Error", error)
+      }
+}
+module.exports = { toggleTradingMode ,authenicationCSDLNSDL,getAuthenicationCSDLNSDL}

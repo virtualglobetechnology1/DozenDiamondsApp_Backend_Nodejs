@@ -145,7 +145,7 @@ const dd_broker = sequelizeInstance.define('dd_broker',
         },
         auth_status: {
             type: DataTypes.ENUM,
-            values: ["authorized", "not_authorized"],
+            values: ["authorized", "not_authorized", "in-process"],
             defaultValue: "not_authorized",
         },
     }, {

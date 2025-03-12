@@ -17,6 +17,7 @@ const ANGEL_ONE_LIVE_MARKET_DATA_URL = 'https://apiconnect.angelone.in/rest/secu
 const ANGEL_ONE_CREATE_RULE_URL = 'https://apiconnect.angelone.in/rest/secure/angelbroking/gtt/v1/createRule';
 const ANGEL_ONE_RULE_DETAILS_URL = 'https://apiconnect.angelone.in/rest/secure/angelbroking/gtt/v1/ruleDetails';
 const ANGEL_ONE_RULE_LIST_URL = 'https://apiconnect.angelone.in/rest/secure/angelbroking/gtt/v1/ruleList\n';
+const ANGEL_ONE_RULE_MODIFY_URL = 'https://apiconnect.angelone.in/rest/secure/angelbroking/gtt/v1/modifyRule';
 const ANGEL_ONE_CANCEL_RULE_URL = 'https://apiconnect.angelone.in/rest/secure/angelbroking/gtt/v1/cancelRule';
 const ANGEL_ONE_CANDLE_DATA = 'https://apiconnect.angelone.in/rest/secure/angelbroking/historical/v1/getCandleData';
 const ANGEL_ONE_COOKIE = {
@@ -46,5 +47,6 @@ module.exports = {
     ANGEL_ONE_RULE_LIST_URL,
     ANGEL_ONE_CANCEL_RULE_URL,
     ANGEL_ONE_COOKIE,
-    ANGEL_ONE_CANDLE_DATA
+    ANGEL_ONE_CANDLE_DATA,
+    ANGEL_ONE_RULE_MODIFY_URL
 }

@@ -13,6 +13,7 @@ const {
   executeOrderForSimulation,
   fetchAllOpenOrder,
   fetchAllOpenOrderOfLadder,
+  createRealCashHoldingOrder,
 } = require("../order/orderMethods");
 const { dd_registrations } = require("../../util/associations");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
@@ -41,6 +42,7 @@ const {
 const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { cashHoldingOrder } = require("../order/cashNeededholding");
 
 const updateLadderParameters = async (
   ladId,
@@ -266,6 +268,7 @@ const handleStartTradingMode = async (
     }
 
     for (const ladder of allActiveLadderList) {
+      let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( Number(ladder.lad_cash_needed) , Number( ladder.lad_initial_buy_price));
       let orderObject = {
         order_type: "BUY",
         order_status: "OPEN",
@@ -286,6 +289,29 @@ const handleStartTradingMode = async (
         isDeletedOrders: false,
       };
 
+      let holdingOrderDetails = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_ladder_name: ladder.lad_name,
+        order_user_id: userId,
+        order_position_id: null,
+        order_ladder_id: ladder.lad_id,
+        order_automated: 1,
+        order_open_price: actualLowerBuyOrderPrice,
+        order_trading_mode: tradingMode,
+        order_units: unitsToBuyAtLowerPrice,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: ladder.lad_exchange,
+        order_ticker_id: ladder.lad_ticker_id,
+        order_stock_name: ladder.lad_ticker,
+        order_follow_up:"Cash_holding_order",
+        isDeletedOrders: false,
+      }
+      console.log("orderHoldingDetail",holdingOrderDetails);
+
+
       const checkTickerPrice = await dd_stock.findOne({
         attributes: ["ticker_price"],
         where: {
@@ -303,8 +329,11 @@ const handleStartTradingMode = async (
       let orderDetails = [];
       if (tradingMode == "REAL") {
         orderDetails = await createRealTradingOrder(orderObject);
+        await createRealCashHoldingOrder(holdingOrderDetails)
+
       } else {
-        orderDetails = await createOrder(orderObject, tradingMode, true);
+          
+          orderDetails = await createOrder(orderObject, tradingMode, true);
       }
 
       // sendWhatsAppMessage("918956757529",orderObject)
@@ -326,9 +355,7 @@ const handleStartTradingMode = async (
         ot_realized_profit: 0,
         ot_exchange: ladder.lad_exchange,
       };
-
       if (orderDetails.createOrderList.length != 0) {
-        //insert order_id in orderTradeObject
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
         //create entry in orders-trades tabel
         await createOrderTrades(orderTradeObject, tradingMode, res);
@@ -345,6 +372,7 @@ const handleStartTradingMode = async (
             res
           );
       const initialBuy = true;
+      
       //send openOrder list to executeOrderForSimulation
       if (tradingMode !== "REAL") {
         console.log("openOrderList_____________________",openOrderList)
