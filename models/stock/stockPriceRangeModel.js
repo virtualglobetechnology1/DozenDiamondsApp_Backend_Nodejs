@@ -42,18 +42,22 @@ const dd_stock_price_range = sequelizeInstance.define(
         },
         created_at: {
             type: DataTypes.DATE,
-            allowNull: false,
-            defaultValue: DataTypes.NOW,
+            allowNull: true,
         },
         updated_at: {
             type: DataTypes.DATE,
-            allowNull: false,
-            defaultValue: DataTypes.NOW,
+            allowNull: true,
+        },
+        deleted_stock: {
+            type: DataTypes.BOOLEAN,
+            defaultValue: 0,
         },
     },
     {
         tableName: "dd_stock_price_range",
-        timestamps: false, // Disable Sequelize's automatic `createdAt` and `updatedAt` columns
+        timestamps: false,
+        charset: "utf8mb4",
+        collate: "utf8mb4_0900_ai_ci",
     }
 );
 
