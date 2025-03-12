@@ -2015,98 +2015,7 @@ const recreateRealTradingOrder = async () => {
     }
 };
 
-const createRealCashHoldingOrder = async(orderObject) =>{
-   try {  
-        console.log("IN createRealCashHoldingOrder",orderObject);
 
-        let duplicateOrderList = [];
-        let createOrderList = [];
-
-        let isDuplicateOrder = await dd_orders.findOne({
-            where: orderObject,
-            raw: true,
-        }) 
-
-        console.log("isDuplicateOrder", isDuplicateOrder);
-        if (isDuplicateOrder != null) {
-            duplicateOrderList.push(orderObject);
-        }else{
-            const ruleDetails = {
-                tradingsymbol: orderObject.order_stock_name,  // e.g., 'TCS'
-                exchange: orderObject.order_exchange,         // e.g., 'NSE'
-                transactiontype: orderObject.order_type,      // e.g., 'BUY'
-                qty: orderObject.order_units,                // Take from order_units
-                triggerprice: orderObject.order_open_price   // Take from order_open_price
-            };
-            const response = await angelOneCreateRuleMethod(ruleDetails,orderObject);
-            console.log("response from angelOneCreateRuleMethod", response);
-            
-            if (response?.status == true) {
-                orderObject.broker_gtt_id = response?.data?.id;
-
-                const orderDetails = await angelOneListRuleMethod(orderObject.broker_gtt_id);
-                console.log("orderDetails from angelOneListRuleMethod", orderDetails);
-
-                if(orderDetails?.status == true && orderDetails?.data?.status == "NEW"){
-                    createOrderList.push(orderDetails);
-                }
-            }
-        }
-       return {
-           status: true,
-           duplicateOrderList: duplicateOrderList,
-           createOrderList: createOrderList
-       }
-       
-    
-   } catch (error) {
-    console.log("Error in createRealCashHoldingOrder: ", error);
-    throw error;
-   }
-}
-
-const modifyRealCashHoldingOrder = async(orderObject) =>{
- try {
-    let createOrderList = [];
-    let OrderCashHoldingDetails = await dd_orders.findAll({
-        where: {
-            order_user_id: orderObject.order_user_id,
-            order_stock_name: orderObject.order_stock_name,
-            order_type: orderObject.order_type,
-            order_trading_mode: orderObject.order_trading_mode,
-            order_follow_up:"Cash_holding_order",
-            order_ladder_id: orderObject.order_ladder_id,
-            isDeletedOrders: false
-    },
-    raw: true
-    })
-
-    if(OrderCashHoldingDetails.length > 0){
-      const ruleDetails = {
-        id: OrderCashHoldingDetails[0].broker_gtt_id,
-        tradingsymbol: orderObject.order_stock_name,  // e.g., 'TCS'
-        exchange: orderObject.order_exchange,         // e.g., 'NSE'
-        transactiontype: orderObject.order_type,      // e.g., 'BUY'
-        qty: orderObject.order_units,                // Take from order_units
-        triggerprice: orderObject.order_open_price   // Take from order_open_price
-      }
-        const response = await angelOneModifyRuleMethod(ruleDetails,orderObject);
-        if (response?.status == true) {
-            orderObject.broker_gtt_id = response?.data?.id;
-            createOrderList.push(orderObject)
-
-            await dd_orders.update({ order_status:"CLOSED" , isDeletedOrders:true }, { where: {  order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up:"Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
-        }
-    }
-    return {
-        status: true,
-        createOrderList: createOrderList
-    }
- } catch (error) {
-    console.log("Error in modifyRealCashHoldingOrder: ", error);
-    throw error;
- }
-}
 
 module.exports = {
     angelOneWebsocketOrderStatus,
@@ -2114,7 +2023,5 @@ module.exports = {
     createRealTradingOrder,
     recreateRealTradingOrder,
     handleCancelOrdersByBroker,
-    closeWebSocketConnection,
-    createRealCashHoldingOrder,
-    modifyRealCashHoldingOrder
+    closeWebSocketConnection
 }

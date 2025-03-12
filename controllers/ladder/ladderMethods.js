@@ -13,6 +13,7 @@ const {
   executeOrderForSimulation,
   fetchAllOpenOrder,
   fetchAllOpenOrderOfLadder,
+  createRealCashHoldingOrder,
 } = require("../order/orderMethods");
 const { dd_registrations } = require("../../util/associations");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
@@ -40,7 +41,7 @@ const {
 } = require("../whatsApp/whatsAppApiController");
 const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { createRealTradingOrder, createRealCashHoldingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
 
 const updateLadderParameters = async (
@@ -328,11 +329,11 @@ const handleStartTradingMode = async (
       let orderDetails = [];
       if (tradingMode == "REAL") {
         orderDetails = await createRealTradingOrder(orderObject);
-        // await createRealCashHoldingOrder(holdingOrderDetails)
+        await createRealCashHoldingOrder(holdingOrderDetails)
+
       } else {
-        orderDetails = await createOrder(orderObject, tradingMode, true);
-         await createOrder(holdingOrderDetails, tradingMode, true);
-         await createRealCashHoldingOrder(holdingOrderDetails)
+          
+          orderDetails = await createOrder(orderObject, tradingMode, true);
       }
 
       // sendWhatsAppMessage("918956757529",orderObject)
@@ -354,9 +355,7 @@ const handleStartTradingMode = async (
         ot_realized_profit: 0,
         ot_exchange: ladder.lad_exchange,
       };
-
       if (orderDetails.createOrderList.length != 0) {
-        //insert order_id in orderTradeObject
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
         //create entry in orders-trades tabel
         await createOrderTrades(orderTradeObject, tradingMode, res);
@@ -373,6 +372,7 @@ const handleStartTradingMode = async (
             res
           );
       const initialBuy = true;
+      
       //send openOrder list to executeOrderForSimulation
       if (tradingMode !== "REAL") {
         console.log("openOrderList_____________________",openOrderList)

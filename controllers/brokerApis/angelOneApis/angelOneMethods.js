@@ -7,7 +7,7 @@ const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { convertToCurrency } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
-const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_LIST_URL } = require("./angelOneApiConstant");
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_LIST_URL, ANGEL_ONE_RULE_DETAILS_URL,ANGEL_ONE_RULE_MODIFY_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
@@ -293,11 +293,12 @@ const angelOneCreateRuleMethod = async (ruleDetails,orderObject) => {
 }
 
 const angelOneListRuleMethod = async (userID,id) => {
-    try {
+    try { 
+        
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
-        const url = ANGEL_ONE_RULE_LIST_URL;
+        const url = ANGEL_ONE_RULE_DETAILS_URL;
         const headers = ANGEL_ONE_HEADER(token, apiKey);
         const requestBody = { id:id};
 
@@ -313,8 +314,9 @@ const angelOneListRuleMethod = async (userID,id) => {
         }
 
         const responseData = await response.json();
+        console.log("response____", responseData)
         if (responseData?.message == "SUCCESS") {
-            return responseData?.data;
+            return responseData;
         } else {
             throw new BadRequestError(responseData?.message)
         }
@@ -323,10 +325,9 @@ const angelOneListRuleMethod = async (userID,id) => {
     }
 }
 
-const angelOneModifyRuleMethod = async(ruleDetails) => {
+const angelOneModifyRuleMethod = async(ruleDetails,orderObject) => {
     try {
-        const userID = req.params.id
-        const allowedFields = ["id", "tradingsymbol", "exchange"]
+        const allowedFields = ["id", "tradingsymbol", "exchange","transactiontype","qty","triggerprice"];
         const requestBodyObject = ruleDetails;
 
         const isValidated = Object.keys(requestBodyObject).every(keys => allowedFields.includes(keys));
@@ -338,7 +339,7 @@ const angelOneModifyRuleMethod = async(ruleDetails) => {
         }
 
         const { exchange, tradingsymbol } = ruleDetails;
-        const accessToken = await dd_broker.findOne({ where: { reg_id: ruleDetails.id, broker_name: "ANGELONE" }, raw: true });
+        const accessToken = await dd_broker.findOne({ where: { reg_id:orderObject.order_user_id, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
@@ -352,9 +353,9 @@ const angelOneModifyRuleMethod = async(ruleDetails) => {
             BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
         };
 
-        const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, ruleDetails.id);
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, orderObject.order_user_id);
 
-        const url = ANGEL_ONE_MODIFY_RULE_URL;
+        const url = ANGEL_ONE_RULE_MODIFY_URL;
         const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const requestBody = {
@@ -383,6 +384,7 @@ const angelOneModifyRuleMethod = async(ruleDetails) => {
         const responseData = await response.json();
         if (responseData?.message == "SUCCESS") {
             orderObject.broker_gtt_id = response?.data?.id;
+            await dd_orders.create(orderObject);
             return responseData;
         } else {
             throw new BadRequestError(responseData?.message)
@@ -579,6 +581,7 @@ const checkAngelOneCashDetails = async (new_cash_added, userId) => {
 }
 
 const fetchOrderBookFromDb = async (userId) => {
+    try{
     const todayDate = new Date().toISOString().split("T")[0];
     const db_order_book_details = await dd_angel_one_daily_order_book.findAll({
         where: {
@@ -589,6 +592,10 @@ const fetchOrderBookFromDb = async (userId) => {
     })
 
     return db_order_book_details;
+}catch(error){
+    console.error(error);
+    throw error;
+}
 }
 
 const insertNewOrderBookInDb = async (orderList, userId) => {
@@ -681,6 +688,7 @@ const verifyOrderBookOfAllUser = async () => {
         }
     } catch (error) {
         console.log(error);
+        throw error;
     }
 }
 
