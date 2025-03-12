@@ -29,6 +29,8 @@ const { ddStockWebSocket } = require("./internalWebSocketController");
 const StockPriceHistory = require("../../models/StockPriceHistory/StockPriceHistory.model");
 const { log } = require("console");
 const StockPriceInsertLog = require("../../models/StockPriceHistory/StockPriceInsertLog.model");
+const { dd_stock_price_range } = require("../../models/stock/stockPriceRangeModel");
+const { checkToConvertGttOrderToLimitOrder } = require("./angelOneWebSocket/brokerWebSocketController");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   // 1. Get user's selected stocks
@@ -80,7 +82,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
       const bse_json_req = {
         correlationID: "bse_correlation_id",
         action: 1,
-        mode: 1,
+        mode: 3,
         exchangeType: 3,
         tokens: bseSecurityCodeList,
       };
@@ -89,7 +91,7 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
       const nse_json_req = {
         correlationID: "nse_correlation_id",
         action: 1,
-        mode: 1,
+        mode: 3,
         exchangeType: 1,
         tokens: nseSecurityCodeList,
       };
@@ -126,6 +128,22 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
               );
             }
           }
+          const updatedCircuitLimitTickerIdList = [];
+          for (const update of updates) {
+            const [rowsUpdated] = await dd_stock_price_range.update({
+              ticker_id: update.tokenInt,
+              price: update.lastTradedPrice,
+              upper_circuit: update.upperCircuit,
+              lower_circuit: update.lowerCircuit,
+              updated_at: new Date(),
+            }, { where: { ticker_id: update.tokenInt, deleted_stock: 0 } });
+
+            if (rowsUpdated > 0) {
+              updatedCircuitLimitTickerIdList.push(update.tokenInt);
+            }
+          }
+          
+          await checkToConvertGttOrderToLimitOrder(updatedCircuitLimitTickerIdList);
 
           // Post-processing
           await Promise.all([
@@ -152,12 +170,18 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
           const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
           const lastTradedPrice =
             convertToCurrency(data.last_traded_price) / 100;
+          const upperCircuit =
+            convertToCurrency(data.upper_circuit) / 100;
+          const lowerCircuit =
+            convertToCurrency(data.lower_circuit) / 100;
 
           // Update buffer with latest price
           priceUpdateBuffer.set(tokenInt, {
             tickerId: data.token,
             tokenInt,
             lastTradedPrice,
+            upperCircuit,
+            lowerCircuit,
             logEntry: {
               timestamp: new Date().toISOString(),
               subscription_mode: data.subscription_mode,
