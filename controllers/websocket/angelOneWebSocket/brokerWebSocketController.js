@@ -314,7 +314,8 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
             const gttOrderObject = limitOrderToGtt(orderObject);
             const gtt_order_response = await angelOneCreateRuleMethod(createAngelOneGTTOrderObject(gttOrderObject), gttOrderObject);
             if (gtt_order_response.status == true) {
-                console.log("GTT order created");
+                // console.log("GTT order created");
+                await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderObject.order_id } });
             }
         }
     } catch (error) {
