@@ -86,7 +86,7 @@ const isDuplicateLadder = async (req, res, next) => {
     }
     next();
   } catch (error) {
-    return errorResponse(res, 500);
+    return errorResponse(res, 500, error.message, error);
   }
 };
 
