@@ -4,7 +4,7 @@ const cronJobs = async () => {
     await cronSchedulerToPlaceOrder();
     await cronSchedulerToVerifyOrderBook();
     await cronSchedulerToVerifyOrderCancelByBroker();
-    await cronSchedulerToVerifyRangeOfStock();
+    // await cronSchedulerToVerifyRangeOfStock();
 }
 module.exports = {
     cronJobs

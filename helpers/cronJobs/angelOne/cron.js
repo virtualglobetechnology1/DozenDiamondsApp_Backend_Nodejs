@@ -8,7 +8,7 @@ module.exports = {
       console.log("In cronSchedulerToPlaceOrder scheduler");
 
       node_cron.schedule(
-        "30 9 * * *",  // Runs every day at 9:30 AM IST
+        "30 8 * * *",  // Runs every day at 8:30 AM IST
         async () => { await recreateRealTradingOrder(); },
         { timezone: "Asia/Kolkata" }
       );
@@ -52,7 +52,7 @@ module.exports = {
       console.log("In cronSchedulerToVerifyRangeOfStock scheduler");
 
       node_cron.schedule(
-        "*/1 9-15 * * 1-5",  // Runs every minute from 9:00 AM to 3:59 PM (Mon-Fri)  
+        "*/1 9-15 * * 1-5",  // Runs every 1 minutes from 9:00 AM to 3:59 PM
         async () => {
           const now = new Date();
           const hours = now.getHours();

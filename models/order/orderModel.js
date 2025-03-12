@@ -103,6 +103,11 @@ const dd_orders = sequelizeInstance.define(
         key: "ticker_id",
       },
     },
+    broker_gtt_id:{
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+    },
     order_stock_name: {
       type: DataTypes.STRING(255),
       allowNull: false,
