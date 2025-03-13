@@ -595,20 +595,20 @@ const updateUserAccountDetails = async (userId, tradingMode, runId) => {
   }
 };
 
-(async () => {
-  let ladderDetails = await dd_ladders_implementation.findOne({
-    where: { lad_id: 4516 },
-    raw: true,
-  });
+// (async () => {
+//   let ladderDetails = await dd_ladders_implementation.findOne({
+//     where: { lad_id: 4516 },
+//     raw: true,
+//   });
 
-  if (ladderDetails) {
-    // Convert Sequelize object to plain JS object
-    let result = calculateLadderParameters(ladderDetails, 2);
-    console.log(result);
-  } else {
-    console.log("Ladder details not found.");
-  }
-})();
+//   if (ladderDetails) {
+//     // Convert Sequelize object to plain JS object
+//     let result = calculateLadderParameters(ladderDetails, 2);
+//     console.log(result);
+//   } else {
+//     console.log("Ladder details not found.");
+//   }
+// })();
 module.exports = {
   createRetainLadder,
   resetAccountParameters,
