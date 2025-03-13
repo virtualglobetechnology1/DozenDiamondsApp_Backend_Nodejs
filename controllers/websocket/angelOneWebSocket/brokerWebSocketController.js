@@ -1080,7 +1080,12 @@ const executeOrderForRealTrading = async (
                         res
                     );
 
-                    await cancelRealOrder(orderObject.order_user_id, orderToCancel);
+                    if (orderToCancel.broker_gtt_id) {
+                        await cancelGTTRealOrder(orderToCancel);
+                    } else {
+                        await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+                    }
+
                     type = `sellOrderClosed`;
                     await create_user_activity(
                         `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
@@ -1518,7 +1523,11 @@ const executeOrderForRealTrading = async (
                         null,
                         res
                     );
-                    await cancelRealOrder(orderObject.order_user_id, orderToCancel);
+                    if (orderToCancel.broker_gtt_id) {
+                        await cancelGTTRealOrder(orderToCancel);
+                    } else {
+                        await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+                    }
 
                     type = `buyOrderClosed`;
                     await create_user_activity(
@@ -1888,7 +1897,11 @@ const executeOrderForRealTrading = async (
                             null,
                             res
                         );
-                        await cancelRealOrder(orderObject.order_user_id, orderToCancel);
+                        if (orderToCancel.broker_gtt_id) {
+                            await cancelGTTRealOrder(orderToCancel);
+                        } else {
+                            await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+                        }
 
                         type = `buyOrderClosed`;
                         await create_user_activity(

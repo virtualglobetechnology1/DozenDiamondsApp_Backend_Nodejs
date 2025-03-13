@@ -4,7 +4,7 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
 const { dd_user_configurations } = require("../../util/associations");
-const { angelOneIndividualOrderStatus, cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { angelOneIndividualOrderStatus, cancelRealOrder, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { errorResponse, successResponse } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
@@ -139,7 +139,13 @@ const authenicationCSDLNSDL = async(req,res) =>{
                          broker_name: "AngelOne"
                        }, raw: true
                      });
-                     cancelRealOrder(userId, checkOrderStatus);
+                     if(orderDetails?.createOrderList.length > 0){
+                      if (orderDetails.createOrderList[0].broker_gtt_id) {
+                        await cancelGTTRealOrder(checorderDetails.createOrderList[0]);
+                       } else {
+                        await cancelRealOrder(userId, orderDetails.createOrderList[0]);
+                       }
+                     }
                      return successResponse(res, 200, "Broker Authorized", {
                       broker_status: "authorized"})
                     }            
@@ -194,7 +200,14 @@ const authenicationCSDLNSDL = async(req,res) =>{
                          broker_name: "AngelOne"
                        }, raw: true
                      });
-                     cancelRealOrder(userId, checkOrderStatus);
+                    
+                     if(orderDetails?.createOrderList.length > 0){
+                      if (orderDetails.createOrderList[0].broker_gtt_id) {
+                        await cancelGTTRealOrder(checorderDetails.createOrderList[0]);
+                       } else {
+                        await cancelRealOrder(userId, orderDetails.createOrderList[0]);
+                       }
+                     }
                      return successResponse(res, 200, "Broker Authorized", {
                       broker_status: "authorized"})
                     }            

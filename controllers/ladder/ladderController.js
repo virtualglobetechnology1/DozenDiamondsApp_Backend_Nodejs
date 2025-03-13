@@ -115,7 +115,7 @@ const {
   handleWebsocket,
 } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const { cancelRealOrder, angelOneIndividualOrderStatus } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { cancelRealOrder, angelOneIndividualOrderStatus, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 
@@ -928,6 +928,7 @@ const softDeleteLadderApi = async (req, res) => {
 
       //first soft delete orders of that ladder
       const orderList = await dd_orders.findAll({
+        attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
         where: {
           order_status: "OPEN",
           order_ladder_id: ladderId,
@@ -939,7 +940,11 @@ const softDeleteLadderApi = async (req, res) => {
       if (orderList.length > 0) {
         if (tradingMode == "REAL") {
           await Promise.all(orderList.map(async (orderToCancel) => {
-            await cancelRealOrder(userId, orderToCancel);
+            if (orderToCancel.broker_gtt_id) {
+              await cancelGTTRealOrder(orderToCancel);
+            } else {
+              await cancelRealOrder(userId, orderToCancel);
+            }
           }))
         } else {
           await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
@@ -951,6 +956,7 @@ const softDeleteLadderApi = async (req, res) => {
 
     //first soft delete orders of that ladder
     const orderList = await dd_orders.findAll({
+      attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
       where: {
         order_status: "OPEN",
         order_ladder_id: ladderId,
@@ -964,7 +970,11 @@ const softDeleteLadderApi = async (req, res) => {
     if (orderList.length > 0) {
       if (tradingMode == "REAL") {
         await Promise.all(orderList.map(async (orderToCancel) => {
-          await cancelRealOrder(userId, orderToCancel);
+          if (orderToCancel.broker_gtt_id) {
+            await cancelGTTRealOrder(orderToCancel);
+          } else {
+            await cancelRealOrder(userId, orderToCancel);
+          }
         }))
       } else {
         await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
@@ -1927,20 +1937,24 @@ const updateLadderOrderSize = async (req, res) => {
     if (ladderUpdate) {
       // Cancel both the buy sell order
       const previousOrders = await dd_orders.findAll({
+        attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
         where: {
           order_user_id: id,
           order_ladder_id: lad_id,
           order_status: "OPEN",
           order_follow_up: "Buy&Sell",
           order_trading_mode: tradingMode,
-          [Op.or]: [{ order_type: "BUY" }, { order_type: "SELL" }],
         },
+        raw: true
       });
-
 
       if (tradingMode == "REAL") {
         await Promise.all(previousOrders.map(async (orderToCancel) => {
-          await cancelRealOrder(id, orderToCancel);
+          if (orderToCancel.broker_gtt_id) {
+            await cancelGTTRealOrder(orderToCancel);
+          } else {
+            await cancelRealOrder(id, orderToCancel);
+          }
         }))
       } else {
         await cancelSimulatedOrder(order.order_id, res);
@@ -2047,8 +2061,6 @@ const updateLadderOrderSize = async (req, res) => {
           res
         );
 
-
-
         const buyorderDetails = await createOrder(
           buyOrderData,
           ladderDetails.lad_trading_mode,
@@ -2113,18 +2125,23 @@ const updateLadderStepSize = async (req, res) => {
 
     if (ladderUpdate) {
       const previousOrders = await dd_orders.findAll({
+        attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
         where: {
           order_user_id: id,
           order_ladder_id: lad_id,
           order_status: "OPEN",
           order_follow_up: "Buy&Sell",
-          [Op.or]: [{ order_type: "BUY" }, { order_type: "SELL" }],
         },
+        raw: true
       });
 
       if (tradingMode == "REAL") {
         await Promise.all(previousOrders.map(async (orderToCancel) => {
-          await cancelRealOrder(id, orderToCancel);
+          if (orderToCancel.broker_gtt_id) {
+            await cancelGTTRealOrder(orderToCancel);
+          } else {
+            await cancelRealOrder(id, orderToCancel);
+          }
         }));
       } else {
         for (let order of previousOrders) {
@@ -2363,16 +2380,22 @@ const updateLadderTargetPrice = async (req, res) => {
         let orderObject;
         if (tradingMode === "REAL") {
           const previousOrders = await dd_orders.findAll({
+            attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
             where: {
               order_user_id: id,
               order_ladder_id: lad_id,
               order_status: "OPEN",
               order_follow_up: "Buy&Sell",
             },
+            raw: true
           });
 
           await Promise.all(previousOrders.map(async (orderToCancel) => {
-            await cancelRealOrder(id, orderToCancel);
+            if (orderToCancel.broker_gtt_id) {
+              await cancelGTTRealOrder(orderToCancel);
+            } else {
+              await cancelRealOrder(id, orderToCancel);
+            }
           }))
           const options = { orderType: "MARKET" }
           orderObject = await createRealTradingOrder(buyOrderObject, options);
@@ -2431,18 +2454,23 @@ const updateLadderTargetPrice = async (req, res) => {
         ) {
           // Cancel both the buy sell order
           const previousOrders = await dd_orders.findAll({
+            attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
             where: {
               order_user_id: id,
               order_ladder_id: lad_id,
               order_status: "OPEN",
               order_follow_up: "Buy&Sell",
-              [Op.or]: [{ order_type: "BUY" }, { order_type: "SELL" }],
             },
+            raw: true
           });
 
           if (tradingMode == "REAL") {
             await Promise.all(previousOrders.map(async (orderToCancel) => {
-              await cancelRealOrder(id, orderToCancel);
+              if (orderToCancel.broker_gtt_id) {
+                await cancelGTTRealOrder(orderToCancel);
+              } else {
+                await cancelRealOrder(id, orderToCancel);
+              }
             }))
           } else {
             for (let order of previousOrders) {
@@ -2708,6 +2736,7 @@ const updateLadderTargetPrice = async (req, res) => {
         let sellOrderDetails;
         if (tradingMode === "REAL") {
           const previousOrders = await dd_orders.findAll({
+            attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
             where: {
               order_user_id: id,
               order_ladder_id: lad_id,
@@ -2718,7 +2747,11 @@ const updateLadderTargetPrice = async (req, res) => {
           });
 
           await Promise.all(previousOrders.map(async (orderToCancel) => {
-            await cancelRealOrder(id, orderToCancel);
+            if (orderToCancel.broker_gtt_id) {
+              await cancelGTTRealOrder(orderToCancel);
+            } else {
+              await cancelRealOrder(id, orderToCancel);
+            }
           }))
           const options = { orderType: "MARKET" }
           sellOrderDetails = await createRealTradingOrder(sellOrderObject, options);
@@ -3037,7 +3070,11 @@ const updateLadderTargetPrice = async (req, res) => {
 
           if (tradingMode == "REAL") {
             await Promise.all(previousOrders.map(async (orderToCancel) => {
-              await cancelRealOrder(id, orderToCancel);
+              if (orderToCancel.broker_gtt_id) {
+                await cancelGTTRealOrder(orderToCancel);
+              } else {
+                await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+              }
             }))
           } else {
             for (let order of previousOrders) {
@@ -3395,6 +3432,7 @@ const makeCashEmpty = async (req, res) => {
       });
     } else {
       const openOrderDetails = await dd_orders.findAll({
+        attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
         where: {
           order_ladder_id: lad_id,
           order_status: "OPEN",
@@ -3404,7 +3442,11 @@ const makeCashEmpty = async (req, res) => {
 
       if (tradingMode == "REAL") {
         await Promise.all(openOrderDetails.map(async (orderToCancel) => {
-          await cancelRealOrder(ladderDetails.lad_user_id, orderToCancel);
+          if (orderToCancel.broker_gtt_id) {
+            await cancelGTTRealOrder(orderToCancel);
+          } else {
+            await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+          }
         }))
       } else {
         await Promise.all(openOrderDetails.map(async (orderToCancel) => {

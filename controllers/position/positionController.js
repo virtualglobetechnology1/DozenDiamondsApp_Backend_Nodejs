@@ -43,7 +43,7 @@ const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParamet
 const { updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters } = require("../ladder/ladderUpdateMethods");
 const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters } = require("../account/accountUpdateMethods");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
-const { cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { cancelRealOrder, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -195,7 +195,11 @@ const closePosition = async (req, res) => {
 
       await Promise.all(
         openOrderDetails.map(async (orderToCancel) => {
-          await cancelRealOrder(userId, orderToCancel);
+          if (orderToCancel.broker_gtt_id) {
+            await cancelGTTRealOrder(orderToCancel);
+          } else {
+            await cancelRealOrder(userId, orderToCancel);
+          }
         })
       )
       const options = { orderType: productType }

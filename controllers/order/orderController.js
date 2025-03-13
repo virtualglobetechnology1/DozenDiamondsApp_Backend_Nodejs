@@ -16,7 +16,7 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../activity/activityMethods");
-const { cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { cancelRealOrder, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 const { createOrder, fetchAllOpenOrder } = require("./orderMethods");
 
@@ -275,9 +275,9 @@ const createPartialOrder = async function (req, res) {
 
     let selectedStocksPrice;
     if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-      selectedStocksPrice = ltpStockPrice.ticker_price; 
+      selectedStocksPrice = ltpStockPrice.ticker_price;
     } else if (tradingMode === "SIMULATION-PAPER") {
-      selectedStocksPrice = stockData.us_simulated_price; 
+      selectedStocksPrice = stockData.us_simulated_price;
     }
 
     if (!selectedStocksPrice) {
@@ -304,7 +304,11 @@ const createPartialOrder = async function (req, res) {
           res
         );
 
-        await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+        if (orderToCancel.broker_gtt_id) {
+          await cancelGTTRealOrder(orderToCancel);
+        } else {
+          await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+        }
         type = `sellOrderClosed`;
         await create_user_activity(
           `${orderToCancel.order_stock_name} ${order_type} Order Closed. ${orderToCancel.order_id}`,
