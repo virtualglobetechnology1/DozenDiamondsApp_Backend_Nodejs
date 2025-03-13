@@ -8,6 +8,10 @@ const orderQueue = new Queue(process.env.REDIS_INITIAL_BUY_QUEUE_NAME, {
   redis: redisOptions,
 });
 
+const tickerQueue = new Queue(process.env.REDIS_TICKER_QUEUE_NAME, {
+  redis: redisOptions,
+});
+
 const redis = new Redis(redisOptions);
 
 /**
@@ -32,5 +36,22 @@ const getOrderFromRedis = async (orderId) => {
     throw error;
   }
 };
+const getTickerFromRedis = async (jobId) => {
+  try {
+    const tickerData = await redis.hgetall(
+      `bull:${process.env.REDIS_TICKER_QUEUE_NAME}:${jobId}`
+    );
 
-module.exports = { getOrderFromRedis, orderQueue };
+    if (!tickerData) {
+      console.log(`TickerList ${tickerData} not found in Redis.`);
+      throw new Error("tickerData not found in Redis");
+    }
+    const tickerList = JSON.parse(tickerData.data);
+    return tickerList;
+  } catch (error) {
+    console.error(`Error retrieving ticker from Redis: ${error.message}`);
+    throw error;
+  }
+};
+
+module.exports = { getOrderFromRedis, orderQueue, tickerQueue, getTickerFromRedis };

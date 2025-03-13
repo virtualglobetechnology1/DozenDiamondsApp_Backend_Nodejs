@@ -271,7 +271,7 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                 console.log("Error: symboltoken is missing from response.");
                 return;
             }
-            
+
             const ticker_details = await dd_ticker_list.findOne({
                 attributes: ["ticker_id", "ticker_exchange", "ticker", "ticker_security_code"],
                 where: { ticker_security_code: response.orderData.symboltoken },

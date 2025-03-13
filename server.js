@@ -111,6 +111,7 @@ const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { initializeSocketsForOpenOrders } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { cronJobs } = require("./helpers/cronJobs/cronJobs");
+const { tickerQueueProcessor } = require("./helpers/queues/tickerQueueProcessor");
 
 // app.get("/add-job", async (req, res) => {
 //   try {
@@ -210,6 +211,8 @@ orderQueue.process(async (job) => {
     console.error("here is the error", error);
   }
 });
+
+
 // 15 minutes in milliseconds
 setInterval(addDeviceLog, intervalForSocketData);
 setInterval(addPlatformActiveLog, intervalForSocketData);
@@ -220,6 +223,7 @@ app.get("/", function (req, res) {
 });
 
 cronJobs();
+tickerQueueProcessor();
 initializeSocketsForOpenOrders();
 
 server.on("upgrade", (request, socket, head) => {

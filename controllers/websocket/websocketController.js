@@ -31,6 +31,7 @@ const { log } = require("console");
 const StockPriceInsertLog = require("../../models/StockPriceHistory/StockPriceInsertLog.model");
 const { dd_stock_price_range } = require("../../models/stock/stockPriceRangeModel");
 const { checkToConvertGttOrderToLimitOrder } = require("./angelOneWebSocket/brokerWebSocketController");
+const { tickerQueue } = require("../../checkQueue");
 
 const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
   // 1. Get user's selected stocks
@@ -130,30 +131,42 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
           }
           const updatedCircuitLimitTickerIdList = [];
           for (const update of updates) {
-            const [rowsUpdated] = await dd_stock_price_range.update({
-              ticker_id: update.tokenInt,
-              price: update.lastTradedPrice,
-              upper_circuit: update.upperCircuit,
-              lower_circuit: update.lowerCircuit,
-              updated_at: new Date(),
-            }, { where: { ticker_id: update.tokenInt, deleted_stock: 0 } });
+            const existingStockRange = await dd_stock_price_range.findOne({
+              attributes: ["upperCircuitPrice", "lowerCircuitPrice","ticker_id"],
+              where: { ticker_id: update.tokenInt, deleted_stock: 0 },
+              raw: true,
+            });
 
-            if (rowsUpdated > 0) {
-              updatedCircuitLimitTickerIdList.push(update.tokenInt);
+            if (
+              existingStockRange &&
+              (existingStockRange.upperCircuitPrice !== update.upperCircuit ||
+                existingStockRange.lowerCircuitPrice !== update.lowerCircuit)
+            ) {
+              const [rowsUpdated] = await dd_stock_price_range.update({
+                price: update.lastTradedPrice,
+                upperCircuitPrice: update.upperCircuit,
+                lowerCircuitPrice: update.lowerCircuit,
+                updated_at: new Date(),
+              }, { where: { ticker_id: existingStockRange.ticker_id, deleted_stock: 0 } });
+
+              if (rowsUpdated > 0) {
+                updatedCircuitLimitTickerIdList.push(existingStockRange.ticker_id);
+              }
             }
           }
-          
+
+          // await tickerQueue.add(updatedCircuitLimitTickerIdList, { delay: 1000 });
           await checkToConvertGttOrderToLimitOrder(updatedCircuitLimitTickerIdList);
 
           // Post-processing
           await Promise.all([
             ddStockWebSocket(ddStockTableWs),
             userId &&
-              handleSimulationPaper(
-                userId,
-                "REALTIME-PAPER",
-                Array.from(updates.map((u) => u.tokenInt))
-              ),
+            handleSimulationPaper(
+              userId,
+              "REALTIME-PAPER",
+              Array.from(updates.map((u) => u.tokenInt))
+            ),
           ]);
         } catch (error) {
           console.error("Batch processing error:", error);
