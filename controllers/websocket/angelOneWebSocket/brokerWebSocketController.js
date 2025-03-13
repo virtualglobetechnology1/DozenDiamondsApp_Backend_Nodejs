@@ -159,7 +159,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
         const ladderDetails = await fetchLadderDetails(orderObject?.order_ladder_id);
 
         switch (orderStatus) {
-            case "AB00": // Order Open
+            case "AB00": // successful connection
                 console.log("after-successful connection", response);
                 await handleExecutedOrdersOnRestart(user_id);
                 break;
@@ -2128,7 +2128,6 @@ const initializeSocketsForOpenOrders = async () => {
 const handleExecutedOrdersOnRestart = async (user_id) => {
     try {
         if (user_id) {
-            console.log("user_id in handleExecutedOrdersOnRestart", user_id)
             try {
                 const order_book_details = await angelOneOrderBookMethod(user_id);
                 const db_open_order = await fetchUserOpenOrder(user_id, "REAL");

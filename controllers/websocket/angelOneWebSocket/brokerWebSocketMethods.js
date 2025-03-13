@@ -21,9 +21,9 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
         raw: true
     });
 
-    const cancelAndClosedOrders_set = new Set(cancelAndClosedOrders.map((order) => order.order_id));
+    const cancelAndClosedOrders_set = new Set(cancelAndClosedOrders.map((order) => order.order_original_id));
 
-    const recreateOrderList = ordersCancelByBroker.filter(order => !cancelAndClosedOrders_set.has(order.order_id))
+    const recreateOrderList = ordersCancelByBroker.filter(order => !cancelAndClosedOrders_set.has(order.order_original_id))
 
     const filteredOrders = {}
     recreateOrderList.reduce((acc, order) => {
