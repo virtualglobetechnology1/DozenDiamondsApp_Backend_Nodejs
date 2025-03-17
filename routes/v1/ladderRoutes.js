@@ -33,6 +33,7 @@ const {
   updateLadderOrderSize,
   putCashEmptyLadder,
   downloadLadderCsv,
+  getIndividualLadderDetails,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -66,7 +67,11 @@ ladderRouter.post(
   implementTheLadder,
   updateAccountAndLadderCash
 );
-ladderRouter.post("/user/:id/ladder/merge",checkCurrentTradingMode, mergeLadders);
+ladderRouter.post(
+  "/user/:id/ladder/merge",
+  checkCurrentTradingMode,
+  mergeLadders
+);
 ladderRouter.get(
   "/user/:id/ladder-implementation/fetch",
   validateTradingIsEnable,
@@ -189,7 +194,7 @@ ladderRouter.get(
   isAuthenticated,
   checkCurrentTradingMode,
   downloadLadderCsv
-)
+);
 
 ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
   try {
@@ -216,7 +221,10 @@ ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
     throw error;
   }
 });
+ladderRouter.post(
+  "/user/:id/get-ladder-details",
+  auth,
+  isAuthenticated,
+  getIndividualLadderDetails
+);
 module.exports = ladderRouter;
-
-
-

@@ -288,8 +288,9 @@ module.exports = {
         });
       }
       // console.log(user)
+      const concatenatedPassword = passWord + user.reg_id;
 
-      const encryptPassword = await bcrypt.hash(passWord, 10);
+      const encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
 
       let configPassword = await user.update(
         { reg_password: encryptPassword },
@@ -464,7 +465,16 @@ module.exports = {
           },
         });
       }
-      const encryptPassword = await bcrypt.hash(passWord, 10);
+      let encryptPassword = "";
+      const canBeUsedWithConcatenationLogic = user.reg_id >= 5150;
+      if (canBeUsedWithConcatenationLogic) {
+        console.log("here it is ", passWord);
+        const concatenatedPassword = passWord + user.reg_id;
+        encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
+      } else {
+        console.log("here it is in the else", passWord);
+        encryptPassword = await bcrypt.hash(passWord, 10);
+      }
 
       let configPassword = await user.update(
         { reg_password: encryptPassword },

@@ -105,7 +105,7 @@ const calculateUserAccountDetails = async (userId, tradingMode, customer_name) =
         }
       );
       currenPriceParameterList =
-        await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId);
+        await getSimulatedCurrentPriceWithTickerAndTickerId(tickerList, userId, tradingMode);
 
       accountDetails.position_value = 0
       position_value_required_parameters.forEach(post_val => {

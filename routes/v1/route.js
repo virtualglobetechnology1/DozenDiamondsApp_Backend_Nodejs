@@ -42,6 +42,9 @@ const {
 } = require("../brokerCustomerAgent/brokerCustomerAgentRoutes.js");
 const { recentRunRouter } = require("./recentRunRoutes.js");
 const stockParameterRecommendationRouter = require("./stockParameterRecommendationRoutes.js");
+const {
+  handleWebsocket,
+} = require("../../controllers/websocket/websocketController.js");
 
 const router = express.Router();
 
@@ -88,6 +91,8 @@ router.use("/", cron);
 // router.use("/", iciciBreezeRouter);
 // >>>>>>> master
 
+// static health point
+
 //payment gateway for subscription
 router.use("/", appConfigRouter);
 router.use("/", subscriptionRouter);
@@ -114,5 +119,21 @@ router.use("/", recentRunRouter);
 
 //parameters recommendation
 router.use("/", stockParameterRecommendationRouter);
+
+router.use("/start-market-function", async (req, res) => {
+  try {
+    console.log("here is the start market function");
+
+    await handleWebsocket(908, true);
+    res
+      .status(200)
+      .json({ message: "market for you function has been started" });
+  } catch (error) {
+    res.status(400).json({ error: error });
+  }
+});
+router.use("/", (req, res) => {
+  res.status(200).json({ message: "UAT Server is healthy..." });
+});
 
 module.exports = { router };

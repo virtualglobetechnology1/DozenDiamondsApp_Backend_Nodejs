@@ -1,5 +1,6 @@
 url = require("url");
 
+const rateLimit = require("express-rate-limit");
 const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
@@ -32,7 +33,40 @@ const {
   ddStockTableWs,
 } = require("./controllers/websocket/webSocketInitializer");
 const { useTreblle } = require("treblle");
-const { cronScheduler } = require("./helpers/crone");
+const {
+  cronScheduler,
+  cronSchedulerToUpdatePreviousClosePriceOfTicker,
+} = require("./helpers/crone");
+const { userRoute } = require("./routes/user/userRoute");
+const { router } = require("./routes/v1/route");
+const { errorResponse } = require("./controllers/errorhandler/responseHandler");
+const {
+  handleSimulationPaper,
+} = require("./controllers/ladder/ladderPracticeMarketMethods");
+const {
+  handleWebsocket,
+} = require("./controllers/websocket/websocketController");
+const { dd_stock } = require("./models/stock/stockModel");
+const { dd_selected_stocks } = require("./util/associations");
+const {
+  addDeviceLog,
+  addPlatformActiveLog,
+} = require("./controllers/device/deviceLogController");
+const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
+
+const { getOrderFromRedis, orderQueue } = require("./checkQueue");
+const { dd_orders } = require("./models/order/orderModel");
+const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
+const { cronJobs } = require("./helpers/cronJobs/cronJobs");
+const { tickerQueueProcessor } = require("./helpers/queues/tickerQueueProcessor");
+const { initializeSocketsForOpenOrders } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+
+const port = process.env.PORT || 3000;
+
+const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
+const intervalForAngelOneToken =
+  process.env.INTERVALFORANGELONETOKEN || 36000000;
+
 app.use(express.json());
 app.use(
   session({
@@ -79,75 +113,25 @@ app.use((req, res, next) => {
   next();
 });
 
-const { userRoute } = require("./routes/user/userRoute");
-const { router } = require("./routes/v1/route");
-const { errorResponse } = require("./controllers/errorhandler/responseHandler");
-const {
-  handleSimulationPaper,
-} = require("./controllers/ladder/ladderPracticeMarketMethods");
-const {
-  handleWebsocket,
-} = require("./controllers/websocket/websocketController");
-const { dd_stock } = require("./models/stock/stockModel");
-const { dd_selected_stocks } = require("./util/associations");
-const {
-  addDeviceLog,
-  addPlatformActiveLog,
-} = require("./controllers/device/deviceLogController");
-const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
-// const { jobQueue } = require("./util/redisConfig");
-
-const port = process.env.PORT || 3000;
-
-const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
-const intervalForAngelOneToken =
-  process.env.INTERVALFORANGELONETOKEN || 36000000;
-
 app.use("/api/v1", router);
 app.use("/user", userRoute);
 
-const { getOrderFromRedis, orderQueue } = require("./checkQueue");
-const { dd_orders } = require("./models/order/orderModel");
-const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
-const { initializeSocketsForOpenOrders } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
-const { cronJobs } = require("./helpers/cronJobs/cronJobs");
-const { tickerQueueProcessor } = require("./helpers/queues/tickerQueueProcessor");
+// added path of static health
+app.use("/health",router);
 
-// app.get("/add-job", async (req, res) => {
-//   try {
-//     const jobData = { name: "Example Job", timestamp: Date.now() };
-
-//     const job = await jobQueue.add(jobData);
-
-//     res.send(`Job added with ID: ${job.id}`);
-//   } catch (err) {
-//     console.error("here is the error", err);
-//   }
-// });
-
-// app.get("/job-status/:id", async (req, res) => {
-//   const job = await jobQueue.getJob(req.params.id);
-
-//   if (!job) {
-//     return res.send("Job not found");
-//   }
-
-//   const state = await job.getState();
-//   const result = await job.finished().catch((err) => "Not finished yet");
-
-//   res.json({
-//     id: job.id,
-//     data: job.data,
-//     state: state,
-//     result: result,
-//   });
-// });
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
 });
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  message: "Too Many Requests",
+});
+
+app.use(limiter);
 app.use((req, res, next) => {
-  return res.status(429).send("To Many Requests");
+  return res.status(429).send("Invalid Route");
 });
 
 app.use(helmet());
@@ -155,20 +139,6 @@ setInterval(() => {
   cronScheduler();
   console.log("1-hour completed");
 }, intervalForAngelOneToken);
-// cronForInitialBuyOrders();
-
-// Process jobs from the queue
-// jobQueue.process(async (job) => {
-//   console.log(`Processing job with data:`, job.data);
-//   // Simulate a time-consuming task
-//   await new Promise((resolve) => setTimeout(resolve, 20000));
-//   console.log(`Finished processing job ID: ${job.id}`);
-//   return { result: "Job completed successfully" };
-// });
-
-// Add jobs to the queue through an API endpoint
-
-// Check job status
 
 app.use(morgan("combined"));
 
@@ -179,16 +149,20 @@ app.use(
   })
 );
 
-setInterval(async () => {
-  let newToken = await generateSmartApiToken();
+async function refreshSmartApiToken() {
+  try {
+    let newToken = await generateSmartApiToken();
 
-  if (newToken == false) {
-    newToken = await generateSmartApiToken();
+    if (!newToken || newToken === "undefined") {
+      newToken = await generateSmartApiToken();
+    }
+    console.log("New AngelOne token");
+  } catch (error) {
+    console.error("Error refreshing Smart API Token:", error);
   }
-  if (newToken == "undefined") {
-    newToken = await generateSmartApiToken();
-  }
-}, intervalForAngelOneToken);
+}
+
+setInterval(refreshSmartApiToken, intervalForAngelOneToken);
 
 orderQueue.process(async (job) => {
   try {
@@ -212,8 +186,6 @@ orderQueue.process(async (job) => {
   }
 });
 
-
-// 15 minutes in milliseconds
 setInterval(addDeviceLog, intervalForSocketData);
 setInterval(addPlatformActiveLog, intervalForSocketData);
 app.set("view engine", "ejs");
@@ -225,6 +197,7 @@ app.get("/", function (req, res) {
 cronJobs();
 tickerQueueProcessor();
 initializeSocketsForOpenOrders();
+cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)
@@ -246,10 +219,11 @@ server.on("upgrade", (request, socket, head) => {
     socket.destroy();
   }
 });
+
+refreshSmartApiToken();
+
 server.listen(port, "0.0.0.0", function () {
   console.log(`Node app is running on ${port}`);
 });
-
-// Schedule a task to run every 15 minutes
 
 module.exports = { app, genericWs, orderQueue };

@@ -3,6 +3,7 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { findNameAndExchange } = require("../ladder/ladderMethods");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { updatePrevClosePriceInDDStockTbl } = require("../smartAPIs/smartApiFunctions");
 
 
 const incrementWatchListCount = async (
@@ -66,6 +67,7 @@ const incrementWatchListCount = async (
         stock_isin_no: stockDetails.ticker_isin_no,
         number_of_watchlist: 1, // Initial value
       });
+
     } else {
       // Increment watchlist count if the record exists
       await dd_stock.update(
@@ -90,6 +92,8 @@ const incrementWatchListCount = async (
         where: { ticker_id: tickerId },
       });
     }
+
+    await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockDetails.ticker_exchange);
 
     console.log(
       ` Watchlist count for ticker ${tickerName} updated successfully!`

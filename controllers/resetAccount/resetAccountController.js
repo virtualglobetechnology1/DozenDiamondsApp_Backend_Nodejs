@@ -1,6 +1,9 @@
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
+const {
+  dd_user_account_details,
+} = require("../../models/userAcount/userAccountModel");
 const { sequelizeInstance } = require("../../util/database");
 const {
   errorResponse,
@@ -9,6 +12,7 @@ const {
 const {
   resetAccountParameters,
   retainLadder,
+  updateUserAccountDetails,
 } = require("./resetAccountMethod");
 
 const resetWithRetainLadder = async (req, res) => {
@@ -48,6 +52,8 @@ const resetWithRetainLadder = async (req, res) => {
     );
 
     transaction.commit();
+    await updateUserAccountDetails(userId, tradingMode, newRunId);
+
     successResponse(
       res,
       200,

@@ -15,7 +15,7 @@ const {
 const { dd_selected_stocks } = require("../../util/associations");
 const { executeOrderForSimulation } = require("../order/orderMethods");
 const {
-  handleSimulationPaper,
+  handleRealTimePaper,
 } = require("../ladder/ladderPracticeMarketMethods");
 let smart_api = new SmartAPI({
   api_key: "1eJAppsH",
@@ -33,7 +33,7 @@ const { dd_stock_price_range } = require("../../models/stock/stockPriceRangeMode
 const { checkToConvertGttOrderToLimitOrder } = require("./angelOneWebSocket/brokerWebSocketController");
 const { tickerQueue } = require("../../checkQueue");
 
-const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
+const openAngelOneWebSocket = async (jwtToken, feedToken) => {
   // 1. Get user's selected stocks
   const userSelectedStocks = await dd_stock.findAll({
     attributes: [
@@ -159,15 +159,11 @@ const openAngelOneWebSocket = async (userId, jwtToken, feedToken, socket) => {
           await checkToConvertGttOrderToLimitOrder(updatedCircuitLimitTickerIdList);
 
           // Post-processing
-          await Promise.all([
-            ddStockWebSocket(ddStockTableWs),
-            userId &&
-            handleSimulationPaper(
-              userId,
-              "REALTIME-PAPER",
-              Array.from(updates.map((u) => u.tokenInt))
-            ),
-          ]);
+          // await Promise.all([
+          await ddStockWebSocket(ddStockTableWs);
+          //   userId &&
+          //     handleRealTimePaper(Array.from(updates.map((u) => u.tokenInt))),
+          // ]);
         } catch (error) {
           console.error("Batch processing error:", error);
         } finally {
@@ -305,7 +301,7 @@ const handleWebsocketStartStop = async (req, res) => {
     return errorResponse(res, 500, "Server Error", error);
   }
 };
-const handleWebsocket = async (userId, tradingStatus, socket) => {
+const handleWebsocket = async (userId, tradingStatus) => {
   try {
     console.log("userId", userId, tradingStatus);
 
@@ -329,7 +325,7 @@ const handleWebsocket = async (userId, tradingStatus, socket) => {
       const { jwtToken, feedToken } = sessionData.data;
 
       if (tradingStatus) {
-        await openAngelOneWebSocket(userId, jwtToken, feedToken, socket);
+        await openAngelOneWebSocket(jwtToken, feedToken);
       } else {
         await closeAngelOneWebSocket(userId, jwtToken, feedToken);
       }

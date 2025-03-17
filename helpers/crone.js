@@ -5,6 +5,10 @@ const { Op } = require("sequelize");
 const nodemailer = require("../controllers/nodemailer");
 const jwt = require("jsonwebtoken");
 const { dd_registrations } = require("../util/associations");
+const { dd_stock } = require("../models/stock/stockModel");
+const moment = require("moment");
+const { HOLIDAYS_2025 } = require("../controllers/brokerApis/angelOneApis/angelOneApiConstant");
+const node_cron = require("node-cron");
 
 const convertToTimeZone = (date, timeZone) => {
   const localDate = new Date(date.toLocaleString("en-US", { timeZone }));
@@ -215,7 +219,37 @@ module.exports = {
       console.log(err);
       console.log(err.message);
     }
-  }
+  },
+
+  cronSchedulerToUpdatePreviousClosePriceOfTicker: async () => {
+    try {
+      console.log("In cron scheduler: cronSchedulerToUpdatePreviousClosePriceOfTicker");
+
+      node_cron.schedule(
+        "00 8 * * *",  // Runs every day at 8:00 AM IST
+        async () => {
+
+          const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD").toString();
+          const todaySplitFormat = today.split('-');
+          const formattedTodayDate = `${todaySplitFormat[2]}-${todaySplitFormat[1]}-${todaySplitFormat[0]}`; // dd-mm-yyyy
+
+          if (!HOLIDAYS_2025[formattedTodayDate] && moment(today).day() !== 0 && moment(today).day() !== 6) {
+            // current day is not holiday
+            const stockList = await dd_stock.findAll({ attributes: ["dd_stock_id", "stock_security_code", "ticker_price", "previous_close"] });
+            for (const stock of stockList) {
+              const updateObj = { previous_close: stock.ticker_price }
+              await dd_stock.update(updateObj, { where: { dd_stock_id: stock.dd_stock_id } })
+            }
+          }
+
+        },
+        { timezone: "Asia/Kolkata" }
+      );
+    } catch (err) {
+      console.log("err in cronSchedulerToUpdatePreviousClosePriceOfTicker", err);
+      console.log(err.message);
+    }
+  },
 };
 
 // cron.schedule("0 0 */1 * *", () => {

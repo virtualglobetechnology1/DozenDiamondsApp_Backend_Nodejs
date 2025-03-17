@@ -99,7 +99,6 @@ const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
 
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
-  const transaction = await sequelizeInstance.transaction();
   try {
     console.log("orderObject from createOrder", orderObject);
     let duplicateOrderList = [];
@@ -128,7 +127,32 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       if (recent_run) {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
+      const isGreaterthan250 = orderObject.order_open_price >= 250;
+      if (isGreaterthan250) {
+        const orderIsBuy = orderObject.order_type == "BUY";
+        let difference = orderIsBuy
+          ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+          : (
+              0.05 -
+              (convertToCurrency(orderObject.order_open_price) % 0.05)
+            ).toFixed(2);
 
+        if (convertToCurrency(difference) != 0.05) {
+          if (orderIsBuy) {
+            let newPrice = (
+              convertToCurrency(orderObject.order_open_price) -
+              convertToCurrency(difference)
+            ).toFixed(2);
+            orderObject.order_open_price = newPrice;
+          } else {
+            let newPrice = (
+              convertToCurrency(orderObject.order_open_price) +
+              convertToCurrency(difference)
+            ).toFixed(2);
+            orderObject.order_open_price = newPrice;
+          }
+        }
+      }
       const orderDetails = await dd_orders.create(orderObject);
 
       console.log(orderDetails, "here is the orderDetails");
@@ -136,7 +160,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       createOrderList.push(orderDetails.dataValues);
       if (isInitialBuy == true) {
         console.log("Adding order to queue for processing...", orderQueue);
-        await orderQueue.add(orderObject, { delay: 20000 });
+        await orderQueue.add(orderObject, { delay: 120000 });
       }
       // Commit the transaction if we created it
 
@@ -623,7 +647,12 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
       },
       raw: true,
     });
+    console.log(
+      "here are the ladders from the checkSellOrderForLadder",
+      ladders
+    );
     for (const ladder of ladders) {
+      console.log("here is the single ladder", ladder);
       const tradingMode = ladder.lad_trading_mode;
       const ladderId = ladder.lad_id;
       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
@@ -652,7 +681,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
         },
         raw: true,
       });
-
+      console.log("here is the ladder ticker id", ladder.lad_ticker_id);
       const ltpStockPrice = await dd_stock.findOne({
         where: {
           ticker_id: ladder.lad_ticker_id,
@@ -853,6 +882,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                   postn_user_id: userId,
                   postn_ticker_id: unsettledTrades[0].trade_ticker_id,
                   postn_position_status: "OPEN",
+                  isDeletedPosition: false,
                 },
               });
 
@@ -4456,6 +4486,7 @@ const executeOrderForSimulation = async (
 ) => {
   try {
     console.log("orderList111", orderList);
+    console.log("here is the tradingMode", tradingMode, userId);
     const isSellOrderForPositionExecuted =
       await checkSellOrderForPositionReachedToSimulatedPrice(
         orderList,
@@ -5788,7 +5819,7 @@ const executeOrderForSimulation = async (
 
           console.log("at line number 3743");
           const result = await checkWithPrice(
-            convertToCurrency(tickerActualPrice[0].us_simulated_price),
+            convertToCurrency(price),
             ladderQuantity,
             ladderOpenOrderDetails.sellPrice,
             ladderOpenOrderDetails.buyPrice,
@@ -6549,8 +6580,40 @@ const modifyRealCashHoldingOrder = async (orderObject) => {
     throw error;
   }
 }
+const multipleOfTick = async (orderId) => {
+  const orderObject = await dd_orders.findOne({ where: { order_id: orderId } });
+
+  const isGreaterthan250 = orderObject.order_open_price >= 250;
+  if (isGreaterthan250) {
+    const orderIsBuy = orderObject.order_type == "BUY";
+    let difference = orderIsBuy
+      ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+      : (
+          0.05 -
+          (convertToCurrency(orderObject.order_open_price) % 0.05)
+        ).toFixed(2);
+
+    if (convertToCurrency(difference) != 0.05) {
+      if (orderIsBuy) {
+        let newPrice = (
+          convertToCurrency(orderObject.order_open_price) -
+          convertToCurrency(difference)
+        ).toFixed(2);
+        orderObject.order_open_price = newPrice;
+      } else {
+        let newPrice = (
+          convertToCurrency(orderObject.order_open_price) +
+          convertToCurrency(difference)
+        ).toFixed(2);
+        orderObject.order_open_price = newPrice;
+      }
+    }
+  }
+  return orderObject.order_open_price;
+};
 
 module.exports = {
+  multipleOfTick,
   executeOrderForSimulation,
   fetchAllOpenOrder,
   updateOrderStatusParameters,
