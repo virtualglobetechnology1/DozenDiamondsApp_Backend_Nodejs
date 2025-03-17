@@ -8,27 +8,24 @@ module.exports = {
       console.log("In cronSchedulerToPlaceOrder scheduler");
 
       node_cron.schedule(
-        "30 8 * * *",  // Runs every day at 8:30 AM IST
+        "14 10 * * *",  // Runs every day at 8:30 AM IST
         async () => { await recreateRealTradingOrder(); },
         { timezone: "Asia/Kolkata" }
       );
     } catch (err) {
       console.log("err in cronSchedulerToPlaceOrder", err);
-      console.log(err.message);
     }
   },
 
   cronSchedulerToVerifyOrderBook: async () => {
     try {
       console.log("In cronSchedulerToVerifyOrderBook scheduler");
-
       node_cron.schedule(
-        "*/15 * * * *",  // Runs every 15 minutes
+        "*/1 * * * *",  // Runs every 15 minutes
         async () => { await verifyOrderBookOfAllUser(); },
       );
     } catch (err) {
       console.log("err in cronSchedulerToVerifyOrderBook", err);
-      console.log(err.message);
     }
   },
 
@@ -43,7 +40,6 @@ module.exports = {
       );
     } catch (err) {
       console.log("err in cronSchedulerToPlaceOrder", err);
-      console.log(err.message);
     }
   },
 
@@ -65,7 +61,6 @@ module.exports = {
       );
     } catch (err) {
       console.log("err in cronSchedulerToVerifyRangeOfStock", err);
-      console.log(err.message);
     }
   },
 };

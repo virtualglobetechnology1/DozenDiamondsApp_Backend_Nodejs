@@ -94,7 +94,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         ws.on("message", (data) => {
             try {
                 const response = JSON.parse(data);
-                console.log("Received message:", response);
+                // console.log("Received message:", response);
                 if (response["order-status"]) {
                     handleAngelOneOrderStatus(response["order-status"], response, ws.clientId);
                 }
@@ -160,7 +160,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
 
         switch (orderStatus) {
             case "AB00": // successful connection
-                console.log("after-successful connection", response);
+                // console.log("after-successful connection", response);
                 await handleExecutedOrdersOnRestart(user_id);
                 break;
 
@@ -2061,9 +2061,14 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
 };
 
 const handleCancelOrdersByBroker = async (orderObject) => {
-    await dd_orders.update({ order_status: "CANCELLED_BY_BROKER", order_cancelled_by_broker: "YES", }, {
-        where: { broker_uid: orderObject.broker_uid }
-    })
+    try {
+        await dd_orders.update({ order_status: "CANCELLED_BY_BROKER", order_cancelled_by_broker: "YES", }, 
+            {where: { broker_uid: orderObject.broker_uid }
+        })
+    } catch (error) {
+        console.log("error in handleCancelOrdersByBroker",error)
+    }
+
 }
 
 const recreateRealTradingOrder = async () => {
