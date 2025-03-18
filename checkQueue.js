@@ -8,6 +8,10 @@ const orderQueue = new Queue(process.env.REDIS_INITIAL_BUY_QUEUE_NAME, {
   redis: redisOptions,
 });
 
+const notificationQueue = new Queue(process.env.REDIS_NOTIFICATION_QUEUE, {
+  redis: redisOptions,
+});
+
 const tickerQueue = new Queue(process.env.REDIS_TICKER_QUEUE_NAME, {
   redis: redisOptions,
 });
@@ -54,4 +58,10 @@ const getTickerFromRedis = async (jobId) => {
   }
 };
 
-module.exports = { getOrderFromRedis, orderQueue, tickerQueue, getTickerFromRedis };
+module.exports = {
+  getOrderFromRedis,
+  orderQueue,
+  tickerQueue,
+  notificationQueue,
+  getTickerFromRedis,
+};

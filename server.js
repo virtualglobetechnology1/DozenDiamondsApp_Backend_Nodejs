@@ -54,12 +54,22 @@ const {
 } = require("./controllers/device/deviceLogController");
 const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 
-const { getOrderFromRedis, orderQueue } = require("./checkQueue");
+const {
+  getOrderFromRedis,
+  orderQueue,
+  notificationQueue,
+} = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { cronJobs } = require("./helpers/cronJobs/cronJobs");
-const { tickerQueueProcessor } = require("./helpers/queues/tickerQueueProcessor");
-const { initializeSocketsForOpenOrders } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const {
+  tickerQueueProcessor,
+} = require("./helpers/queues/tickerQueueProcessor");
+const {
+  initializeSocketsForOpenOrders,
+} = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const { dd_broker } = require("./models/broker/brokerModel");
+const { date } = require("joi");
 
 const port = process.env.PORT || 3000;
 
@@ -117,7 +127,7 @@ app.use("/api/v1", router);
 app.use("/user", userRoute);
 
 // added path of static health
-app.use("/health",router);
+app.use("/health", router);
 
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
@@ -148,6 +158,19 @@ app.use(
     extended: true,
   })
 );
+function isDifferenceGreaterThan20Hours(timeStr1, timeStr2) {
+  const time1 = new Date(timeStr1);
+  const time2 = new Date(timeStr2);
+
+  if (isNaN(time1.getTime()) || isNaN(time2.getTime())) {
+    return "Invalid date format";
+  }
+
+  const differenceMs = time1 - time2;
+  const differenceHours = differenceMs / (1000 * 60 * 60); // Convert milliseconds to hours
+
+  return differenceHours > 20;
+}
 
 async function refreshSmartApiToken() {
   try {
@@ -163,7 +186,34 @@ async function refreshSmartApiToken() {
 }
 
 setInterval(refreshSmartApiToken, intervalForAngelOneToken);
+notificationQueue.process(async (job) => {
+  try {
+    const { userId } = job.data;
+    const currentTime = new Date();
+    console.log("here is the current TIme", currentTime);
+    const userBrokerDetails = await dd_broker.findOne({
+      attributes: ["updated_at"],
+      where: { reg_id: userId },
+    });
 
+    if (userBrokerDetails) {
+      if (userBrokerDetails.updated_at) {
+        const difference = isDifferenceGreaterThan20Hours(
+          currentTime,
+          userBrokerDetails.updated_at
+        );
+        console.log("here is the difference", difference);
+      } else {
+        throw Error("Updated at time not found");
+      }
+    } else {
+      throw Error("User broker with reg_id 2306 not found.");
+    }
+  } catch (error) {
+    console.error("here is the error", error);
+    throw error;
+  }
+});
 orderQueue.process(async (job) => {
   try {
     const jobId = job.id;
