@@ -128,11 +128,10 @@ const openAngelOneWebSocket = async (jwtToken, feedToken) => {
           }
 
           // Post-processing
-          // await Promise.all([
-          await ddStockWebSocket(ddStockTableWs);
-          //   userId &&
-          //     handleRealTimePaper(Array.from(updates.map((u) => u.tokenInt))),
-          // ]);
+          await Promise.all([
+            ddStockWebSocket(ddStockTableWs) &&
+              handleRealTimePaper(Array.from(updates.map((u) => u.tokenInt))),
+          ]);
         } catch (error) {
           console.error("Batch processing error:", error);
         } finally {
