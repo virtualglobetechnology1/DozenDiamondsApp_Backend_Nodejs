@@ -93,7 +93,7 @@ const {
   fetchAllClosedOrderTrades,
 } = require("../orderTrade/orderTradeController.js");
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
-const { cancelRealOrder, angelOneModifyRuleMethod, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods.js");
+const { cancelRealOrder, angelOneModifyRuleMethod, cancelGTTRealOrder, angelOneCreateRuleMethod, angelOneListRuleMethod } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 // const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
 const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");

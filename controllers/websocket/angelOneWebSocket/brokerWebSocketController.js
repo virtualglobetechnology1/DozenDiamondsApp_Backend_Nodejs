@@ -284,18 +284,20 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                 symboltoken: ticker_details.ticker_security_code
             }
 
-            if (stock_circuit_range && stock_circuit_range.deleted_stock == 1) {
-                const priceData = await getAngelOneLTPData(requestObj, orderObject.order_user_id);
-                await dd_stock_price_range.update(
-                    {
-                        price: convertToCurrency(priceData.ltp),
-                        upperCircuitPrice: highPrice,
-                        lowerCircuitPrice: lowPrice,
-                        deleted_stock: 0,
-                        updated_at: timestamp,
-                    },
-                    { where: { ticker_id: orderObject.order_ticker_id } }
-                )
+            if (stock_circuit_range) {
+                if (stock_circuit_range.deleted_stock == 1) {
+                    const priceData = await getAngelOneLTPData(requestObj, orderObject.order_user_id);
+                    await dd_stock_price_range.update(
+                        {
+                            price: convertToCurrency(priceData.ltp),
+                            upperCircuitPrice: highPrice,
+                            lowerCircuitPrice: lowPrice,
+                            deleted_stock: 0,
+                            updated_at: timestamp,
+                        },
+                        { where: { ticker_id: orderObject.order_ticker_id } }
+                    )
+                }
             } else {
                 const priceData = await getAngelOneLTPData(requestObj, orderObject.order_user_id);
                 const price_range_obj = {
@@ -314,11 +316,34 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
             const gttOrderObject = limitOrderToGtt(orderObject);
             const gtt_order_response = await angelOneCreateRuleMethod(createAngelOneGTTOrderObject(gttOrderObject), gttOrderObject);
             if (gtt_order_response.status == true) {
-                // console.log("GTT order created");
+                const broker_gtt_id = gtt_order_response?.data?.id;
+                const orderDetails = await dd_orders.findOne({ where: { broker_gtt_id: broker_gtt_id }, raw: true });
+
+                const type = `Open Order`;
+                const jsonData = {};
+
+                if (gttOrderObject.order_type == "BUY") {
+                    jsonData.buy_entry = convertToCurrency(gttOrderObject.order_open_price);
+                    jsonData.buyQuantity = convertToUnits(gttOrderObject.order_units);
+                } else {
+                    jsonData.sell_entry = convertToCurrency(gttOrderObject.order_open_price);
+                    jsonData.sellQuantity = convertToUnits(gttOrderObject.order_units);
+                }
+
+                await create_user_activity(
+                    `${orderObject.order_stock_name} Limit ${orderObject.order_type == "BUY" ? "Buy" : "Sell"} Order: ${orderObject.order_id} converted to GTT Sell order: ${orderDetails.order_id}`,
+                    gttOrderObject.order_user_id,
+                    gttOrderObject.order_ladder_id,
+                    jsonData,
+                    type,
+                    1,
+                    null,
+                );
                 await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderObject.order_id } });
             }
         }
-    } catch (error) {
+    }
+    catch (error) {
         console.log("Error in handleRejectedOrder: ", error);
         throw error;
     }
@@ -2007,7 +2032,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             raw: true,
         });
 
-        if (isDuplicateOrder != null) {
+        console.log(isDuplicateOrder)
+        if (isDuplicateOrder != null && options.GTT_ORDER) {
             duplicateOrderList.push(orderObject);
         } else {
             console.log("Going in angelOneWebsocketOrderStatus");
@@ -2038,9 +2064,13 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
 
                 } else if (placeOrderDetails.status == "rejected") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
-                    await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
-
-                    throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
+                    // If reason is ckt limit
+                    if (placeOrderDetails.text.includes("circuit limit")) {
+                        createOrderList.push(orderDetails);
+                    } else {
+                        await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
+                        throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
+                    }
                 }
             } else {
                 console.log("Error in createRealTradingOrder", response.errorcode);
@@ -2257,7 +2287,7 @@ const checkToConvertGttOrderToLimitOrder = async (tickerIds) => {
         for (const orderObject of openOrderList) {
             try {
                 // fetch if order is executed then cancel gtt order
-                const orderDetails = await createRealTradingOrder(orderObject);
+                const orderDetails = await createRealTradingOrder(orderObject, { GTT_ORDER: false });
                 if (orderDetails?.createOrderList?.length > 0 && orderDetails?.createOrderList[0].order_id) {
                     // cancellable_order_id.get(order_original_id);
 
