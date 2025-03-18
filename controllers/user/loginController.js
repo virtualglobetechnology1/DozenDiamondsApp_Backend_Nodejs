@@ -52,12 +52,14 @@ const {
 const {
   dd_broker_customer_agents,
 } = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel.js");
+const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
+const { fcm } = require("googleapis/build/src/apis/fcm/index.js");
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
     performance.mark("start");
-    const { firstName, lastName, password, emailId, mobileNo } = req.body;
+    const { firstName, lastName, password, emailId, mobileNo, fcm_token } = req.body;
 
     const fieldErrors = validateFields(req);
     if (fieldErrors.length > 0) {
@@ -157,6 +159,9 @@ const registerUser = async (req, res) => {
       },
       { transaction }
     );
+    await  upsertFcmToken(userRegistered.reg_id, fcm_token);
+
+
 
     const userIdPK = userRegistered.reg_id; // Get assigned user ID
     let encryptedPassword = "";
@@ -247,7 +252,7 @@ const registerUser = async (req, res) => {
 };
 const userLogin = async (req, res) => {
   try {
-    const { useremail, password } = req.body;
+    const { useremail, password ,fcm_token } = req.body;
     const isEmailValid = emailRegex.test(useremail);
     const transaction = await sequelizeInstance.transaction();
     if (!isEmailValid) {
@@ -338,6 +343,8 @@ const userLogin = async (req, res) => {
       where: { user_id: user.reg_id, trading_mode: "SIMULATION-PAPER" },
       raw: true,
     });
+
+     await upsertFcmToken(user.reg_id, fcm_token);
     if (!checkDetails) {
       await dd_user_account_details.create(
         {
@@ -380,7 +387,7 @@ const userLogin = async (req, res) => {
           });
         }
       }
-
+     
       return res.json({
         status: true,
         data: {
@@ -596,7 +603,7 @@ const generateMpin = async (req, res) => {
 
 const validateMpin = async (req, res) => {
   try {
-    const { mPinNo, userId } = req.body;
+    const { mPinNo, userId , fcm_token } = req.body;
 
     if (isEmptyOrSpaces(mPinNo)) {
       return res.status(400).send({
@@ -629,13 +636,14 @@ const validateMpin = async (req, res) => {
           },
         });
       }
-
+      await upsertFcmToken(userId, fcm_token);
       const mpinExist = await dd_registrations.findOne({
         where: {
           reg_mpin: mPinNo,
           reg_id: userId,
         },
       });
+
 
       if (mpinExist) {
         const emailExists = await web_personal.findOne({
@@ -678,6 +686,8 @@ const validateMpin = async (req, res) => {
         });
       }
     }
+
+
   } catch (err) {
     res.status(500).send({
       status: false,
@@ -688,6 +698,36 @@ const validateMpin = async (req, res) => {
       },
       err: err.message,
     });
+  }
+};
+
+
+const upsertFcmToken = async (fcm_user_id, fcm_token) => {
+  try {
+    const existingRecord = await dd_fcm_token.findOne({
+      where: { fcm_user_id, fcm_token },
+    });
+
+    if (existingRecord) {
+      console.log("Token already exists for this user. No action taken.");
+      return existingRecord;
+    }
+
+    const differentUserRecord = await dd_fcm_token.findOne({
+      where: { fcm_token },
+    });
+
+    if (differentUserRecord) {
+      await dd_fcm_token.destroy({ where: { fcm_token } });
+    }
+
+    const newRecord = await dd_fcm_token.create({ fcm_user_id, fcm_token });
+    console.log("New token inserted:", newRecord.toJSON());
+
+    return true;
+  } catch (error) {
+    console.error("Error updating FCM token:", error);
+    throw error;
   }
 };
 
