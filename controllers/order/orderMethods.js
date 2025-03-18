@@ -123,10 +123,9 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       if (recent_run) {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
-      const isTickMultipleOfPointZero5 = orderObject.order_open_price >= 250;
-      if (isTickMultipleOfPointZero5) {
+      const isGreaterthan250 = orderObject.order_open_price >= 250;
+      if (isGreaterthan250) {
         const orderIsBuy = orderObject.order_type == "BUY";
-        console.log("here is the orderIsBuy", orderIsBuy);
         let difference = orderIsBuy
           ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
           : (
@@ -136,7 +135,6 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
 
         if (convertToCurrency(difference) != 0.05) {
           if (orderIsBuy) {
-            console.log("these is executing of the buy order");
             let newPrice = (
               convertToCurrency(orderObject.order_open_price) -
               convertToCurrency(difference)
@@ -5462,8 +5460,8 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
 const multipleOfTick = async (orderId) => {
   const orderObject = await dd_orders.findOne({ where: { order_id: orderId } });
 
-  const isTickMultipleOfPointZero5 = orderObject.order_open_price >= 250;
-  if (isTickMultipleOfPointZero5) {
+  const isGreaterthan250 = orderObject.order_open_price >= 250;
+  if (isGreaterthan250) {
     const orderIsBuy = orderObject.order_type == "BUY";
     let difference = orderIsBuy
       ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
