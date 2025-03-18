@@ -159,7 +159,9 @@ const registerUser = async (req, res) => {
       },
       { transaction }
     );
-    await  upsertFcmToken(userRegistered.reg_id, fcm_token);
+    if (fcm_token) {
+      await upsertFcmToken(userRegistered.reg_id, fcm_token);
+    }
 
 
 
@@ -252,7 +254,7 @@ const registerUser = async (req, res) => {
 };
 const userLogin = async (req, res) => {
   try {
-    const { useremail, password ,fcm_token } = req.body;
+    const { useremail, password, fcm_token } = req.body;
     const isEmailValid = emailRegex.test(useremail);
     const transaction = await sequelizeInstance.transaction();
     if (!isEmailValid) {
@@ -343,8 +345,9 @@ const userLogin = async (req, res) => {
       where: { user_id: user.reg_id, trading_mode: "SIMULATION-PAPER" },
       raw: true,
     });
-
-     await upsertFcmToken(user.reg_id, fcm_token);
+    if (fcm_token) {
+      await upsertFcmToken(user.reg_id, fcm_token);
+    }
     if (!checkDetails) {
       await dd_user_account_details.create(
         {
@@ -387,7 +390,7 @@ const userLogin = async (req, res) => {
           });
         }
       }
-     
+
       return res.json({
         status: true,
         data: {
@@ -603,7 +606,7 @@ const generateMpin = async (req, res) => {
 
 const validateMpin = async (req, res) => {
   try {
-    const { mPinNo, userId , fcm_token } = req.body;
+    const { mPinNo, userId, fcm_token } = req.body;
 
     if (isEmptyOrSpaces(mPinNo)) {
       return res.status(400).send({
@@ -636,7 +639,10 @@ const validateMpin = async (req, res) => {
           },
         });
       }
-      await upsertFcmToken(userId, fcm_token);
+
+      if(fcm_token){
+        await upsertFcmToken(userId, fcm_token);
+      }
       const mpinExist = await dd_registrations.findOne({
         where: {
           reg_mpin: mPinNo,
