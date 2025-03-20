@@ -110,6 +110,8 @@ function cashHoldingOrder(cashNeeded, stockPrice) {
     unitsToBuyAtLowerPrice,
   };
 }
+
+module.exports = { startTrade, cashHoldingOrder };
 // Example Usage
 // const trade1 = startTrade(1000000, 4600, 100 , 2000);
 // const trade2 = startTrade(1000000, 4600, 100 , 2000);

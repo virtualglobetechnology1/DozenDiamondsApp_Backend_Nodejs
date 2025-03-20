@@ -118,7 +118,8 @@ const dd_orders = sequelizeInstance.define(
         "NO_FOLLOW_UP",
         "replicate_trade_no_follow_up",
         "reduce_trade_no_follow_up",
-        "PARTIAL_NO_FOLLOW_UP"
+        "PARTIAL_NO_FOLLOW_UP",
+        "Cash_holding_order"
       ),
       allowNull: false,
       defaultValue: "Buy&Sell",
