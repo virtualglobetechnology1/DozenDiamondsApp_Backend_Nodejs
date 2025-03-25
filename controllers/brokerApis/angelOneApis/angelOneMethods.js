@@ -10,6 +10,7 @@ const { convertToCurrency } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
+const moment = require("moment");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
@@ -601,14 +602,22 @@ const checkAngelOneCashDetails = async (new_cash_added, userId) => {
 
 const fetchOrderBookFromDb = async (userId) => {
     try {
-        const todayDate = new Date().toISOString().split("T")[0];
+        const todayDate = new Date();
+        const previousDate = new Date(moment().subtract(1, 'days').format("YYYY-MM-DD"));
+
         const db_order_book_details = await dd_angel_one_daily_order_book.findAll({
             where: {
                 reg_id: userId,
-                [Op.and]: Sequelize.literal(`DATE(created_at) = '${todayDate}'`)
+                created_at: {
+                    [Op.gte]: previousDate,
+                    [Op.lte]: todayDate,
+                },
             },
             raw: true
-        })
+        });
+
+        console.log("db_order_book_details", db_order_book_details);
+
 
         return db_order_book_details;
     } catch (error) {
@@ -633,7 +642,8 @@ const insertNewOrderBookInDb = async (orderList, userId) => {
         const newOrderIds = orderList.map(order => order?.uniqueorderid).filter(Boolean);
         if (newOrderIds.length === 0) return [];
 
-        const todayDate = new Date().toISOString().split("T")[0];
+        const todayDate = new Date();
+        const previousDate = new Date(moment().subtract(1, 'days').format("YYYY-MM-DD"));
 
         const system_generated_order = await dd_orders.findAll({
             where: { order_user_id: userId, broker_uid: { [Op.in]: newOrderIds }, isDeletedOrders: false },
@@ -647,7 +657,13 @@ const insertNewOrderBookInDb = async (orderList, userId) => {
         const user_generated_order_to_create = orderList.filter(order => !system_generated_order_ids_Set.has(`${order.uniqueorderid}-${order.status}`));
 
         const existingOrders = await dd_angel_one_daily_order_book.findAll({
-            where: { uniqueorderid: { [Op.in]: newOrderIds }, [Op.and]: Sequelize.where(Sequelize.fn("DATE", Sequelize.col("created_at")), todayDate) },
+            where: {
+                uniqueorderid: { [Op.in]: newOrderIds },
+                created_at: {
+                    [Op.gte]: previousDate,
+                    [Op.lte]: todayDate,
+                },
+            },
             attributes: ["id", "uniqueorderid", "status"],
             raw: true
         });

@@ -79,10 +79,10 @@ const dd_trades = sequelizeInstance.define(
       type: DataTypes.ENUM("SIMULATION-PAPER", "REALTIME-PAPER", "REAL"),
       allowNull: false,
     },
-    // trade_settled_trade_total_units: {
-    //     type: DataTypes.INTEGER,
-    //     allowNull: true
-    // },
+    trade_settled_trade_units: {
+        type: DataTypes.INTEGER,
+        allowNull: true
+    },
     trade_unsettled_trade_units: {
       type: DataTypes.INTEGER,
       allowNull: true,

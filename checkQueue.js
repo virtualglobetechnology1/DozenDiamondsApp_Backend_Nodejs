@@ -1,23 +1,50 @@
-const Redis = require("ioredis");
-const dotenv = require("dotenv");
-dotenv.config();
-const Queue = require("bull");
-const { redisOptions } = require("./util/redisConfig");
+  const Redis = require("ioredis");
+  const dotenv = require("dotenv");
+  dotenv.config();
+  const Queue = require("bull");
+  const { redisOptions } = require("./util/redisConfig");
 
-const orderQueue = new Queue(process.env.REDIS_INITIAL_BUY_QUEUE_NAME, {
-  redis: redisOptions,
-});
 
-const tickerQueue = new Queue(process.env.REDIS_TICKER_QUEUE_NAME, {
-  redis: redisOptions,
-});
 
-const redis = new Redis(redisOptions);
+  const orderQueue = new Queue(process.env.REDIS_INITIAL_BUY_QUEUE_NAME, {
+    redis: redisOptions,
+  });
 
-/**
- * Retrieves order data from Redis using the orderId.
- * @returns {Promise<Object|null>} - Returns order data if found, otherwise null.
- */
+  const notificationQueue = new Queue(process.env.REDIS_NOTIFICATION_QUEUE, {
+    redis: redisOptions,
+  });
+
+  const tickerQueue = new Queue(process.env.REDIS_TICKER_QUEUE_NAME, {
+    redis: redisOptions,
+  });
+
+  const userQueue = new Queue(process.env.REDIS_userid_QUEUE_NAME, {
+    redis: redisOptions,
+  });
+  const redis = new Redis(redisOptions);
+
+  /**
+   * Retrieves order data from Redis using the orderId.
+   * @returns {Promise<Object|null>} - Returns order data if found, otherwise null.
+   */
+ 
+  const getNotificationFromRedis = async (userId) => {
+    try {
+      const notificationData = await redis.hgetall(`bull:${process.env.REDIS_NOTIFICATION_QUEUE}:${userId}`);
+      if (!notificationData || Object.keys(notificationData).length === 0) {
+        console.log(`Notification for user ${userId} not found in Redis.`);
+        throw new Error("Notification data not found in Redis");
+      }
+
+      const parsedData = JSON.parse(notificationData.data);
+      
+    console.log("Parsed Data:", parsedData);
+      return parsedData.userId;
+    } catch (error) {
+      console.error(`Error retrieving notification from Redis: ${error.message}`);
+      throw error;
+    }
+  };
 
 const getOrderFromRedis = async (orderId) => {
   try {
@@ -54,4 +81,12 @@ const getTickerFromRedis = async (jobId) => {
   }
 };
 
-module.exports = { getOrderFromRedis, orderQueue, tickerQueue, getTickerFromRedis };
+module.exports = {
+  getOrderFromRedis,
+  orderQueue,
+  tickerQueue,
+  notificationQueue,
+  userQueue,
+  getTickerFromRedis,
+  getNotificationFromRedis
+};

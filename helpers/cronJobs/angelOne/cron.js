@@ -8,7 +8,7 @@ module.exports = {
       console.log("In cronSchedulerToPlaceOrder scheduler");
 
       node_cron.schedule(
-        "14 10 * * *",  // Runs every day at 8:30 AM IST
+        "30 8 * * *",  // Runs every day at 8:30 AM IST
         async () => { await recreateRealTradingOrder(); },
         { timezone: "Asia/Kolkata" }
       );

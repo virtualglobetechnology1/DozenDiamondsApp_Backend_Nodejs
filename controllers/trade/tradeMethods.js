@@ -150,6 +150,7 @@ const updateTradeRelationParameters = async (tradeId, positionId, res) => {
 
     if (positionId !== null && positionId !== undefined) {
       updateData.trade_position_id = positionId;
+    
     }
     //update
     const isTradeRelationParameters = await dd_trades.update(updateData, {

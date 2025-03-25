@@ -19,7 +19,14 @@ const compression = require("compression");
 const { generateSmartApiToken } = require("./controllers/cronScheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
 const WebSocket = require("ws");
+const nodemailer = require("nodemailer");
+const AWS = require("aws-sdk");
 
+AWS.config.update({
+    accessKeyId: "AKIA5J2VLKDRGVCIKD3V",
+    secretAccessKey: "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",
+    region: "ap-south-1",
+  });
 const fs = require("fs");
 const path = require("path");
 const util = require("util");
@@ -47,25 +54,43 @@ const {
   handleWebsocket,
 } = require("./controllers/websocket/websocketController");
 const { dd_stock } = require("./models/stock/stockModel");
-const { dd_selected_stocks } = require("./util/associations");
+const { dd_selected_stocks, dd_registrations } = require("./util/associations");
 const {
   addDeviceLog,
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
 const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 
-const { getOrderFromRedis, orderQueue } = require("./checkQueue");
+const {
+  getOrderFromRedis,
+  orderQueue,
+
+  getNotificationFromRedis,
+  userQueue,
+  notificationQueue,
+} = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { cronJobs } = require("./helpers/cronJobs/cronJobs");
-const { tickerQueueProcessor } = require("./helpers/queues/tickerQueueProcessor");
-const { initializeSocketsForOpenOrders } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const {
+  tickerQueueProcessor,
+} = require("./helpers/queues/tickerQueueProcessor");
+const {
+  initializeSocketsForOpenOrders,
+} = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+
 
 const port = process.env.PORT || 3000;
 
 const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
 const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
+const Queue = require("bull");
+const { redisOptions } = require("./util/redisConfig");
+const { processNotificationJob } = require("./controllers/services/notificationProcessor");
+  // const notificationQueue = new Queue("notificationQueue", {
+  //   redis:redisOptions
+  // });
 
 app.use(express.json());
 app.use(
@@ -117,7 +142,7 @@ app.use("/api/v1", router);
 app.use("/user", userRoute);
 
 // added path of static health
-app.use("/health",router);
+app.use("/health", router);
 
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
@@ -149,8 +174,12 @@ app.use(
   })
 );
 
+
+
 async function refreshSmartApiToken() {
   try {
+ 
+    // await userQueue.obliterate({ force: true }); 
     let newToken = await generateSmartApiToken();
 
     if (!newToken || newToken === "undefined") {
@@ -161,8 +190,21 @@ async function refreshSmartApiToken() {
     console.error("Error refreshing Smart API Token:", error);
   }
 }
-
 setInterval(refreshSmartApiToken, intervalForAngelOneToken);
+
+
+
+
+
+notificationQueue.process(async (job) => {
+  try {
+    await processNotificationJob(job);
+   
+  } catch (error) {
+    console.error("here is the error", error);
+    throw error;
+  }
+});
 
 orderQueue.process(async (job) => {
   try {
@@ -222,8 +264,16 @@ server.on("upgrade", (request, socket, head) => {
 
 refreshSmartApiToken();
 
+
+
+
+
 server.listen(port, "0.0.0.0", function () {
   console.log(`Node app is running on ${port}`);
 });
 
 module.exports = { app, genericWs, orderQueue };
+// here is the comment that i am pushing
+
+
+

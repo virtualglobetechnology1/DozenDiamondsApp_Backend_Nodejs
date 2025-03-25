@@ -36,6 +36,7 @@ const { dd_stock } = require("../../../models/stock/stockModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { dd_stock_price_range } = require("../../../models/stock/stockPriceRangeModel");
 const { currentTime } = require("../../../helpers/moment");
+const TradingService = require("../../../broker/tradingService");
 
 
 const userSockets = {}; // Object to store WebSocket instances per user
@@ -2018,6 +2019,12 @@ const executeOrderForRealTrading = async (
 
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
+        const user = {
+            broker: "AngelOne",
+            userId: orderObject.order_user_id
+        }
+        const traTradingService = new TradingService(user);
+
         console.log("IN createRealTradingOrder", orderObject)
         if (!orderObject.order_original_id) {
             const largestOriginalId = await dd_orders.max("order_original_id");
@@ -2048,7 +2055,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 clearTimeout(previousCloseSocketTimeout);
             }
 
-            const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, options), orderObject);
+            const response = await traTradingService.placeOrder(orderObject, options);
+            // const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, options), orderObject);
 
             console.log("response from angelOnePlaceOrder", response);
             if (response.status == true) {
@@ -2092,11 +2100,12 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
 
 const handleCancelOrdersByBroker = async (orderObject) => {
     try {
-        await dd_orders.update({ order_status: "CANCELLED_BY_BROKER", order_cancelled_by_broker: "YES", }, 
-            {where: { broker_uid: orderObject.broker_uid }
-        })
+        await dd_orders.update({ order_status: "CANCELLED_BY_BROKER", order_cancelled_by_broker: "YES", },
+            {
+                where: { broker_uid: orderObject.broker_uid }
+            })
     } catch (error) {
-        console.log("error in handleCancelOrdersByBroker",error)
+        console.log("error in handleCancelOrdersByBroker", error)
     }
 
 }
