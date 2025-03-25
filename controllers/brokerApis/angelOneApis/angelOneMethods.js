@@ -616,9 +616,6 @@ const fetchOrderBookFromDb = async (userId) => {
             raw: true
         });
 
-        console.log("db_order_book_details", db_order_book_details);
-
-
         return db_order_book_details;
     } catch (error) {
         console.error(error);

@@ -224,7 +224,7 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
   }
 };
 
-const handleStartTradingMode = async (
+const  handleStartTradingMode = async (
   ladderStartTradingStatus,
   userId,
   tradingMode,
@@ -360,7 +360,6 @@ const handleStartTradingMode = async (
         //create entry in orders-trades tabel
         await createOrderTrades(orderTradeObject, tradingMode, res);
       }
-
       //find all open order and send it to handle executeOrderForSimulation
       const openOrderList = !isTradingActivated
         ? await fetchAllOpenOrder(userId, tradingMode)

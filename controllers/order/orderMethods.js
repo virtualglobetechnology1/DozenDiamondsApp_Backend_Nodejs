@@ -304,9 +304,9 @@ const handleLimitOrders = async (
       orderDetails.order_trading_mode
     );
 
-    const deleteOrder = await dd_orders.update({ isDeletedOrders: true }, { where: { order_ladder_id: orderDetails.order_ladder_id, order_follow_up: "Cash_holding_order" } }, { raw: true })
+      const deleteOrder = await dd_orders.update({isDeletedOrders:true},{where:{ order_ladder_id: orderDetails.order_ladder_id, order_follow_up:"Cash_holding_order"}},{raw:true})
 
-    let buyholdingOrderObject = {
+     let buyholdingOrderObject = {
       order_type: "BUY",
       order_status: "OPEN",
       order_ladder_name: orderDetails.order_ladder_name,
@@ -324,10 +324,10 @@ const handleLimitOrders = async (
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
-      order_follow_up: "Cash_holding_order",
-    }
-
-    const buyholdingorderDetails = await createOrder(
+      order_follow_up:"Cash_holding_order",
+     }
+  
+     const buyholdingorderDetails = await createOrder(
       buyholdingOrderObject,
       orderDetails.order_trading_mode
     );
@@ -352,7 +352,7 @@ const handleLimitOrders = async (
       ot_exchange: orderDetails.order_exchange,
       ot_trade_buy_price: tradeDetails.trade_execution_price,
     };
-
+    
     if (buyOrderObject && sellOrderDetails) {
       if (buyorderDetails.createOrderList != 0) {
         buyOrderTradeObject.ot_order_id =
@@ -731,8 +731,8 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
 
           const order = {
             units: sellOrder.order_units,
-            price: null,
-            productType: "MARKET",
+            price: sellOrder.order_open_price,
+            productType: "LIMIT",
             orderType: "SELL",
             tickerId: ladderDetails.lad_ticker_id,
             userId: userId,
@@ -966,7 +966,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       order_position_id: orderObject.order_position_id,
       order_ladder_id: orderObject.order_ladder_id,
       order_automated: 1,
-      order_open_price: open_price,
+      order_open_price: orderObject.order_open_price,
       order_trading_mode: orderObject.order_trading_mode,
       order_units: -ladderDetails.lad_current_quantity,
       order_closed_units: 0,

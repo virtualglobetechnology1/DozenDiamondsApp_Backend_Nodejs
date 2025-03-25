@@ -1,3 +1,4 @@
+const { Sequelize, Op } = require("sequelize");
 const { dd_user_activity } = require("../../models/Activity/activityModel");
 const {
   dd_ladders_definition,
@@ -15,8 +16,7 @@ const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
 const { dd_selected_stocks } = require("../../util/associations");
-
-
+const moment = require("moment");
 const updateAllTablesRecentRuns = async (inActiveRunId, userId,tradingMode) => {
   try {
     console.log("here are the parameters", userId);
@@ -284,10 +284,31 @@ const findRunIds = async (findAllDeleted, userId) => {
   try {
     const runIds = await dd_run.findAll({
       where: { userId: userId, Deleted: findAllDeleted ? "yes" : "no" },
-      attributes: ["run_id"],
+      attributes: ["run_id","created_at","updated_at"],
+      raw: true,
     });
+    if (runIds.length === 0) {
+      return []; 
+    }
     const runIdList = runIds.map((run) => run.run_id);
-    return runIdList;
+
+    const ladderCounts = await dd_ladders_implementation.findAll({
+      where: { recent_run:  { [Op.in]: runIdList } },
+      attributes: ["recent_run", [Sequelize.fn("COUNT", Sequelize.col("recent_run")), "count"]],
+      group: ["recent_run"],
+      raw: true,
+    });
+
+    const countLookup = Object.fromEntries(ladderCounts.map(({ recent_run, count }) => [recent_run, count]));
+
+    const formattedRunIds = runIds.map((run) => ({
+      run_id: run.run_id,
+      created_at: moment(run.created_at).format("YYYY-MM-DD HH:mm:ss"),
+      updated_at: moment(run.updated_at).format("YYYY-MM-DD HH:mm:ss"),
+      ladder_count: countLookup[run.run_id] || 0, 
+    }));
+
+    return formattedRunIds;
   } catch (err) {
     console.error("error in findRunIds: ", err);
     return null;
