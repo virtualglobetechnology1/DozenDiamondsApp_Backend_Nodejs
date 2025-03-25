@@ -93,13 +93,11 @@ const {
   fetchAllClosedOrderTrades,
 } = require("../orderTrade/orderTradeController.js");
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
-const { cancelRealOrder, angelOneModifyRuleMethod } = require("../brokerApis/angelOneApis/angelOneMethods.js");
+const { cancelRealOrder, angelOneModifyRuleMethod, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 // const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
 const { sequelizeInstance } = require("../../util/database.js");
-const { cashHoldingOrder } = require("./cashNeededholding.js");
 
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
-  const transaction = await sequelizeInstance.transaction();
   try {
     console.log("orderObject from createOrder", orderObject);
     let duplicateOrderList = [];
@@ -128,7 +126,32 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       if (recent_run) {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
+      const isGreaterthan250 = orderObject.order_open_price >= 250;
+      if (isGreaterthan250) {
+        const orderIsBuy = orderObject.order_type == "BUY";
+        let difference = orderIsBuy
+          ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+          : (
+              0.05 -
+              (convertToCurrency(orderObject.order_open_price) % 0.05)
+            ).toFixed(2);
 
+        if (convertToCurrency(difference) != 0.05) {
+          if (orderIsBuy) {
+            let newPrice = (
+              convertToCurrency(orderObject.order_open_price) -
+              convertToCurrency(difference)
+            ).toFixed(2);
+            orderObject.order_open_price = newPrice;
+          } else {
+            let newPrice = (
+              convertToCurrency(orderObject.order_open_price) +
+              convertToCurrency(difference)
+            ).toFixed(2);
+            orderObject.order_open_price = newPrice;
+          }
+        }
+      }
       const orderDetails = await dd_orders.create(orderObject);
 
       console.log(orderDetails, "here is the orderDetails");
@@ -136,9 +159,8 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       createOrderList.push(orderDetails.dataValues);
       if (isInitialBuy == true) {
         console.log("Adding order to queue for processing...", orderQueue);
-        await orderQueue.add(orderObject, { delay: 20000 });
+        await orderQueue.add(orderObject, { delay: 120000 });
       }
-      // Commit the transaction if we created it
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
       await updateCountFieldsInAccountTbl(
@@ -276,53 +298,40 @@ const handleLimitOrders = async (
       previous_ladder_order_id: orderId,
     };
     console.log("here the buy order is being created");
-    console.log("buyOrderObject in handleLimitOrders", buyOrderObject);
-    const ladderDetails = await dd_ladders_implementation.findOne({where:{lad_id:orderDetails.order_ladder_id},raw:true})
-    console.log(ladderDetails,"iii");
-    
-    let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( Number(ladderDetails.lad_cash_needed) , Number( ladderDetails.lad_initial_buy_price));
-        console.log("I am here handleLimitOrders")
-    let holdingOrderDetails = {
+    const buyorderDetails = await createOrder(
+      buyOrderObject,
+      orderDetails.order_trading_mode
+    );
+
+      const deleteOrder = await dd_orders.update({isDeletedOrders:true},{where:{ order_ladder_id: orderDetails.order_ladder_id, order_follow_up:"Cash_holding_order"}},{raw:true})
+
+     let buyholdingOrderObject = {
       order_type: "BUY",
       order_status: "OPEN",
-      order_ladder_name: ladderDetails.lad_name,
+      order_ladder_name: orderDetails.order_ladder_name,
       order_user_id: userId,
-      order_position_id: null,
-      order_ladder_id: ladderDetails.lad_id,
+      order_position_id: orderDetails.order_position_id,
+      order_ladder_id: orderDetails.order_ladder_id,
       order_automated: 1,
       order_open_price: actualLowerBuyOrderPrice,
-      order_trading_mode: ladderDetails.lad_trading_mode,
+      order_trading_mode: orderDetails.order_trading_mode,
       order_units: unitsToBuyAtLowerPrice,
       order_closed_units: 0,
       order_cash_gain: 0,
       order_realized_profit: 0,
-      order_exchange: ladderDetails.lad_exchange,
-      order_ticker_id: ladderDetails.lad_ticker_id,
-      order_stock_name: ladderDetails.lad_ticker,
+      order_exchange: orderDetails.order_exchange,
+      order_ticker_id: orderDetails.order_ticker_id,
+      order_stock_name: orderDetails.order_stock_name,
+      previous_ladder_order_id: orderId,
       order_follow_up:"Cash_holding_order",
-      isDeletedOrders: false,
-    }
-    console.log("orderHoldingDetail",holdingOrderDetails);
-    let buyorderDetails = null;
-    if (orderDetails.order_trading_mode == "REAL") {
-      buyorderDetails = await createRealTradingOrder(
-        buyOrderObject,
-      );
-      // await createRealTradingOrder(holdingOrderDetails)
-    } else {
-      buyorderDetails = await createOrder(
-        buyOrderObject,
-        orderDetails.order_trading_mode,
-        true
-      );
-      // await dd_orders.update({isDeletedOrders:true , order_status:"CLOSED"},{where:{order_type:"BUY" ,order_follow_up:"Cash_holding_order" , order_ladder_id:ladderDetails.lad_id , order_user_id:userId}})
-      // await createOrder(holdingOrderDetails, ladderDetails.lad_trading_mode, true);
-      console.log("Checking modifyRealCashHoldingOrder:", typeof modifyRealCashHoldingOrder);
-      await modifyRealCashHoldingOrder(holdingOrderDetails);
-    }
-
+     }
+  
+     const buyholdingorderDetails = await createOrder(
+      buyholdingOrderObject,
+      orderDetails.order_trading_mode
+    );
     console.log("buyorderDetails--------------------------", buyorderDetails);
-
+    console.log("buyorderDetails--------------------------", buyholdingorderDetails);
     let buyOrderTradeObject = {
       ot_order_type: "BUY",
       ot_order_status: "OPEN",
@@ -342,6 +351,7 @@ const handleLimitOrders = async (
       ot_exchange: orderDetails.order_exchange,
       ot_trade_buy_price: tradeDetails.trade_execution_price,
     };
+    
     if (buyOrderObject && sellOrderDetails) {
       if (buyorderDetails.createOrderList != 0) {
         buyOrderTradeObject.ot_order_id =
@@ -353,6 +363,7 @@ const handleLimitOrders = async (
           res
         );
       }
+
       if (
         sellOrderDetails.createOrderList != 0 &&
         buyorderDetails.createOrderList != 0
@@ -624,7 +635,12 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
       },
       raw: true,
     });
+    console.log(
+      "here are the ladders from the checkSellOrderForLadder",
+      ladders
+    );
     for (const ladder of ladders) {
+      console.log("here is the single ladder", ladder);
       const tradingMode = ladder.lad_trading_mode;
       const ladderId = ladder.lad_id;
       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
@@ -653,7 +669,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
         },
         raw: true,
       });
-
+      console.log("here is the ladder ticker id", ladder.lad_ticker_id);
       const ltpStockPrice = await dd_stock.findOne({
         where: {
           ticker_id: ladder.lad_ticker_id,
@@ -714,8 +730,8 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
 
           const order = {
             units: sellOrder.order_units,
-            price: null,
-            productType: "MARKET",
+            price: sellOrder.order_open_price,
+            productType: "LIMIT",
             orderType: "SELL",
             tickerId: ladderDetails.lad_ticker_id,
             userId: userId,
@@ -854,6 +870,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                   postn_user_id: userId,
                   postn_ticker_id: unsettledTrades[0].trade_ticker_id,
                   postn_position_status: "OPEN",
+                  isDeletedPosition: false,
                 },
               });
 
@@ -909,6 +926,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
     const open_price = convertToCurrency(ltpStockPrice.ticker_price);
 
     const orderList = await dd_orders.findAll({
+      attributes: ["order_id", "order_stock_name", "order_exchange", "order_user_id", "broker_uid", "broker_order_id", "broker_gtt_id"],
       where: {
         order_status: "OPEN",
         order_ladder_id: ladderId,
@@ -920,7 +938,11 @@ const executeDeleteLadderSellOrderForRealTrading = async (
     if (orderList.length > 0) {
       if (tradingMode == "REAL") {
         await Promise.all(orderList.map(async (orderToCancel) => {
-          await cancelRealOrder(orderObject.order_user_id, orderToCancel);
+          if (orderToCancel.broker_gtt_id) {
+            await cancelGTTRealOrder(orderToCancel);
+          } else {
+            await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+          }
         }));
       } else {
         await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
@@ -943,7 +965,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       order_position_id: orderObject.order_position_id,
       order_ladder_id: orderObject.order_ladder_id,
       order_automated: 1,
-      order_open_price: open_price,
+      order_open_price: orderObject.order_open_price,
       order_trading_mode: orderObject.order_trading_mode,
       order_units: -ladderDetails.lad_current_quantity,
       order_closed_units: 0,
@@ -1594,7 +1616,11 @@ const executeClosePositionSellOrderForRealTrading = async (
           brokerOrderDetails.status == "Rejected" &&
           brokerOrderDetails.orderType == "SELL"
         ) {
-          await cancelRealOrder(orderObject.order_user_id, orderObject);
+          if (orderObject.broker_gtt_id) {
+            await cancelGTTRealOrder(orderObject);
+          } else {
+            await cancelRealOrder(orderObject.order_user_id, orderObject);
+          }
         }
 
         if (
@@ -4448,6 +4474,7 @@ const executeOrderForSimulation = async (
 ) => {
   try {
     console.log("orderList111", orderList);
+    console.log("here is the tradingMode", tradingMode, userId);
     const isSellOrderForPositionExecuted =
       await checkSellOrderForPositionReachedToSimulatedPrice(
         orderList,
@@ -5780,7 +5807,7 @@ const executeOrderForSimulation = async (
 
           console.log("at line number 3743");
           const result = await checkWithPrice(
-            convertToCurrency(tickerActualPrice[0].us_simulated_price),
+            convertToCurrency(price),
             ladderQuantity,
             ladderOpenOrderDetails.sellPrice,
             ladderOpenOrderDetails.buyPrice,
@@ -6262,6 +6289,7 @@ const fetchAllOpenOrder = async (userId, tradingMode, tickerId) => {
       where: {
         order_user_id: userId,
         order_status: "OPEN",
+        order_follow_up:"Buy&Sell",
         order_trading_mode: tradingMode,
         isDeletedOrders: false,
       },
@@ -6443,106 +6471,138 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
   }
 };
 
-const createRealCashHoldingOrder = async(orderObject) =>{
-  try {  
+const createRealCashHoldingOrder = async (orderObject) => {
+  try {
 
-       let duplicateOrderList = [];
-       let createOrderList = [];
+    let duplicateOrderList = [];
+    let createOrderList = [];
 
-       let isDuplicateOrder = await dd_orders.findOne({
-           where: orderObject,
-           raw: true,
-       }) 
+    let isDuplicateOrder = await dd_orders.findOne({
+      where: orderObject,
+      raw: true,
+    })
 
-       console.log("isDuplicateOrder2030", isDuplicateOrder);
-       if (isDuplicateOrder != null) {
-           duplicateOrderList.push(orderObject);
-       }else{
-           const ruleDetails = {
-               tradingsymbol: orderObject.order_stock_name,  // e.g., 'TCS'
-               exchange: orderObject.order_exchange,         // e.g., 'NSE'
-               transactiontype: orderObject.order_type,      // e.g., 'BUY'
-               qty: orderObject.order_units,                // Take from order_units
-               triggerprice: orderObject.order_open_price   // Take from order_open_price
-           };
-           const response = await angelOneCreateRuleMethod(ruleDetails,orderObject);
-           console.log("response from angelOneCreateRuleMethod", response);
-           
-           if (response?.status == true) {
-               orderObject.broker_gtt_id = response?.data?.id;
+    console.log("isDuplicateOrder2030", isDuplicateOrder);
+    if (isDuplicateOrder != null) {
+      duplicateOrderList.push(orderObject);
+    } else {
+      const ruleDetails = {
+        tradingsymbol: orderObject.order_stock_name,  // e.g., 'TCS'
+        exchange: orderObject.order_exchange,         // e.g., 'NSE'
+        transactiontype: orderObject.order_type,      // e.g., 'BUY'
+        qty: orderObject.order_units,                // Take from order_units
+        triggerprice: orderObject.order_open_price   // Take from order_open_price
+      };
+      const response = await angelOneCreateRuleMethod(ruleDetails, orderObject);
+      console.log("response from angelOneCreateRuleMethod", response);
 
-               const orderDetails = await angelOneListRuleMethod( orderObject.order_user_id, orderObject.broker_gtt_id);
-               console.log("orderDetails from angelOneListRuleMethod", orderDetails);
+      if (response?.status == true) {
+        orderObject.broker_gtt_id = response?.data?.id;
 
-               if(orderDetails?.status == true && orderDetails?.data?.status == "NEW"){
-                   createOrderList.push(orderDetails);
-               }
-           }
-       }
-      return {
-          status: true,
-          duplicateOrderList: duplicateOrderList,
-          createOrderList: createOrderList
+        const orderDetails = await angelOneListRuleMethod(orderObject.order_user_id, orderObject.broker_gtt_id);
+        console.log("orderDetails from angelOneListRuleMethod", orderDetails);
+
+        if (orderDetails?.status == true && orderDetails?.data?.status == "NEW") {
+          createOrderList.push(orderDetails);
+        }
       }
-      
-   
+    }
+    return {
+      status: true,
+      duplicateOrderList: duplicateOrderList,
+      createOrderList: createOrderList
+    }
+
+
   } catch (error) {
-   console.log("Error in createRealCashHoldingOrder: ", error);
-   throw error;
+    console.log("Error in createRealCashHoldingOrder: ", error);
+    throw error;
   }
 }
 
-const modifyRealCashHoldingOrder = async(orderObject) =>{
-try {
+const modifyRealCashHoldingOrder = async (orderObject) => {
+  try {
 
-   console.log("modifyRealCashHoldingOrder2070___");
-   
-   let createOrderList = [];
-   let OrderCashHoldingDetails = await dd_orders.findAll({
-       where: {
-           order_user_id: orderObject.order_user_id,
-           order_stock_name: orderObject.order_stock_name,
-           order_type: orderObject.order_type,
-           order_trading_mode: orderObject.order_trading_mode,
-           order_follow_up:"Cash_holding_order",
-           order_ladder_id: orderObject.order_ladder_id,
-           isDeletedOrders: false
-   },
-   raw: true
-   })
+    console.log("modifyRealCashHoldingOrder2070___");
 
-   console.log("OrderCashHoldingDetails", OrderCashHoldingDetails);
-   
+    let createOrderList = [];
+    let OrderCashHoldingDetails = await dd_orders.findAll({
+      where: {
+        order_user_id: orderObject.order_user_id,
+        order_stock_name: orderObject.order_stock_name,
+        order_type: orderObject.order_type,
+        order_trading_mode: orderObject.order_trading_mode,
+        order_follow_up: "Cash_holding_order",
+        order_ladder_id: orderObject.order_ladder_id,
+        isDeletedOrders: false
+      },
+      raw: true
+    })
 
-   if(OrderCashHoldingDetails.length > 0){
-     const ruleDetails = {
-       id: OrderCashHoldingDetails[0].broker_gtt_id,
-       tradingsymbol: orderObject.order_stock_name,  
-       exchange: orderObject.order_exchange,         
-       transactiontype: orderObject.order_type,      
-       qty: orderObject.order_units,               
-       triggerprice: orderObject.order_open_price  
-     }
-     console.log("ruleDetails",ruleDetails)
-       const response = await angelOneModifyRuleMethod(ruleDetails,orderObject);
-       if (response?.status == true) {
-           orderObject.broker_gtt_id = response?.data?.id;
-           createOrderList.push(orderObject)
+    console.log("OrderCashHoldingDetails", OrderCashHoldingDetails);
 
-           await dd_orders.update({ order_status:"CLOSED" , isDeletedOrders:true }, { where: {  order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up:"Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
-       }
-   }
-   return {
-       status: true,
-       createOrderList: createOrderList
-   }
-} catch (error) {
-   console.log("Error in modifyRealCashHoldingOrder: ", error);
-   throw error;
+
+    if (OrderCashHoldingDetails.length > 0) {
+      const ruleDetails = {
+        id: OrderCashHoldingDetails[0].broker_gtt_id,
+        tradingsymbol: orderObject.order_stock_name,
+        exchange: orderObject.order_exchange,
+        transactiontype: orderObject.order_type,
+        qty: orderObject.order_units,
+        triggerprice: orderObject.order_open_price
+      }
+      console.log("ruleDetails", ruleDetails)
+      const response = await angelOneModifyRuleMethod(ruleDetails, orderObject);
+      if (response?.status == true) {
+        orderObject.broker_gtt_id = response?.data?.id;
+        createOrderList.push(orderObject)
+
+        await dd_orders.update({ order_status: "CANCELED", isDeletedOrders: true }, { where: { order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up: "Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
+      }
+    }
+    return {
+      status: true,
+      createOrderList: createOrderList
+    }
+  } catch (error) {
+    console.log("Error in modifyRealCashHoldingOrder: ", error);
+    throw error;
+  }
 }
-}
+const multipleOfTick = async (orderId) => {
+  const orderObject = await dd_orders.findOne({ where: { order_id: orderId } });
+
+  const isGreaterthan250 = orderObject.order_open_price >= 250;
+  if (isGreaterthan250) {
+    const orderIsBuy = orderObject.order_type == "BUY";
+    let difference = orderIsBuy
+      ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+      : (
+          0.05 -
+          (convertToCurrency(orderObject.order_open_price) % 0.05)
+        ).toFixed(2);
+
+    if (convertToCurrency(difference) != 0.05) {
+      if (orderIsBuy) {
+        let newPrice = (
+          convertToCurrency(orderObject.order_open_price) -
+          convertToCurrency(difference)
+        ).toFixed(2);
+        orderObject.order_open_price = newPrice;
+      } else {
+        let newPrice = (
+          convertToCurrency(orderObject.order_open_price) +
+          convertToCurrency(difference)
+        ).toFixed(2);
+        orderObject.order_open_price = newPrice;
+      }
+    }
+  }
+  return orderObject.order_open_price;
+};
 
 module.exports = {
+  multipleOfTick,
   executeOrderForSimulation,
   fetchAllOpenOrder,
   updateOrderStatusParameters,

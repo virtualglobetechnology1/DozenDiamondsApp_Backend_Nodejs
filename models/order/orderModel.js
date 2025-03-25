@@ -106,6 +106,7 @@ const dd_orders = sequelizeInstance.define(
     broker_gtt_id:{
       type: DataTypes.INTEGER,
       allowNull: true,
+      defaultValue: null,
     },
     order_stock_name: {
       type: DataTypes.STRING(255),
@@ -122,7 +123,8 @@ const dd_orders = sequelizeInstance.define(
         "NO_FOLLOW_UP",
         "replicate_trade_no_follow_up",
         "reduce_trade_no_follow_up",
-        "PARTIAL_NO_FOLLOW_UP"
+        "PARTIAL_NO_FOLLOW_UP",
+        "Cash_holding_order"
       ),
       allowNull: false,
       defaultValue: "Buy&Sell",

@@ -263,27 +263,35 @@ const updateLtpViaBroker = async (req, res, next) => {
   }
 };
 const getSimulatedCurrentPriceWithTickerAndTickerId = async (
-  tickerIdList,
+  tickerId,
   userId,
   tradingMode
 ) => {
   try {
     // Fetch simulated values for the user and ticker list
-    const AllRequiredSimulatedValueParameterList = await dd_user_stock.findAll({
+    let AllRequiredSimulatedValueParameterList = await dd_user_stock.findAll({
       attributes: [
         "us_ticker_id",
         "user_id",
         "us_simulated_price", // Removed duplicate us_ticker_id
       ],
       where: {
-        us_ticker_id: tickerIdList,
+        us_ticker_id: tickerId,
         user_id: userId,
         isDeleteUserStock: false,
         trading_mode: tradingMode,
       },
       raw: true,
     });
-
+    if (AllRequiredSimulatedValueParameterList.length == 0) {
+      AllRequiredSimulatedValueParameterList = [
+        {
+          us_ticker_id: tickerId,
+          user_id: userId,
+          us_simulated_price: null,
+        },
+      ];
+    }
     console.log(
       "here is the AllRequiredSimulatedValueParameterList",
       AllRequiredSimulatedValueParameterList
@@ -291,16 +299,14 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
     // Fetch LTP prices for the ticker list
     const getltpPrice = await dd_stock.findAll({
       attributes: ["ticker_id", "ticker_price"],
-      where: { ticker_id: tickerIdList },
+      where: { ticker_id: tickerId },
       raw: true,
     });
-
     // Create a mapping of ticker_id to ticker_price
     const priceMap = getltpPrice.reduce((acc, priceItem) => {
       acc[priceItem.ticker_id] = priceItem.ticker_price;
       return acc;
     }, {});
-
     // Combine the results
     const combinedResults = AllRequiredSimulatedValueParameterList.map(
       (item) => ({
@@ -308,7 +314,6 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
         us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || "0", // Match price using the map
       })
     );
-
     return combinedResults; // Return the combined results
   } catch (error) {
     console.log("Error:", error);
@@ -660,6 +665,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
     return { status: false, error: error };
   }
 };
+// getSimulatedCurrentPriceWithTickerAndTickerId(9885, 1653, "REALTIME-PAPER");
 
 module.exports = {
   findTickerPriceByLadIdFromDB,

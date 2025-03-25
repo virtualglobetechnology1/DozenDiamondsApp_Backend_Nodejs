@@ -8,57 +8,50 @@ const {
 const { TOTP } = require("totp-generator");
 
 let smart_api = new SmartAPI({
-  api_key: process.env.API_KEY, // PROVIDE YOUR API KEY HERE
-  // OPTIONAL : If user has valid access token and refresh token then it can be directly passed to the constructor.
-  // access_token: "YOUR_ACCESS_TOKEN",
-  // refresh_token: "YOUR_REFRESH_TOKEN"
+  api_key: process.env.API_KEY,
 });
+const moment = require("moment");
 
 const fs = require("fs");
+const { dd_stock } = require("../../models/stock/stockModel");
+const { generateSmartApiToken } = require("../cronScheduler/corn");
+const {
+  ANGEL_ONE_COOKIE,
+  ANGEL_ONE_CANDLE_DATA,
+  HOLIDAYS_2025,
+} = require("../brokerApis/angelOneApis/angelOneApiConstant");
+const { BadRequestError } = require("../errorhandler/responseHandler");
 //DLoIJVNO //xPBSOnJE
 
+const ANGEL_ONE_HEADER = (token, apiKey) => {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+    "X-PrivateKey": `${apiKey}`,
+    Accept: "application/json",
+    Cookie: ANGEL_ONE_COOKIE.STRING,
+    "X-UserType": "USER",
+    "X-SourceID": "WEB",
+    "X-ClientLocalIP": "CLIENT_LOCAL_IP",
+    "X-ClientPublicIP": "CLIENT_PUBLIC_IP",
+    "X-MACAddress": "MAC_ADDRESS",
+  };
+};
+
 module.exports = {
-  getLtpStockListByTokenSymbols: async (bseTokenSymbolList, nseTokenSymbolList) => {
+  getLtpStockListByTokenSymbols: async (
+    bseTokenSymbolList,
+    nseTokenSymbolList
+  ) => {
     try {
       console.log("bseTokenSymbolList", bseTokenSymbolList);
       console.log("nseTokenSymbolList", nseTokenSymbolList);
-      // const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
-      // const sessionData = await smart_api.generateSession(
-      //   "P481181",
-      //   "2023",
-      //   `${token.otp}`
-      // );
 
-      // // console.log("token", token);
-      // console.log("sessionData", sessionData);
-
-      // const jwtToken = await sessionData.data.jwtToken;
       let jwtToken = process.env.JWT_TOKEN;
       jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
 
-      // console.log("jwtToken", jwtToken);
-      // const refreshToken = await sessionData.data.refreshToken;
-      // const feedToken = await sessionData.data.feedToken;
-
-      // const response = await axios.post(
-      //   "https://apiconnect.angelbroking.com/rest/secure/angelbroking/market/v1/quote/",
-      //   {
-      //     mode: "LTP",
-      //     exchangeTokens: {
-      //       BSE: tokenSymbolList,
-      //     },
-      //   },
-      //   {
-      //     headers: {
-      //       "X-PrivateKey": "1eJAppsH",
-      //       Authorization: `Bearer ${jwtToken}`,
-      //       "Content-Type": "application/json",
-      //     },
-      //   }
-      // );
       setTimeout(() => {
         console.log("After 1 second");
-        // Continue with the rest of your code here
       }, 1000);
       const fetch = require("node-fetch");
 
@@ -70,13 +63,13 @@ module.exports = {
       };
 
       if (nseTokenSymbolList) {
-        body.exchangeTokens.NSE = nseTokenSymbolList
+        body.exchangeTokens.NSE = nseTokenSymbolList;
       }
       if (bseTokenSymbolList) {
-        body.exchangeTokens.BSE = bseTokenSymbolList
+        body.exchangeTokens.BSE = bseTokenSymbolList;
       }
 
-      console.log("body", body)
+      console.log("body", body);
       const headers = {
         "X-PrivateKey": "1eJAppsH",
         Authorization: `Bearer ${jwtToken}`,
@@ -87,34 +80,113 @@ module.exports = {
         body: JSON.stringify(body),
         headers: headers,
       });
-      // console.log("Testresponse.data", response);
 
       let responseData = await response.json();
-
-
-      // console.log("response.data", responseData);
 
       if (responseData.success == false) {
         return responseData;
       } else {
         return responseData.data;
       }
-
-      // console.log("result", result);
     } catch (err) {
-      // console.error(err);
       throw err;
-      // return res.status(500).send({
-      //   status: false,
-      //   msg: "Internal Server Error",
-      //   error: {
-      //     code: "SERVER_ERROR",
-      //     description: "An unexpected error occurred on the server.",
-      //     suggestion:
-      //       "Please try again later or contact support if the issue persists.",
-      //   },
-      //   err: err.message,
-      // });
+    }
+  },
+
+  updatePrevClosePriceInDDStockTbl: async (security_code, exchange) => {
+    // get ticker price
+    try {
+      const stock_details = await dd_stock.findOne({
+        where: { stock_security_code: security_code },
+        attributes: ["previous_close", "dd_stock_id"],
+        raw: true,
+      });
+
+      if (!stock_details) {
+        return;
+      }
+
+      if (!stock_details.previous_close) {
+        const jwtToken = await generateSmartApiToken();
+        const api_key = process.env.API_KEY;
+        const url = ANGEL_ONE_CANDLE_DATA;
+        const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
+
+        const today = moment(new Date(), "YYYY-MM-DD")
+          .format("YYYY-MM-DD")
+          .toString();
+        const todaySplitFormat = today.split("-");
+        let formattedDate = `${todaySplitFormat[2]}-${todaySplitFormat[1]}-${todaySplitFormat[0]}`;
+        let previousDayDate = moment(today, "YYYY-MM-DD")
+          .format("YYYY-MM-DD")
+          .toString();
+
+        if (HOLIDAYS_2025[formattedDate]) {
+          // for holiday
+          let splitFormat = previousDayDate.split("-");
+          formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
+
+          while (
+            HOLIDAYS_2025[formattedDate] ||
+            moment(previousDayDate).day() === 0 ||
+            moment(previousDayDate).day() === 6
+          ) {
+            previousDayDate = moment(previousDayDate, "YYYY-MM-DD")
+              .format("YYYY-MM-DD")
+              .toString();
+            splitFormat = previousDayDate.split("-");
+            formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
+          }
+        }
+
+        const fromDate = `${previousDayDate} 00:00`;
+        const toDate = `${previousDayDate} 23:59`;
+        const interval = "ONE_DAY";
+
+        const requestBody = {
+          exchange: exchange,
+          symboltoken: security_code,
+          interval: interval,
+          fromdate: fromDate,
+          todate: toDate,
+        };
+
+        const response = await fetch(url, {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify(requestBody),
+          maxBodyLength: Infinity,
+        });
+
+        const responseData = await response.json();
+
+        if (responseData?.message == "SUCCESS") {
+          const prevClosePrice = responseData.data[0][4];
+          // await dd_stock.update(
+          //   { previous_close: prevClosePrice },
+          //   {
+          //     where: { dd_stock_id: stock_details.dd_stock_id },
+          //   }
+          // );
+          return prevClosePrice;
+        } else {
+          throw new BadRequestError(responseData?.message);
+        }
+      } else {
+        const stock_details = await dd_stock.findOne({
+          where: { stock_security_code: security_code },
+          attributes: ["previous_close"],
+          raw: true,
+        });
+
+        return stock_details.previous_close;
+      }
+    } catch (err) {
+      console.error(
+        "here is the error from the updatePrevClosePriceInDDStockTbl ",
+        err
+      );
+      throw err;
     }
   },
 };

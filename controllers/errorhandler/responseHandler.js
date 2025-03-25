@@ -1,6 +1,12 @@
-const errorResponse = (res, statusCode, message, error = {}) => {
+const { errorLogger } = require("../logs/errorLogger");
+
+const errorResponse = (res, statusCode, message, error = {}, endPoint) => {
+  const date = new Date().toISOString();
   console.log("error", error);
   statusCode = error.statusCode || statusCode;
+  errorLogger.error(
+    `ENDPOINT: ${endPoint} Error: ${error.message} TIME ${date}`
+  );
   return res.status(statusCode).send({
     status: false,
     message,
@@ -25,7 +31,7 @@ const successResponse = (res, statusCode, message, data) => {
 class BadRequestError extends Error {
   constructor(message, statusCode = 400, description){
     super(message);
-    this.name = "BadRequestError"
+    this.name = "BadRequestError";
     this.statusCode = statusCode;
     this.code = statusCode;
     this.description = description || message;

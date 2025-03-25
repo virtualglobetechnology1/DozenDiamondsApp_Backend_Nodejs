@@ -834,7 +834,8 @@ const executeOrderForFomoBuySellOrder = async (
           const tickerActualPrice =
             await getSimulatedCurrentPriceWithTickerAndTickerId(
               orderObject.order_ticker_id,
-              orderObject.order_user_id
+              orderObject.order_user_id,
+              tradingMode
             );
           const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
             orderObject.order_ladder_id,

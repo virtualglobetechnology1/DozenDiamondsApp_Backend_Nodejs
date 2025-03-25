@@ -27,6 +27,10 @@ const { decrementWatchlistCount } = require("../watchList/watchListMethod");
 const { updateCountFieldsInAccountTbl } = require("../account/accountMethods");
 const { create_user_activity } = require("../activity/activityMethods");
 const { sequelizeInstance } = require("../../util/database");
+const ladder = require("../../validation/ladder");
+const {
+  updatePrevClosePriceInDDStockTbl,
+} = require("../smartAPIs/smartApiFunctions");
 
 const createRetainLadder = async (
   res,
@@ -82,7 +86,7 @@ const createRetainLadder = async (
         lad_target_price: ladder.targetPrice,
         lad_num_of_steps_above: ladder.calculatedStepsAbove,
         lad_num_of_steps_below: ladder.numberOfStepsBelow,
-        lad_cash_needed: ladder.cashNeeded,
+        lad_cash_needed: ladder.actualCashAllocated,
         lad_initial_buy_price: ladder.initialBuyPrice,
         lad_current_quantity: 0,
         lad_step_size: ladder.stepSize,
@@ -180,6 +184,11 @@ const createRetainLadder = async (
       }
     );
 
+    await updatePrevClosePriceInDDStockTbl(
+      stockDetails.ticker_security_code,
+      stockExchange
+    );
+
     await dd_stock.increment("number_of_ladder", {
       by: 1,
       where: { ticker_id: ladTickerId },
@@ -187,63 +196,6 @@ const createRetainLadder = async (
     });
 
     await updateCountFieldsInAccountTbl(userId, tradingMode, transaction);
-
-    const userAccountDetails = await dd_user_account_details.findOne({
-      where: {
-        account_user_id: userId,
-        isAccountDetailsDeleted: false,
-        account_trading_mode: tradingMode,
-      },
-      raw: true,
-    });
-    console.log("here is the userAccountDetails", userAccountDetails);
-    const currentFundsInPlay = userAccountDetails
-      ? parseFloat(userAccountDetails.account_funds_in_play)
-      : 0;
-    const unallocatedCash = userAccountDetails
-      ? parseFloat(userAccountDetails.account_unallocated_cash)
-      : 0;
-    // Log all ladder variables
-
-    // Calculate values separately and log sums
-    const updatedFundsInPlay = currentFundsInPlay + ladder.cashAssigned;
-    const updatedCashLeft = currentFundsInPlay + ladder.cashAssigned;
-    const updatedCashDeposit = currentFundsInPlay + ladder.cashAssigned;
-    const updatedUnallocatedCash =
-      unallocatedCash + (ladder.cashAssigned - ladder.actualCashAllocated);
-    const updatedCashForNewLadders =
-      unallocatedCash + (ladder.cashAssigned - ladder.actualCashAllocated);
-
-    const isCreated = await dd_user_account_details.update(
-      {
-        account_funds_in_play: updatedFundsInPlay,
-        account_cash_left: updatedFundsInPlay,
-        account_cash_deposit: updatedFundsInPlay,
-        account_unallocated_cash: updatedUnallocatedCash,
-        account_cash_for_new_ladders: updatedCashForNewLadders,
-        account_cash_left_in_ladders: 0.0,
-        account_cash_needed_for_active_ladders: ladder.actualCashAllocated,
-        account_extra_cash_left: 0.0,
-        account_extra_cash_generated: 0.0,
-        account_unsold_stocks_cash_gain: 0.0,
-        account_cash_needed_for_inactive_ladders: 0.0,
-        account_selected_tickers_count: 0,
-        account_active_ladders_count: 0,
-        account_inactive_ladders_count: 0,
-        account_open_orders_count: 0,
-        account_realized_profit: 0.0,
-        recent_run: runId,
-        account_trading_mode: tradingMode,
-      },
-      {
-        where: {
-          account_user_id: userId,
-          account_trading_mode: tradingMode,
-          isAccountDetailsDeleted: false,
-        },
-        transaction,
-      }
-    );
   } catch (err) {
     console.error("calculateAndCreateNewLadder error: ", err);
     throw err;
@@ -439,45 +391,227 @@ const retainLadder = async (
 };
 
 function calculateLadderParameters(ladderDetails, currentPrice) {
-  console.log("here is the ladderDetails 186", ladderDetails);
-  let initialBuyPrice = convertToCurrency(currentPrice);
-  let targetPrice =
-    initialBuyPrice * convertToCurrency(ladderDetails.target_price_multiplier);
-  let initialBuyCash =
-    (convertToCurrency(ladderDetails.lad_cash_assigned) *
-      (2 * convertToCurrency(ladderDetails.target_price_multiplier) - 2)) /
-    (2 * convertToCurrency(ladderDetails.target_price_multiplier) - 1);
-  let initialBuyQuantity = Math.floor(initialBuyCash / initialBuyPrice);
-  let actualBuyCash = initialBuyQuantity * initialBuyPrice;
-  let orderSize = convertToCurrency(
+  console.log("Starting calculateLadderParameters...");
+  console.log("Input ladderDetails:", ladderDetails);
+  console.log("Current Price:", currentPrice);
+
+  const targetMultiplier = convertToCurrency(
+    ladderDetails.target_price_multiplier
+  );
+  let stepSize = convertToCurrency(ladderDetails.lad_step_size);
+  const cashAssigned = convertToCurrency(ladderDetails.lad_cash_assigned);
+  const initialBuyPrice = convertToCurrency(currentPrice);
+  const orderSizeFromDetails = convertToCurrency(
     ladderDetails.lad_default_buy_sell_quantity
   );
-  let calculatedStepsAbove = initialBuyQuantity / orderSize;
-  let stepSize = (targetPrice - initialBuyPrice) / calculatedStepsAbove;
-  let numberOfStepsBelow = Math.floor(initialBuyPrice / stepSize);
-  let cashNeeded = (initialBuyPrice / 2) * orderSize * numberOfStepsBelow;
-  let actualCashAllocated = actualBuyCash + cashNeeded;
+  let orderSize = orderSizeFromDetails;
 
-  return {
-    cashAssigned: convertToCurrency(ladderDetails.lad_cash_assigned),
-    targetPriceMultiplier: convertToCurrency(
-      ladderDetails.target_price_multiplier
-    ),
+  console.log("Target Multiplier:", targetMultiplier);
+  console.log("Step Size:", stepSize);
+  console.log("Cash Assigned:", cashAssigned);
+  console.log("Initial Buy Price:", initialBuyPrice);
+  console.log("Order Size from Details:", orderSizeFromDetails);
+
+  const differenceBetweenOrderPriceAndCurrentPrice =
+    initialBuyPrice - convertToCurrency(ladderDetails.lad_initial_buy_price);
+
+  console.log(
+    "Difference Between Order Price and Current Price:",
+    differenceBetweenOrderPriceAndCurrentPrice
+  );
+
+  const stepMultipler = Math.ceil(
+    differenceBetweenOrderPriceAndCurrentPrice / stepSize
+  );
+  console.log("Step Multiplier:", stepMultipler);
+
+  const noOfStepsBelowAtThesePrice =
+    ladderDetails.lad_num_of_steps_below + stepMultipler;
+  console.log("No of Steps Below at This Price:", noOfStepsBelowAtThesePrice);
+
+  const cashNeededAtThesePrice =
+    (initialBuyPrice / 2) * orderSize * noOfStepsBelowAtThesePrice;
+  console.log("Cash Needed at This Price:", cashNeededAtThesePrice);
+
+  const initialBuyCash =
+    ladderDetails.lad_cash_allocated - cashNeededAtThesePrice;
+  console.log("Initial Buy Cash:", initialBuyCash);
+
+  const initialBuyQuantity = Math.floor(initialBuyCash / initialBuyPrice);
+  console.log("Initial Buy Quantity:", initialBuyQuantity);
+
+  const actualBuyCash = initialBuyQuantity * initialBuyPrice;
+  console.log("Actual Buy Cash:", actualBuyCash);
+
+  const targetPrice =
+    (initialBuyQuantity / orderSize) * stepSize + initialBuyPrice;
+  console.log("Target Price:", targetPrice);
+
+  let calculatedStepsAbove = initialBuyQuantity / orderSize;
+  console.log("Calculated Steps Above:", calculatedStepsAbove);
+
+  if (orderSize === 0) {
+    let numOfStepsAbove = convertToCurrency(
+      ladderDetails.lad_num_of_steps_above
+    );
+    if (numOfStepsAbove === 0) {
+      numOfStepsAbove = 40; // Default fallback
+    }
+    orderSize = Math.floor(initialBuyQuantity / numOfStepsAbove);
+    if (orderSize == 0) {
+      orderSize = 1;
+    }
+    console.log("Adjusted Order Size:", orderSize);
+  }
+
+  if (stepSize == 0) {
+    let numOfStepsAbove = 40;
+    orderSize = Math.floor(initialBuyQuantity / numOfStepsAbove);
+    if (orderSize == 0) {
+      orderSize = 1;
+    }
+    calculatedStepsAbove = initialBuyQuantity / orderSize;
+    stepSize = (targetPrice - initialBuyPrice) / (calculatedStepsAbove || 1);
+
+    console.log("Adjusted Step Size:", stepSize);
+  }
+
+  const numberOfStepsBelow =
+    stepSize > 0 ? Math.floor(initialBuyPrice / stepSize) : 0;
+  console.log("Number of Steps Below:", numberOfStepsBelow);
+
+  const cashNeeded = (initialBuyPrice / 2) * orderSize * numberOfStepsBelow;
+  console.log("Cash Needed:", cashNeeded);
+
+  const actualCashAllocated = actualBuyCash + cashNeeded;
+  console.log("Actual Cash Allocated:", actualCashAllocated);
+
+  console.log("Final Calculated Parameters:", {
+    cashAssigned: Number(cashAssigned.toFixed(2)),
+    targetPriceMultiplier: Number(targetMultiplier.toFixed(2)),
     initialBuyPrice: Number(initialBuyPrice.toFixed(2)),
     targetPrice: Number(targetPrice.toFixed(2)),
     initialBuyCash: Number(initialBuyCash.toFixed(2)),
-    initialBuyQuantity: initialBuyQuantity,
+    initialBuyQuantity,
     actualBuyCash: Number(actualBuyCash.toFixed(2)),
-    orderSize: orderSize,
+    orderSize: Number(orderSize.toFixed(2)),
     calculatedStepsAbove: Number(calculatedStepsAbove.toFixed(2)),
     stepSize: Number(stepSize.toFixed(2)),
-    numberOfStepsBelow: numberOfStepsBelow,
+    numberOfStepsBelow,
+    cashNeeded: Number(cashNeeded.toFixed(2)),
+    actualCashAllocated: Number(actualCashAllocated.toFixed(2)),
+  });
+
+  return {
+    cashAssigned: Number(cashAssigned.toFixed(2)),
+    targetPriceMultiplier: Number(targetMultiplier.toFixed(2)),
+    initialBuyPrice: Number(initialBuyPrice.toFixed(2)),
+    targetPrice: Number(targetPrice.toFixed(2)),
+    initialBuyCash: Number(initialBuyCash.toFixed(2)),
+    initialBuyQuantity,
+    actualBuyCash: Number(actualBuyCash.toFixed(2)),
+    orderSize: Number(orderSize.toFixed(2)),
+    calculatedStepsAbove: Number(calculatedStepsAbove.toFixed(2)),
+    stepSize: Number(stepSize.toFixed(2)),
+    numberOfStepsBelow,
     cashNeeded: Number(cashNeeded.toFixed(2)),
     actualCashAllocated: Number(actualCashAllocated.toFixed(2)),
   };
 }
+
+const updateUserAccountDetails = async (userId, tradingMode, runId) => {
+  try {
+    const ladderDetails = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        isDeleteLadImp: false,
+        lad_trading_mode: tradingMode,
+      },
+      raw: true,
+    });
+
+    if (!ladderDetails.length) {
+      console.log("No ladders found for user.");
+      return;
+    }
+
+    // Accumulate values to avoid multiple updates
+    let totalFundsInPlay = 0;
+    let totalUnallocatedCash = 0;
+    let totalCashNeededForActiveLadders = 0;
+
+    for (const ladder of ladderDetails) {
+      console.log("here is the ladder: ", ladder);
+      totalFundsInPlay += convertToCurrency(ladder.lad_cash_assigned);
+      totalUnallocatedCash +=
+        convertToCurrency(ladder.lad_cash_assigned) -
+        convertToCurrency(ladder.lad_cash_allocated);
+      totalCashNeededForActiveLadders += convertToCurrency(
+        ladder.lad_cash_allocated
+      );
+    }
+
+    console.log(
+      "here is the totalFundsInPlay: ",
+      totalFundsInPlay,
+      totalUnallocatedCash,
+      totalCashNeededForActiveLadders
+    );
+    // Perform a single update
+    const isUpdated = await dd_user_account_details.update(
+      {
+        account_funds_in_play: totalFundsInPlay,
+        account_cash_left: totalFundsInPlay,
+        account_cash_deposit: totalFundsInPlay,
+        account_unallocated_cash: totalUnallocatedCash,
+        account_cash_for_new_ladders: totalUnallocatedCash,
+        account_cash_left_in_ladders: 0.0,
+        account_cash_needed_for_active_ladders: totalCashNeededForActiveLadders,
+        account_extra_cash_left: 0.0,
+        account_extra_cash_generated: 0.0,
+        account_unsold_stocks_cash_gain: 0.0,
+        account_cash_needed_for_inactive_ladders: 0.0,
+        account_selected_tickers_count: 0,
+        account_active_ladders_count: 0,
+        account_inactive_ladders_count: 0,
+        account_open_orders_count: 0,
+        account_realized_profit: 0.0,
+        recent_run: runId,
+        account_trading_mode: tradingMode,
+      },
+      {
+        where: {
+          account_user_id: userId,
+          account_trading_mode: tradingMode,
+          isAccountDetailsDeleted: false,
+        },
+      }
+    );
+
+    console.log("User account details updated successfully:", isUpdated);
+  } catch (err) {
+    console.error("Error in updateUserAccountDetails:", err);
+    throw err;
+  }
+};
+
+// (async () => {
+//   let ladderDetails = await dd_ladders_implementation.findOne({
+//     where: { lad_id: 4516 },
+//     raw: true,
+//   });
+
+//   if (ladderDetails) {
+//     // Convert Sequelize object to plain JS object
+//     let result = calculateLadderParameters(ladderDetails, 2);
+//     console.log(result);
+//   } else {
+//     console.log("Ladder details not found.");
+//   }
+// })();
 module.exports = {
   createRetainLadder,
   resetAccountParameters,
+  updateUserAccountDetails,
   retainLadder,
 };

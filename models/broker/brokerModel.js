@@ -148,6 +148,16 @@ const dd_broker = sequelizeInstance.define('dd_broker',
             values: ["authorized", "not_authorized", "in-process"],
             defaultValue: "not_authorized",
         },
+        broker_status:{
+            type: DataTypes.ENUM,
+            values: ["ACTIVE", "INACTIVE", "EXPIRED"],
+            defaultValue:"INACTIVE"
+        },
+        broker_warning_status:{
+            type: DataTypes.ENUM,
+            values: ["ACTIVE", "INACTIVE", "EXPIRED"],
+            defaultValue:"INACTIVE"
+        }
     }, {
     tableName: 'dd_broker',
     timestamps: true,  // Automatically handles created_at and updated_at
