@@ -5,7 +5,7 @@ const {
 } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
-const { Op } = require("sequelize");
+const { Op, where } = require("sequelize");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
@@ -540,6 +540,7 @@ const closePosition = async (req, res) => {
         }
       );
 
+
       return successResponse(
         res,
         200,
@@ -559,6 +560,200 @@ const closePosition = async (req, res) => {
     return errorResponse(res, 500);
   }
 };
+
+
+const ClosePositions = async (req, res) => {
+  try {
+    console.log("In close position___");
+
+    const userId = convertToUnits(req.params.id);
+    const { postnId, productType, limitPrice } = req.body;
+    let tickerName = null;
+    let tickerId = null;
+    // access order using positionId && close all the order based of postnId
+
+    // Access laders using postn_Id of unsold stocks
+    const laders = await dd_ladders_implementation.findAll({
+      where: {
+        lad_position_id: postnId,
+        lad_deleted: 0,
+        lad_current_quantity: { [Op.gt]: 0 },
+        isDeleteLadImp: false
+      },
+      order: [["createdAt", "ASC"]],
+      raw: true,
+    });
+
+    // calculate total unsold stocks
+    let ladderInfoAccordingToExchange = {};
+    let openPrice = null;
+    let exchanges = [];
+    let stockName = null;
+    let ladDefaultBuySellQuantity = null;
+
+    // Access price
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: {
+        user_id: laders[0].lad_user_id,
+        us_ticker_id: laders[0].lad_ticker_id,
+        isDeleteUserStock: false
+      },
+      raw: true,
+    });
+
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: laders[0].lad_ticker_id,
+      },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+
+    let price;
+
+    // Determine which price to use based on the trading mode
+    if (laders[0].lad_trading_mode === "REALTIME-PAPER" || laders[0].lad_trading_mode === "REAL") {
+      price = ltpStockPrice.ticker_price; // Use the broker-provided price
+    } else if (laders[0].lad_trading_mode === "SIMULATION-PAPER") {
+      console.log("stockData_____", stockData);
+      price = stockData.us_simulated_price; // Use the simulated price
+    }
+
+    if (laders) {
+      console.log("laders___", laders)
+      tickerName = laders[0].lad_ticker;
+      tickerId = laders[0].lad_ticker_id;
+      openPrice = productType === "LIMIT" ? limitPrice : price;
+      ladDefaultBuySellQuantity = laders[0].lad_default_buy_sell_quantity;
+
+      // maintaing total-unsold stock price according to exchange
+      laders.map((lader) => {
+        if (ladderInfoAccordingToExchange[lader.lad_exchange]) {
+          ladderInfoAccordingToExchange[lader.lad_exchange].unsoldStockPrice +=
+            lader.lad_current_quantity;
+        } else {
+          exchanges = [...exchanges, lader.lad_exchange];
+          ladderInfoAccordingToExchange[lader.lad_exchange] = {
+            unsoldStockPrice: lader.lad_current_quantity,
+          };
+        }
+      });
+
+    }
+
+    // create order for unsold stocks
+    const recentRun = await dd_recent_run.findOne({ where: { user_id: userId, trading_mode: laders[0].lad_trading_mode } })
+
+    const units = ladderInfoAccordingToExchange[laders[0].lad_exchange].unsoldStockPrice;
+    const orderData = {
+      order_type: "SELL",
+      order_status: "OPEN",
+      order_user_id: userId,
+      order_position_id: postnId,
+      order_automated: true,
+      order_open_price: openPrice,
+      order_trading_mode: laders[0].lad_trading_mode,
+      order_units: -units,
+      order_closed_units: 0,
+      order_cash_gain: 0,
+      order_realized_profit: 0,
+      order_exchange: laders[0].lad_exchange,
+      order_ticker_id: tickerId,
+      order_stock_name: tickerName,
+      order_follow_up: "NO_FOLLOW_UP",
+      order_ladder_id: laders[0].lad_id,
+      recent_run: recentRun?.dataValues?.recent_run_id
+    };
+
+    await dd_orders.update({ order_status: "CLOSED" },
+      {
+        where: {
+          order_position_id: postnId,
+        },
+      }
+    );
+
+    const sellOrderObject = await dd_orders.create(orderData, { plain: true });
+
+    await dd_positions.update({
+      postn_total_quantity: 0, postn_position_status: "CLOSED"
+    }, {
+      where: {
+        postn_id: postnId
+      }
+    })
+
+    const unsettledTrades = await dd_trades.findAll({
+      where: {
+        trade_ladder_id: laders[0].lad_id,
+        trade_status: "UNSETTLED",
+      },
+      raw: true,
+    });
+
+    if (unsettledTrades.length > 0) {
+      let totalUnsettledUnits = 0;
+      await Promise.all(
+        unsettledTrades.map(async (trade) => {
+          totalUnsettledUnits += trade.trade_unsettled_trade_units;
+
+          trade.trade_status = "SETTLED";
+          trade.trade_unsettled_trade_units = 0;
+
+          await dd_trades.update(
+            { trade_status: "SETTLED", trade_unsettled_trade_units: 0, trade_settled_trade_units: totalUnsettledUnits },
+            {
+              where: {
+                trade_ladder_id: laders[0].lad_id,
+                trade_status: "UNSETTLED",
+              },
+              raw: true,
+            }
+          );
+        })
+      );
+
+      const position = await dd_positions.findOne({
+        where: {
+          postn_user_id: userId,
+          postn_ticker_id: unsettledTrades[0].trade_ticker_id,
+          postn_position_status: "OPEN",
+          isDeletedPosition: false,
+        },
+      });
+
+      if (position) {
+        position.postn_total_quantity -= totalUnsettledUnits;
+        position.postn_realized_profit += totalRealizedProfit;
+
+        if (position.postn_total_quantity <= 0) {
+          position.postn_position_status = "CLOSED";
+          position.postn_total_quantity = 0;
+        }
+        await position.save();
+      }
+    }
+
+    await dd_ladders_implementation.update({
+      lad_deleted: true , lad_status:"INACTIVE"
+    }, {
+      where: {
+        lad_id: laders[0].lad_id
+      },raw:true
+    })
+
+    return successResponse(
+      res,
+      200,
+      "Success",
+      "Position successfully closed."
+    );
+  } catch (error) {
+    console.log(error);
+    return errorResponse(res, 500);
+  }
+}
 
 const downloadPositionCsv = async (req, res) => {
   try {
@@ -620,7 +815,7 @@ const downloadPositionCsv = async (req, res) => {
         },
         raw: true,
       });
-  
+
       console.log("ladderDetails", ladderDetails);
       // Calculate total profit/loss
       let totalProfitLoss =
@@ -710,4 +905,5 @@ module.exports = {
   fetchAllOpenPositions,
   closePosition,
   downloadPositionCsv,
+  ClosePositions
 };

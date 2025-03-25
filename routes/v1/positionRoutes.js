@@ -5,7 +5,8 @@ const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
   fetchAllOpenPositions, closePosition,
-  downloadPositionCsv
+  downloadPositionCsv,
+  ClosePositions
 } = require("../../controllers/position/positionController");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 
@@ -18,7 +19,7 @@ positionRouter.get(
   fetchAllOpenPositions
 );
 
-positionRouter.post("/user/:id/position/close", auth, isAuthenticated, closePosition)
+positionRouter.post("/user/:id/position/close", auth, isAuthenticated, ClosePositions)
 // tradeRouter.get("/ticker/sector-list", auth, searchSectorSymbolList)
 positionRouter.get("/user/:id/position/downloadCsv", auth, isAuthenticated,checkCurrentTradingMode, downloadPositionCsv)
 
