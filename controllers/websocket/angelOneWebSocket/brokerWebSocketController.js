@@ -425,6 +425,7 @@ const executeOrderForRealTrading = async (
         ) {
             await executeClosePositionSellOrderForRealTrading(
                 res,
+                order,
                 orderObject,
                 brokerOrderDetails,
                 isInitialBuy

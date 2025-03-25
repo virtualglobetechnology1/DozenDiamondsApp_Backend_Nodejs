@@ -537,10 +537,6 @@ const closePosition = async (req, res) => {
   }
 };
 
-
-
-
-
 const ClosePositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);

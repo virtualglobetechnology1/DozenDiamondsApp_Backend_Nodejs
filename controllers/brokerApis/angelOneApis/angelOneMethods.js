@@ -488,7 +488,7 @@ const createAngelOnePlaceOrderObject = (orderObject, options = {}) => {
 
 const cancelRealOrder = async (userId, orderToCancel) => {
     try {
-        if (orderToCancel) {
+        if (orderToCancel && orderToCancel.broker_uid) {
             const responseFromIndividualOrderStatus = angelOneIndividualOrderStatus(userId, orderToCancel.broker_uid);
             if (responseFromIndividualOrderStatus.status == "rejected") {
                 await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
@@ -499,7 +499,10 @@ const cancelRealOrder = async (userId, orderToCancel) => {
                 }
             }
         } else {
-            console.log("Order does not exist to cancel.")
+            if(orderToCancel.order_id){
+                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                console.log("Order does not exist to cancel.")
+            }
         }
     } catch (error) {
         throw error;
