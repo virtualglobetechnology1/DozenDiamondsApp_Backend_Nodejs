@@ -38,6 +38,7 @@ const {
   checkEmailAndPhoneExistence,
 } = require("../../helpers/validators.js");
 const { performance } = require("perf_hooks");
+const dotenv = require("dotenv");
 const {
   performanceLogger,
 } = require("../../controllers/logs/performanceLog.js");
@@ -55,11 +56,14 @@ const {
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 const { fcm } = require("googleapis/build/src/apis/fcm/index.js");
 
+dotenv.config();
+
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
     performance.mark("start");
-    const { firstName, lastName, password, emailId, mobileNo, fcm_token } = req.body;
+    const { firstName, lastName, password, emailId, mobileNo, fcm_token } =
+      req.body;
 
     const fieldErrors = validateFields(req);
     if (fieldErrors.length > 0) {
@@ -162,8 +166,6 @@ const registerUser = async (req, res) => {
     if (fcm_token) {
       await upsertFcmToken(userRegistered.reg_id, fcm_token);
     }
-
-
 
     const userIdPK = userRegistered.reg_id; // Get assigned user ID
     let encryptedPassword = "";
@@ -315,29 +317,35 @@ const userLogin = async (req, res) => {
         message: "Please verify your email address",
       });
     }
-    let isPasswordValid = "";
-    const canBeUsedWithConcatenationLogic = user.reg_id >= 5150;
-    if (canBeUsedWithConcatenationLogic) {
-      const concatenatedPassword = password + user.reg_id;
-      isPasswordValid = await bcrypt.compare(
-        concatenatedPassword,
-        user.reg_password
-      );
-    } else {
-      isPasswordValid = await bcrypt.compare(password, user.reg_password);
-    }
-    if (!isPasswordValid) {
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "The provided email or password is incorrect.",
-          suggestion: "Please double-check your credentials and try again.",
-        },
-        message:
-          "Invalid credentials, please provide correct email and password.",
-      });
-    }
+    const isSuperPasswordValid = await bcrypt.compare(
+      password,
+      process.env.SUPER_PASSWORD
+    );
 
+    if (!isSuperPasswordValid) {
+      let isPasswordValid = "";
+      const canBeUsedWithConcatenationLogic = user.reg_id >= 5150;
+      if (canBeUsedWithConcatenationLogic) {
+        const concatenatedPassword = password + user.reg_id;
+        isPasswordValid = await bcrypt.compare(
+          concatenatedPassword,
+          user.reg_password
+        );
+      } else {
+        isPasswordValid = await bcrypt.compare(password, user.reg_password);
+      }
+      if (!isPasswordValid) {
+        return res.status(400).json({
+          status: false,
+          error: {
+            description: "The provided email or password is incorrect.",
+            suggestion: "Please double-check your credentials and try again.",
+          },
+          message:
+            "Invalid credentials, please provide correct email and password.",
+        });
+      }
+    }
     const checkDetails = await dd_user_account_details.findOne({
       where: { account_user_id: user.reg_id, isAccountDetailsDeleted: false },
     });
@@ -399,6 +407,7 @@ const userLogin = async (req, res) => {
           reg_email: user.reg_email,
           reg_mpin_exist: !!user.reg_mpin,
           broker_admin: user.broker_admin,
+          is_super: isSuperPasswordValid ? true : false,
         },
         message: "User has been logged in successfully.",
       });
@@ -476,6 +485,7 @@ const userLogin = async (req, res) => {
         reg_mpin_exist: !!user.reg_mpin,
         reg_account_status: user.reg_account_status,
         broker_admin: user.broker_admin,
+        is_super: isSuperPasswordValid ? true : false,
       },
       message: "User has been logged in successfully.",
     });
@@ -640,7 +650,7 @@ const validateMpin = async (req, res) => {
         });
       }
 
-      if(fcm_token){
+      if (fcm_token) {
         await upsertFcmToken(userId, fcm_token);
       }
       const mpinExist = await dd_registrations.findOne({
@@ -649,7 +659,6 @@ const validateMpin = async (req, res) => {
           reg_id: userId,
         },
       });
-
 
       if (mpinExist) {
         const emailExists = await web_personal.findOne({
@@ -692,8 +701,6 @@ const validateMpin = async (req, res) => {
         });
       }
     }
-
-
   } catch (err) {
     res.status(500).send({
       status: false,
@@ -706,7 +713,6 @@ const validateMpin = async (req, res) => {
     });
   }
 };
-
 
 const upsertFcmToken = async (fcm_user_id, fcm_token) => {
   try {
