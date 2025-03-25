@@ -564,6 +564,39 @@ const decrementLadderCount = async (tickerId) => {
   }
 };
 
+const getMarketPrice = async (userId, ladderDetails) => {
+  try {
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: {
+        user_id: userId,
+        us_ticker_id: ladderDetails.lad_ticker_id,
+        isDeleteUserStock: false,
+      },
+      raw: true,
+    });
+
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: ladderDetails.lad_ticker_id,
+      },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+
+    let market_price;
+    if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
+      market_price = ltpStockPrice.ticker_price;
+    } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
+      market_price = stockData.us_simulated_price;
+    }
+
+    return market_price;
+  } catch (error) {
+    throw error;
+  }
+}
+
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -576,4 +609,5 @@ module.exports = {
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
+  getMarketPrice
 };
