@@ -1,3 +1,4 @@
+const { Op, Sequelize } = require("sequelize");
 const { dd_user_activity } = require("../../models/Activity/activityModel");
 const {
   dd_ladders_definition,
@@ -15,6 +16,7 @@ const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
 const { dd_selected_stocks } = require("../../util/associations");
+const moment = require('moment')
 
 
 const updateAllTablesRecentRuns = async (inActiveRunId, userId,tradingMode) => {
@@ -287,6 +289,9 @@ const findRunIds = async (findAllDeleted, userId) => {
       attributes: ["run_id","created_at","updated_at"],
       raw: true,
     });
+
+
+    console.log("runIds", runIds);
     if (runIds.length === 0) {
       return []; 
     }
@@ -314,4 +319,7 @@ const findRunIds = async (findAllDeleted, userId) => {
     return null;
   }
 };
+
+
+
 module.exports = { updateAllTablesRecentRuns, findRunIds };
