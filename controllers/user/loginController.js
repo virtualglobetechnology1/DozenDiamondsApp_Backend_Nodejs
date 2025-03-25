@@ -256,6 +256,7 @@ const registerUser = async (req, res) => {
 };
 const userLogin = async (req, res) => {
   try {
+    performance.mark("start");
     const { useremail, password, fcm_token } = req.body;
     const isEmailValid = emailRegex.test(useremail);
     const transaction = await sequelizeInstance.transaction();
@@ -476,6 +477,11 @@ const userLogin = async (req, res) => {
     }
 
     await transaction.commit();
+    performance.mark("end");
+    performance.measure("registerUser", "start", "end");
+    const duration = performance.getEntriesByName("registerUser")[0].duration;
+
+    performanceLogger.info(`registerUser took ${duration}ms`);
     return res.json({
       status: true,
       data: {
