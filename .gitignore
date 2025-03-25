@@ -1,4 +1,4 @@
 /node_modules
 .env
 **/*.log
-.smart-api-token.txt
+smart-api-token.txt
