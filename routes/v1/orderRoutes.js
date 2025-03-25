@@ -12,6 +12,7 @@ const {
 } = require("../../middleware/validate");
 const {
   getAllOpenOrderForFrontend,
+  getAllCashHoldingOpenOrderForFrontend,
   fetchAllClosedOrder,
   fetchAllCanceledOrder,
   createPartialOrder,
@@ -30,6 +31,10 @@ orderRouter.use(
 
 // orderRouter.post("/user/:id/ladder/add", auth, isAuthenticated, validateCreateLadderdata, isUserStockInSelectedStockList, isDublicateLadder, createLadder)
 orderRouter.get("/user/:id/order/fetch-all", getAllOpenOrderForFrontend);
+orderRouter.get(
+  "/user/:id/cashHolding-order/fetch-all",
+  getAllCashHoldingOpenOrderForFrontend
+);
 orderRouter.get("/user/:id/closed-order/fetch-all", fetchAllClosedOrder);
 orderRouter.get("/user/:id/canceled-order/fetch-all", fetchAllCanceledOrder);
 orderRouter.post(
