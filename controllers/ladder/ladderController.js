@@ -3296,7 +3296,7 @@ const resetLadder = async (req, res) => {
         { where: { lad_id: ladderDetails.lad_id } }
       );
 
-      await decrementLadderCount(ladderDetails.lad_ticker_id);
+      // await decrementLadderCount(ladderDetails.lad_ticker_id);
       return successResponse(res, 200, "ladder deleted successfully.");
     }
 
@@ -3412,14 +3412,14 @@ const resetLadder = async (req, res) => {
         { where: { lad_id: ladderDetails.lad_id } }
       );
 
-      await decrementLadderCount(ladderDetails.lad_ticker_id);
+      // await decrementLadderCount(ladderDetails.lad_ticker_id);
 
       const newUnallocatedCash = convertToCurrency(sellOrderObject.order_open_price) * convertToUnits(ladderDetails.lad_current_quantity) + convertToCurrency(ladderDetails.lad_cash_needed);
       const userAccountDetails = await dd_user_account_details.findOne({ attributes: ["account_unallocated_cash"], where: { account_user_id: ladderDetails.lad_user_id, isAccountDetailsDeleted: false, account_trading_mode: ladderDetails.lad_trading_mode }, raw: true })
       const newLadderCashNeeded = convertToCurrency(userAccountDetails.account_unallocated_cash) + convertToCurrency(newUnallocatedCash);
       await dd_user_account_details.update({ account_unallocated_cash: newLadderCashNeeded }, { where: { account_user_id: ladderDetails.lad_user_id, isAccountDetailsDeleted: false, account_trading_mode: ladderDetails.lad_trading_mode } })
 
-      console.log("unallocatedCash + ladderDetails.lad_cash_needed", newUnallocatedCash);
+      // console.log("unallocatedCash + ladderDetails.lad_cash_needed", newUnallocatedCash);
 
       // ladderDetails
       const ladderParameters = calculateLadderParameters(
