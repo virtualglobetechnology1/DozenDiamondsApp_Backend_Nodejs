@@ -3297,7 +3297,48 @@ const resetLadder = async (req, res) => {
       );
 
       // await decrementLadderCount(ladderDetails.lad_ticker_id);
-      return successResponse(res, 200, "ladder deleted successfully.");
+
+      const ladderParameters = calculateLadderParameters(
+        ladderDetails,
+        market_price
+      );
+
+      const recentRun = await dd_recent_run.findOne({
+        where: { user_id: ladderDetails.lad_user_id, trading_mode: ladderDetails.lad_trading_mode },
+      });
+
+      const newLadderName = await createLadderName(ladderDetails.lad_user_id, ladderDetails.lad_ticker_id);
+      await dd_ladders_implementation.create(
+        {
+          lad_user_id: ladderDetails.lad_user_id,
+          lad_ticker: ladderDetails.lad_ticker,
+          lad_name: newLadderName,
+          lad_status: "INACTIVE",
+          lad_cash_left: 0,
+          lad_minimum_price: 0,
+          lad_cash_gain: 0,
+          lad_ticker_id: ladderDetails.lad_ticker_id,
+          lad_exchange: ladderDetails.lad_exchange,
+          lad_trading_mode: ladderDetails.lad_trading_mode,
+          lad_cash_allocated: ladderParameters.actualCashAllocated,
+          lad_initial_buy_quantity: ladderParameters.initialBuyQuantity,
+          lad_default_buy_sell_quantity: ladderParameters.orderSize,
+          lad_target_price: ladderParameters.targetPrice,
+          lad_num_of_steps_above: ladderParameters.calculatedStepsAbove,
+          lad_num_of_steps_below: ladderParameters.numberOfStepsBelow,
+          lad_cash_needed: ladderParameters.cashNeeded,
+          lad_initial_buy_price: ladderParameters.initialBuyPrice,
+          lad_current_quantity: 0,
+          lad_step_size: ladderParameters.stepSize,
+          target_price_multiplier: ladderParameters.targetPriceMultiplier,
+          continue_trading_after_hitting_target_price:
+            ladderDetails.continue_trading_after_hitting_target_price,
+          lad_cash_assigned: ladderParameters.cashAssigned,
+          recent_run: recentRun?.dataValues?.recent_run_id,
+        },
+      );
+
+      return successResponse(res, 200, "ladder successfully reset.");
     }
 
 
