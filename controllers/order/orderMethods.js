@@ -286,17 +286,32 @@ const handleLimitOrders = async (
       previous_ladder_order_id: orderId,
     };
     console.log("here the buy order is being created");
-    const ladderDetails = await dd_ladders_implementation.findOne({where:{lad_id:orderDetails.order_ladder_id},raw:true})
-      console.log
-    let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( Number(ladderDetails?.lad_cash_needed) ,Number(limitOrderBuyPrice));
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      where: { lad_id: orderDetails.order_ladder_id },
+      raw: true,
+    });
+    console.log;
+    let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(
+      Number(ladderDetails?.lad_cash_needed),
+      Number(limitOrderBuyPrice)
+    );
     const buyorderDetails = await createOrder(
       buyOrderObject,
       orderDetails.order_trading_mode
     );
 
-      const deleteOrder = await dd_orders.update({isDeletedOrders:true},{where:{ order_ladder_id: orderDetails.order_ladder_id, order_follow_up:"Cash_holding_order"}},{raw:true})
+    const deleteOrder = await dd_orders.update(
+      { isDeletedOrders: true },
+      {
+        where: {
+          order_ladder_id: orderDetails.order_ladder_id,
+          order_follow_up: "Cash_holding_order",
+        },
+      },
+      { raw: true }
+    );
 
-     let buyholdingOrderObject = {
+    let buyholdingOrderObject = {
       order_type: "BUY",
       order_status: "OPEN",
       order_ladder_name: orderDetails.order_ladder_name,
@@ -314,15 +329,18 @@ const handleLimitOrders = async (
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
-      order_follow_up:"Cash_holding_order",
-     }
-  
-     const buyholdingorderDetails = await createOrder(
+      order_follow_up: "Cash_holding_order",
+    };
+
+    const buyholdingorderDetails = await createOrder(
       buyholdingOrderObject,
       orderDetails.order_trading_mode
     );
     console.log("buyorderDetails--------------------------", buyorderDetails);
-    console.log("buyorderDetails--------------------------", buyholdingorderDetails);
+    console.log(
+      "buyorderDetails--------------------------",
+      buyholdingorderDetails
+    );
     let buyOrderTradeObject = {
       ot_order_type: "BUY",
       ot_order_status: "OPEN",
@@ -342,7 +360,7 @@ const handleLimitOrders = async (
       ot_exchange: orderDetails.order_exchange,
       ot_trade_buy_price: tradeDetails.trade_execution_price,
     };
-    
+
     if (buyOrderObject && sellOrderDetails) {
       if (buyorderDetails.createOrderList != 0) {
         buyOrderTradeObject.ot_order_id =
@@ -5283,6 +5301,25 @@ const fetchAllOpenOrder = async (userId, tradingMode, tickerId) => {
         order_status: "OPEN",
         order_trading_mode: tradingMode,
         isDeletedOrders: false,
+        order_follow_up: { [Op.ne]: "Cash_holding_order" },
+      },
+      raw: true,
+    });
+    return { orderList: orderList };
+  } catch (error) {
+    errorResponse(res, 500);
+  }
+};
+
+const fetchOnlyCashHoldingOrder = async (userId, tradingMode, tickerId) => {
+  try {
+    const orderList = await dd_orders.findAll({
+      where: {
+        order_user_id: userId,
+        order_status: "OPEN",
+        order_trading_mode: tradingMode,
+        isDeletedOrders: false,
+        order_follow_up: "Cash_holding_order",
       },
       raw: true,
     });
@@ -5505,4 +5542,5 @@ module.exports = {
   handleLimitOrders,
   updateCumulativeExtraCashGenerated,
   updateNumberOfTradesCountOfLadder,
+  fetchOnlyCashHoldingOrder,
 };

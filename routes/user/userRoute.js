@@ -16,12 +16,6 @@ const {
   generateMpin,
   validateMpin,
 } = require("../../controllers/user/loginController");
-const {
-  getAmountAllocationStock,
-  getUserRemainingAmount,
-  reviewPurchaseStock,
-  updateStockAllowcatedAmount,
-} = require("../../controllers/user/userController");
 
 const {
   forgetPassword,
@@ -73,36 +67,7 @@ const emailLimiter = rateLimit({
  *               status: true
  *               token: "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJ0aW1lIjoiVHVlIEZlYiAwNiAyMDI0IDE3OjU5OjM3IEdNVCswNTMwIChJbmRpYSBTdGFuZGFyZCBUaW1lKSIsImlhdCI6MTcwNzIyMjU3NywiZXhwIjoxNzA3MjI1NTc3fQ.Y3v6iLua_H5ZywvDH9gJd6PsKIj_qGDc81rY_RP2TZlmSnFVCqJFF7xp3Adptyy4wA53JL-lEg8J7q0I3yW8UA"
  */
-userRoute.post("/generateToken", async (req, res) => {
-  // Validate User Here
-  // Then generate JWT Token
-  let clientID = req.body.clientID;
-  let secretKey = req.body.secretKey;
-  // console.log("clientID", clientID)
-  // console.log("secretKey", secretKey)
-  if (
-    clientID == process.env.CLIENT_ID &&
-    secretKey == process.env.JWT_SECRET_KEY
-  ) {
-    let jwtSecretKey = process.env.JWT_SECRET_KEY;
-    let data = {
-      time: Date(),
-      // userId: 12,
-    };
-    let expireTimePeriod = {
-      expiresIn: "3000s",
-      algorithm: "HS512",
-    };
-    const token = jwt.sign(data, jwtSecretKey, expireTimePeriod);
-    return res.status(200).send({ status: true, token: token });
-    // res.send(token);
-  } else {
-    return res.status(200).send({
-      error: true,
-      message: "Invalid client id & secret key has been found !",
-    });
-  }
-});
+userRoute.post("/generateToken", generateToken);
 
 /**
  * @swagger

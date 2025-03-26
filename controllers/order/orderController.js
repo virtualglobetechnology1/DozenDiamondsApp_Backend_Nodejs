@@ -14,7 +14,10 @@ const {
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const { fetchAllOpenOrder } = require("./orderMethods");
+const {
+  fetchAllOpenOrder,
+  fetchOnlyCashHoldingOrder,
+} = require("./orderMethods");
 
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
@@ -37,6 +40,35 @@ const getAllOpenOrderForFrontend = async (req, res) => {
   }
 };
 
+const getAllCashHoldingOpenOrderForFrontend = async (req, res) => {
+  try {
+    const isValid = req.query.isSuper;
+
+    if (isValid === "false" || isValid == undefined) {
+      errorResponse(res, 400, "Invalid Super Account", {});
+      return;
+    }
+
+    const userId = convertToUnits(req.params.id);
+
+    const tradingMode = req.current_trading_mode;
+
+    const orderList = await fetchOnlyCashHoldingOrder(userId, tradingMode);
+
+    for (let order of orderList.orderList) {
+      order.current_price = await getCurrentPrice(
+        order.order_ticker_id,
+        userId,
+        tradingMode
+      );
+    }
+
+    successResponse(res, 200, "Success", orderList.orderList);
+  } catch (err) {
+    console.log("getAllCashHoldingOpenOrderForFrontend", err);
+    errorResponse(res, 500);
+  }
+};
 const fetchAllClosedOrder = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -330,4 +362,5 @@ module.exports = {
   fetchAllCanceledOrder,
   downloadOrdersCsv,
   createPartialOrder,
+  getAllCashHoldingOpenOrderForFrontend,
 };
