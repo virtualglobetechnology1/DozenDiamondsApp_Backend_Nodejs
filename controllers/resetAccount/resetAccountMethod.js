@@ -614,4 +614,5 @@ module.exports = {
   resetAccountParameters,
   updateUserAccountDetails,
   retainLadder,
+  calculateLadderParameters
 };

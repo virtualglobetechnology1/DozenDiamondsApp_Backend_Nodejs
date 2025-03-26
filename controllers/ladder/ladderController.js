@@ -11,6 +11,7 @@ const {
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
+  getMarketPrice,
 } = require("./ladderMethods");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -116,6 +117,7 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const {
   updatePrevClosePriceInDDStockTbl,
 } = require("../smartAPIs/smartApiFunctions");
+const { calculateLadderParameters } = require("../resetAccount/resetAccountMethod");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -3277,6 +3279,247 @@ const getIndividualLadderDetails = async (req, res) => {
     // throw err;
   }
 };
+const resetLadder = async (req, res) => {
+  try {
+    // const userId = req.params.id;
+    const lad_id = req.body.lad_id;
+
+    const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, {
+      raw: true,
+    });
+    
+    const market_price = await getMarketPrice(ladderDetails.lad_user_id, ladderDetails);
+
+    if (ladderDetails.lad_current_quantity == 0) {
+      await dd_ladders_implementation.update(
+        { lad_status: "INACTIVE", lad_deleted: 1 },
+        { where: { lad_id: ladderDetails.lad_id } }
+      );
+
+      // await decrementLadderCount(ladderDetails.lad_ticker_id);
+
+      const ladderParameters = calculateLadderParameters(
+        ladderDetails,
+        market_price
+      );
+
+      const recentRun = await dd_recent_run.findOne({
+        where: { user_id: ladderDetails.lad_user_id, trading_mode: ladderDetails.lad_trading_mode },
+      });
+
+      const newLadderName = await createLadderName(ladderDetails.lad_user_id, ladderDetails.lad_ticker_id);
+      await dd_ladders_implementation.create(
+        {
+          lad_user_id: ladderDetails.lad_user_id,
+          lad_ticker: ladderDetails.lad_ticker,
+          lad_name: newLadderName,
+          lad_status: "INACTIVE",
+          lad_cash_left: 0,
+          lad_minimum_price: 0,
+          lad_cash_gain: 0,
+          lad_ticker_id: ladderDetails.lad_ticker_id,
+          lad_exchange: ladderDetails.lad_exchange,
+          lad_trading_mode: ladderDetails.lad_trading_mode,
+          lad_cash_allocated: ladderParameters.actualCashAllocated,
+          lad_initial_buy_quantity: ladderParameters.initialBuyQuantity,
+          lad_default_buy_sell_quantity: ladderParameters.orderSize,
+          lad_target_price: ladderParameters.targetPrice,
+          lad_num_of_steps_above: ladderParameters.calculatedStepsAbove,
+          lad_num_of_steps_below: ladderParameters.numberOfStepsBelow,
+          lad_cash_needed: ladderParameters.cashNeeded,
+          lad_initial_buy_price: ladderParameters.initialBuyPrice,
+          lad_current_quantity: 0,
+          lad_step_size: ladderParameters.stepSize,
+          target_price_multiplier: ladderParameters.targetPriceMultiplier,
+          continue_trading_after_hitting_target_price:
+            ladderDetails.continue_trading_after_hitting_target_price,
+          lad_cash_assigned: ladderParameters.cashAssigned,
+          recent_run: recentRun?.dataValues?.recent_run_id,
+        },
+      );
+
+      return successResponse(res, 200, "ladder successfully reset.");
+    }
+
+
+    const sellOrderObject = {
+      order_type: "SELL",
+      order_status: "OPEN",
+      order_ladder_name: ladderDetails.lad_name,
+      order_user_id: ladderDetails.lad_user_id,
+      order_position_id: ladderDetails.lad_position_id,
+      order_ladder_id: ladderDetails.lad_id,
+      order_automated: 1,
+      order_open_price: market_price,
+      order_trading_mode: ladderDetails.lad_trading_mode,
+      order_units: -ladderDetails.lad_current_quantity,
+      order_closed_units: 0,
+      order_cash_gain: 0,
+      order_realized_profit: 0,
+      order_exchange: ladderDetails.lad_exchange,
+      order_ticker_id: ladderDetails.lad_ticker_id,
+      order_stock_name: ladderDetails.lad_ticker,
+      previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+    };
+
+    await dd_orders.update({ order_status: "CANCELED" }, { where: { order_status: "OPEN", order_ladder_id: lad_id, isDeletedOrders: false } });
+
+    const sellOrderDetails = await createOrder(
+      sellOrderObject,
+      ladderDetails.lad_trading_mode,
+    );
+
+    let type = `Open Order`;
+    let jsonData = {};
+    jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
+    jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
+
+    await create_user_activity(
+      `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+      sellOrderObject.order_user_id,
+      sellOrderObject.order_ladder_id,
+      jsonData,
+      type,
+      1,
+      null,
+      res
+    );
+
+    const order = {
+      units: sellOrderDetails.createOrderList[0].order_units,
+      price: market_price,
+      productType: "MARKET",
+      orderType: "SELL",
+      tickerId: ladderDetails.lad_ticker_id,
+      userId: ladderDetails.lad_user_id,
+      tradingMode: ladderDetails.lad_trading_mode,
+    };
+
+    const brokerOrderDetails = await simulatedBroker(order);
+
+    if (brokerOrderDetails.status == "Executed") {
+      await dd_orders.update(
+        { order_status: "CLOSED" },
+        { where: { order_id: sellOrderDetails.createOrderList[0].order_id } }
+      )
+
+      const unsettledTrades = await dd_trades.findAll({
+        where: { trade_ladder_id: lad_id, trade_status: "UNSETTLED" },
+        raw: true,
+      });
+
+      console.log("unsettledTrades", unsettledTrades);
+
+
+      if (unsettledTrades.length > 0) {
+        let totalUnsettledUnits = 0;
+        let totalRealizedProfit = 0;
+
+        await Promise.all(
+          unsettledTrades.map(async (trade) => {
+            totalUnsettledUnits += trade.trade_unsettled_trade_units;
+            totalRealizedProfit += trade.trade_realized_profit || 0;
+
+            await dd_trades.update(
+              { trade_status: "SETTLED", trade_unsettled_trade_units: 0, trade_settled_trade_units: trade.trade_unsettled_trade_units },
+              { where: { trade_id: trade.trade_id } }
+            );
+          })
+        );
+
+        const position = await dd_positions.findOne({
+          where: {
+            postn_user_id: ladderDetails.lad_user_id,
+            postn_id: ladderDetails.lad_position_id,
+            postn_position_status: "OPEN",
+            isDeletedPosition: false,
+          },
+        });
+
+        if (position) {
+          position.postn_total_quantity -= totalUnsettledUnits;
+          position.postn_realized_profit += totalRealizedProfit;
+
+          if (position.postn_total_quantity <= 0) {
+            position.postn_position_status = "CLOSED";
+            position.postn_total_quantity = 0;
+          }
+          await position.save();
+        }
+      }
+
+      await dd_ladders_implementation.update(
+        { lad_status: "INACTIVE", lad_deleted: 1 },
+        { where: { lad_id: ladderDetails.lad_id } }
+      );
+
+      // await decrementLadderCount(ladderDetails.lad_ticker_id);
+
+      const newUnallocatedCash = convertToCurrency(sellOrderObject.order_open_price) * convertToUnits(ladderDetails.lad_current_quantity) + convertToCurrency(ladderDetails.lad_cash_needed);
+      const userAccountDetails = await dd_user_account_details.findOne({ attributes: ["account_unallocated_cash"], where: { account_user_id: ladderDetails.lad_user_id, isAccountDetailsDeleted: false, account_trading_mode: ladderDetails.lad_trading_mode }, raw: true })
+      const newLadderCashNeeded = convertToCurrency(userAccountDetails.account_unallocated_cash) + convertToCurrency(newUnallocatedCash);
+      await dd_user_account_details.update({ account_unallocated_cash: newLadderCashNeeded }, { where: { account_user_id: ladderDetails.lad_user_id, isAccountDetailsDeleted: false, account_trading_mode: ladderDetails.lad_trading_mode } })
+
+      // console.log("unallocatedCash + ladderDetails.lad_cash_needed", newUnallocatedCash);
+
+      // ladderDetails
+      const ladderParameters = calculateLadderParameters(
+        ladderDetails,
+        market_price
+      );
+
+      const recentRun = await dd_recent_run.findOne({
+        where: { user_id: ladderDetails.lad_user_id, trading_mode: ladderDetails.lad_trading_mode },
+      });
+
+      const newLadderName = await createLadderName(ladderDetails.lad_user_id, ladderDetails.lad_ticker_id);
+      await dd_ladders_implementation.create(
+        {
+          lad_user_id: ladderDetails.lad_user_id,
+          lad_ticker: ladderDetails.lad_ticker,
+          lad_name: newLadderName,
+          lad_status: "INACTIVE",
+          lad_cash_left: 0,
+          lad_minimum_price: 0,
+          lad_cash_gain: 0,
+          lad_ticker_id: ladderDetails.lad_ticker_id,
+          lad_exchange: ladderDetails.lad_exchange,
+          lad_trading_mode: ladderDetails.lad_trading_mode,
+          lad_cash_allocated: ladderParameters.actualCashAllocated,
+          lad_initial_buy_quantity: ladderParameters.initialBuyQuantity,
+          lad_default_buy_sell_quantity: ladderParameters.orderSize,
+          lad_target_price: ladderParameters.targetPrice,
+          lad_num_of_steps_above: ladderParameters.calculatedStepsAbove,
+          lad_num_of_steps_below: ladderParameters.numberOfStepsBelow,
+          lad_cash_needed: ladderParameters.cashNeeded,
+          lad_initial_buy_price: ladderParameters.initialBuyPrice,
+          lad_current_quantity: 0,
+          lad_step_size: ladderParameters.stepSize,
+          target_price_multiplier: ladderParameters.targetPriceMultiplier,
+          continue_trading_after_hitting_target_price:
+            ladderDetails.continue_trading_after_hitting_target_price,
+          lad_cash_assigned: ladderParameters.cashAssigned,
+          recent_run: recentRun?.dataValues?.recent_run_id,
+        },
+      );
+
+      return successResponse(res, 200, "ladder successfully reset.");
+
+    }
+
+
+  } catch (err) {
+    return errorResponse(
+      res,
+      500,
+      "Internal server error",
+      err,
+      req.originalUrl
+    );
+    // throw err;
+  }
+};
+
 module.exports = {
   getIndividualLadderDetails,
   getLadderdefinition,
@@ -3299,4 +3542,5 @@ module.exports = {
   updateLadderTargetPrice,
   moveFundsToLadder,
   makeCashEmpty,
+  resetLadder
 };

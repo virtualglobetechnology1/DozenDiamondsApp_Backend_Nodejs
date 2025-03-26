@@ -132,8 +132,8 @@ module.exports = {
             moment(previousDayDate).day() === 6
           ) {
             previousDayDate = moment(previousDayDate, "YYYY-MM-DD")
-              .format("YYYY-MM-DD")
-              .toString();
+              .subtract(1, "days")
+              .format("YYYY-MM-DD").toString();
             splitFormat = previousDayDate.split("-");
             formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
           }
