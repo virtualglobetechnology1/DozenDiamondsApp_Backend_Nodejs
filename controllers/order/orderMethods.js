@@ -303,6 +303,8 @@ const handleLimitOrders = async (
       orderDetails.order_trading_mode
     );
 
+    if(orderDetails.order_trading_mode == "REAL"){
+
       const deleteOrder = await dd_orders.update({isDeletedOrders:true},{where:{ order_ladder_id: orderDetails.order_ladder_id, order_follow_up:"Cash_holding_order"}},{raw:true})
 
      let buyholdingOrderObject = {
@@ -326,12 +328,10 @@ const handleLimitOrders = async (
       order_follow_up:"Cash_holding_order",
      }
   
-     const buyholdingorderDetails = await createOrder(
-      buyholdingOrderObject,
-      orderDetails.order_trading_mode
-    );
+   const buyholdingorderDetails =   modifyRealCashHoldingOrder(buyholdingOrderObject)
+   console.log("buyholdingorderDetails--------------------------", buyholdingorderDetails);
+  }
     console.log("buyorderDetails--------------------------", buyorderDetails);
-    console.log("buyorderDetails--------------------------", buyholdingorderDetails);
     let buyOrderTradeObject = {
       ot_order_type: "BUY",
       ot_order_status: "OPEN",

@@ -268,7 +268,6 @@ const  handleStartTradingMode = async (
     }
 
     for (const ladder of allActiveLadderList) {
-      let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( Number(ladder.lad_cash_needed) , Number( ladder.lad_initial_buy_price));
       let orderObject = {
         order_type: "BUY",
         order_status: "OPEN",
