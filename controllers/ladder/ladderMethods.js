@@ -224,7 +224,7 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
   }
 };
 
-const  handleStartTradingMode = async (
+const handleStartTradingMode = async (
   ladderStartTradingStatus,
   userId,
   tradingMode,
@@ -268,7 +268,7 @@ const  handleStartTradingMode = async (
     }
 
     for (const ladder of allActiveLadderList) {
-      let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( Number(ladder.lad_cash_needed) , Number( ladder.lad_initial_buy_price));
+      let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(Number(ladder.lad_cash_needed), Number(ladder.lad_initial_buy_price));
       let orderObject = {
         order_type: "BUY",
         order_status: "OPEN",
@@ -306,10 +306,10 @@ const  handleStartTradingMode = async (
         order_exchange: ladder.lad_exchange,
         order_ticker_id: ladder.lad_ticker_id,
         order_stock_name: ladder.lad_ticker,
-        order_follow_up:"Cash_holding_order",
+        order_follow_up: "Cash_holding_order",
         isDeletedOrders: false,
       }
-      console.log("orderHoldingDetail",holdingOrderDetails);
+      console.log("orderHoldingDetail", holdingOrderDetails);
 
 
       const checkTickerPrice = await dd_stock.findOne({
@@ -332,8 +332,8 @@ const  handleStartTradingMode = async (
         await createRealCashHoldingOrder(holdingOrderDetails)
 
       } else {
-          
-          orderDetails = await createOrder(orderObject, tradingMode, true);
+
+        orderDetails = await createOrder(orderObject, tradingMode, true);
       }
 
       // sendWhatsAppMessage("918956757529",orderObject)
@@ -364,17 +364,17 @@ const  handleStartTradingMode = async (
       const openOrderList = !isTradingActivated
         ? await fetchAllOpenOrder(userId, tradingMode)
         : await fetchAllOpenOrderOfLadder(
-            userId,
-            tradingMode,
-            ladder.lad_id,
-            ladder.lad_ticker_id,
-            res
-          );
+          userId,
+          tradingMode,
+          ladder.lad_id,
+          ladder.lad_ticker_id,
+          res
+        );
       const initialBuy = true;
-      
+
       //send openOrder list to executeOrderForSimulation
       if (tradingMode !== "REAL") {
-        console.log("openOrderList_____________________",openOrderList)
+        console.log("openOrderList_____________________", openOrderList)
 
         await executeOrderForSimulation(
           openOrderList.orderList,
@@ -617,48 +617,74 @@ const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
 }
 
 
-const ordergenerator = async(lad_id ,tradingMode) =>{
-   try {
-        const ladderDetails = await dd_ladders_implementation.findOne({ where: { lad_id: lad_id , lad_trading_mode: tradingMode}, raw: true });
-        const currentPrice = await findCurrentPrice(ladderDetails.lad_ticker_id, ladderDetails.lad_user_id, ladderDetails.lad_trading_mode);
-        let orderObject = {
-          order_type: "BUY",
-          order_status: "OPEN",
-          order_ladder_name: ladderDetails.lad_name,
-          order_user_id: ladderDetails.lad_user_id,
-          order_position_id: null,
-          order_ladder_id: ladderDetails.lad_id,
-          order_automated: 1,
-          order_open_price: currentPrice,
-          order_trading_mode: tradingMode,
-          order_units: ladderDetails.lad_initial_buy_quantity,
-          order_closed_units: 0,
-          order_cash_gain: 0,
-          order_realized_profit: 0,
-          order_exchange: ladderDetails.lad_exchange,
-          order_ticker_id: ladderDetails.lad_ticker_id,
-          order_stock_name: ladderDetails.lad_ticker,
-          isDeletedOrders: false,
-        };
-        if(tradingMode == "REAL"){
-          // Crate order function
-          const options = { orderType: "MARKET" }
-          await createRealTradingOrder(orderObject, options);
-        }else {
-          // simultion/ Real-time paper
-        let openOrderList =  createOrder(orderObject, tradingMode);
-          const initialBuy = false;
-          await executeOrderForSimulation(
-            openOrderList,
-            initialBuy,
-            res,
-            ladderDetails.lad_user_id,
-            ladderDetails.lad_trading_mode
-          );
-        }
-   } catch (error) {
+const ordergenerator = async (lad_id, tradingMode) => {
+  try {
+    const ladderDetails = await dd_ladders_implementation.findOne({ where: { lad_id: lad_id, lad_trading_mode: tradingMode }, raw: true });
+    const currentPrice = await findCurrentPrice(ladderDetails.lad_ticker_id, ladderDetails.lad_user_id, ladderDetails.lad_trading_mode);
+    let orderObject = {
+      order_type: "BUY",
+      order_status: "OPEN",
+      order_ladder_name: ladderDetails.lad_name,
+      order_user_id: ladderDetails.lad_user_id,
+      order_position_id: null,
+      order_ladder_id: ladderDetails.lad_id,
+      order_automated: 1,
+      order_open_price: currentPrice,
+      order_trading_mode: tradingMode,
+      order_units: ladderDetails.lad_initial_buy_quantity,
+      order_closed_units: 0,
+      order_cash_gain: 0,
+      order_realized_profit: 0,
+      order_exchange: ladderDetails.lad_exchange,
+      order_ticker_id: ladderDetails.lad_ticker_id,
+      order_stock_name: ladderDetails.lad_ticker,
+      isDeletedOrders: false,
+    };
+    if (tradingMode == "REAL") {
+      // Crate order function
+      const options = { orderType: "MARKET" }
+      await createRealTradingOrder(orderObject, options);
+    } else {
+      // simultion/ Real-time paper
+      let openOrderList = createOrder(orderObject, tradingMode);
+      const initialBuy = false;
+      await executeOrderForSimulation(
+        openOrderList,
+        initialBuy,
+        res,
+        ladderDetails.lad_user_id,
+        ladderDetails.lad_trading_mode
+      );
+    }
+  } catch (error) {
     errorResponse(res, 500, error.message, error);
-   }
+  }
+}
+
+const getMarketPrice = async (ladderDetails) => {
+  const stockData = await dd_user_stock.findOne({
+    attributes: ["us_simulated_price"],
+    where: {
+      user_id: ladderDetails.lad_user_id,
+      us_ticker_id: ladderDetails.lad_ticker_id,
+      isDeleteUserStock: false
+    },
+    raw: true,
+  });
+
+  const ltpStockPrice = await dd_stock.findOne({
+    where: { ticker_id: ladderDetails.lad_ticker_id },
+    attributes: ["ticker_price"],
+    raw: true,
+  });
+
+  let price;
+  if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
+    price = ltpStockPrice?.ticker_price;
+  } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
+    price = stockData?.us_simulated_price;
+  }
+  return price
 }
 module.exports = {
   findNameAndExchange,
@@ -673,5 +699,6 @@ module.exports = {
   checkAndStoreLadderTicker,
   decrementLadderCount,
   isBrokerHasEnoughCashProvideToUser,
-  ordergenerator
+  ordergenerator,
+  getMarketPrice
 };                                                                                                                                                                                                         
