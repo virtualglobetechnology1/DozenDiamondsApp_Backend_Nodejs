@@ -24,8 +24,6 @@ async function encryptExpireTimePeriod(data) {
 
 const generateToken = async (req, res) => {
   try {
-    const man = 2;
-    man = 12;
     let clientID = req.body.clientID;
     let secretKey = req.body.secretKey;
     if (
