@@ -5893,7 +5893,7 @@ const modifyRealCashHoldingOrder = async (orderObject) => {
         orderObject.broker_gtt_id = response?.data?.id;
         createOrderList.push(orderObject)
 
-        await dd_orders.update({ order_status: "CANCELED" }, { where: { order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up: "Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
+        await dd_orders.update({ order_open_price:orderObject.order_open_price ,order_units:orderObject.order_units}, { where: { order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up: "Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
       }
     }
     return {
