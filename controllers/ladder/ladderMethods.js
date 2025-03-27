@@ -656,6 +656,32 @@ const ordergenerator = async (lad_id, tradingMode) => {
     errorResponse(res, 500, error.message, error);
   }
 }
+
+const getMarketPrice = async (ladderDetails) => {
+  const stockData = await dd_user_stock.findOne({
+    attributes: ["us_simulated_price"],
+    where: {
+      user_id: ladderDetails.lad_user_id,
+      us_ticker_id: ladderDetails.lad_ticker_id,
+      isDeleteUserStock: false
+    },
+    raw: true,
+  });
+
+  const ltpStockPrice = await dd_stock.findOne({
+    where: { ticker_id: ladderDetails.lad_ticker_id },
+    attributes: ["ticker_price"],
+    raw: true,
+  });
+
+  let price;
+  if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
+    price = ltpStockPrice?.ticker_price;
+  } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
+    price = stockData?.us_simulated_price;
+  }
+  return price
+}
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -669,5 +695,6 @@ module.exports = {
   checkAndStoreLadderTicker,
   decrementLadderCount,
   isBrokerHasEnoughCashProvideToUser,
-  ordergenerator
+  ordergenerator,
+  getMarketPrice
 };                                                                                                                                                                                                         
