@@ -96,6 +96,7 @@ const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
 const { cancelRealOrder, angelOneModifyRuleMethod, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 // const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
 const { sequelizeInstance } = require("../../util/database.js");
+const { cashHoldingOrder } = require("./cashNeededholding.js");
 
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
   try {
@@ -304,7 +305,8 @@ const handleLimitOrders = async (
     );
 
     if(orderDetails.order_trading_mode == "REAL"){
-
+      const ladder = await dd_ladders_implementation.findOne({where:{lad_id:orderDetails.order_ladder_id},raw:true})
+      let  {  actualLowerBuyOrderPrice,unitsToBuyAtLowerPrice } = cashHoldingOrder( Number(ladder.lad_cash_needed) , Number( ladder.lad_initial_buy_price));
       const deleteOrder = await dd_orders.update({isDeletedOrders:true},{where:{ order_ladder_id: orderDetails.order_ladder_id, order_follow_up:"Cash_holding_order"}},{raw:true})
 
      let buyholdingOrderObject = {
