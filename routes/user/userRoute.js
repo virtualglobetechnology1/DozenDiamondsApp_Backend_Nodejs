@@ -15,6 +15,7 @@ const {
   registerUser,
   generateMpin,
   validateMpin,
+  googleAuthenication,
 } = require("../../controllers/user/loginController");
 const {
   getAmountAllocationStock,
@@ -121,6 +122,8 @@ userRoute.post("/generateToken", async (req, res) => {
 userRoute.post("/register", logInLimiter, auth, registerUser);
 
 userRoute.post("/login", logInLimiter, auth, userLogin);
+
+userRoute.post("/auth/google",auth, googleAuthenication);
 // userRoute.post("/update", auth, userUpdate);
 // userRoute.post('/alluser', auth, getAllUser);
 // userRoute.post('/userbyid', auth, userById);

@@ -54,6 +54,8 @@ const {
 } = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel.js");
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 const { fcm } = require("googleapis/build/src/apis/fcm/index.js");
+const { OAuth2Client } = require('google-auth-library');
+const client = new OAuth2Client("1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com");
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
@@ -737,4 +739,44 @@ const upsertFcmToken = async (fcm_user_id, fcm_token) => {
   }
 };
 
-module.exports = { userLogin, registerUser, generateMpin, validateMpin };
+
+async function verifyGoogleToken(token) {
+  try {
+      const ticket = await client.verifyIdToken({
+          idToken: token,
+          audience: "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com",
+      });
+      const payload = ticket.getPayload();
+      console.log("Verified Payload: " + JSON.stringify(payload)); //log payload
+      return payload;
+  } catch (error) {
+      console.error('Google token verification failed:', error);
+      console.error(error); //log the complete error object.
+      return null;
+  }
+}
+
+const googleAuthenication = async(req, res) => {
+  try {
+    const {token} = req.body;
+    console.log("token", token);
+    
+    const payload = await verifyGoogleToken(token);
+    if (!payload) {
+      return res.status(401).json({ error: 'Invalid Google token' });
+  }
+      return res.status(200).json({ message: 'Google token is valid' });
+  } catch (err) {
+    res.status(500).send({
+      status: false,
+      message: "Server Error",
+      error: {
+        description: "An error occurred on the server.",
+        suggestion: "Please try again later or contact support for assistance.",
+      },
+      err: err.message,
+    });
+  }
+}
+
+module.exports = { userLogin, registerUser, generateMpin, validateMpin ,googleAuthenication};
