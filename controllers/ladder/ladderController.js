@@ -1754,8 +1754,8 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].continue_trading_after_hitting_target_price == true
           ? parseFloat(laddder_data[i].lad_cash_gain)
-              // parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-              .toFixed(2)
+            // parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+            .toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
@@ -3291,6 +3291,8 @@ const resetLadder = async (req, res) => {
     const market_price = await getMarketPrice(ladderDetails.lad_user_id, ladderDetails);
 
     if (ladderDetails.lad_current_quantity == 0) {
+      await dd_orders.update({ order_status: "CANCELED" }, { where: { order_status: "OPEN", order_ladder_id: lad_id, isDeletedOrders: false } });
+
       await dd_ladders_implementation.update(
         { lad_status: "INACTIVE", lad_deleted: 1 },
         { where: { lad_id: ladderDetails.lad_id } }
