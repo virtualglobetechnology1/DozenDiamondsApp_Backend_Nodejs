@@ -303,7 +303,7 @@ const handleLimitOrders = async (
 
     if (orderDetails.order_trading_mode == "REAL") {
 
-      const deleteOrder = await dd_orders.update({ isDeletedOrders: true }, { where: { order_ladder_id: orderDetails.order_ladder_id, order_follow_up: "Cash_holding_order" } }, { raw: true })
+      // const deleteOrder = await dd_orders.update({ isDeletedOrders: true }, { where: { order_ladder_id: orderDetails.order_ladder_id, order_follow_up: "Cash_holding_order" } }, { raw: true })
 
       const ladder = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id, { raw: true });
       let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(convertToCurrency(ladder.lad_cash_needed), convertToCurrency(ladder.lad_initial_buy_price));
@@ -830,7 +830,8 @@ const executeDeleteLadderSellOrderForRealTrading = async (
         null,
         res
       );
-      await dd_orders.update({ order_status: "CLOSED" }, { where: { order: order.id } });
+
+      await dd_orders.update({ order_status: "CLOSED" }, { where: { order_id: order.id } });
 
       const unsettledTrades = await dd_trades.findAll({
         where: { trade_ladder_id: ladderDetails.lad_id, trade_status: "UNSETTLED" },
@@ -855,7 +856,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
 
         const position = await dd_positions.findOne({
           where: {
-            postn_id: orderData.order_position_id,
+            postn_id: orderObject.order_position_id,
             postn_position_status: "OPEN",
             isDeletedPosition: false,
           },
@@ -871,13 +872,14 @@ const executeDeleteLadderSellOrderForRealTrading = async (
           }
           await position.save();
         }
-        await position.save();
       }
 
       await dd_ladders_implementation.update(
         { lad_deleted: 1, lad_status: "INACTIVE" },
         { where: { lad_id: ladderDetails.lad_id } }
       );
+
+      await decrementLadderCount(ladderDetails.lad_ticker_id);
 
       const userAccount = await dd_user_account_details.findOne({
         where: { account_user_id: order.userId, isAccountDetailsDeleted: false, account_trading_mode: ladderDetails.lad_trading_mode },
@@ -1012,7 +1014,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             null,
             res
           );
-          await dd_orders.update({ order_status: "CLOSED" }, { where: { order: order.id } });
+          await dd_orders.update({ order_status: "CLOSED" }, { where: { order_id: order.id } });
 
           const unsettledTrades = await dd_trades.findAll({
             where: { trade_position_id: orderObject.order_position_id, trade_status: "UNSETTLED" },
@@ -1159,7 +1161,7 @@ const executeClosePositionSellOrderForRealTrading = async (
           res
         );
 
-        await dd_orders.update({ order_status: "CLOSED" }, { where: { order: order.id } });
+        await dd_orders.update({ order_status: "CLOSED" }, { where: { order_id: order.id } });
 
         const unsettledTrades = await dd_trades.findAll({
           where: { trade_position_id: orderObject.order_position_id, trade_status: "UNSETTLED" },
@@ -5891,7 +5893,7 @@ const modifyRealCashHoldingOrder = async (orderObject) => {
         orderObject.broker_gtt_id = response?.data?.id;
         createOrderList.push(orderObject)
 
-        await dd_orders.update({ order_status: "CANCELED", isDeletedOrders: true }, { where: { order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up: "Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
+        await dd_orders.update({ order_status: "CANCELED" }, { where: { order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up: "Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
       }
     }
     return {

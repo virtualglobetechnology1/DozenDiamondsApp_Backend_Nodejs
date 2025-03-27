@@ -172,7 +172,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
             case "AB02": // Order Cancelled
                 console.log("Order cancelled:", response);
                 if (response?.orderData?.text == "Exchange Mass cancel") {
-                    if (orderObject) { // if this order is KOSH's app, then cancel
+                    if (orderObject && orderObject.order_user_id == user_id) { // if this order is KOSH's app, then cancel
                         await handleCancelOrdersByBroker(orderObject);
                     }
                 }
@@ -186,7 +186,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
                 break;
 
             case "AB05": // Order complete
-                await handleCompletedOrder(orderObject, ladderDetails, "socket");
+                await handleCompletedOrder(orderObject, ladderDetails, "socket",user_id);
                 break;
 
             case "AB06": // after market order req received
@@ -350,11 +350,11 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
     }
 }
 
-async function handleCompletedOrder(orderObject, ladderDetails, from) {
+async function handleCompletedOrder(orderObject, ladderDetails, from, user_id) {
     try {
-        console.log("from", from)
+        console.log("from", from, user_id)
         console.log("orderObject__handleCompletedOrder", orderObject)
-        if (orderObject) {// order already exist
+        if (orderObject && orderObject.order_user_id == user_id) {// order already exist
             const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
             await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
         }
@@ -414,6 +414,9 @@ const executeOrderForRealTrading = async (
         );
 
         let brokerOrderDetails = await realTradingBroker(order);
+
+        console.log("brokerOrderDetails",brokerOrderDetails);
+        
 
         // if (brokerOrderDetails.status == "Rejected") {
         //     await cancelRealOrder(orderObject.order_user_id, orderObject);
@@ -2205,7 +2208,7 @@ const handleExecutedOrdersOnRestart = async (user_id) => {
                         if (order_book_set.has(order.broker_uid)) {
                             try {
                                 const ladderDetails = await fetchLadderDetails(order?.order_ladder_id);
-                                await handleCompletedOrder(order, ladderDetails, "ExecutedOrdersOnRestart");
+                                await handleCompletedOrder(order, ladderDetails, "ExecutedOrdersOnRestart", user_id);
                             } catch (error) {
                                 console.log("error in handleExecutedOrdersOnRestart", error);
                             }

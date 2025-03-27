@@ -679,7 +679,7 @@ const ClosePositions = async (req, res) => {
         res
       );
 
-      await dd_orders.update({ order_status: "CLOSED" }, { where: { order: order.id } });
+      await dd_orders.update({ order_status: "CLOSED" }, { where: { order_id: order.id } });
 
       const unsettledTrades = await dd_trades.findAll({
         where: { trade_position_id: orderData.order_position_id, trade_status: "UNSETTLED" },

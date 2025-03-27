@@ -1431,7 +1431,7 @@ const softDeleteLadderApi = async (req, res) => {
         null,
         res
       );
-      await dd_orders.update({ order_status: "CLOSED" }, { where: { order: order.id } });
+      await dd_orders.update({ order_status: "CLOSED" }, { where: { order_id: order.id } });
 
       const unsettledTrades = await dd_trades.findAll({
         where: { trade_ladder_id: ladderDetails.lad_id, trade_status: "UNSETTLED" },
