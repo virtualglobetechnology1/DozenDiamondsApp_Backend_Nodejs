@@ -156,7 +156,10 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       orderObject.order_id = orderDetails.dataValues.order_id;
       if (isInitialBuy) {
         console.log("Adding order to queue for processing...", orderQueue);
-        await orderQueue.add(orderObject, { delay: 120000 });
+        await orderQueue.add(orderObject, {
+          delay: 120000,
+          removeOnComplete: true,
+        });
       }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
@@ -291,19 +294,20 @@ const handleLimitOrders = async (
       raw: true,
     });
 
-
     const buyorderDetails = await createOrder(
       buyOrderObject,
       orderDetails.order_trading_mode
     );
 
     if (orderDetails.order_trading_mode == "REAL") {
-      const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(
-        Number(ladderDetails?.lad_cash_needed),
-        Number(limitOrderBuyPrice)
-      );
+      const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+        cashHoldingOrder(
+          Number(ladderDetails?.lad_cash_needed),
+          Number(limitOrderBuyPrice)
+        );
 
-      const deleteOrder = await dd_orders.update({ isDeletedOrders: true },
+      const deleteOrder = await dd_orders.update(
+        { isDeletedOrders: true },
         {
           where: {
             order_ladder_id: orderDetails.order_ladder_id,
