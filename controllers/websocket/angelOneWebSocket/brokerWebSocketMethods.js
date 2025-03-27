@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
 const { dd_orders } = require("../../../models/order/orderModel");
 const { AuthorizationError, InternalServerError } = require("../../errorhandler/responseHandler");

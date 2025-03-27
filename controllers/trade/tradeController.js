@@ -66,7 +66,7 @@ const fetchAllUnsettledTrades = async (req, res) => {
           },
         });
       }
-      console.log("orderList -- ", orderList);
+      // console.log("orderList -- ", orderList);
       for (let order of orderList) {
         trade.order_follow_up = order.order_follow_up;
       }

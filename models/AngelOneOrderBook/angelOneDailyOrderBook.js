@@ -182,10 +182,15 @@ const dd_angel_one_daily_order_book = sequelizeInstance.define('dd_angel_one_dai
             type: DataTypes.DATE,
             allowNull: DataTypes.NOW,
         },
-    }, {
-    timestamps: false,
-    tableName: 'dd_angel_one_daily_order_book'
-});
+    },
+    {
+        tableName: 'dd_angel_one_daily_order_book',
+        timestamps: true,
+        underscored: true,
+        charset: "utf8mb4",
+        collate: "utf8mb4_0900_ai_ci",
+    }
+);
 
 dd_angel_one_daily_order_book.belongsTo(dd_registrations, { foreignKey: "reg_id" });
 

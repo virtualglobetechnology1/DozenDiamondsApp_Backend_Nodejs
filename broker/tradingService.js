@@ -2,11 +2,11 @@ const BrokerFactory = require("./brokerFactory");
 
 class TradingService {
   constructor(user) {
-    this.broker = BrokerFactory.getBrokerInstance(user.broker, user.apiKey);
+    this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
   }
 
-  async placeOrder(order) {
-    return this.broker.placeOrder(order);
+  async placeOrder(order, options = {}) {
+    return await this.broker.placeOrder(order, options);
   }
 
   async checkOrder(orderId) {

@@ -1,4 +1,8 @@
 class BrokerInterface {
+  async webSocketOrderStatus(order) {
+    throw new Error("Method not implemented");
+  }
+
   async placeOrder(order) {
     throw new Error("Method not implemented");
   }
@@ -38,4 +42,8 @@ class BrokerInterface {
   async getPosition(userId) {
     throw new Error("Method not implemented");
   }
+}
+
+module.exports = {
+  BrokerInterface
 }

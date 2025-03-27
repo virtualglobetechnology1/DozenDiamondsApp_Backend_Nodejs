@@ -10,6 +10,7 @@ const { convertToCurrency } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
+const moment = require("moment");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
@@ -224,7 +225,7 @@ const handleAngelOneError = (errorCode) => {
     return false;
 }
 
-const angelOneCreateRuleMethod = async (ruleDetails,orderObject) => {
+const angelOneCreateRuleMethod = async (ruleDetails, orderObject) => {
     try {
         const allowedFields = ["tradingsymbol", "symboltoken", "exchange", "transactiontype", "qty", "triggerprice", "disclosedqty"];
         const requestBodyObject = ruleDetails;
@@ -487,7 +488,7 @@ const createAngelOnePlaceOrderObject = (orderObject, options = {}) => {
 
 const cancelRealOrder = async (userId, orderToCancel) => {
     try {
-        if (orderToCancel) {
+        if (orderToCancel && orderToCancel.broker_uid) {
             const responseFromIndividualOrderStatus = angelOneIndividualOrderStatus(userId, orderToCancel.broker_uid);
             if (responseFromIndividualOrderStatus.status == "rejected") {
                 await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
@@ -498,7 +499,10 @@ const cancelRealOrder = async (userId, orderToCancel) => {
                 }
             }
         } else {
-            console.log("Order does not exist to cancel.")
+            if(orderToCancel.order_id){
+                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                console.log("Order does not exist to cancel.")
+            }
         }
     } catch (error) {
         throw error;
@@ -601,14 +605,19 @@ const checkAngelOneCashDetails = async (new_cash_added, userId) => {
 
 const fetchOrderBookFromDb = async (userId) => {
     try {
-        const todayDate = new Date().toISOString().split("T")[0];
+        const todayDate = new Date();
+        const previousDate = new Date(moment().subtract(1, 'days').format("YYYY-MM-DD"));
+
         const db_order_book_details = await dd_angel_one_daily_order_book.findAll({
             where: {
                 reg_id: userId,
-                [Op.and]: Sequelize.literal(`DATE(created_at) = '${todayDate}'`)
+                created_at: {
+                    [Op.gte]: previousDate,
+                    [Op.lte]: todayDate,
+                },
             },
             raw: true
-        })
+        });
 
         return db_order_book_details;
     } catch (error) {
@@ -619,64 +628,73 @@ const fetchOrderBookFromDb = async (userId) => {
 
 const insertNewOrderBookInDb = async (orderList, userId) => {
     try {
-        let message = [];
-        if (orderList.length > 0) {
-            const newOrderIds = orderList.map((order) => { return order.uniqueorderid })
-            const todayDate = new Date().toISOString().split("T")[0];
-            const system_generated_order = await dd_orders.findAll({
-                where: { order_user_id: userId, broker_uid: { [Op.in]: newOrderIds }, isDeletedOrders: false },
-                attributes: ["broker_uid"],
-                raw: true
-            });
-
-            const system_generated_order_ids_Set = new Set(system_generated_order.map(order => order.broker_uid));
-
-            const system_generated_order_to_create = orderList.filter(order => system_generated_order_ids_Set.has(order.uniqueorderid));
-            const user_generated_order_to_create = orderList.filter(order => !system_generated_order_ids_Set.has(order.uniqueorderid));
-
-            const existingOrders = await dd_angel_one_daily_order_book.findAll({
-                where: { uniqueorderid: { [Op.in]: newOrderIds }, [Op.and]: Sequelize.literal(`DATE(created_at) = '${todayDate}'`) },
-                attributes: ["id", "uniqueorderid", "status"],
-                raw: true
-            });
-
-            // Map existing orders by `uniqueorderid`
-            const existingOrdersMap = new Map();
-            for (const order of existingOrders) {
-                if (!existingOrdersMap.has(order.uniqueorderid)) {
-                    existingOrdersMap.set(order.uniqueorderid, new Set());
-                }
-                existingOrdersMap.get(order.uniqueorderid).add(order.status);
-            }
-
-            // Function to filter new orders based on status
-            const filterNewOrders = (orders, creator) => {
-                return orders
-                    .filter(order => {
-                        const existingStatuses = existingOrdersMap.get(order.uniqueorderid) || new Set();
-                        return !existingStatuses.has(order.status);
-                    })
-                    .map(order => ({ ...order, reg_id: userId, order_creator: creator }));
-            };
-
-            // Filter new orders
-            const newUserOrders = filterNewOrders(user_generated_order_to_create, "USER");
-            const newSystemOrders = filterNewOrders(system_generated_order_to_create, "KOSH");
-
-            if (newUserOrders.length > 0) {
-                message.push(`This order generated by user : ${newUserOrders.map(o => o.uniqueorderid).join(", ")}`);
-                await dd_angel_one_daily_order_book.bulkCreate(newUserOrders);
-            }
-
-            if (newSystemOrders.length > 0) {
-                await dd_angel_one_daily_order_book.bulkCreate(newSystemOrders);
-            }
-
-            return message;
-        } else {
-            // "No new orders to insert.
-            return message;
+        const orderStatus = {
+            OPEN: "open",
+            CLOSED: "complete",
+            CANCELED: "cancelled",
+            REJECTED_BY_BROKER: "rejected",
         }
+
+        let message = [];
+
+        if (!Array.isArray(orderList) || orderList.length === 0) return [];
+
+        const newOrderIds = orderList.map(order => order?.uniqueorderid).filter(Boolean);
+        if (newOrderIds.length === 0) return [];
+
+        const todayDate = new Date();
+        const previousDate = new Date(moment().subtract(1, 'days').format("YYYY-MM-DD"));
+
+        const system_generated_order = await dd_orders.findAll({
+            where: { order_user_id: userId, broker_uid: { [Op.in]: newOrderIds }, isDeletedOrders: false },
+            attributes: ["broker_uid", "order_status"],
+            raw: true
+        });
+
+        const system_generated_order_ids_Set = new Set(system_generated_order.map(order => `${order.broker_uid}-${orderStatus[order.order_status]}`));
+
+        const system_generated_order_to_create = orderList.filter(order => system_generated_order_ids_Set.has(`${order.uniqueorderid}-${order.status}`));
+        const user_generated_order_to_create = orderList.filter(order => !system_generated_order_ids_Set.has(`${order.uniqueorderid}-${order.status}`));
+
+        const existingOrders = await dd_angel_one_daily_order_book.findAll({
+            where: {
+                uniqueorderid: { [Op.in]: newOrderIds },
+                created_at: {
+                    [Op.gte]: previousDate,
+                    [Op.lte]: todayDate,
+                },
+            },
+            attributes: ["id", "uniqueorderid", "status"],
+            raw: true
+        });
+
+        // Map existing orders by `uniqueorderid`
+        const existingOrdersSet = new Set(existingOrders.map(order => `${order.uniqueorderid}-${order.status}`));
+
+        // Function to filter new orders based on status
+        const filterNewOrders = (orders, creator) => {
+            return orders
+                .filter(order => {
+                    return !existingOrdersSet.has(`${order.uniqueorderid}-${order.status}`);
+                })
+                .map(order => ({ ...order, reg_id: userId, order_creator: creator }));
+        };
+
+        // Filter new orders
+        const newUserOrders = filterNewOrders(user_generated_order_to_create, "USER");
+        const newSystemOrders = filterNewOrders(system_generated_order_to_create, "KOSH");
+
+        if (newUserOrders.length > 0) {
+            message.push(`This order generated by user : ${newUserOrders.map(o => o.uniqueorderid).join(", ")}`);
+            await dd_angel_one_daily_order_book.bulkCreate(newUserOrders);
+        }
+
+        if (newSystemOrders.length > 0) {
+            await dd_angel_one_daily_order_book.bulkCreate(newSystemOrders);
+        }
+
+        return message;
+
     } catch (error) {
         throw error;
     }
@@ -689,10 +707,10 @@ const verifyOrderBookOfUser = async (userId) => {
         if (api_order_book_details?.status == true) {
 
             const db_order_book_details = await fetchOrderBookFromDb(userId);
-            const db_order_book_details_set = new Set(db_order_book_details.map(order => order.uniqueorderid));
+            const db_order_book_details_set = new Set(db_order_book_details.map(order => `${order.uniqueorderid}-${order.status}`));
 
             if (api_order_book_details.data) {
-                const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(order.uniqueorderid));
+                const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(`${order.uniqueorderid}-${order.status}`));
                 const message = await insertNewOrderBookInDb(newOrderBookDetails, userId);
                 return message;
             }
@@ -721,11 +739,11 @@ const verifyOrderBookOfAllUser = async () => {
             if (api_order_book_details?.status == true) {
                 const db_order_book_details = await fetchOrderBookFromDb(user.reg_id);
                 const db_order_book_details_set = new Set(db_order_book_details.map(order => `${order.uniqueorderid}-${order.status}`));
-                console.log(db_order_book_details_set);
-                
+                // console.log("db_order_book_details_set", db_order_book_details_set);
+
                 if (api_order_book_details?.data) {
                     const newOrderBookDetails = api_order_book_details.data.filter(order => !db_order_book_details_set.has(`${order.uniqueorderid}-${order.status}`));
-                    console.log(newOrderBookDetails);
+                    console.log("newOrderBookDetails", newOrderBookDetails);
                     const message = await insertNewOrderBookInDb(newOrderBookDetails, user.reg_id);
                     return message;
                 }

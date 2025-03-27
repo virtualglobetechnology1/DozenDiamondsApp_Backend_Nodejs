@@ -5,7 +5,7 @@ const AWS = require("aws-sdk");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel");
 const { dd_registrations } = require("../../util/associations");
-const node_cron = require("node-cron");
+const cron = require("node-cron");
 const { getNotificationFromRedis } = require("../../checkQueue");
 const { sendPushNotification } = require("./pushNotificationService");
 
