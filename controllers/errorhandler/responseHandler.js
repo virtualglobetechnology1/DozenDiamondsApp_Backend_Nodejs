@@ -1,6 +1,7 @@
 const { errorLogger } = require("../logs/errorLogger");
 
-const errorResponse = (res, statusCode, message, error = {}, endPoint) => {
+const errorResponse = (res, statusCode, user_message, error = {}, endPoint) => {
+  let message = user_message != null ? user_message : "Internal server error";
   const date = new Date().toISOString();
   console.log("error", error);
   statusCode = error.statusCode || statusCode;
