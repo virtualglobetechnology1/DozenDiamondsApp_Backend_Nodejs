@@ -19,6 +19,7 @@ const incrementWatchListCount = async (
   trading_mode
 ) => {
   try {
+    console.log("here is the incrementWatchListCount");
     // Check for the stock in the dd_user_stock table
     let userStockFind = await dd_user_stock.findOne({
       where: {
@@ -69,6 +70,9 @@ const incrementWatchListCount = async (
     });
     const stockDetails = await findNameAndExchange(tickerId);
 
+    console.log("stockDetails733",typeof stockDetails.ticker_issuer_name);
+    
+
     if (!watchListFind) {
       // If stock does not exist, create a new record
       watchListFind = await dd_stock.create({
@@ -79,15 +83,19 @@ const incrementWatchListCount = async (
         stock_security_code: stockDetails.ticker_security_code,
         stock_isin_no: stockDetails.ticker_isin_no,
         number_of_watchlist: 1, // Initial value
+        stock_issuer_name: stockDetails.ticker_issuer_name,
       });
       await restartSocketQueue.add({ userId });
     } else {
       // Increment watchlist count if the record exists
-      await dd_stock.update(
+      
+      
+     watchListFind = await dd_stock.update(
         {
           ticker_exchange: stockDetails.ticker_exchange,
           stock_security_code: stockDetails.ticker_security_code,
           stock_isin_no: stockDetails.ticker_isin_no,
+          stock_issuer_name: stockDetails.ticker_issuer_name,
         },
         {
           where: {
@@ -96,10 +104,13 @@ const incrementWatchListCount = async (
               { ticker_exchange: null },
               { stock_security_code: null },
               { stock_isin_no: null },
+              { stock_issuer_name: null },
             ],
           },
         }
       );
+
+      console.log("watchListFind", watchListFind);
       await dd_stock.increment("number_of_watchlist", {
         by: 1,
         where: { ticker_id: tickerId },
