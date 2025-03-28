@@ -29,7 +29,7 @@ const dd_stock = sequelizeInstance.define(
       // },
     },
     stock_issuer_name: {
-      type: DataTypes.STRING(50),
+      type: DataTypes.STRING,
       allowNull: false,
     },
     ticker_name: {

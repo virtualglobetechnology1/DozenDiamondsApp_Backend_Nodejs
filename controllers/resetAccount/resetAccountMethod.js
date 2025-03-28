@@ -160,6 +160,7 @@ const createRetainLadder = async (
           ticker_exchange: stockExchange,
           stock_security_code: stockDetails.ticker_security_code,
           stock_isin_no: stockDetails.ticker_isin_no,
+          stock_issuer_name:stockDetails.ticker_issuer_name
         },
         { transaction }
       );
