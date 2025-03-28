@@ -1,6 +1,5 @@
 const { sequelizeInstance } = require("../../util/database");
 const { Sequelize, DataTypes, Model, Op } = require("sequelize");
-const { dd_user_configurations } = require("./configurationModel");
 const dd_registrations = sequelizeInstance.define(
   "dd_registrations",
   {
