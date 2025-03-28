@@ -43,6 +43,8 @@ const {
   handleLimitOrders,
   cancelSimulatedOrder,
   updateNumberOfTradesCountOfLadder,
+  cancelRealOrder,
+  cancelGTTRealOrder,
 } = require("../order/orderMethods");
 const {
   addLadderCashNeededInAccountUnallocatedCash,
@@ -113,11 +115,9 @@ const {
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const {
-  openAngelOneWebSocket,
   handleWebsocket,
 } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const { cancelRealOrder, angelOneIndividualOrderStatus, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 const { updatePrevClosePriceInDDStockTbl } = require("../smartAPIs/smartApiFunctions");
@@ -1299,7 +1299,7 @@ const softDeleteLadderApi = async (req, res) => {
             if (orderToCancel.broker_gtt_id) {
               await cancelGTTRealOrder(orderToCancel);
             } else {
-              await cancelRealOrder(id, orderToCancel);
+              await cancelRealOrder(orderToCancel);
             }
           } catch (err) {
             console.error("Error cancelling real order:", err);
@@ -2215,7 +2215,7 @@ const updateLadderOrderSize = async (req, res) => {
           if (orderToCancel.broker_gtt_id) {
             await cancelGTTRealOrder(orderToCancel);
           } else {
-            await cancelRealOrder(id, orderToCancel);
+            await cancelRealOrder(orderToCancel);
           }
         }))
       } else {
@@ -2402,7 +2402,7 @@ const updateLadderStepSize = async (req, res) => {
           if (orderToCancel.broker_gtt_id) {
             await cancelGTTRealOrder(orderToCancel);
           } else {
-            await cancelRealOrder(id, orderToCancel);
+            await cancelRealOrder(orderToCancel);
           }
         }));
       } else {
@@ -2656,7 +2656,7 @@ const updateLadderTargetPrice = async (req, res) => {
             if (orderToCancel.broker_gtt_id) {
               await cancelGTTRealOrder(orderToCancel);
             } else {
-              await cancelRealOrder(id, orderToCancel);
+              await cancelRealOrder(orderToCancel);
             }
           }))
           const options = { orderType: "MARKET" }
@@ -2731,7 +2731,7 @@ const updateLadderTargetPrice = async (req, res) => {
               if (orderToCancel.broker_gtt_id) {
                 await cancelGTTRealOrder(orderToCancel);
               } else {
-                await cancelRealOrder(id, orderToCancel);
+                await cancelRealOrder(orderToCancel);
               }
             }))
           } else {
@@ -3012,7 +3012,7 @@ const updateLadderTargetPrice = async (req, res) => {
             if (orderToCancel.broker_gtt_id) {
               await cancelGTTRealOrder(orderToCancel);
             } else {
-              await cancelRealOrder(id, orderToCancel);
+              await cancelRealOrder(orderToCancel);
             }
           }))
           const options = { orderType: "MARKET" }
@@ -3335,7 +3335,7 @@ const updateLadderTargetPrice = async (req, res) => {
               if (orderToCancel.broker_gtt_id) {
                 await cancelGTTRealOrder(orderToCancel);
               } else {
-                await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+                await cancelRealOrder(orderToCancel);
               }
             }))
           } else {
@@ -3707,7 +3707,7 @@ const makeCashEmpty = async (req, res) => {
           if (orderToCancel.broker_gtt_id) {
             await cancelGTTRealOrder(orderToCancel);
           } else {
-            await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+            await cancelRealOrder(orderToCancel);
           }
         }))
       } else {

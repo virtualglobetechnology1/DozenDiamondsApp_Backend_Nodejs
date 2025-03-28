@@ -94,10 +94,11 @@ const {
   fetchAllClosedOrderTrades,
 } = require("../orderTrade/orderTradeController.js");
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
-const { cancelRealOrder, angelOneModifyRuleMethod, cancelGTTRealOrder, angelOneCreateRuleMethod, angelOneListRuleMethod } = require("../brokerApis/angelOneApis/angelOneMethods.js");
+const { angelOneModifyRuleMethod } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 // const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
 const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
+const TradingService = require("../../broker/tradingService.js");
 
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
   try {
@@ -5807,6 +5808,54 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
   }
 };
 
+const cancelRealOrder = async (orderToCancel) => {
+  try {
+    if (orderToCancel && orderToCancel.broker_uid) {
+      const user = {
+        broker: "AngelOne",
+        userId: orderToCancel.order_user_id
+      }
+      const traTradingService = new TradingService(user);
+      const orderStatusResponse = await traTradingService.getOrderDetails(orderToCancel);
+      if (orderStatusResponse.status == "rejected") {
+        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+      } else {
+        const cancelOrderResponse = await traTradingService.cancelOrder(orderToCancel);
+        if (cancelOrderResponse.status == true) {
+          await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+        }
+      }
+    } else {
+      if (orderToCancel.order_id) {
+        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+        console.log("Order does not exist to cancel.")
+      }
+    }
+  } catch (error) {
+    throw error;
+  }
+};
+
+const cancelGTTRealOrder = async (orderToCancel) => {
+  try {
+    if (orderToCancel) {
+      const user = {
+        broker: "AngelOne",
+        userId: orderToCancel.order_user_id
+      }
+      const traTradingService = new TradingService(user);
+      const cancelGttOrderResponse = await traTradingService.cancelGttOrder(orderToCancel);
+      if (cancelGttOrderResponse.status == true) {
+        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+      }
+    } else {
+      console.log("Order does not exist to cancel.")
+    }
+  } catch (error) {
+    throw error;
+  }
+};
+
 const createRealCashHoldingOrder = async (orderObject) => {
   try {
 
@@ -5822,20 +5871,18 @@ const createRealCashHoldingOrder = async (orderObject) => {
     if (isDuplicateOrder != null) {
       duplicateOrderList.push(orderObject);
     } else {
-      const ruleDetails = {
-        tradingsymbol: orderObject.order_stock_name,  // e.g., 'TCS'
-        exchange: orderObject.order_exchange,         // e.g., 'NSE'
-        transactiontype: orderObject.order_type,      // e.g., 'BUY'
-        qty: orderObject.order_units,                // Take from order_units
-        triggerprice: orderObject.order_open_price   // Take from order_open_price
-      };
-      const response = await angelOneCreateRuleMethod(ruleDetails, orderObject);
-      console.log("response from angelOneCreateRuleMethod", response);
+      const user = {
+        broker: "AngelOne",
+        userId: orderObject.order_user_id
+      }
+      const traTradingService = new TradingService(user);
+      const gttOrderRes = await traTradingService.placeGttOrder(orderObject);
+      console.log("gttOrderRes from angelOneCreateRuleMethod", gttOrderRes);
 
-      if (response?.status == true) {
-        orderObject.broker_gtt_id = response?.data?.id;
+      if (gttOrderRes?.status == true) {
+        orderObject.broker_gtt_id = gttOrderRes?.data?.id;
 
-        const orderDetails = await angelOneListRuleMethod(orderObject.order_user_id, orderObject.broker_gtt_id);
+        const orderDetails = await traTradingService.getGttOrderDetails(orderObject);
         console.log("orderDetails from angelOneListRuleMethod", orderDetails);
 
         if (orderDetails?.status == true && orderDetails?.data?.status == "NEW") {
@@ -5893,7 +5940,7 @@ const modifyRealCashHoldingOrder = async (orderObject) => {
         orderObject.broker_gtt_id = response?.data?.id;
         createOrderList.push(orderObject)
 
-        await dd_orders.update({ order_open_price:orderObject.order_open_price ,order_units:orderObject.order_units}, { where: { order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up: "Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
+        await dd_orders.update({ order_open_price: orderObject.order_open_price, order_units: orderObject.order_units }, { where: { order_user_id: orderObject.order_user_id, order_stock_name: orderObject.order_stock_name, order_type: orderObject.order_type, order_follow_up: "Cash_holding_order", order_trading_mode: orderObject.order_trading_mode, order_ladder_id: orderObject.order_ladder_id } });
       }
     }
     return {
@@ -6000,7 +6047,9 @@ module.exports = {
   executeClosePositionSellOrderForRealTrading,
   executeDeleteLadderSellOrderForRealTrading,
   createRealCashHoldingOrder,
-  modifyRealCashHoldingOrder
+  modifyRealCashHoldingOrder,
+  cancelRealOrder,
+  cancelGTTRealOrder
   // createRealTradingOrder,
   // executeOrderForRealTrading
 };

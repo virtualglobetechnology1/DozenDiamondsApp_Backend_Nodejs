@@ -486,49 +486,6 @@ const createAngelOnePlaceOrderObject = (orderObject, options = {}) => {
 }
 
 
-const cancelRealOrder = async (userId, orderToCancel) => {
-    try {
-        if (orderToCancel && orderToCancel.broker_uid) {
-            const responseFromIndividualOrderStatus = angelOneIndividualOrderStatus(userId, orderToCancel.broker_uid);
-            if (responseFromIndividualOrderStatus.status == "rejected") {
-                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
-            } else {
-                const responseFromCancelOrder = await angelOneCancelOrder(orderToCancel.broker_order_id, userId);
-                if (responseFromCancelOrder.status == true) {
-                    await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
-                }
-            }
-        } else {
-            if(orderToCancel.order_id){
-                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
-                console.log("Order does not exist to cancel.")
-            }
-        }
-    } catch (error) {
-        throw error;
-    }
-};
-
-const cancelGTTRealOrder = async (orderToCancel) => {
-    try {
-        if (orderToCancel) {
-            const ruleDetails = {
-                id: orderToCancel.broker_gtt_id,
-                tradingsymbol: orderToCancel.order_stock_name,
-                exchange: orderToCancel.order_exchange
-            }
-            const cancelGttOrderResponse = await angelOneCancelRuleMethod(orderToCancel.order_user_id, ruleDetails);
-            if (cancelGttOrderResponse.status == true) {
-                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
-            }
-        } else {
-            console.log("Order does not exist to cancel.")
-        }
-    } catch (error) {
-        throw error;
-    }
-};
-
 const cancelOrderAndOrderTradesFromDb = async (order_id) => {
     await dd_orders_trades.update(
         { ot_order_status: "CANCELED" },
@@ -852,6 +809,8 @@ const getAngelOneLTPData = async (requestData, userId) => {
         }
 
         const responseData = await response.json();
+        console.log(responseData);
+
         if (responseData?.message == "SUCCESS") {
             return responseData.data;
         } else {
@@ -862,7 +821,9 @@ const getAngelOneLTPData = async (requestData, userId) => {
         throw error;
     }
 }
-
+// getAngelOneLTPData({
+//     exchange: "NSE", tradingsymbol: "SWIGGY", symboltoken: 27066
+// })
 
 
 module.exports = {
@@ -876,13 +837,11 @@ module.exports = {
     ANGEL_ONE_HEADER,
     createAngelOnePlaceOrderObject,
     checkAngelOneCashDetails,
-    cancelRealOrder,
     angelOneOrderBookMethod,
     verifyOrderBookOfUser,
     verifyOrderBookOfAllUser,
     verifyOrderCancelledByBroker,
     getAngelOneLTPData,
-    cancelGTTRealOrder,
     angelOneListRuleMethod,
     angelOneModifyRuleMethod
 }

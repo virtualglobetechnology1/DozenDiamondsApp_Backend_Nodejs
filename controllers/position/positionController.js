@@ -30,6 +30,8 @@ const {
   updateOrderStatusParameters,
   updateNumberOfTradesCountOfLadder,
   createOrder,
+  cancelRealOrder,
+  cancelGTTRealOrder,
 } = require("../order/orderMethods");
 
 const { getPositionValueRequiredParameterList, createOrUpdatePosition, getMarketPriceOnTheBasisOfTradingMode } = require("./positionMethods");
@@ -43,7 +45,6 @@ const { updateOrderTradesParameters } = require("../orderTrade/orderUpdateMethod
 const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParameters } = require("../orderTrade/orderTradeMethods");
 const { updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters } = require("../ladder/ladderUpdateMethods");
 const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters } = require("../account/accountUpdateMethods");
-const { cancelGTTRealOrder, cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 const fetchAllOpenPositions = async (req, res) => {
   try {
@@ -627,7 +628,7 @@ const ClosePositions = async (req, res) => {
           if (orderToCancel.broker_gtt_id) {
             await cancelGTTRealOrder(orderToCancel);
           } else {
-            await cancelRealOrder(userId, orderToCancel);
+            await cancelRealOrder(orderToCancel);
           }
         } catch (err) {
           console.error("Error cancelling real order:", err);

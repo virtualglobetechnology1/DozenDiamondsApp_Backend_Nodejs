@@ -3,11 +3,11 @@ const { dd_broker } = require("../../../models/broker/brokerModel");
 const { TOTP } = require("totp-generator");
 const { BadRequestError, InternalServerError, SessionRequestError } = require("../../errorhandler/responseHandler");
 const { dd_orders } = require("../../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading, cancelRealOrder, cancelGTTRealOrder,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../../order/orderMethods");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
-const { angelOneIndividualOrderStatus, cancelRealOrder, createAngelOnePlaceOrderObject, angelOnePlaceOrder, verifyOrderBookOfUser, angelOneOrderBookMethod, getAngelOneLTPData, angelOneCreateRuleMethod, cancelGTTRealOrder } = require("../../brokerApis/angelOneApis/angelOneMethods");
+const { createAngelOnePlaceOrderObject, angelOnePlaceOrder, verifyOrderBookOfUser, angelOneOrderBookMethod, getAngelOneLTPData } = require("../../brokerApis/angelOneApis/angelOneMethods");
 const { realTradingBroker } = require("../../broker/brokerMethods");
 const { scheduleCronJob } = require("../../cronScheduler/cronMethods");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
@@ -264,6 +264,12 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
         })
 
         if (!gttOrderDetails) {
+            const user = {
+                broker: "AngelOne",
+                userId: orderObject.order_user_id
+            }
+            const traTradingService = new TradingService(user);
+
             const stock_circuit_range = await dd_stock_price_range.findOne({
                 attributes: ["ticker_id", "upperCircuitPrice", "lowerCircuitPrice", "deleted_stock"],
                 where: { ticker_id: orderObject.order_ticker_id },
@@ -317,7 +323,7 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
             }
 
             const gttOrderObject = limitOrderToGtt(orderObject);
-            const gtt_order_response = await angelOneCreateRuleMethod(createAngelOneGTTOrderObject(gttOrderObject), gttOrderObject);
+            const gtt_order_response = await traTradingService.placeGttOrder(gttOrderObject);
             if (gtt_order_response.status == true) {
                 const broker_gtt_id = gtt_order_response?.data?.id;
                 const orderDetails = await dd_orders.findOne({ where: { broker_gtt_id: broker_gtt_id }, raw: true });
@@ -371,8 +377,13 @@ async function handlePartialOrder(orderObject, ladderDetails) {
         console.log("Order is partially executed:");
         // const responseMessage = await cancelPartialExecutedOrderForRealTrading(orderObject.order_user_id, orderObject.broker_order_id);
         if (responseMessage === "SUCCESS") {
-            const statusResponse = await angelOneIndividualOrderStatus(orderObject.order_user_id, responseMessage.data.uniqueorderid);
-            if (statusResponse.orderstatus === "cancelled") {
+            const user = {
+                broker: "AngelOne",
+                userId: orderObject.order_user_id
+            }
+            const traTradingService = new TradingService(user);
+            const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: responseMessage.data.uniqueorderid });
+            if (orderDetailsRes.orderstatus === "cancelled") {
                 await executeOrderForRealTrading(orderObject, ladderDetails.lad_initial_buy_executed ? false : true, "", orderObject.order_user_id, orderObject.order_trading_mode, "PARTIALLY_CLOSED");
             }
         }
@@ -417,8 +428,8 @@ const executeOrderForRealTrading = async (
 
         let brokerOrderDetails = await realTradingBroker(order);
 
-        console.log("brokerOrderDetails",brokerOrderDetails);
-        
+        console.log("brokerOrderDetails", brokerOrderDetails);
+
 
         // if (brokerOrderDetails.status == "Rejected") {
         //     await cancelRealOrder(orderObject.order_user_id, orderObject);
@@ -1116,7 +1127,7 @@ const executeOrderForRealTrading = async (
                     if (orderToCancel.broker_gtt_id) {
                         await cancelGTTRealOrder(orderToCancel);
                     } else {
-                        await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+                        await cancelRealOrder(orderToCancel);
                     }
 
                     type = `sellOrderClosed`;
@@ -1559,7 +1570,7 @@ const executeOrderForRealTrading = async (
                     if (orderToCancel.broker_gtt_id) {
                         await cancelGTTRealOrder(orderToCancel);
                     } else {
-                        await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+                        await cancelRealOrder(orderToCancel);
                     }
 
                     type = `buyOrderClosed`;
@@ -1933,7 +1944,7 @@ const executeOrderForRealTrading = async (
                         if (orderToCancel.broker_gtt_id) {
                             await cancelGTTRealOrder(orderToCancel);
                         } else {
-                            await cancelRealOrder(orderToCancel.order_user_id, orderToCancel);
+                            await cancelRealOrder(orderToCancel);
                         }
 
                         type = `buyOrderClosed`;
@@ -2069,8 +2080,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             if (response.status == true) {
                 orderObject.broker_order_id = response.data.orderid;
                 orderObject.broker_uid = response.data.uniqueorderid;
-
-                const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
+                const placeOrderDetails = await traTradingService.getOrderDetails({ broker_uid: response.data.uniqueorderid });
                 console.log("placeOrderDetails", placeOrderDetails);
 
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {

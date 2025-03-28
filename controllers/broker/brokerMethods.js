@@ -7,7 +7,7 @@ const {
     WebSocketV2,
 } = require("smartapi-javascript");
 const { TOTP } = require("totp-generator");
-const { angelOneIndividualOrderStatus } = require('../brokerApis/angelOneApis/angelOneMethods');
+const TradingService = require('../../broker/tradingService');
 // const { placeSimulateOrder } = require('../../simulated-broker-apis/simulated-broker-operations');
 // const { dd_ticker_list } = require('../../../models/symbolModels/symbolModel');
 // const { angelOneIndividualOrderStatus } = require('../brokerApis/angelOneApis/angelOneMethods');
@@ -97,22 +97,26 @@ const realTradingBroker = async (order) => {
     } = order;
 
     try {
+        const user = {
+            broker: "AngelOne",
+            userId: userId
+        }
+        const traTradingService = new TradingService(user);
+
         let executedUnits = 0;
         let executedPrice = null;
         let status = "Pending";
-
-        const response = await angelOneIndividualOrderStatus(userId, broker_uid);
-        console.log("response in realTradingBroker", response)
+        const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
         if (order_status == "PARTIALLY_CLOSED") {
             status = "Partially Executed";
-            executedUnits = orderType == "BUY" ? response.filledshares : -response.filledshares;
-        } else if (response.status == "complete" || response.orderstatus == "complete") {
+            executedUnits = orderType == "BUY" ? orderDetailsRes.filledshares : -orderDetailsRes.filledshares;
+        } else if (orderDetailsRes.status == "complete" || orderDetailsRes.orderstatus == "complete") {
             status = "Executed";
-            executedUnits = orderType == "BUY" ? response.filledshares : -response.filledshares;
-        } else if (response.status == "rejected") {
+            executedUnits = orderType == "BUY" ? orderDetailsRes.filledshares : -orderDetailsRes.filledshares;
+        } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }
-        executedPrice = response.averageprice;
+        executedPrice = orderDetailsRes.averageprice;
         return {
             executedUnits,
             executedPrice: executedPrice,
@@ -128,6 +132,5 @@ const realTradingBroker = async (order) => {
 
 module.exports = {
     placeLimitOrder,
-    // handleSimulatedBrokerOrders,
     realTradingBroker
 }

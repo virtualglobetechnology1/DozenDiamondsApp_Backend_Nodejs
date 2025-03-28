@@ -12,6 +12,8 @@ const {
   updateLadderRecentOrderAndPrevNextParameters,
   fetchAllOpenOrderOfByLadId,
   handleLimitOrders,
+  cancelRealOrder,
+  cancelGTTRealOrder,
 } = require("./orderMethods.js");
 const ladder = require("../../validation/ladder.js");
 const { Op } = require("sequelize");
@@ -67,7 +69,7 @@ const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 const { dd_trades } = require("../../models/trade/tradeModels.js");
 const { BadRequestError, NotFoundError } = require("../errorhandler/responseHandler.js");
-const { cancelGTTRealOrder, cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods.js");
+
 
 const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
   try {
@@ -215,7 +217,7 @@ const executePartialSellOrder = async (
               if (orderToCancel.broker_gtt_id) {
                 await cancelGTTRealOrder(orderToCancel);
               } else {
-                await cancelRealOrder(user_id, orderToCancel);
+                await cancelRealOrder(orderToCancel);
               }
             } catch (err) {
               console.error("Error cancelling real order:", err);
@@ -455,7 +457,7 @@ const executePartialBuyOrder = async (
               if (orderToCancel.broker_gtt_id) {
                 await cancelGTTRealOrder(orderToCancel);
               } else {
-                await cancelRealOrder(user_id, orderToCancel);
+                await cancelRealOrder(orderToCancel);
               }
             } catch (err) {
               console.error("Error cancelling real order:", err);
