@@ -318,9 +318,11 @@ const handleStartTradingMode = async (
         },
         raw: true,
       });
-
-      if (checkTickerPrice?.ticker_price == null) {
-        return res.status(200).json({ message: "Waiting for order..." });
+    
+      if (tradingMode == "REALTIME-PAPER") {
+        if (checkTickerPrice?.ticker_price == null) {
+          return res.status(200).json({ message: "Waiting for order..." });
+        }
       }
 
       //create order
