@@ -66,8 +66,8 @@ const {
 const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 const { dd_trades } = require("../../models/trade/tradeModels.js");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController.js");
 const { BadRequestError, NotFoundError } = require("../errorhandler/responseHandler.js");
+const { cancelGTTRealOrder, cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 
 const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
   try {
@@ -126,7 +126,8 @@ const executePartialSellOrder = async (
   lad_id,
   lad_user_id,
   time,
-  res
+  createRealTradingOrder,
+  res,
 ) => {
   try {
     console.log(
@@ -198,7 +199,29 @@ const executePartialSellOrder = async (
           previous_ladder_order_id: ladderDetails.lad_recent_order_id
         };
         let sellOrderDetails;
-        if(ladderDetails.lad_trading_mode == "REAL"){
+        if (ladderDetails.lad_trading_mode == "REAL") {
+          const orderToCancelList = await dd_orders.findAll({
+            where: {
+              order_user_id: user_id,
+              order_status: "OPEN",
+              order_ladder_id: lad_id,
+              order_trading_mode: ladderDetails.lad_trading_mode,
+            },
+            raw: true
+          });
+
+          await Promise.all(orderToCancelList.map(async (orderToCancel) => {
+            try {
+              if (orderToCancel.broker_gtt_id) {
+                await cancelGTTRealOrder(orderToCancel);
+              } else {
+                await cancelRealOrder(user_id, orderToCancel);
+              }
+            } catch (err) {
+              console.error("Error cancelling real order:", err);
+            }
+          }))
+
           sellOrderDetails = await createRealTradingOrder(sellOrderObject)
           let jsonData = {};
           let type = `Open Order`;
@@ -214,69 +237,69 @@ const executePartialSellOrder = async (
             null,
             res
           );
-        }else{
+        }
+        else {
+          //create order
+          sellOrderDetails = await createOrder(
+            sellOrderObject,
+            ladderDetails.lad_trading_mode,
+            res
+          );
 
-        //create order
-         sellOrderDetails = await createOrder(
-          sellOrderObject,
-          ladderDetails.lad_trading_mode,
-          res
-        );
+          let type = `Open Order`;
+          let jsonData = {};
+          jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
+          jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
+          await create_user_activity(
+            `${sellOrderObject.order_stock_name} Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+            sellOrderObject.order_user_id,
+            sellOrderObject.order_ladder_id,
+            jsonData,
+            type,
+            1,
+            null,
+            res
+          );
 
-        let type = `Open Order`;
-        let jsonData = {};
-        jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
-        jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
-        await create_user_activity(
-          `${sellOrderObject.order_stock_name} Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
-          sellOrderObject.order_user_id,
-          sellOrderObject.order_ladder_id,
-          jsonData,
-          type,
-          1,
-          null,
-          res
-        );
+          await dd_orders.update(
+            {
+              order_status: "CANCELED",
+            },
+            {
+              where: {
+                order_user_id: user_id,
+                order_status: "OPEN",
+                order_ladder_id: lad_id,
+                order_trading_mode: ladderDetails.lad_trading_mode,
+                order_follow_up: "Buy&Sell",
+              },
+              raw: true,
+            }
+          );
 
-        await dd_orders.update(
-          {
-            order_status: "CANCELED",
-          },
-          {
+          const orderList = await dd_orders.findAll({
             where: {
               order_user_id: user_id,
               order_status: "OPEN",
               order_ladder_id: lad_id,
               order_trading_mode: ladderDetails.lad_trading_mode,
-              order_follow_up: "Buy&Sell",
+              order_follow_up: "FomoSellOrder",
             },
             raw: true,
-          }
-        );
-
-        const orderList = await dd_orders.findAll({
-          where: {
-            order_user_id: user_id,
-            order_status: "OPEN",
-            order_ladder_id: lad_id,
-            order_trading_mode: ladderDetails.lad_trading_mode,
-            order_follow_up: "FomoSellOrder",
-          },
-          raw: true,
-        });
-        console.log("orderList is here ", orderList);
-        const initialBuy = false;
-        const rejectedOrders = await executeOrderForFomoBuySellOrder(
-          orderList,
-          lad_id,
-          res,
-          user_id,
-          ladderDetails.lad_trading_mode,
-          initialBuy
-        );
+          });
+          console.log("orderList is here ", orderList);
+          const initialBuy = false;
+          const rejectedOrders = await executeOrderForFomoBuySellOrder(
+            orderList,
+            lad_id,
+            res,
+            user_id,
+            ladderDetails.lad_trading_mode,
+            initialBuy
+          );
+        }
       }
     }
-  }
   } catch (err) {
     console.log("error in fomoOrderMethods", err);
     throw err;
@@ -294,7 +317,8 @@ const executePartialBuyOrder = async (
   new_step_size,
   new_order_size,
   time,
-  res
+  createRealTradingOrder,
+  res,
 ) => {
   try {
     const user_id = lad_user_id;
@@ -394,8 +418,6 @@ const executePartialBuyOrder = async (
       });
 
       if (!orderDetails) {
-
-     
         let buyOrderObject = {
           order_type: "BUY",
           order_status: "OPEN",
@@ -416,10 +438,33 @@ const executePartialBuyOrder = async (
           previous_ladder_order_id: ladderDetails.lad_recent_order_id
         };
         let buyOrderDetails;
-        if(ladderDetails.lad_trading_mode == "REAL"){
+        if (ladderDetails.lad_trading_mode == "REAL") {
+          const orderToCancelList = await dd_orders.findAll({
+            where: {
+              order_user_id: user_id,
+              order_status: "OPEN",
+              order_ladder_id: lad_id,
+              order_trading_mode: ladderDetails.lad_trading_mode,
+              isDeletedOrders: false
+            },
+            raw: true
+          });
+
+          await Promise.all(orderToCancelList.map(async (orderToCancel) => {
+            try {
+              if (orderToCancel.broker_gtt_id) {
+                await cancelGTTRealOrder(orderToCancel);
+              } else {
+                await cancelRealOrder(user_id, orderToCancel);
+              }
+            } catch (err) {
+              console.error("Error cancelling real order:", err);
+            }
+          }))
+
           let type = `Open Order`;
           let jsonData = {};
-          buyOrderDetails =  await createRealTradingOrder(buyOrderObject)
+          buyOrderDetails = await createRealTradingOrder(buyOrderObject)
           await create_user_activity(
             `${buyOrderObject.order_stock_name} Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
             buyOrderObject.order_user_id,
@@ -430,67 +475,69 @@ const executePartialBuyOrder = async (
             null,
             res
           );
-  
-        }else{
-         buyOrderDetails = await createOrder(
-          buyOrderObject,
-          ladderDetails.lad_trading_mode,
-          res
-        );
-      
-        let type = `Open Order`;
-        let jsonData = {};
-        jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
-        jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
-        await create_user_activity(
-          `${buyOrderObject.order_stock_name} Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
-          buyOrderObject.order_user_id,
-          buyOrderObject.order_ladder_id,
-          jsonData,
-          type,
-          1,
-          null,
-          res
-        );
 
-        await dd_orders.update(
-          {
-            order_status: "CANCELED",
-          },
-          {
+
+
+        } else {
+          buyOrderDetails = await createOrder(
+            buyOrderObject,
+            ladderDetails.lad_trading_mode,
+            res
+          );
+
+          let type = `Open Order`;
+          let jsonData = {};
+          jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
+          jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
+          await create_user_activity(
+            `${buyOrderObject.order_stock_name} Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
+            buyOrderObject.order_user_id,
+            buyOrderObject.order_ladder_id,
+            jsonData,
+            type,
+            1,
+            null,
+            res
+          );
+
+          await dd_orders.update(
+            {
+              order_status: "CANCELED",
+            },
+            {
+              where: {
+                order_user_id: user_id,
+                order_status: "OPEN",
+                order_ladder_id: lad_id,
+                order_trading_mode: ladderDetails.lad_trading_mode,
+                order_follow_up: "Buy&Sell",
+              },
+              raw: true,
+            }
+          );
+
+          const orderList = await dd_orders.findAll({
             where: {
               order_user_id: user_id,
               order_status: "OPEN",
               order_ladder_id: lad_id,
               order_trading_mode: ladderDetails.lad_trading_mode,
-              order_follow_up: "Buy&Sell",
+              order_follow_up: "FomoBuyOrder",
             },
             raw: true,
-          }
-        );
+          });
 
-        const orderList = await dd_orders.findAll({
-          where: {
-            order_user_id: user_id,
-            order_status: "OPEN",
-            order_ladder_id: lad_id,
-            order_trading_mode: ladderDetails.lad_trading_mode,
-            order_follow_up: "FomoBuyOrder",
-          },
-          raw: true,
-        });
-
-        const initialBuy = false;
-        const rejectedOrders = await executeOrderForFomoBuySellOrder(
-          orderList,
-          lad_id,
-          res,
-          user_id,
-          ladderDetails.lad_trading_mode,
-          initialBuy
-        );
+          const initialBuy = false;
+          const rejectedOrders = await executeOrderForFomoBuySellOrder(
+            orderList,
+            lad_id,
+            res,
+            user_id,
+            ladderDetails.lad_trading_mode,
+            initialBuy
+          );
+        }
       }
-    }
     }
   } catch (err) {
     throw err;
@@ -1155,13 +1202,14 @@ const executeOrderForFomoBuySellOrder = async (
     // throw new Error("Fomo order Error: ", error);
   }
 };
-const executeOrderForFomoBuySellOrderRealTrading = async(
+const executeOrderForFomoBuySellOrderRealTrading = async (
   orderObject,
   ladId,
   res,
   userId,
   tradingMode,
-  isInitialBuy
+  isInitialBuy,
+  createRealTradingOrder
 ) => {
   try {
     let rejectedOrders = [];

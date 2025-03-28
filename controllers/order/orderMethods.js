@@ -5937,6 +5937,47 @@ const multipleOfTick = async (orderId) => {
   return orderObject.order_open_price;
 };
 
+const decrementLadderCount = async (tickerId) => {
+  try {
+    // Find the ticker record in dd_ticker_with_ladder
+    const tickerRecord = await dd_user_stock.findOne({
+      where: { us_ticker_id: tickerId, isDeleteUserStock: false },
+    });
+
+    if (tickerRecord) {
+      // Decrement the ladder count
+      tickerRecord.us_number_of_ladder -= 1;
+
+      // Check if ladder_count, selected_ticker_count, and watchlist_count are all zero
+      if (
+        tickerRecord.us_number_of_ladder <= 0 &&
+        tickerRecord.us_number_of_watchlist <= 0
+      ) {
+        // Delete the ticker record
+        await tickerRecord.destroy();
+        console.log(
+          `Ticker ${tickerRecord.us_ticker} removed as all counts reached zero.`
+        );
+      } else {
+        // Ensure ladder_count does not go below zero
+        if (tickerRecord.us_number_of_ladder < 0) {
+          tickerRecord.us_number_of_ladder = 0;
+        }
+        // Save the updated record
+        await tickerRecord.save();
+        console.log(
+          `Ticker ${tickerRecord.us_ticker} updated: ladder_count = ${tickerRecord.us_number_of_ladder},  watchlist_count = ${tickerRecord.us_number_of_watchlist}.`
+        );
+      }
+    } else {
+      console.warn(`No ticker record found with ladder_ticker_id: ${tickerId}`);
+    }
+  } catch (error) {
+    console.error("Error in decrementLadderCount:", error);
+    throw error;
+  }
+};
+
 module.exports = {
   multipleOfTick,
   executeOrderForSimulation,

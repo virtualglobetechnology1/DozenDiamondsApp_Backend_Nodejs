@@ -186,7 +186,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
                 break;
 
             case "AB05": // Order complete
-                await handleCompletedOrder(orderObject, ladderDetails, "socket",user_id);
+                await handleCompletedOrder(orderObject, ladderDetails, "socket", user_id);
                 break;
 
             case "AB06": // after market order req received
@@ -202,11 +202,13 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
                 break;
 
             case "AB09": // Order open pending ( partial executed )
+                console.log("Order open pending", response);
+
                 // await handlePartialOrder(orderObject, ladderDetails);
                 break;
 
             case "AB10": // Order open pending ( partial executed )
-                console.log("trigger pending");
+                console.log("trigger pending", response);
                 break;
 
             case "AB11": // Order open pending ( partial executed )
@@ -471,6 +473,7 @@ const executeOrderForRealTrading = async (
                     userId,
                     tradingMode,
                     isInitialBuy,
+                    createRealTradingOrder
                 );
             } else if (
                 brokerOrderDetails.status == "Executed" &&

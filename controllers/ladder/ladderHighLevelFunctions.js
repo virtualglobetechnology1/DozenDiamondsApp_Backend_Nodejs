@@ -16,6 +16,7 @@ const {
 } = require("../order/fomoOrderMethods");
 const { sequelizeInstance } = require("../../util/database");
 const { checkAngelOneCashDetails } = require("../brokerApis/angelOneApis/angelOneMethods");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 
 const addFomoCash = async function (req, res) {
   try {
@@ -49,7 +50,8 @@ const addFomoCash = async function (req, res) {
       new_step_size,
       new_order_size,
       time * 60,
-      res
+      createRealTradingOrder,
+      res,
     );
 
     await successResponse(
@@ -103,7 +105,8 @@ const withdrawFomoCash = async function (req, res) {
       lad_id,
       lad_user_id,
       time * 60,
-      res
+      createRealTradingOrder,
+      res,
     );
 
     successResponse(res, 200, "Successfully withdrawn your cash from a ladder");
