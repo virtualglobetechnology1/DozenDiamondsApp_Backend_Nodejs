@@ -118,10 +118,11 @@ module.exports = {
         const todaySplitFormat = today.split("-");
         let formattedDate = `${todaySplitFormat[2]}-${todaySplitFormat[1]}-${todaySplitFormat[0]}`;
         let previousDayDate = moment(today, "YYYY-MM-DD")
+          .subtract(1, "days")
           .format("YYYY-MM-DD")
           .toString();
 
-        if (HOLIDAYS_2025[formattedDate]) {
+        if (HOLIDAYS_2025[formattedDate] || moment(today).day() === 0 || moment(today).day() === 6) {
           // for holiday
           let splitFormat = previousDayDate.split("-");
           formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
@@ -137,6 +138,23 @@ module.exports = {
             splitFormat = previousDayDate.split("-");
             formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
           }
+          previousDayDate = moment(previousDayDate, "YYYY-MM-DD")
+            .subtract(1, "days")
+            .format("YYYY-MM-DD").toString();
+        }
+
+        let splitFormat = previousDayDate.split("-");
+        formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
+
+        while (HOLIDAYS_2025[formattedDate] ||
+          moment(previousDayDate).day() === 0 ||
+          moment(previousDayDate).day() === 6
+        ) {
+          previousDayDate = moment(previousDayDate, "YYYY-MM-DD")
+            .subtract(1, "days")
+            .format("YYYY-MM-DD").toString();
+          splitFormat = previousDayDate.split("-");
+          formattedDate = `${splitFormat[2]}-${splitFormat[1]}-${splitFormat[0]}`;
         }
 
         const fromDate = `${previousDayDate} 00:00`;
