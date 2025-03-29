@@ -81,8 +81,8 @@ app.use(
 );
 
 useTreblle(app, {
-  apiKey: "5TZjlsg64jMTJX3",
-  projectId: "3GZzhcNlFbmgvx2WdRPI3FnjM2PNo7OciciK2slUsCqDLsrGzd2O4OzBls1bXA6B",
+  apiKey: "3GZzhcNlFbmgvx2WdRPI3FnjM2PNo7OciciK2slUsCqDLsrGzd2O4OzBls1bXA6B",
+  projectId: "5TZjlsg64jMTJX3",
 });
 app.use(compression());
 app.use(responseTime());
