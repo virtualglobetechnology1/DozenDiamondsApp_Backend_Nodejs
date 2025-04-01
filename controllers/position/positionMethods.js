@@ -125,13 +125,13 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
     }
 }
 
-const getMarketPriceOnTheBasisOfTradingMode = async (user_id, ticker_id, trading_mode) => {
+const getMarketPrice = async (ladder,trading_mode) => {
     try {
         const stockData = await dd_user_stock.findOne({
             attributes: ["us_simulated_price"],
             where: {
-                user_id: user_id,
-                us_ticker_id: ticker_id,
+                user_id: ladder.lad_user_id,
+                us_ticker_id: ladder.lad_ticker_id,
                 isDeleteUserStock: false,
                 trading_mode: trading_mode
             },
@@ -140,7 +140,7 @@ const getMarketPriceOnTheBasisOfTradingMode = async (user_id, ticker_id, trading
 
         const ltpStockPrice = await dd_stock.findOne({
             where: {
-                ticker_id: ticker_id,
+                ticker_id: ladder.lad_ticker_id,
             },
             attributes: ["ticker_price"],
             raw: true,
@@ -157,4 +157,4 @@ const getMarketPriceOnTheBasisOfTradingMode = async (user_id, ticker_id, trading
     }
 }
 
-module.exports = { createOrUpdatePosition, getPositionValueRequiredParameterList, getMarketPriceOnTheBasisOfTradingMode }
+module.exports = { createOrUpdatePosition, getPositionValueRequiredParameterList, getMarketPrice }
