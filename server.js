@@ -124,7 +124,7 @@ const limiter = rateLimit({
   message: "Too Many Requests",
 });
 
-app.use(limiter);
+// app.use(limiter);
 app.use((req, res, next) => {
   return res.status(429).send("Invalid Route");
 });
