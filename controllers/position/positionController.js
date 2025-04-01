@@ -34,7 +34,7 @@ const {
   cancelGTTRealOrder,
 } = require("../order/orderMethods");
 
-const { getPositionValueRequiredParameterList, createOrUpdatePosition, getMarketPriceOnTheBasisOfTradingMode } = require("./positionMethods");
+const { createOrUpdatePosition, getMarketPrice } = require("./positionMethods");
 const nodemailer = require("../nodemailer");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
@@ -44,7 +44,8 @@ const { calculateCashGain, calculateExtraCashGenerated, calculateRealizedProfitA
 const { updateOrderTradesParameters } = require("../orderTrade/orderUpdateMethods");
 const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParameters } = require("../orderTrade/orderTradeMethods");
 const { updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters } = require("../ladder/ladderUpdateMethods");
-const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters } = require("../account/accountUpdateMethods");
+const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters, addLadderCashNeededInAccountUnallocatedCash } = require("../account/accountUpdateMethods");
+const { cancelGTTRealOrder, cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
 const fetchAllOpenPositions = async (req, res) => {
   try {
@@ -144,7 +145,7 @@ const closePosition = async (req, res) => {
     let stockName = null;
     let ladDefaultBuySellQuantity = null;
 
-    const price = await getMarketPriceOnTheBasisOfTradingMode(laders[0].lad_user_id, laders[0].lad_ticker_id, laders[0].lad_trading_mode);
+    const price = await getMarketPrice(laders[0], laders[0].lad_trading_mode);
 
     if (laders) {
       console.log("laders___", laders)
@@ -558,28 +559,7 @@ const ClosePositions = async (req, res) => {
       return errorResponse(res, 404, "No active ladders found for the position.");
     }
 
-    const stockData = await dd_user_stock.findOne({
-      attributes: ["us_simulated_price"],
-      where: {
-        user_id: laders[0].lad_user_id,
-        us_ticker_id: laders[0].lad_ticker_id,
-        isDeleteUserStock: false
-      },
-      raw: true,
-    });
-
-    const ltpStockPrice = await dd_stock.findOne({
-      where: { ticker_id: laders[0].lad_ticker_id },
-      attributes: ["ticker_price"],
-      raw: true,
-    });
-
-    let price;
-    if (laders[0].lad_trading_mode === "REALTIME-PAPER" || laders[0].lad_trading_mode === "REAL") {
-      price = ltpStockPrice?.ticker_price;
-    } else if (laders[0].lad_trading_mode === "SIMULATION-PAPER") {
-      price = stockData?.us_simulated_price;
-    }
+    const price = await getMarketPrice(laders[0], laders[0].lad_trading_mode);
 
     let ladderInfoAccordingToExchange = {};
     let exchanges = [];
@@ -730,58 +710,19 @@ const ClosePositions = async (req, res) => {
         { where: { lad_position_id: postnId } }
       );
 
-      const userAccount = await dd_user_account_details.findOne({
-        where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: orderData.order_trading_mode },
-        raw: true,
-      });
-
-      const cashHoldingOrders = await dd_orders.findAll({
-        where: {
-          order_user_id: userId,
-          order_trading_mode: orderData.order_trading_mode,
-          order_position_id: postnId,
-          isDeletedOrders: false,
-          order_follow_up: "Cash_holding_order"
-        },
-        order: [["createdAt", "DESC"]],
-        raw: true,
-      })
-
-      if (userAccount) {
-        const newUnallocatedCash = convertToCurrency(brokerOrderDetails.executedPrice) * convertToUnits(orderData.order_units);
-        await dd_user_account_details.update(
-          {
-            account_unallocated_cash: Sequelize.literal(`account_unallocated_cash + ${newUnallocatedCash}`),
-            account_cash_for_new_ladders: Sequelize.literal(`account_cash_for_new_ladders + ${newUnallocatedCash}`)
-          },
-          { where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: orderData.order_trading_mode } }
-        );
-        for (const cashHoldingOrder of cashHoldingOrders) {
-          const cashHoldingPrice = Number(cashHoldingOrder?.order_open_price) || 0;
-          const cashHoldingUnits = Number(cashHoldingOrder?.order_units) || 0;
-          const accountUnallocatedCash = Number(userAccount.account_unallocated_cash) || 0;
-          const accountCashForLadders = Number(userAccount.account_cash_for_new_ladders) || 0;
-          const updatedUnallocatedCash = parseFloat((accountUnallocatedCash + (cashHoldingPrice * cashHoldingUnits)).toFixed(2));
-          const updatedCashForLadders = parseFloat((accountCashForLadders + (cashHoldingPrice * cashHoldingUnits)).toFixed(2));
-          await dd_user_account_details.update(
-            {
-              account_unallocated_cash: updatedUnallocatedCash,
-              account_cash_for_new_ladders: updatedCashForLadders
-            },
-            { where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: orderData.order_trading_mode } }
+      for (const ladderDetails of laders) {
+        try {
+          await addLadderCashNeededInAccountUnallocatedCash(
+            ladderDetails.lad_cash_needed,
+            userId,
+            laders[0].lad_trading_mode,
+            res
           );
+        } catch (error) {
+          console.log("error in close position");
         }
-        await create_user_activity(
-          `Position closed, position ID: ${orderData.order_position_id}.`,
-          orderData.order_user_id,
-          null,
-          {},
-          "Calculate Details",
-          1,
-          null,
-          res
-        );
       }
+
       return successResponse(res, 200, "Success", "Position successfully closed.");
     } else {
       await create_user_activity(

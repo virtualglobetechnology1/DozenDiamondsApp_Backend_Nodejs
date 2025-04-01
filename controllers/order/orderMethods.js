@@ -636,7 +636,6 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
     });
 
     for (const ladder of ladders) {
-      console.log("here is the single ladder", ladder);
       const tradingMode = ladder.lad_trading_mode;
       const ladderId = ladder.lad_id;
       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
@@ -1063,47 +1062,16 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             { where: { lad_position_id: orderObject.order_position_id } }
           );
 
-          const userAccount = await dd_user_account_details.findOne({
-            where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: orderObject.order_trading_mode },
-            raw: true,
-          });
-
-          const cashHoldingOrders = await dd_orders.findAll({
-            where: {
-              order_user_id: userId,
-              order_trading_mode: orderObject.order_trading_mode,
-              order_ladder_id: orderObject.order_position_id,
-              isDeletedOrders: false,
-              order_follow_up: "Cash_holding_order"
-            },
-            order: [["createdAt", "DESC"]],
-            raw: true,
-          })
-
-          if (userAccount) {
-            const newUnallocatedCash = convertToCurrency(brokerOrderDetails.executedPrice) * convertToUnits(orderObject.order_units);
-            await dd_user_account_details.update(
-              {
-                account_unallocated_cash: Sequelize.literal(`account_unallocated_cash + ${newUnallocatedCash}`),
-                account_cash_for_new_ladders: Sequelize.literal(`account_cash_for_new_ladders + ${newUnallocatedCash}`)
-              },
-              { where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: orderObject.order_trading_mode } }
-            );
-            for (const cashHoldingOrder of cashHoldingOrders) {
-              const cashHoldingPrice = Number(cashHoldingOrder?.order_open_price) || 0;
-              const cashHoldingUnits = Number(cashHoldingOrder?.order_units) || 0;
-              const accountUnallocatedCash = Number(userAccount.account_unallocated_cash) || 0;
-              const accountCashForLadders = Number(userAccount.account_cash_for_new_ladders) || 0;
-              const updatedUnallocatedCash = parseFloat((accountUnallocatedCash + (cashHoldingPrice * cashHoldingUnits)).toFixed(2));
-              const updatedCashForLadders = parseFloat((accountCashForLadders + (cashHoldingPrice * cashHoldingUnits)).toFixed(2));
-
-              await dd_user_account_details.update(
-                {
-                  account_unallocated_cash: updatedUnallocatedCash,
-                  account_cash_for_new_ladders: updatedCashForLadders
-                },
-                { where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: orderObject.order_trading_mode } }
+          for (const ladderDetails of laders) {
+            try {
+              await addLadderCashNeededInAccountUnallocatedCash(
+                ladderDetails.lad_cash_needed,
+                userId,
+                tradingMode,
+                res
               );
+            } catch (error) {
+              console.log("error in close position");
             }
           }
 
