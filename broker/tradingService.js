@@ -4,6 +4,10 @@ class TradingService {
   constructor(user) {
     this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
   }
+  
+  async webSocketOrderStatus(userId) {
+    return await this.broker.webSocketOrderStatus(userId);
+  }
 
   async placeOrder(order, options = {}) {
     return await this.broker.placeOrder(order, options);

@@ -44,7 +44,7 @@ const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParamet
 const { updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters } = require("../ladder/ladderUpdateMethods");
 const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters, addLadderCashNeededInAccountUnallocatedCash } = require("../account/accountUpdateMethods");
 const { cancelGTTRealOrder, cancelRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);

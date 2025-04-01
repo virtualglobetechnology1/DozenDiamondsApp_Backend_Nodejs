@@ -6,6 +6,11 @@ class AngelOneBroker extends BrokerInterface {
   constructor(userId) {
     super();
     this.userId = userId;
+    this.brokerWebSocketController = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+  }
+
+  async webSocketOrderStatus(userId) {
+    return await this.brokerWebSocketController.angelOneWebsocketOrderStatus(userId);
   }
 
   async placeOrder(order, options = {}) {

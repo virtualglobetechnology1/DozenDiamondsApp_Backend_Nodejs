@@ -17,7 +17,7 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../activity/activityMethods");
 const { cancelRealOrder, cancelGTTRealOrder } = require("../brokerApis/angelOneApis/angelOneMethods");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const { createOrder, fetchAllOpenOrder } = require("./orderMethods");
 
 const getAllOpenOrderForFrontend = async (req, res) => {

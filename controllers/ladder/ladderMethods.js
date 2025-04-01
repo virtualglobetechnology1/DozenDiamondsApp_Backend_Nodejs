@@ -41,7 +41,7 @@ const {
 } = require("../whatsApp/whatsAppApiController");
 const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
 
 const updateLadderParameters = async (
