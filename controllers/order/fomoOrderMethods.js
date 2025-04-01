@@ -69,6 +69,7 @@ const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 const { dd_trades } = require("../../models/trade/tradeModels.js");
 const { BadRequestError, NotFoundError } = require("../errorhandler/responseHandler.js");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService.js");
 
 
 const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {

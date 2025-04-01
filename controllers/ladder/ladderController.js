@@ -119,7 +119,7 @@ const {
 } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const { updatePrevClosePriceInDDStockTbl } = require("../smartAPIs/smartApiFunctions");
 
 const implementTheLadder = async (req, res, next) => {

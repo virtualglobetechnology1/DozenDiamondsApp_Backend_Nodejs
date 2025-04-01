@@ -8,7 +8,7 @@ const { dd_user_configurations } = require("../../util/associations");
 const { errorResponse, successResponse } = require("../errorhandler/responseHandler");
 const { cancelRealOrder, cancelGTTRealOrder } = require("../order/orderMethods");
 const { convertToUnits } = require("../reuse/conversion");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 
 const toggleTradingMode = async (req, res) => {
   try {

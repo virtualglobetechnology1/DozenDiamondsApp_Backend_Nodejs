@@ -843,5 +843,6 @@ module.exports = {
     verifyOrderCancelledByBroker,
     getAngelOneLTPData,
     angelOneListRuleMethod,
-    angelOneModifyRuleMethod
+    angelOneModifyRuleMethod,
+    cancelOrderAndOrderTradesFromDb
 }

@@ -94,7 +94,7 @@ const {
   fetchAllClosedOrderTrades,
 } = require("../orderTrade/orderTradeController.js");
 const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
-const { angelOneModifyRuleMethod } = require("../brokerApis/angelOneApis/angelOneMethods.js");
+const { angelOneModifyRuleMethod, cancelOrderAndOrderTradesFromDb } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 // const { createRealTradingOrder } = require("../websocket/brokerWebSocketController.js");
 const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
@@ -647,7 +647,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
           order_user_id: userId,
           order_ladder_id: ladderId,
           order_type: "OPEN",
-          order_type: "SELL",
+          order_status: "SELL",
           order_follow_up: "NO_FOLLOW_UP",
         },
         raw: true,

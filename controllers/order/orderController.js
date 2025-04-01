@@ -16,8 +16,9 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../activity/activityMethods");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const { createOrder, fetchAllOpenOrder, cancelRealOrder, cancelGTTRealOrder } = require("./orderMethods");
+
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
