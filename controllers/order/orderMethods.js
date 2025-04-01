@@ -649,7 +649,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
           order_user_id: userId,
           order_ladder_id: ladderId,
           order_type: "OPEN",
-          order_type: "SELL",
+          order_status: "SELL",
           order_follow_up: "NO_FOLLOW_UP",
         },
         raw: true,
