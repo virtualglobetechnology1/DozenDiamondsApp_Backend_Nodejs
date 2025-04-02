@@ -756,15 +756,13 @@ async function verifyGoogleToken(token) {
   try {
     const ticket = await client.verifyIdToken({
       idToken: token,
-      audience: "1044513120066-omqslede5hcqoot6pn4okdn8ccsfvr6t.apps.googleusercontent.com",
+      audience: process.env.GOOGLE_AUDIENCE,
     });
     const payload = ticket.getPayload();
     console.log("Verified Payload: " + JSON.stringify(payload));
     return payload;
   } catch (error) {
-    console.error('Google token verification failed:', error);
-    console.error(error); //log the complete error object.
-    return null;
+    throw new Error("Google token verification failed. Please try again.");
   }
 }
 
@@ -777,20 +775,16 @@ const handleGoogleAuthentication = async (req, res) => {
     // Verify Google token
     const payload = await verifyGoogleToken(google_token);
     if (!payload) {
-      return res.status(401).json({ error: 'Invalid Google token' });
+      return errorResponse(res, 401, "Invalid Google token", { description: "The provided Google token is invalid or expired." }, endPoint);
     }
 
     // Validate email
     const emailError = validateEmail(payload.email);
     if (emailError) {
-      return res.status(400).send({
-        status: false,
-        message: emailError.message,
-        error: {
-          description: emailError.message,
-          suggestion: "Ensure the email follows the standard format (e.g., user@example.com).",
-        },
-      });
+      return errorResponse(res, 400, emailError.message, {
+        description: emailError.message,
+        suggestion: "Ensure the email follows the standard format (e.g., user@example.com).",
+      }, endPoint);
     }
 
     // Check if user exists
@@ -844,28 +838,20 @@ const handleGoogleAuthentication = async (req, res) => {
       console.error("Audit creation failed:", auditError.message);
     }
 
-    return res.json({
-      status: true,
-      data: {
-        reg_id: user.reg_id,
-        reg_username: user.reg_username,
-        reg_email: user.reg_email,
-        reg_mpin_exist: !!user.reg_mpin,
-        reg_account_status: user.reg_account_status,
-        broker_admin: user.broker_admin,
-      },
-      message: user.reg_password ? "User has been logged in successfully." : "User has been successfully registered.",
+    return successResponse(res, 200, user.reg_password ? "User has been logged in successfully." : "User has been successfully registered.", {
+      reg_id: user.reg_id,
+      reg_username: user.reg_username,
+      reg_email: user.reg_email,
+      reg_mpin_exist: !!user.reg_mpin,
+      reg_account_status: user.reg_account_status,
+      broker_admin: user.broker_admin,
     });
   } catch (error) {
-    res.status(500).send({
-      status: false,
-      message: "Server Error",
-      error: {
-        description: "An error occurred on the server.",
-        suggestion: "Please try again later or contact support for assistance.",
-      },
-      err: error.message,
-    });
+    return errorResponse(res, 500, "Server Error", {
+      description: "An error occurred on the server.",
+      suggestion: "Please try again later or contact support for assistance.",
+      code: "SERVER_ERROR",
+    }, "handleGoogleAuthentication");
   }
 };
 
