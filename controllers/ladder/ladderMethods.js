@@ -218,7 +218,7 @@ const fetchAllActiveLaddersWhoseInitialBuyisExecyted = async (
   }
 };
 
-const  handleStartTradingMode = async (
+const handleStartTradingMode = async (
   ladderStartTradingStatus,
   userId,
   tradingMode,
@@ -300,7 +300,7 @@ const  handleStartTradingMode = async (
         raw: true,
       });
 
-      if (tradingMode == "REALTIME-PAPER") { 
+      if (tradingMode == "REALTIME-PAPER") {
         if (checkTickerPrice?.ticker_price == null) {
           return res.status(200).json({ message: "Waiting for order..." });
         }
@@ -308,7 +308,44 @@ const  handleStartTradingMode = async (
 
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode, true);
-     
+
+      if (tradingMode == "REAL") {
+        let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+          cashHoldingOrder(
+            Number(ladder.lad_cash_needed),
+            Number(ladder.lad_initial_buy_price)
+          );
+        let holdingOrderDetails = {
+          order_type: "BUY",
+          order_status: "OPEN",
+          order_ladder_name: ladder.lad_name,
+          order_user_id: userId,
+          order_position_id: null,
+          order_ladder_id: ladder.lad_id,
+          order_automated: 1,
+          order_open_price: actualLowerBuyOrderPrice,
+          order_trading_mode: tradingMode,
+          order_units: unitsToBuyAtLowerPrice,
+          order_closed_units: 0,
+          order_cash_gain: 0,
+          order_realized_profit: 0,
+          order_exchange: ladder.lad_exchange,
+          order_ticker_id: ladder.lad_ticker_id,
+          order_stock_name: ladder.lad_ticker,
+          order_follow_up: "Cash_holding_order",
+          isDeletedOrders: false,
+        };
+        console.log("orderHoldingDetail", holdingOrderDetails);
+
+        const orderHoldingDetail = await createOrder(
+          holdingOrderDetails,
+          tradingMode,
+          true
+        );
+        console.log("orderHoldingDetail", orderHoldingDetail);
+      }
+
+      // sendWhatsAppMessage("918956757529",orderObject)
       let orderTradeObject = {
         ot_order_type: "BUY",
         ot_order_status: "OPEN",
@@ -328,7 +365,6 @@ const  handleStartTradingMode = async (
         ot_exchange: ladder.lad_exchange,
       };
 
-      
       if (orderDetails.createOrderList.length != 0) {
         //insert order_id in orderTradeObject
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
@@ -588,7 +624,10 @@ const getMarketPrice = async (userId, ladderDetails) => {
     });
 
     let market_price;
-    if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
+    if (
+      ladderDetails.lad_trading_mode === "REALTIME-PAPER" ||
+      ladderDetails.lad_trading_mode === "REAL"
+    ) {
       market_price = ltpStockPrice.ticker_price;
     } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
       market_price = stockData.us_simulated_price;
@@ -598,7 +637,7 @@ const getMarketPrice = async (userId, ladderDetails) => {
   } catch (error) {
     throw error;
   }
-}
+};
 
 module.exports = {
   findNameAndExchange,
@@ -612,5 +651,5 @@ module.exports = {
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
-  getMarketPrice
+  getMarketPrice,
 };

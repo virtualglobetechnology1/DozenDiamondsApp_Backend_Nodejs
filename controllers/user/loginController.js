@@ -55,6 +55,8 @@ const {
 } = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel.js");
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 const { fcm } = require("googleapis/build/src/apis/fcm/index.js");
+const { OAuth2Client } = require('google-auth-library');
+const client = new OAuth2Client("1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com");
 
 dotenv.config();
 
@@ -749,4 +751,123 @@ const upsertFcmToken = async (fcm_user_id, fcm_token) => {
   }
 };
 
-module.exports = { userLogin, registerUser, generateMpin, validateMpin };
+
+async function verifyGoogleToken(token) {
+  try {
+    const ticket = await client.verifyIdToken({
+      idToken: token,
+      audience: "1044513120066-omqslede5hcqoot6pn4okdn8ccsfvr6t.apps.googleusercontent.com",
+    });
+    const payload = ticket.getPayload();
+    console.log("Verified Payload: " + JSON.stringify(payload));
+    return payload;
+  } catch (error) {
+    console.error('Google token verification failed:', error);
+    console.error(error); //log the complete error object.
+    return null;
+  }
+}
+
+
+
+const handleGoogleAuthentication = async (req, res) => {
+  try {
+    const { google_token, fcm_token } = req.body;
+
+    // Verify Google token
+    const payload = await verifyGoogleToken(google_token);
+    if (!payload) {
+      return res.status(401).json({ error: 'Invalid Google token' });
+    }
+
+    // Validate email
+    const emailError = validateEmail(payload.email);
+    if (emailError) {
+      return res.status(400).send({
+        status: false,
+        message: emailError.message,
+        error: {
+          description: emailError.message,
+          suggestion: "Ensure the email follows the standard format (e.g., user@example.com).",
+        },
+      });
+    }
+
+    // Check if user exists
+    let user = await dd_registrations.findOne({
+      where: { reg_email: payload.email },
+      raw: true,
+    });
+
+    if (!user) {
+      // Register user
+      user = await dd_registrations.create({
+        reg_username: payload.name,
+        reg_email: payload.email,
+        reg_password: "",
+      });
+
+      // Initialize trading account and configurations
+      const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
+      for (const mode of tradingModes) {
+        await dd_recent_run.create({
+          user_id: user.reg_id,
+          recent_run_id: 0,
+          trading_mode: mode,
+        });
+      }
+
+      await dd_user_account_details.create({
+        account_user_id: user.reg_id,
+        account_funds_in_play: 1000000,
+        account_cash_left: 1000000,
+        account_cash_deposit: 1000000,
+        account_unallocated_cash: 1000000,
+        account_cash_for_new_ladders: 1000000,
+        account_trading_mode: "SIMULATION-PAPER",
+      });
+      await dd_user_configurations.create({ reg_id: user.reg_id });
+    }
+
+    // Update FCM token if provided
+    if (fcm_token) {
+      await upsertFcmToken(user.reg_id, fcm_token);
+    }
+
+    // Log audit for login
+    try {
+      await dd_login_audit.create({
+        type: "Google Login",
+        email: user.reg_email,
+      });
+    } catch (auditError) {
+      console.error("Audit creation failed:", auditError.message);
+    }
+
+    return res.json({
+      status: true,
+      data: {
+        reg_id: user.reg_id,
+        reg_username: user.reg_username,
+        reg_email: user.reg_email,
+        reg_mpin_exist: !!user.reg_mpin,
+        reg_account_status: user.reg_account_status,
+        broker_admin: user.broker_admin,
+      },
+      message: user.reg_password ? "User has been logged in successfully." : "User has been successfully registered.",
+    });
+  } catch (error) {
+    res.status(500).send({
+      status: false,
+      message: "Server Error",
+      error: {
+        description: "An error occurred on the server.",
+        suggestion: "Please try again later or contact support for assistance.",
+      },
+      err: error.message,
+    });
+  }
+};
+
+
+module.exports = { userLogin, registerUser, generateMpin, validateMpin, handleGoogleAuthentication };

@@ -294,18 +294,12 @@ const handleLimitOrders = async (
       raw: true,
     });
 
-    const buyorderDetails = await createOrder(
-      buyOrderObject,
-      orderDetails.order_trading_mode
-    );
-
     if (orderDetails.order_trading_mode == "REAL") {
-      const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+      let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
         cashHoldingOrder(
           Number(ladderDetails?.lad_cash_needed),
           Number(limitOrderBuyPrice)
         );
-
       const deleteOrder = await dd_orders.update(
         { isDeletedOrders: true },
         {
@@ -343,7 +337,12 @@ const handleLimitOrders = async (
         orderDetails.order_trading_mode
       );
     }
+    const buyorderDetails = await createOrder(
+      buyOrderObject,
+      orderDetails.order_trading_mode
+    );
 
+    console.log("buyorderDetails--------------------------", buyorderDetails);
     let buyOrderTradeObject = {
       ot_order_type: "BUY",
       ot_order_status: "OPEN",
@@ -629,18 +628,20 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
         order_type: "SELL",
         order_follow_up: "NO_FOLLOW_UP",
         order_trading_mode: tradingMode,
-        isDeletedOrders: false
+        isDeletedOrders: false,
       },
       raw: true,
     });
-  
+
     console.log(
       "here are the ladders from the checkSellOrderForLadder",
       sellOrders
     );
 
     for (const sellOrder of sellOrders) {
-      const ladder = await dd_ladders_implementation.findByPk(sellOrder.order_ladder_id);
+      const ladder = await dd_ladders_implementation.findByPk(
+        sellOrder.order_ladder_id
+      );
       const ladderId = ladder.lad_id;
       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
         raw: true,
@@ -670,7 +671,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
         simulatedPriceData = ltpStockPrice.ticker_price;
       } else if (tradingMode === "SIMULATION-PAPER") {
         console.log("stockData_____", stockData);
-        simulatedPriceData = stockData.us_simulated_price; 
+        simulatedPriceData = stockData.us_simulated_price;
       }
 
       const simulatedPrice = simulatedPriceData
@@ -693,8 +694,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
 
           const brokerOrderDetails = await simulatedBroker(order);
 
-          console.log("brokerOrderDetails",brokerOrderDetails);
-          
+          console.log("brokerOrderDetails", brokerOrderDetails);
 
           if (
             brokerOrderDetails.status == "Executed" &&
@@ -719,10 +719,16 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
               null,
               res
             );
-            await dd_orders.update({ order_status: "CLOSED" }, { where: { order: sellOrder.order_id } });
+            await dd_orders.update(
+              { order_status: "CLOSED" },
+              { where: { order: sellOrder.order_id } }
+            );
 
             const unsettledTrades = await dd_trades.findAll({
-              where: { trade_ladder_id: ladderDetails.lad_id, trade_status: "UNSETTLED" },
+              where: {
+                trade_ladder_id: ladderDetails.lad_id,
+                trade_status: "UNSETTLED",
+              },
               raw: true,
             });
 
@@ -736,8 +742,18 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                   totalRealizedProfit += trade.trade_realized_profit || 0;
 
                   await dd_trades.update(
-                    { trade_status: "SETTLED", trade_unsettled_trade_units: 0, trade_settled_trade_units: trade.trade_unsettled_trade_units },
-                    { where: { trade_id: trade.trade_id, trade_status: "UNSETTLED" } }
+                    {
+                      trade_status: "SETTLED",
+                      trade_unsettled_trade_units: 0,
+                      trade_settled_trade_units:
+                        trade.trade_unsettled_trade_units,
+                    },
+                    {
+                      where: {
+                        trade_id: trade.trade_id,
+                        trade_status: "UNSETTLED",
+                      },
+                    }
                   );
                 })
               );
@@ -846,10 +862,16 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             res
           );
 
-          await dd_orders.update({ order_status: "CLOSED" }, { where: { order_id: orderObject.order_id } })
+          await dd_orders.update(
+            { order_status: "CLOSED" },
+            { where: { order_id: orderObject.order_id } }
+          );
 
           const unsettledTrades = await dd_trades.findAll({
-            where: { trade_position_id: orderObject.order_position_id, trade_status: "UNSETTLED" },
+            where: {
+              trade_position_id: orderObject.order_position_id,
+              trade_status: "UNSETTLED",
+            },
             raw: true,
           });
 
@@ -863,8 +885,18 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
                 totalRealizedProfit += trade.trade_realized_profit || 0;
 
                 await dd_trades.update(
-                  { trade_status: "SETTLED", trade_unsettled_trade_units: 0, trade_settled_trade_units: trade.trade_unsettled_trade_units },
-                  { where: { trade_id: trade.trade_id, trade_status: "UNSETTLED" } }
+                  {
+                    trade_status: "SETTLED",
+                    trade_unsettled_trade_units: 0,
+                    trade_settled_trade_units:
+                      trade.trade_unsettled_trade_units,
+                  },
+                  {
+                    where: {
+                      trade_id: trade.trade_id,
+                      trade_status: "UNSETTLED",
+                    },
+                  }
                 );
               })
             );
@@ -917,11 +949,9 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             null,
             res
           );
-
         } else {
           continue;
         }
-
       } else {
         continue;
       }
@@ -3064,22 +3094,13 @@ const executeOrderForSimulation = async (
       res
     );
 
-    await checkSellOrderForLadder(
-      userId,
-      tradingMode,
-      res
-    );
+    await checkSellOrderForLadder(userId, tradingMode, res);
 
     const checkPartialOrderExecuted =
       await checkPartialOrderReachedToTheirExecutedPrice(userId, res);
 
-    if (
-      checkPartialOrderExecuted
-    ) {
-      console.log(
-        "checkPartialOrderExecuted",
-        checkPartialOrderExecuted
-      );
+    if (checkPartialOrderExecuted) {
+      console.log("checkPartialOrderExecuted", checkPartialOrderExecuted);
       return { rejectedOrdersList: [] };
     }
 

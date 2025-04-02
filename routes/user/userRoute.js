@@ -15,6 +15,8 @@ const {
   registerUser,
   generateMpin,
   validateMpin,
+  googleAuthenication,
+  handleGoogleAuthentication,
 } = require("../../controllers/user/loginController");
 
 const {
@@ -86,9 +88,9 @@ userRoute.post("/generateToken", generateToken);
 userRoute.post("/register", logInLimiter, auth, registerUser);
 
 userRoute.post("/login", logInLimiter, auth, userLogin);
-// userRoute.post("/update", auth, userUpdate);
-// userRoute.post('/alluser', auth, getAllUser);
-// userRoute.post('/userbyid', auth, userById);
+
+userRoute.post("/auth/google", auth ,handleGoogleAuthentication);
+
 
 userRoute.post("/generateMpin", auth, generateMpin);
 userRoute.post("/validateMpin", auth, validateMpin);

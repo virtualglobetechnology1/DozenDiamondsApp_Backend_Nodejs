@@ -9,14 +9,11 @@ const toggleTradingMode = async (req, res) => {
     try {
         const requestedData = req.body;
         let tradingMode = requestedData.trading_mode.toUpperCase();
-        console.log("tradingMode", tradingMode)
         const userId = convertToUnits(req.params.id);
-        //update trade-mode
         const configurationStatus = await dd_user_configurations.update(
             { trading_mode: tradingMode },
             { where: { reg_id: userId }, raw: true }
         );
-        //update account trading mode this below is removed after dis
 
         const updateTradingModeOfAccount = await dd_user_account_details.findOne(
             { where: { account_user_id: userId, account_trading_mode: tradingMode ,isAccountDetailsDeleted:false }, raw: true }
@@ -41,11 +38,8 @@ const toggleTradingMode = async (req, res) => {
             }, { where: { account_user_id: userId, }, raw: true }
             );
 
-            // console.log("uadc", uadc)
         }
 
-        console.log("configurationStatus", configurationStatus)
-        console.log("updateTradingModeOfAccount", updateTradingModeOfAccount)
         return successResponse(res, 200, "Operation Completed", {
             trading_mode: tradingMode,
         })
