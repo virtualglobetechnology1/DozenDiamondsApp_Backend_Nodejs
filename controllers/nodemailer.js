@@ -82,9 +82,13 @@ module.exports.nodemailer = async (
     console.log("CSV file created successfully");
     //Sending mail
     const transporter = nodemailer.createTransport({
-      SES: new AWS.SES({
-        apiVersion: "2010-12-01",
-      }),
+      host: process.env.SMTP_HOST,
+      port: process.env.SMTP_PORT,
+      secure: true,
+      auth: {
+        user: process.env.AWS_SES_ACCESS_KEY_ID,
+        pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
+      },
     });
 
     const mailOptions = {
@@ -117,18 +121,13 @@ module.exports.nodemailerForForgetPass = async (
   emailSubject,
   selectedTemplate
 ) => {
-  const transporter = await nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -165,17 +164,12 @@ module.exports.sendContactFormEmail = async (
   selectedTemplate
 ) => {
   const transporter = nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -210,17 +204,12 @@ module.exports.sendRUserDetailsViaEmail = async (
   selectedTemplate
 ) => {
   const transporter = nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
   let attachment = [
@@ -254,18 +243,13 @@ module.exports.nodemailerToSendBulkEmail = async (
   emailSubject,
   selectedTemplate
 ) => {
-  const transporter = await nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -299,18 +283,13 @@ module.exports.sendEmailToContact = async (
   emailSubject,
   selectedTemplate
 ) => {
-  const transporter = await nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -342,15 +321,12 @@ module.exports.sendEmailToContact = async (
 //dailyTaskCron
 module.exports.dailyTaskCron = async (emailSubject) => {
   const transporter = nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      user: "virtualglobetechnology.com",
-      pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
