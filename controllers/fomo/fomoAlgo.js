@@ -20,7 +20,6 @@ const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/broke
 
 const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
   const transaction = await sequelizeInstance.transaction();
-  console.log("IN fomoInitialBuyCash");
 
   try {
     let currentPrice;
@@ -45,7 +44,6 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
       });
     }
 
-    console.log("currentPrice__", currentPrice);
 
     if (!currentPrice) {
       throw new Error(
@@ -61,7 +59,6 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
     const differenceBetweenOrderPriceAndCurrentPrice =
       convertToCurrency(price) - convertToCurrency(order.order_open_price);
 
-    console.log("differenceBetweenOrderPriceAndCurrentPrice",differenceBetweenOrderPriceAndCurrentPrice);
 
     if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
       const ladderParameters = await dd_ladders_implementation.findOne({
@@ -86,10 +83,6 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
       console.log("stepMultipler",stepMultipler);
       
       if (stepMultipler > 0) {
-        const user = {
-          broker: "AngelOne",
-          userId: order.order_user_id
-        }
         const newInitialBuyPrice =
           convertToCurrency(order.order_open_price) +
           lad_step_size * stepMultipler;
@@ -102,14 +95,12 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
           lad_cash_allocated
         );
 
-        console.log("result",result);
-        
-
         await dd_ladders_implementation.update(
           {
             lad_initial_buy_price: result.newInitialBuyPrice,
             lad_initial_buy_quantity: result.initialBuyQuantity,
             lad_default_buy_sell_quantity: result.orderSize,
+            lad_step_size: result.stepSize,
           },
           { where: { lad_id: order.order_ladder_id }, raw: true, transaction }
         );
@@ -150,7 +141,6 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
         if (order.order_trading_mode == "REAL") {
           const options = { isInitialBuy: true }
           await createRealTradingOrder(buyOrderObject, options);
-          console.log("fomoInitial buy order created__");
         } else {
           await createOrder(buyOrderObject, order.order_trading_mode, true);
         }
@@ -202,9 +192,14 @@ const fomoInitialBuyCashAlgo = async (
     const initialBuyQuantity = Math.floor(initialBuyCash / newInitialBuyPrice);
     const actualBuyCash = initialBuyQuantity * newInitialBuyPrice;
 
-    const orderSize = Math.floor(
+    let orderSize = Math.floor(
       initialBuyQuantity / ((targetPrice - newInitialBuyPrice) / stepSize)
     );
+
+    if(orderSize <= 0){
+      orderSize = 1;
+      stepSize = ((targetPrice - newInitialBuyPrice) * orderSize ) / initialBuyQuantity;
+    }
 
     return {
       k,
@@ -213,6 +208,7 @@ const fomoInitialBuyCashAlgo = async (
       actualBuyCash,
       orderSize,
       newInitialBuyPrice,
+      stepSize
     };
   } catch (error) {
     console.error("Error in fomoInitialBuyCashAlgo:", error.message);
