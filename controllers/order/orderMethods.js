@@ -99,6 +99,7 @@ const { angelOneModifyRuleMethod, cancelOrderAndOrderTradesFromDb } = require(".
 const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
 const TradingService = require("../../broker/tradingService.js");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService.js");
 
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
   try {
@@ -198,7 +199,6 @@ const handleLimitOrders = async (
   limitOrderSellQty,
   ListOftradesToSettle,
   res,
-  createRealTradingOrder
 ) => {
   try {
     const tradeDetails = await dd_trades.findByPk(tradeId, { raw: true });
@@ -223,6 +223,9 @@ const handleLimitOrders = async (
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
     };
+
+    console.log("sellOrderObject in handleLimitOrders",sellOrderObject);
+    
 
     let sellOrderDetails = null;
     if (orderDetails.order_trading_mode == "REAL") {

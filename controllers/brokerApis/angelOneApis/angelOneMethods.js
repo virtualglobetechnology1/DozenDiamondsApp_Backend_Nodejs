@@ -123,7 +123,7 @@ const angelOneIndividualOrderStatus = async (userID, uniqueorderid) => {
         });
 
         if (!response.ok) {
-            throw new Error(`Error: ${response.statusText}`);
+            throw new BadRequestError(`Error: ${response.statusText}`);
         }
 
         const responseData = await response.json();
@@ -131,10 +131,10 @@ const angelOneIndividualOrderStatus = async (userID, uniqueorderid) => {
         if (responseData?.status == true) {
             return responseData.data;
         } else {
-            throw new Error(responseData.data?.message);
+            throw new BadRequestError(responseData.data?.message);
         }
     } catch (error) {
-        throw new InternalServerError(error.message);
+        throw error;
     }
 }
 

@@ -1,8 +1,8 @@
 const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
-const { angelOneIndividualOrderStatus, verifyOrderBookOfUser } = require('../../brokerApis/angelOneApis/angelOneMethods');
-const { fetchOrderDetailsByBrokerOrderId } = require('./brokerWebSocketMethods');
+const { verifyOrderBookOfUser } = require('../../brokerApis/angelOneApis/angelOneMethods');
+const { fetchOrderDetailsByBrokerOrderId, userSockets, userSocketConnecting } = require('./brokerWebSocketMethods');
 
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
@@ -48,8 +48,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             if (response.status == true) {
                 orderObject.broker_order_id = response.data.orderid;
                 orderObject.broker_uid = response.data.uniqueorderid;
-
-                const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
+                const placeOrderDetails = await traTradingService.getOrderDetails({ broker_uid: response.data.uniqueorderid });
+                // const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
                 console.log("placeOrderDetails", placeOrderDetails);
 
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {

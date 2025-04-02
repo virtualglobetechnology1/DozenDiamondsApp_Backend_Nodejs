@@ -30,17 +30,13 @@ const { fetchLadderQuantity } = require("../../reuse/reusableMethods");
 const { dd_trades } = require("../../../models/trade/tradeModels");
 const { SmartAPI } = require("smartapi-javascript");
 
-const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, fetchUserOpenOrder, getUserIdsWithOpenOrders, createAngelOneGTTOrderObject, limitOrderToGtt, gttToLimitOrder, fetchGttOpenOrderList, fetchGttOpenOrderListByTickerIds } = require("./brokerWebSocketMethods");
+const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, fetchUserOpenOrder, getUserIdsWithOpenOrders, createAngelOneGTTOrderObject, limitOrderToGtt, gttToLimitOrder, fetchGttOpenOrderList, fetchGttOpenOrderListByTickerIds, userSockets, userSocketConnecting } = require("./brokerWebSocketMethods");
 const { executeOrderForFomoBuySellOrderRealTrading } = require("../../order/fomoOrderMethods");
 const { dd_stock } = require("../../../models/stock/stockModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { dd_stock_price_range } = require("../../../models/stock/stockPriceRangeModel");
 const { currentTime } = require("../../../helpers/moment");
 const { createRealTradingOrder } = require("./brokerWebSocketService");
-
-
-const userSockets = {}; // Object to store WebSocket instances per user
-const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
 
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -49,7 +45,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         console.log("In angelOneWebsocketOrderStatus");
         if (!user_id) {
             console.log("userId not found.......");
-            return
+            return;
         }
         if (user_id && userSockets[user_id] && (userSockets[user_id].readyState === WebSocket.OPEN || userSockets[user_id].readyState === WebSocket.CONNECTING)) {
             console.log("Connection already exists or is being established for user:", user_id);

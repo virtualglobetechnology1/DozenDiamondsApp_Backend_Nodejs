@@ -3,6 +3,9 @@ const { dd_ladders_implementation } = require("../../../models/ladder/ladderMode
 const { dd_orders } = require("../../../models/order/orderModel");
 const { AuthorizationError, InternalServerError } = require("../../errorhandler/responseHandler");
 
+const userSockets = {}; // Object to store WebSocket instances per user
+const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
+
 const fetchAllPreviousOrderCancelledByBroker = async () => {
     const ordersCancelByBroker = await dd_orders.findAll({
         where: {
@@ -239,5 +242,7 @@ module.exports = {
     gttToLimitOrder,
     limitOrderToGtt,
     fetchGttOpenOrderList,
-    fetchGttOpenOrderListByTickerIds
+    fetchGttOpenOrderListByTickerIds,
+    userSockets,
+    userSocketConnecting
 }
