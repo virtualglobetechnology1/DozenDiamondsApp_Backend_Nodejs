@@ -744,7 +744,7 @@ async function verifyGoogleToken(token) {
   try {
     const ticket = await client.verifyIdToken({
       idToken: token,
-      audience: process.env.GOOOGLE_AUDIENCE,
+      audience: process.env.GOOGLE_AUDIENCE,
     });
     const payload = ticket.getPayload();
     console.log("Verified Payload: " + JSON.stringify(payload));
