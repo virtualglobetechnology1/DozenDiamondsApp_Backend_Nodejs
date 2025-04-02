@@ -4,6 +4,7 @@ const { dd_registrations } = require("../../util/associations");
 const {
   errorResponse,
   successResponse,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
@@ -261,33 +262,33 @@ const downloadExecutedOrderCSV = async (req, res) => {
 
     const { lad_id, stock_name } = req.body;
 
+    if(!lad_id || !stock_name){
+      throw new BadRequestError("lad_id or stock_name required..")
+    }
+
     const orderDetails = await dd_orders.findAll({
       where: {
         order_ladder_id: lad_id,
         isDeletedOrders: false,
         order_status: "CLOSED"
       },
-      raw : true
+      raw: true
     })
+
+    if (orderDetails.length == 0) {
+      return successResponse(res, 200, `No executed orders found for this ${stock_name}`);
+    }
 
     const responseData = orderDetails.map((order, index) => {
       order.trade_number = index + 1;
       return order;
     });
 
-    console.log("responseData", responseData);
-
     const finalResult = responseData;
-    const csv_name =  `${stock_name} CSV`;
+    const csv_name = `${stock_name} CSV`;
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message: `${stock_name} csv data retrieved successfully`,
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+    return successResponse(res, 200, `${stock_name} csv data retrieved successfully`);
+
   } catch (error) {
     return errorResponse(res, 500, error.message, error);
   }
