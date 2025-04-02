@@ -756,14 +756,19 @@ async function verifyGoogleToken(token) {
   }
 }
 
-const googleSignUpAuthenication = async (req, res) => {
-  try {
-    const { token, fcm_token } = req.body;
 
-    const payload = await verifyGoogleToken(token);
+
+const handleGoogleAuthentication = async (req, res) => {
+  try {
+    const { google_token, fcm_token } = req.body;
+
+    // Verify Google token
+    const payload = await verifyGoogleToken(google_token);
     if (!payload) {
       return res.status(401).json({ error: 'Invalid Google token' });
     }
+
+    // Validate email
     const emailError = validateEmail(payload.email);
     if (emailError) {
       return res.status(400).send({
@@ -771,275 +776,62 @@ const googleSignUpAuthenication = async (req, res) => {
         message: emailError.message,
         error: {
           description: emailError.message,
-          suggestion:
-            "Ensure the email address follows the standard format (e.g., user@example.com).",
+          suggestion: "Ensure the email follows the standard format (e.g., user@example.com).",
         },
       });
     }
 
-    const checkEmail = await dd_registrations.findOne({
+    // Check if user exists
+    let user = await dd_registrations.findOne({
       where: { reg_email: payload.email },
-    });
-    if (checkEmail) {
-      return res.status(400).send({
-        status: false,
-        message: "Email already exists",
-        error: {
-          description: "Email already exists",
-          suggestion: "Please use a different email address.",
-        },
-      });
-    }
-
-    const userRegistered = await dd_registrations.create(
-      {
-        reg_username: payload.name,
-        reg_email: payload.email,
-        reg_password: "", // Placeholder, will update after hashing
-      }
-    );
-
-    if (fcm_token) {
-      await upsertFcmToken(userRegistered.reg_id, fcm_token);
-    }
-
-
-    const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
-    const existingCount = await dd_recent_run.count({
-      where: { user_id: userRegistered.reg_id },
-    });
-
-    if (existingCount < 3) {
-      for (const mode of tradingModes) {
-        const existingMode = await dd_recent_run.count({
-          where: { user_id: userRegistered.reg_id, trading_mode: mode },
-        });
-
-        if (existingMode === 0) {
-          await dd_recent_run.create({
-            user_id: userRegistered.reg_id,
-            recent_run_id: 0,
-            trading_mode: mode,
-          });
-        }
-      }
-    }
-
-    const recent_run = await dd_recent_run.findOne({
-      where: { user_id: userRegistered.reg_id, trading_mode: "SIMULATION-PAPER" },
       raw: true,
     });
 
-    await dd_user_account_details.create(
-      {
-        account_user_id: userRegistered.reg_id,
+    if (!user) {
+      // Register user
+      user = await dd_registrations.create({
+        reg_username: payload.name,
+        reg_email: payload.email,
+        reg_password: "",
+      });
+
+      // Initialize trading account and configurations
+      const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
+      for (const mode of tradingModes) {
+        await dd_recent_run.create({
+          user_id: user.reg_id,
+          recent_run_id: 0,
+          trading_mode: mode,
+        });
+      }
+
+      await dd_user_account_details.create({
+        account_user_id: user.reg_id,
         account_funds_in_play: 1000000,
         account_cash_left: 1000000,
         account_cash_deposit: 1000000,
         account_unallocated_cash: 1000000,
         account_cash_for_new_ladders: 1000000,
         account_trading_mode: "SIMULATION-PAPER",
-        recent_run: recent_run?.recent_run_id,
-      }
-    );
-
-
-    await dd_user_configurations.create({ reg_id: userRegistered.reg_id });
-
-    return res.status(201).send({
-      status: true,
-      message: "User has been successfully registered.",
-      success: {
-        description: "User has been successfully registered.",
-        suggestion: "You can now log in to your account.",
-      },
-    });
-  } catch (err) {
-    res.status(500).send({
-      status: false,
-      message: "Server Error",
-      error: {
-        description: "An error occurred on the server.",
-        suggestion: "Please try again later or contact support for assistance.",
-      },
-      err: err.message,
-    });
-  }
-}
-
-const googleSignInAuthenication = async (req, res) => {
-  try {
-    const { token, fcm_token } = req.body;
-
-    const payload = await verifyGoogleToken(token);
-    if (!payload) {
-      return res.status(401).json({ error: 'Invalid Google token' });
-    }
-
-    const isEmailValid = emailRegex.test(payload.email);
-    if (!isEmailValid) {
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "The provided email address is invalid.",
-          suggestion: "Please enter a valid email address and try again.",
-        },
-        message: "Please enter a valid email address",
       });
+      await dd_user_configurations.create({ reg_id: user.reg_id });
     }
 
-    const user = await dd_registrations.findOne({
-      attributes: [
-        "reg_id",
-        "reg_username",
-        "reg_password",
-        "reg_mpin",
-        "reg_email_verify",
-        "reg_email",
-        "reg_account_status",
-        "broker_admin",
-      ],
-      where: { reg_email: payload.email, reg_status: "ACTIVE" },
-      raw: true,
-    });
-
-    if (!user) {
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "The provided email or password is incorrect.",
-          suggestion: "Please double-check your credentials and try again.",
-        },
-        message:
-          "Invalid credentials, please provide correct email and password.",
-      });
-    }
-
-    const checkDetails = await dd_user_account_details.findOne({
-      where: { account_user_id: user.reg_id, isAccountDetailsDeleted: false },
-    });
-
-    const recent_run = await dd_recent_run.findOne({
-      where: { user_id: user.reg_id, trading_mode: "SIMULATION-PAPER" },
-      raw: true,
-    });
-
+    // Update FCM token if provided
     if (fcm_token) {
       await upsertFcmToken(user.reg_id, fcm_token);
     }
 
-    if (!checkDetails) {
-      await dd_user_account_details.create(
-        {
-          account_user_id: user.reg_id,
-          account_funds_in_play: 1000000,
-          account_cash_left: 1000000,
-          account_cash_deposit: 1000000,
-          account_unallocated_cash: 1000000,
-          account_cash_for_new_ladders: 1000000,
-          account_trading_mode: "SIMULATION-PAPER",
-          recent_run: recent_run?.recent_run_id,
-        }
-      );
-      await dd_user_configurations.create(
-        { reg_id: user.reg_id }
-      );
-
-      const emailExists = await web_personal.findOne({
-        where: { CompanyEmail: user.reg_email },
-        attributes: ["CompanyEmail"],
+    // Log audit for login
+    try {
+      await dd_login_audit.create({
+        type: "Google Login",
+        email: user.reg_email,
       });
-
-      if (!emailExists) {
-        try {
-          await dd_login_audit.create({
-            type: "Password Login",
-            email: user.reg_email,
-          });
-        } catch (auditError) {
-          console.error("Audit creation failed:", auditError.message);
-          return res.status(500).send({
-            status: false,
-            message: "Internal Server Error",
-            error: {
-              description: "Failed to create audit log.",
-              suggestion: "Please try again later.",
-            },
-          });
-        }
-      }
-
-      return res.json({
-        status: true,
-        data: {
-          reg_id: user.reg_id,
-          reg_username: user.reg_username,
-          reg_email: user.reg_email,
-          reg_mpin_exist: !!user.reg_mpin,
-          broker_admin: user.broker_admin,
-        },
-        message: "User has been logged in successfully.",
-      });
+    } catch (auditError) {
+      console.error("Audit creation failed:", auditError.message);
     }
 
-    const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
-    const userId = user.reg_id;
-
-    const existingCount = await dd_recent_run.count({
-      where: {
-        user_id: userId,
-      },
-    });
-
-    if (existingCount < 3) {
-      // Insert the trading modes for the user
-      for (const mode of tradingModes) {
-        // Check if this specific trading mode already exists for the user
-        const existingMode = await dd_recent_run.count({
-          where: {
-            user_id: userId,
-            trading_mode: mode,
-          },
-        });
-
-        if (existingMode === 0) {
-          // Insert the trading mode if it doesn't already exist for this user
-          await dd_recent_run.create({
-            user_id: userId,
-            recent_run_id: 0,
-            trading_mode: mode,
-          });
-        }
-      }
-    } else {
-      console.log(
-        `User ${userId} already has 3 trading modes. No further inserts allowed.`
-      );
-    }
-
-    const emailExists = await web_personal.findOne({
-      where: { CompanyEmail: user.reg_email },
-    });
-
-    if (!emailExists) {
-      try {
-        await dd_login_audit.create({
-          type: "Password Login",
-          email: user.reg_email,
-        });
-      } catch (auditError) {
-        console.error("Audit creation failed:", auditError.message);
-        return res.status(500).send({
-          status: false,
-          message: "Internal Server Error",
-          error: {
-            description: "Failed to create audit log.",
-            suggestion: "Please try again later.",
-          },
-        });
-      }
-    }
-    
     return res.json({
       status: true,
       data: {
@@ -1050,7 +842,7 @@ const googleSignInAuthenication = async (req, res) => {
         reg_account_status: user.reg_account_status,
         broker_admin: user.broker_admin,
       },
-      message: "User has been logged in successfully.",
+      message: user.reg_password ? "User has been logged in successfully." : "User has been successfully registered.",
     });
   } catch (error) {
     res.status(500).send({
@@ -1060,9 +852,10 @@ const googleSignInAuthenication = async (req, res) => {
         description: "An error occurred on the server.",
         suggestion: "Please try again later or contact support for assistance.",
       },
-      err: err.message,
+      err: error.message,
     });
   }
-}
+};
 
-module.exports = { userLogin, registerUser, generateMpin, validateMpin, googleSignUpAuthenication, googleSignInAuthenication };
+
+module.exports = { userLogin, registerUser, generateMpin, validateMpin, handleGoogleAuthentication };

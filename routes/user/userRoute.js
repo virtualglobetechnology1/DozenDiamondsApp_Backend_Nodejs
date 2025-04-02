@@ -16,8 +16,7 @@ const {
   generateMpin,
   validateMpin,
   googleAuthenication,
-  googleSignUpAuthenication,
-  googleSignInAuthenication,
+  handleGoogleAuthentication,
 } = require("../../controllers/user/loginController");
 const {
   getAmountAllocationStock,
@@ -125,12 +124,8 @@ userRoute.post("/register", logInLimiter, auth, registerUser);
 
 userRoute.post("/login", logInLimiter, auth, userLogin);
 
-userRoute.post("/auth/googleSignUp", auth,googleSignUpAuthenication);
+userRoute.post("/auth/google", auth ,handleGoogleAuthentication);
 
-userRoute.post("/auth/googleSignIn",auth,googleSignInAuthenication)
-// userRoute.post("/update", auth, userUpdate);
-// userRoute.post('/alluser', auth, getAllUser);
-// userRoute.post('/userbyid', auth, userById);
 
 userRoute.post("/generateMpin", auth, generateMpin);
 userRoute.post("/validateMpin", auth, validateMpin);
