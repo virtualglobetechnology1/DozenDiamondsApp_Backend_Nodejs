@@ -82,9 +82,13 @@ module.exports.nodemailer = async (
     console.log("CSV file created successfully");
     //Sending mail
     const transporter = nodemailer.createTransport({
-      SES: new AWS.SES({
-        apiVersion: "2010-12-01",
-      }),
+      host: process.env.SMTP_HOST,
+      port: process.env.SMTP_PORT,
+      secure: true,
+      auth: {
+        user: process.env.AWS_SES_ACCESS_KEY_ID,
+        pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
+      },
     });
 
     const mailOptions = {

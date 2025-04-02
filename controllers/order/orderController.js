@@ -18,6 +18,7 @@ const {
   fetchAllOpenOrder,
   fetchOnlyCashHoldingOrder,
 } = require("./orderMethods");
+const { customCsvFunction } = require("../analytics/analyticsMethods");
 
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
@@ -254,6 +255,43 @@ const downloadOrdersCsv = async (req, res) => {
     });
   }
 };
+const downloadExecutedOrderCSV = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+
+    const { lad_id, stock_name } = req.body;
+
+    const orderDetails = await dd_orders.findAll({
+      where: {
+        order_ladder_id: lad_id,
+        isDeletedOrders: false,
+        order_status: "CLOSED"
+      },
+      raw : true
+    })
+
+    const responseData = orderDetails.map((order, index) => {
+      order.trade_number = index + 1;
+      return order;
+    });
+
+    console.log("responseData", responseData);
+
+    const finalResult = responseData;
+    const csv_name =  `${stock_name} CSV`;
+    await customCsvFunction(finalResult, user_id, csv_name, res);
+    return res.status(200).send({
+      status: true,
+      message: `${stock_name} csv data retrieved successfully`,
+      success: {
+        description: "Data fetched successfully",
+        suggestion: "No further action required",
+      },
+    });
+  } catch (error) {
+    return errorResponse(res, 500, error.message, error);
+  }
+};
 
 const createPartialOrder = async function (req, res) {
   try {
@@ -363,4 +401,5 @@ module.exports = {
   downloadOrdersCsv,
   createPartialOrder,
   getAllCashHoldingOpenOrderForFrontend,
+  downloadExecutedOrderCSV
 };
