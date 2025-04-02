@@ -55,8 +55,14 @@ const {
 } = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel.js");
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 const { fcm } = require("googleapis/build/src/apis/fcm/index.js");
-const { OAuth2Client } = require('google-auth-library');
-const client = new OAuth2Client("1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com");
+const { OAuth2Client } = require("google-auth-library");
+const {
+  errorResponse,
+  successResponse,
+} = require("../errorhandler/responseHandler.js");
+const client = new OAuth2Client(
+  "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
+);
 
 dotenv.config();
 
@@ -751,7 +757,6 @@ const upsertFcmToken = async (fcm_user_id, fcm_token) => {
   }
 };
 
-
 async function verifyGoogleToken(token) {
   try {
     const ticket = await client.verifyIdToken({
@@ -766,8 +771,6 @@ async function verifyGoogleToken(token) {
   }
 }
 
-
-
 const handleGoogleAuthentication = async (req, res) => {
   try {
     const { google_token, fcm_token } = req.body;
@@ -775,16 +778,29 @@ const handleGoogleAuthentication = async (req, res) => {
     // Verify Google token
     const payload = await verifyGoogleToken(google_token);
     if (!payload) {
-      return errorResponse(res, 401, "Invalid Google token", { description: "The provided Google token is invalid or expired." }, endPoint);
+      return errorResponse(
+        res,
+        401,
+        "Invalid Google token",
+        { description: "The provided Google token is invalid or expired." },
+        endPoint
+      );
     }
 
     // Validate email
     const emailError = validateEmail(payload.email);
     if (emailError) {
-      return errorResponse(res, 400, emailError.message, {
-        description: emailError.message,
-        suggestion: "Ensure the email follows the standard format (e.g., user@example.com).",
-      }, endPoint);
+      return errorResponse(
+        res,
+        400,
+        emailError.message,
+        {
+          description: emailError.message,
+          suggestion:
+            "Ensure the email follows the standard format (e.g., user@example.com).",
+        },
+        endPoint
+      );
     }
 
     // Check if user exists
@@ -838,22 +854,40 @@ const handleGoogleAuthentication = async (req, res) => {
       console.error("Audit creation failed:", auditError.message);
     }
 
-    return successResponse(res, 200, user.reg_password ? "User has been logged in successfully." : "User has been successfully registered.", {
-      reg_id: user.reg_id,
-      reg_username: user.reg_username,
-      reg_email: user.reg_email,
-      reg_mpin_exist: !!user.reg_mpin,
-      reg_account_status: user.reg_account_status,
-      broker_admin: user.broker_admin,
-    });
+    return successResponse(
+      res,
+      200,
+      user.reg_password
+        ? "User has been logged in successfully."
+        : "User has been successfully registered.",
+      {
+        reg_id: user.reg_id,
+        reg_username: user.reg_username,
+        reg_email: user.reg_email,
+        reg_mpin_exist: !!user.reg_mpin,
+        reg_account_status: user.reg_account_status,
+        broker_admin: user.broker_admin,
+      }
+    );
   } catch (error) {
-    return errorResponse(res, 500, "Server Error", {
-      description: "An error occurred on the server.",
-      suggestion: "Please try again later or contact support for assistance.",
-      code: "SERVER_ERROR",
-    }, "handleGoogleAuthentication");
+    return errorResponse(
+      res,
+      500,
+      "Server Error",
+      {
+        description: "An error occurred on the server.",
+        suggestion: "Please try again later or contact support for assistance.",
+        code: "SERVER_ERROR",
+      },
+      "handleGoogleAuthentication"
+    );
   }
 };
 
-
-module.exports = { userLogin, registerUser, generateMpin, validateMpin, handleGoogleAuthentication };
+module.exports = {
+  userLogin,
+  registerUser,
+  generateMpin,
+  validateMpin,
+  handleGoogleAuthentication,
+};
