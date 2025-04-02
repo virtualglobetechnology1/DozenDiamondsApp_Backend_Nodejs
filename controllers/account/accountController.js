@@ -138,7 +138,6 @@ const getUserAccountCashDetails = async (req, res) => {
 const getUserAccountDetails = async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
-    userId = 12;
     const tradingMode = req.current_trading_mode;
     console.log("tradingMode here", tradingMode);
     console.log("userId", userId);
