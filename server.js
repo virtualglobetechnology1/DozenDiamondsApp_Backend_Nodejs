@@ -161,27 +161,27 @@ async function refreshSmartApiToken() {
 
 setInterval(refreshSmartApiToken, intervalForAngelOneToken);
 
-// orderQueue.process(async (job) => {
-//   try {
-//     const jobId = job.id;
-//     const orderId = await getOrderFromRedis(jobId);
-//     const orderDetail = await dd_orders.findOne({
-//       where: { order_id: orderId },
-//       raw: true,
-//     });
-//     console.log(orderDetail, "isExecuted");
-//     if (orderDetail.order_status === "CLOSED") {
-//       console.log("it is closed");
-//       return Promise.resolve();
-//     } else {
-//       await fomoInitialBuyCash(orderDetail);
-//     }
+orderQueue.process(async (job) => {
+  try {
+    const jobId = job.id;
+    const orderId = await getOrderFromRedis(jobId);
+    const orderDetail = await dd_orders.findOne({
+      where: { order_id: orderId },
+      raw: true,
+    });
+    console.log(orderDetail, "isExecuted");
+    if (orderDetail.order_status === "CLOSED") {
+      console.log("it is closed");
+      return Promise.resolve();
+    } else {
+      await fomoInitialBuyCash(orderDetail);
+    }
 
-//     return Promise.resolve();
-//   } catch (error) {
-//     console.error("here is the error", error);
-//   }
-// });
+    return Promise.resolve();
+  } catch (error) {
+    console.error("here is the error", error);
+  }
+});
 
 setInterval(addDeviceLog, intervalForSocketData);
 setInterval(addPlatformActiveLog, intervalForSocketData);
