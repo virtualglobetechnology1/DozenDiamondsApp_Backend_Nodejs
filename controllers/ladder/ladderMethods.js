@@ -328,8 +328,9 @@ const handleStartTradingMode = async (
       //create order
       let orderDetails = [];
       if (tradingMode == "REAL") {
-        orderDetails = await createRealTradingOrder(orderObject);
-        await createRealCashHoldingOrder(holdingOrderDetails)
+        const options = { isInitialBuy: true }
+        orderDetails = await createRealTradingOrder(orderObject, options);
+        await createRealCashHoldingOrder(holdingOrderDetails);
       } else {
         orderDetails = await createOrder(orderObject, tradingMode, true);
       }

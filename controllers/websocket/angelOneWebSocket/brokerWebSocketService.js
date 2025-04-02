@@ -3,9 +3,16 @@ const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser } = require('../../brokerApis/angelOneApis/angelOneMethods');
 const { fetchOrderDetailsByBrokerOrderId, userSockets, userSocketConnecting } = require('./brokerWebSocketMethods');
+const { orderQueue } = require('../../../checkQueue');
+const { convertToCurrency } = require('../../reuse/conversion');
+const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
 
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
+        let isInitialBuy = false;
+        if (options.isInitialBuy && options.isInitialBuy == true) {
+            isInitialBuy = options.isInitialBuy;
+        }
         const user = {
             broker: "AngelOne",
             userId: orderObject.order_user_id
@@ -31,6 +38,33 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             duplicateOrderList.push(orderObject);
         } else {
             console.log("Going in angelOneWebsocketOrderStatus");
+            const isGreaterThan250 = orderObject.order_open_price >= 250;
+            if (isGreaterThan250) {
+                const orderIsBuy = orderObject.order_type == "BUY";
+                const difference = orderIsBuy
+                    ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+                    : (
+                        0.05 -
+                        (convertToCurrency(orderObject.order_open_price) % 0.05)
+                    ).toFixed(2);
+
+                if (convertToCurrency(difference) != 0.05) {
+                    if (orderIsBuy) {
+                        const newPrice = (
+                            convertToCurrency(orderObject.order_open_price) -
+                            convertToCurrency(difference)
+                        ).toFixed(2);
+                        orderObject.order_open_price = newPrice;
+                    } else {
+                        const newPrice = (
+                            convertToCurrency(orderObject.order_open_price) +
+                            convertToCurrency(difference)
+                        ).toFixed(2);
+                        orderObject.order_open_price = newPrice;
+                    }
+                }
+            }
+
             await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
 
             const message = await verifyOrderBookOfUser(orderObject.order_user_id);
@@ -54,10 +88,12 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
 
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                    orderObject.order_id = orderDetails.order_id;
                     createOrderList.push(orderDetails);
 
                 } else if (placeOrderDetails.status == "rejected") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                    orderObject.order_id = orderDetails.order_id;
                     // If reason is ckt limit
                     if (placeOrderDetails.text.includes("circuit limit")) {
                         createOrderList.push(orderDetails);
@@ -70,6 +106,17 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 console.log("Error in createRealTradingOrder", response.errorcode);
                 throw new InternalServerError(response.message, response.errorcode);
             }
+
+            if (isInitialBuy == true) {
+                console.log("Adding order to queue for processing...");
+                // await orderQueue.add(orderObject, { delay: 120000 });
+                await orderQueue.add(orderObject, { delay: 1000 * 30 }); // 30 seconds delay
+            }
+
+            await updateCountFieldsInAccountTbl(
+                orderObject.order_user_id,
+                orderObject.order_trading_mode
+            );
 
             return {
                 status: true,

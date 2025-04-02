@@ -1,3 +1,4 @@
+const TradingService = require("../../broker/tradingService");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
@@ -11,11 +12,15 @@ const {
   fetchAllOpenOrder,
   fetchAllOpenOrderOfLadder,
   executeOrderForSimulation,
+  cancelGTTRealOrder,
+  cancelRealOrder,
 } = require("../order/orderMethods");
 const { convertToCurrency } = require("../reuse/conversion");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 
 const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
   const transaction = await sequelizeInstance.transaction();
+  console.log("IN fomoInitialBuyCash");
 
   try {
     let currentPrice;
@@ -40,6 +45,8 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
       });
     }
 
+    console.log("currentPrice__", currentPrice);
+
     if (!currentPrice) {
       throw new Error(
         "❌ Current price not found for the given ticker and exchange."
@@ -53,6 +60,8 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
 
     const differenceBetweenOrderPriceAndCurrentPrice =
       convertToCurrency(price) - convertToCurrency(order.order_open_price);
+
+    console.log("differenceBetweenOrderPriceAndCurrentPrice",differenceBetweenOrderPriceAndCurrentPrice);
 
     if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
       const ladderParameters = await dd_ladders_implementation.findOne({
@@ -74,7 +83,13 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
         differenceBetweenOrderPriceAndCurrentPrice / lad_step_size
       );
 
+      console.log("stepMultipler",stepMultipler);
+      
       if (stepMultipler > 0) {
+        const user = {
+          broker: "AngelOne",
+          userId: order.order_user_id
+        }
         const newInitialBuyPrice =
           convertToCurrency(order.order_open_price) +
           lad_step_size * stepMultipler;
@@ -87,6 +102,9 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
           lad_cash_allocated
         );
 
+        console.log("result",result);
+        
+
         await dd_ladders_implementation.update(
           {
             lad_initial_buy_price: result.newInitialBuyPrice,
@@ -95,13 +113,19 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
           },
           { where: { lad_id: order.order_ladder_id }, raw: true, transaction }
         );
-
-        await dd_orders.update(
-          {
-            order_status: "CANCELED",
-          },
-          { where: { order_id: order.order_id }, raw: true, transaction }
-        );
+        
+        if (order.order_trading_mode == "REAL") {
+          if (order.broker_gtt_id) {
+            await cancelGTTRealOrder(order);
+          } else {
+            await cancelRealOrder(order);
+          }
+        } else {
+          await dd_orders.update(
+            { order_status: "CANCELED" },
+            { where: { order_id: order.order_id }, raw: true, transaction }
+          );
+        }
 
         let buyOrderObject = {
           order_type: "BUY",
@@ -123,30 +147,39 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
           previous_ladder_order_id: order.order_id,
         };
 
-        await createOrder(buyOrderObject, order.order_trading_mode, true);
+        if (order.order_trading_mode == "REAL") {
+          const options = { isInitialBuy: true }
+          await createRealTradingOrder(buyOrderObject, options);
+          console.log("fomoInitial buy order created__");
+        } else {
+          await createOrder(buyOrderObject, order.order_trading_mode, true);
+        }
 
         await transaction.commit();
 
-        const openOrderList = !isTradingActivated
-          ? await fetchAllOpenOrder(
+        if (order.order_trading_mode !== "REAL") {
+          const openOrderList = !isTradingActivated
+            ? await fetchAllOpenOrder(
               order.order_user_id,
               order.order_trading_mode
             )
-          : await fetchAllOpenOrderOfLadder(
+            : await fetchAllOpenOrderOfLadder(
               order.order_user_id,
               order.order_trading_mode,
               order.order_ladder_id,
               order.order_ticker_id,
               res
             );
-        const initialBuy = true;
-        await executeOrderForSimulation(
-          openOrderList.orderList,
-          initialBuy,
-          res,
-          order.order_user_id,
-          order.order_trading_mode
-        );
+          const initialBuy = true;
+          await executeOrderForSimulation(
+            openOrderList.orderList,
+            initialBuy,
+            res,
+            order.order_user_id,
+            order.order_trading_mode
+          );
+        }
+
       }
     }
   } catch (error) {

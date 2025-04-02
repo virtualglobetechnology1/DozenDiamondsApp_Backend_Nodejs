@@ -161,7 +161,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       console.log(orderDetails, "here is the orderDetails");
       orderObject.order_id = orderDetails.dataValues.order_id;
       createOrderList.push(orderDetails.dataValues);
-      if (isInitialBuy == true) {
+      if (isInitialBuy == true && orderObject.order_trading_mode == "REALTIME-PAPER") {
         console.log("Adding order to queue for processing...", orderQueue);
         await orderQueue.add(orderObject, { delay: 120000 });
       }
