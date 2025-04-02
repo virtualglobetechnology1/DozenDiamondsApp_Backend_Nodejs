@@ -12,6 +12,8 @@ const { updateOrdersTradeRelationParameters } = require("../orderTrade/orderTrad
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel")
 const { dd_user_configurations } = require("../../util/associations")
 const { create_user_activity } = require("../activity/activityMethods")
+const { dd_user_stock } = require("../../models/stock/userStocksModel")
+const { dd_stock } = require("../../models/stock/stockModel")
 
 
 const getPositionValueRequiredParameterList = async (userId) => {
@@ -120,5 +122,36 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
     }
 }
 
+const getMarketPrice = async (ladder) => {
+    const stockData = await dd_user_stock.findOne({
+        attributes: ["us_simulated_price"],
+        where: {
+            user_id: ladder.lad_user_id,
+            us_ticker_id: ladder.lad_ticker_id,
+            isDeleteUserStock: false,
+        },
+        raw: true,
+    });
 
-module.exports = { createOrUpdatePosition, getPositionValueRequiredParameterList }
+    const ltpStockPrice = await dd_stock.findOne({
+        where: {
+            ticker_id: ladder.lad_ticker_id,
+        },
+        attributes: ["ticker_price"],
+        raw: true,
+    });
+
+    let price;
+    if (
+        ladder.lad_trading_mode === "REALTIME-PAPER" ||
+        ladder.lad_trading_mode === "REAL"
+    ) {
+        price = ltpStockPrice.ticker_price;
+    } else if (ladder.lad_trading_mode === "SIMULATION-PAPER") {
+        price = stockData.us_simulated_price;
+    }
+    return price;
+}
+
+
+module.exports = { createOrUpdatePosition, getPositionValueRequiredParameterList, getMarketPrice }
