@@ -138,6 +138,7 @@ const getUserAccountCashDetails = async (req, res) => {
 const getUserAccountDetails = async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
+    userId = 12;
     const tradingMode = req.current_trading_mode;
     console.log("tradingMode here", tradingMode);
     console.log("userId", userId);
@@ -263,8 +264,7 @@ const getUserAccountDetails = async (req, res) => {
     accountDetails.currentPrices = currenPriceParameterList;
     return successResponse(res, 200, "Success", accountDetails);
   } catch (error) {
-    console.log("error in acccount details", error);
-    errorResponse(res, 500);
+    return errorResponse(res, 500, error.message, error, req.originalUrl);
   }
 };
 
