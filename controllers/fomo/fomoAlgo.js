@@ -67,6 +67,13 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
         raw: true,
       });
 
+      const isInitialBuyExecuted = ladderParameters?.lad_initial_buy_executed ? false : true;
+
+      if (isInitialBuyExecuted) {
+        await transaction.commit();
+        return;
+      }
+
       if (!ladderParameters) {
         throw new Error(
           "❌ Ladder parameters not found for the given ladder ID."
