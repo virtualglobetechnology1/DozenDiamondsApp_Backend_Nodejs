@@ -353,3 +353,105 @@ module.exports.dailyTaskCron = async (emailSubject) => {
     else console.log(info);
   });
 };
+
+module.exports.nodemailerAttachMultipleTbls = async (
+  datasets,
+  emailSubject,
+  userDetails,
+  fileName,
+  selectedTemplate,
+  otherAttachments,
+  extraData
+) => {
+  try {
+    const basePath = path.join(__dirname, "backups");
+
+    // Ensure directory exists
+    if (!fs.existsSync(basePath)) {
+      fs.mkdirSync(basePath);
+    }
+
+    let csvFiles = [];
+    for (let index = 0; index < datasets.length; index++) {
+      const title = datasets[index].title;
+      const dataset = datasets[index].data;
+
+      if (!dataset || dataset.length === 0) continue; // Skip empty datasets
+
+      let dataKeys = Object.keys(dataset[0]); // Get headers from first object
+      let csvHeaderData = dataKeys.map((key) => ({ id: key, title: key.toUpperCase() }));
+
+      // Define unique CSV file path
+      const csvFilePath = path.join(basePath, `${title}_${index + 1}_${Date.now()}.csv`);
+      csvFiles.push(csvFilePath);
+
+      const csvWriter = createCsvWriter({
+        path: csvFilePath,
+        header: csvHeaderData,
+      });
+
+      let csvDataValues = [...dataset];
+
+      // Append extra data if available
+      if (extraData && Array.isArray(extraData)) {
+        csvDataValues = [...csvDataValues, ...extraData];
+      }
+
+      console.log(`Writing CSV: ${csvFilePath}`);
+      await csvWriter.writeRecords(csvDataValues);
+    }
+
+    console.log("All CSV files created successfully");
+
+    // Email Attachments (Include CSVs + Extra Attachments)
+    const attachments = [
+      {
+        filename: "appBarLogo.jpg",
+        path: global.__basedir + "/assets/appBarLogo.jpg",
+        cid: "appBarLogo@1234",
+      },
+      ...csvFiles.map((file) => ({ filename: path.basename(file), path: file })),
+      ...otherAttachments,
+    ];
+
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: process.env.SMTP_PORT,
+      secure: true,
+      auth: {
+        user: process.env.AWS_SES_ACCESS_KEY_ID,
+        pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
+      },
+    });
+
+    const mailOptions = {
+      from: "social.media@dozendiamonds.com",
+      // to: [userDetails.email, "harshal.maheshram@dozendiamonds.com"],
+      to: ["harshal.maheshram@dozendiamonds.com"],
+      subject: emailSubject,
+      attachments,
+      template: selectedTemplate,
+      context: userDetails,
+    };
+
+    transporter.use("compile", hbs(handlebarOptions));
+
+    // Send Email
+    transporter.sendMail(mailOptions, async (err, info) => {
+      if (err) {
+        console.error("Nodemailer Error:", err);
+      } else {
+        console.log("Email sent successfully:", info);
+
+        // Delete CSV files after sending
+        csvFiles.forEach((file) => fs.unlink(file, (err) => {
+          if (err) console.error("File delete error:", err);
+          else console.log("Deleted:", file);
+        }));
+      }
+    });
+
+  } catch (error) {
+    console.error("Error in nodemailerAttachMultipleTbls:", error);
+  }
+};
