@@ -66,6 +66,8 @@ const { dd_positions } = require("../../models/position/positionModels");
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const ladder = require("../../validation/ladder");
@@ -333,7 +335,15 @@ const implementTheLadder = async (req, res, next) => {
     );
 
     await transaction.rollback();
-    await errorResponse(res, 500, "", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -398,7 +408,15 @@ const saveLadderDefinition = async (req, res, next) => {
       transaction
     );
     await transaction.rollback();
-    await errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1246,8 +1264,11 @@ const validateCash = async (req, res, next) => {
     ) {
       errorResponse(
         res,
-        400,
-        "Insufficient Cash in account to create this ladder, Please add sufficient funds to implement this ladder."
+        new BadRequestError(
+          "Insufficient Cash in account to create this ladder, Please add sufficient funds to implement this ladder.",
+          400,
+            "" ),
+            req.url
       );
     } else {
       next();
@@ -1265,7 +1286,15 @@ const validateCash = async (req, res, next) => {
       null,
       res
     );
-    errorResponse(res, 500, "", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1412,7 +1441,15 @@ const updateAccountAndLadderCash = async (req, res) => {
       null,
       res
     );
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 

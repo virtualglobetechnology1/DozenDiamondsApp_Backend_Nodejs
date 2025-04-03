@@ -2,6 +2,7 @@ const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const querystring = require("querystring");
 const { fn, col, Op, Sequelize } = require("sequelize");
@@ -199,7 +200,11 @@ const searchStockSymbol = async (req, res) => {
     return successResponse(res, 200, "Success", symbolList);
   } catch (err) {
     console.log("err", err);
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(err.message, 500, "An unexpected error occurred."),
+      req.url
+    );
   }
 };
 
@@ -209,7 +214,11 @@ const searchSectorSymbolList = async (req, res) => {
 
     return successResponse(res, 200, "Success", sectorList);
   } catch (error) {
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(err.message, 500, "An unexpected error occurred."),
+      req.url
+    );
   }
 };
 const searchStockAndIndices = async (req, res) => {
@@ -379,7 +388,11 @@ const searchStockAndIndices = async (req, res) => {
 
     return successResponse(res, 200, "Success", stockAndIndicesList);
   } catch (error) {
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(err.message, 500, "An unexpected error occurred."),
+      req.url
+    );
   }
 };
 

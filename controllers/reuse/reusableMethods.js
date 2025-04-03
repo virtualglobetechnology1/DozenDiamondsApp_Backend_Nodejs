@@ -13,6 +13,7 @@ const {
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -488,7 +489,11 @@ const resetUserAccountData = async (req, res) => {
   } catch (error) {
     console.log("error", error);
     await transaction.rollback();
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, err.message),
+      req.url
+    );
   }
 };
 const decrementLaddersAndWatchlistForUserStocks = async (userId) => {

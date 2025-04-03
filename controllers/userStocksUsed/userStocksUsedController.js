@@ -4,6 +4,9 @@ const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 const {
     errorResponse,
     successResponse,
+    BadRequestError,
+    NotFoundError,
+    InternalServerError,
 } = require("../errorhandler/responseHandler");
 const {
     getLtpStockListByTokenSymbols,
@@ -18,15 +21,33 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_user_configurations } = require("../../util/associations");
 const addStockInUserStockTable = async (req, res) => {
     try {
-        const requestData = req.body;
+        const { tickerId } = req.body;
         const userId = Number(req.params.id);
-        const tickerId = requestData.tickerId;
+        if (!userId) {
+            return errorResponse(
+              res,
+              new BadRequestError("Validation Error", 400, "Missing required 'id' field in request params."),
+              req.url
+            );
+          }
+          if (!tickerId) {
+            return errorResponse(
+              res,
+              new BadRequestError("Validation Error", 400, "Missing required 'tickerId' in request body."),
+              req.url
+            );
+          }
         const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
+        if (!stockDetails) {
+            return errorResponse(
+              res,
+              new NotFoundError("Stock Not Found", 404, "The requested stock does not exist."),
+              req.url
+            );
+          }
         const tradingMode = await dd_user_configurations.findOne({attributes: ["trading_mode"], where: {user_id: userId}, raw: true})
         const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:tradingMode?.trading_mode}})
-        if (!stockDetails) {
-            return errorResponse(res, 404, "Stock not found.");
-        }
+          
         const isAlreadyAdded = await dd_user_stock.findOne({
             where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
             raw: true,
@@ -41,7 +62,7 @@ const addStockInUserStockTable = async (req, res) => {
         let simulatedPrice = await generateRandomPrice(1000, 6000);
 
         if (stockDetails.ticker_country === "USA") {
-       const userStock =     await dd_user_stock.create({
+           const userStock = await dd_user_stock.create({
                 user_id: userId,
                 us_ticker_id: stockDetails.ticker_id,
                 us_ticker: stockDetails.ticker,
@@ -55,7 +76,7 @@ const addStockInUserStockTable = async (req, res) => {
 
             await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {us_id: userStock?.dataValues?.us_id ,user_id: userId } })
 
-            return successResponse(res, 201, "Stock added successfully.");
+            return successResponse(res, 201, "Stock Added Successfully.");
         }
 
         if (!stockDetails.ticker_security_code) {
@@ -127,10 +148,14 @@ const addStockInUserStockTable = async (req, res) => {
         });
 
         await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: { us_id: userStock?.dataValues?.us_id ,user_id: userId } })
-        // await incrementSelectedStockCount(stockDetails.ticker_id, stockDetails.ticker, await generateRandomPrice(1000, 6000))
-        return successResponse(res, 201, "Stock added successfully.");
+        return successResponse(res, 201, "Stock Added successfully.");
     } catch (error) {
-        return errorResponse(res, 500, "Server Error")
+        console.error("Error in addStockInUserStockTable:", error);
+        return errorResponse(
+            res,
+            new InternalServerError("Server Error", 500, "An unexpected error occurred. Please try again later."),
+            req.url
+          );
     }
 };
 

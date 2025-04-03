@@ -1,5 +1,6 @@
 const {
   errorResponse,
+  InternalServerError,
 } = require("../controllers/errorhandler/responseHandler");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_broker } = require("../models/broker/brokerModel");
@@ -32,8 +33,11 @@ const checkCurrentTradingMode = async (req, res, next) => {
     req.base_url = baseUrl;
     next();
   } catch (error) {
-    console.log("here is error at line 35", error);
-    errorResponse(res, 500, error.message);
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, error.message),
+      req.url
+    );
   }
 };
 const checkCurrentSelectedBroker = async (req, res, next) => {

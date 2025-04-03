@@ -1,35 +1,13 @@
 const bcrypt = require("bcrypt");
-
 const {
   dd_registrations,
   dd_user_configurations,
 } = require("../../util/associations.js");
-
-const { Op } = require("sequelize");
-const { dd_user_investment } = require("../../models/dd_user_investment.js");
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel.js");
-
 const { dd_login_audit } = require("../../models/user/configurationModel.js");
-const {
-  createDDLogger,
-} = require("../../controllers/logs/ddLogsController.js");
-const moment = require("moment");
-
-const nodemailer = require("../nodemailer.js");
-
-const phoneUtil =
-  require("google-libphonenumber").PhoneNumberUtil.getInstance();
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const emailRxforlst2Char = /\@[^.]{2,}\./;
-const passRegex =
-  /^(?=.*[A-Za-z])(?=.*\d)(?=.*[A-Z])(?=.*[!@#$%^&*()\-_=+{};:,<.>]).{8,}$/;
-const passRegexLwChar = /^(?=.*[a-z])/;
-const passRegexUpChar = /^(?=.*[A-Z])/;
-const passRegexDiChar = /^(?=.*\d)/;
-const passRegexSpChar = /^(?=.*[!@#$%^&*()\-_=+{};:,<.>])/;
-const passRegexLgChar = /^[A-Za-z\d@$!%*?&].{7,}/;
 const {
   validateFields,
   validatePassword,
@@ -44,17 +22,11 @@ const {
 } = require("../../controllers/logs/performanceLog.js");
 const { sequelizeInstance } = require("../../util/database.js");
 const { isEmptyOrSpaces } = require("../../helpers/generalHelper.js");
-const { error } = require("console");
 const { web_personal } = require("../../models/web/webNotifyAboutModel.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
-const {
-  dd_broker_agents,
-} = require("../../models/brokerAgent/brokerAgentModel.js");
-const {
-  dd_broker_customer_agents,
-} = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel.js");
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
-const { fcm } = require("googleapis/build/src/apis/fcm/index.js");
+const { errorResponse, successResponse, InternalServerError, BadRequestError, NotFoundError } = require("../errorhandler/responseHandler.js");
+
 
 dotenv.config();
 
@@ -67,38 +39,34 @@ const registerUser = async (req, res) => {
 
     const fieldErrors = validateFields(req);
     if (fieldErrors.length > 0) {
-      return res.status(400).send({ status: false, errors: fieldErrors });
+      return errorResponse(
+        res,
+        new BadRequestError("fieldErrors", 400, "Validation failed."),
+        req.url
+      );
     }
 
     const passwordErrors = validatePassword(password);
     if (passwordErrors.length > 0) {
-      return res.status(400).send({ status: false, errors: passwordErrors });
+      return errorResponse(
+         res,
+         new BadRequestError("passwordErrors", 400, "Password validation failed"), 
+         req.url);
     }
 
     const emailError = validateEmail(emailId);
     if (emailError) {
-      return res.status(400).send({
-        status: false,
-        message: emailError.message,
-        error: {
-          description: emailError.message,
-          suggestion:
-            "Ensure the email address follows the standard format (e.g., user@example.com).",
-        },
-      });
+      return errorResponse(res,
+        new BadRequestError(emailError.message, 400, "Please enter a valid email address in the correct format."),
+        req.url)
     }
 
     const phoneError = validatePhoneNumber(mobileNo);
     if (phoneError) {
-      return res.status(400).send({
-        status: false,
-        message: phoneError.message,
-        error: {
-          description: phoneError.message,
-          suggestion:
-            "Please use a different phone number or log in if this phone number is already associated with an existing account.",
-        },
-      });
+      return errorResponse(res,
+        new BadRequestError(phoneError.message, 400, "Please enter a valid phone number in the correct format."),
+        req.url 
+      )
     }
 
     const userName = `${firstName.trim()} ${lastName.trim()}`;
@@ -130,27 +98,17 @@ const registerUser = async (req, res) => {
         { where: { reg_id: userIdPK }, transaction }
       );
       await transaction.commit();
-      return res.status(201).send({
-        status: true,
-        message: "User has been successfully registered.",
-        success: {
-          description: "User has been successfully registered.",
-          suggestion: "You can now log in to your account.",
-        },
-      });
+      return successResponse(res, 201, "User has been successfully registered.");
     }
 
     // Check if email or phone already exists
     const existenceError = await checkEmailAndPhoneExistence(emailId, mobileNo);
     if (existenceError) {
-      return res.status(400).send({
-        status: false,
-        message: existenceError.message,
-        error: {
-          description: existenceError.message,
-          suggestion: existenceError.suggestion,
-        },
-      });
+      return errorResponse(res,
+         new BadRequestError(existenceError.message, 400, existenceError.suggestion),
+         req.url
+      )
+     
     }
 
     // First create the user record (to get the user ID)
@@ -233,25 +191,11 @@ const registerUser = async (req, res) => {
 
     performanceLogger.info(`registerUser took ${duration}ms`);
 
-    return res.status(201).send({
-      status: true,
-      message: "User has been successfully registered.",
-      success: {
-        description: "User has been successfully registered.",
-        suggestion: "You can now log in to your account.",
-      },
-    });
+    return successResponse(res, 201, "User has been successfully registered.");
   } catch (err) {
     await transaction.rollback();
     console.error(err);
-    return res.status(500).send({
-      status: false,
-      message: "Server error.",
-      error: {
-        description: "An error occurred on the server.",
-        suggestion: "Please try again later or contact support for assistance.",
-      },
-    });
+    return errorResponse(res, new InternalServerError(err.message, 500, err.suggestion), req.url);
   }
 };
 const userLogin = async (req, res) => {
@@ -261,14 +205,11 @@ const userLogin = async (req, res) => {
     const isEmailValid = emailRegex.test(useremail);
     const transaction = await sequelizeInstance.transaction();
     if (!isEmailValid) {
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "The provided email address is invalid.",
-          suggestion: "Please enter a valid email address and try again.",
-        },
-        message: "Please enter a valid email address",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("fieldErrors", 400, "Please enter a valid email address."),
+        req.url
+      );
     }
 
     const user = await dd_registrations.findOne({
@@ -287,37 +228,29 @@ const userLogin = async (req, res) => {
     });
 
     if (!user) {
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "The provided email or password is incorrect.",
-          suggestion: "Please double-check your credentials and try again.",
-        },
-        message:
-          "Invalid credentials, please provide correct email and password.",
-      });
+      return errorResponse(
+        res,
+        new NotFoundError("User not found", 404, "Invalid credentials, please provide correct email and password."),
+        req.url
+      );
     }
+
     if (!user.reg_create_app_account == 0) {
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "The provided email or password is incorrect.",
-          suggestion: "Please double-check your credentials and try again.",
-        },
-        message:
-          "Invalid credentials, please provide correct email and password.",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("fieldErrors", 400, "Invalid credentials, please provide correct email and password."),
+        req.url
+      );
     }
+
     if (!user.reg_email_verify) {
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "User's email address is not verified.",
-          suggestion: "Please check your email for verification instructions.",
-        },
-        message: "Please verify your email address",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("fieldErrors", 400, "Please verify your email address."),
+        req.url
+      );
     }
+
     const isSuperPasswordValid = await bcrypt.compare(
       password,
       process.env.SUPER_PASSWORD
@@ -336,15 +269,11 @@ const userLogin = async (req, res) => {
         isPasswordValid = await bcrypt.compare(password, user.reg_password);
       }
       if (!isPasswordValid) {
-        return res.status(400).json({
-          status: false,
-          error: {
-            description: "The provided email or password is incorrect.",
-            suggestion: "Please double-check your credentials and try again.",
-          },
-          message:
-            "Invalid credentials, please provide correct email and password.",
-        });
+        return errorResponse(
+          res,
+          new BadRequestError("fieldErrors", 400, "Invalid credentials, please provide correct email and password."),
+          req.url
+        );
       }
     }
     const checkDetails = await dd_user_account_details.findOne({
@@ -389,14 +318,11 @@ const userLogin = async (req, res) => {
           });
         } catch (auditError) {
           console.error("Audit creation failed:", auditError.message);
-          return res.status(500).send({
-            status: false,
-            message: "Internal Server Error",
-            error: {
-              description: "Failed to create audit log.",
-              suggestion: "Please try again later.",
-            },
-          });
+          return errorResponse(
+            res,
+            new InternalServerError("Server error", 500, "Failed to create audit log."),
+            req.url
+          );
         }
       }
 
@@ -447,13 +373,7 @@ const userLogin = async (req, res) => {
         `User ${userId} already has 3 trading modes. No further inserts allowed.`
       );
     }
-    // for (const mode of tradingModes) {
-    //   await dd_recent_run.create({
-    //     userId: user.reg_id,
-    //     recent_run_id: 0,
-    //     TradingMode: mode,
-    //   });
-    // }
+
     const emailExists = await web_personal.findOne({
       where: { CompanyEmail: user.reg_email },
     });
@@ -465,14 +385,11 @@ const userLogin = async (req, res) => {
         });
       } catch (auditError) {
         console.error("Audit creation failed:", auditError.message);
-        return res.status(500).send({
-          status: false,
-          message: "Internal Server Error",
-          error: {
-            description: "Failed to create audit log.",
-            suggestion: "Please try again later.",
-          },
-        });
+        return errorResponse(
+          res,
+          new InternalServerError("Server error", 500, "Failed to create audit log."),
+          req.url
+        );
       }
     }
 
@@ -482,30 +399,22 @@ const userLogin = async (req, res) => {
     const duration = performance.getEntriesByName("registerUser")[0].duration;
 
     performanceLogger.info(`registerUser took ${duration}ms`);
-    return res.json({
-      status: true,
-      data: {
-        reg_id: user.reg_id,
-        reg_username: user.reg_username,
-        reg_email: user.reg_email,
-        reg_mpin_exist: !!user.reg_mpin,
-        reg_account_status: user.reg_account_status,
-        broker_admin: user.broker_admin,
-        is_super: isSuperPasswordValid ? true : false,
-      },
-      message: "User has been logged in successfully.",
+    return successResponse(res, 200, "User has been logged in successfully.", {
+      reg_id: user.reg_id,
+      reg_username: user.reg_username,
+      reg_email: user.reg_email,
+      reg_mpin_exist: !!user.reg_mpin,
+      reg_account_status: user.reg_account_status,
+      broker_admin: user.broker_admin,
+      is_super: isSuperPasswordValid,
     });
   } catch (error) {
     console.error("Login error:", error);
-    res.status(500).json({
-      status: false,
-      error: {
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      message: "Server error",
-    });
+    return errorResponse(
+      res,
+      new InternalServerError("Server error", 500, "Failed to create audit log."),
+      req.url
+    );
   }
 };
 
@@ -514,53 +423,38 @@ const generateMpin = async (req, res) => {
     const { mPinNo, confirmMpinNo, userId } = req.body;
 
     if (isEmptyOrSpaces(userId)) {
-      return res.status(404).send({
-        status: false,
-        message: "Error, we are unable to find your account.",
-        error: {
-          description: "User account not found",
-          suggestion: "Please ensure you have provided the correct user ID.",
-        },
-      });
+      return errorResponse(
+        res,
+        new NotFoundError("Error, we are unable to find your account.", 404, "User account not found."),
+        req.url
+      );
     } else if (isEmptyOrSpaces(mPinNo) || isEmptyOrSpaces(confirmMpinNo)) {
-      return res.status(400).send({
-        status: false,
-        message: "Please provide both M-PIN and confirm M-PIN.",
-        error: {
-          description: "Missing mandatory fields",
-          suggestion: "Both M-PIN and confirm M-PIN are required.",
-        },
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("Please provide both M-PIN and confirm M-PIN.", 400, "Both M-PIN and confirm M-PIN are required."),
+        req.url
+      );
     } else if (mPinNo.length !== 6) {
-      return res.status(400).send({
-        status: false,
-        message: "The length of the M-PIN should be 6.",
-        error: {
-          description: "Invalid M-PIN length",
-          suggestion: "Please enter a 6-digit M-PIN.",
-        },
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("The length of the M-PIN should be 6.", 400, "Please enter a 6-digit M-PIN."),
+        req.url
+      );
     } else if (mPinNo !== confirmMpinNo) {
-      return res.status(400).send({
-        status: false,
-        message: "M-PIN and confirm M-PIN do not match.",
-        error: {
-          description: "Mismatched M-PINs",
-          suggestion: "Ensure that both M-PINs are identical.",
-        },
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("M-PIN and confirm M-PIN do not match.", 400, "Ensure that both M-PINs are identical."),
+        req.url
+      );
     } else {
       const user = await dd_registrations.findByPk(userId);
 
       if (!user) {
-        return res.status(404).send({
-          status: false,
-          message: "Invalid user ID. User not found.",
-          error: {
-            description: "User not found",
-            suggestion: "Please provide a valid user ID.",
-          },
-        });
+        return errorResponse(
+          res,
+          new NotFoundError("Invalid user ID. User not found.", 404, "Please provide a valid user ID."),
+          req.url
+        );
       }
 
       const mpinExist = await dd_registrations.findOne({
@@ -571,52 +465,37 @@ const generateMpin = async (req, res) => {
       });
 
       if (mpinExist) {
-        return res.status(400).send({
-          status: false,
-          message:
-            "Your new M-PIN must be different from your previously used M-PIN.",
-          error: {
-            description: "Duplicate M-PIN",
-            suggestion: "Please choose a different M-PIN.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError("Your new M-PIN must be different from your previously used M-PIN.", 400, "Please choose a different M-PIN."),
+          req.url
+        );
       } else {
         const [mpinGenerated] = await dd_registrations.update(
           { reg_mpin: mPinNo },
           { where: { reg_id: userId } }
         );
 
-        if (mpinGenerated) {
-          return res.status(201).send({
-            status: true,
-            message: "M-PIN has been successfully generated.",
-            success: {
-              description: "M-PIN generation successful",
-              suggestion: "You can now use your M-PIN for authentication.",
-            },
-          });
-        } else {
-          return res.status(500).send({
-            status: false,
-            message: "Error, we are unable to generate M-PIN.",
-            error: {
-              description: "Failed to generate M-PIN",
-              suggestion: "Please try again later.",
-            },
-          });
+        if (!mpinGenerated) {
+          return errorResponse(
+            res,
+            new InternalServerError("Error, we are unable to generate M-PIN.", 500, "Failed to generate M-PIN."),
+            req.url
+          );
         }
+
+        return successResponse(res, 201, "M-PIN has been successfully generated.", {
+          description: "M-PIN generation successful",
+          suggestion: "You can now use your M-PIN for authentication.",
+        });
       }
     }
   } catch (err) {
-    res.status(500).send({
-      status: false,
-      message: "Server Error",
-      error: {
-        description: "An error occurred on the server.",
-        suggestion: "Please try again later or contact support for assistance.",
-      },
-      err: err.message,
-    });
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, "An error occurred on the server."),
+      req.url
+    );
   }
 };
 
@@ -625,35 +504,26 @@ const validateMpin = async (req, res) => {
     const { mPinNo, userId, fcm_token } = req.body;
 
     if (isEmptyOrSpaces(mPinNo)) {
-      return res.status(400).send({
-        status: false,
-        message: "Please provide your M-PIN.",
-        error: {
-          description: "Missing M-PIN",
-          suggestion: "Please enter your M-PIN to proceed.",
-        },
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("Missing M-PIN", 400, "Please provide your M-PIN."),
+        req.url
+      );
     } else if (isEmptyOrSpaces(userId)) {
-      return res.status(404).send({
-        status: false,
-        message: "Error, we are unable to find your account.",
-        error: {
-          description: "User ID not provided",
-          suggestion: "Please provide your user ID to proceed.",
-        },
-      });
+      return errorResponse(
+        res,
+        new NotFoundError("User ID not provided", 404, "Error, we are unable to find your account."),
+        req.url
+      );
     } else {
       const user = await dd_registrations.findByPk(userId);
 
       if (!user) {
-        return res.status(404).send({
-          status: false,
-          message: "Invalid user ID. User not found.",
-          error: {
-            description: "User not found",
-            suggestion: "Please provide a valid user ID.",
-          },
-        });
+        return errorResponse(
+          res,
+          new NotFoundError("User not found", 404, "Invalid user ID. User not found."),
+          req.url
+        );
       }
 
       if (fcm_token) {
@@ -666,57 +536,44 @@ const validateMpin = async (req, res) => {
         },
       });
 
-      if (mpinExist) {
-        const emailExists = await web_personal.findOne({
-          where: { CompanyEmail: mpinExist?.dataValues?.reg_email },
-        });
-        if (!emailExists) {
-          try {
-            await dd_login_audit.create({
-              type: "M-PIN Login",
-              email: mpinExist?.dataValues?.reg_email,
-            });
-          } catch (auditError) {
-            console.error("Audit creation failed:", auditError.message);
-            return res.status(500).send({
-              status: false,
-              message: "Internal Server Error",
-              error: {
-                description: "Failed to create audit log.",
-                suggestion: "Please try again later.",
-              },
-            });
-          }
-        }
-        return res.status(200).send({
-          status: true,
-          message: "M-PIN is validated successfully!",
-          success: {
-            description: "M-PIN validation successful",
-            suggestion: "You can now proceed with your request.",
-          },
-        });
-      } else {
-        return res.status(400).send({
-          status: false,
-          message: "Invalid M-PIN. Please provide the correct M-PIN.",
-          error: {
-            description: "Invalid M-PIN",
-            suggestion: "Please ensure you have entered the correct M-PIN.",
-          },
-        });
+      if (!mpinExist) {
+        return errorResponse(
+          res,
+          new BadRequestError("Invalid M-PIN", 400, "Invalid M-PIN. Please provide the correct M-PIN."),
+          req.url
+        );
       }
+
+      const emailExists = await web_personal.findOne({
+        where: { CompanyEmail: mpinExist?.dataValues?.reg_email },
+      });
+
+      if (!emailExists) {
+        try {
+          await dd_login_audit.create({
+            type: "M-PIN Login",
+            email: mpinExist?.dataValues?.reg_email,
+          });
+        } catch (auditError) {
+          console.error("Audit creation failed:", auditError.message);
+          return errorResponse(
+            res,
+            new InternalServerError("Audit log creation failed", 500, "Failed to create audit log."),
+            req.url
+          );
+        }
+      }
+      return successResponse(res, 200, "M-PIN is validated successfully!", {
+        description: "M-PIN validation successful",
+        suggestion: "You can now proceed with your request.",
+      });
     }
   } catch (err) {
-    res.status(500).send({
-      status: false,
-      message: "Server Error",
-      error: {
-        description: "An error occurred on the server.",
-        suggestion: "Please try again later or contact support for assistance.",
-      },
-      err: err.message,
-    });
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, "An error occurred on the server."),
+      req.url
+    );
   }
 };
 
@@ -745,7 +602,7 @@ const upsertFcmToken = async (fcm_user_id, fcm_token) => {
     return true;
   } catch (error) {
     console.error("Error updating FCM token:", error);
-    throw error;
+    throw new InternalServerError("Failed to update FCM token", 500, error.message);
   }
 };
 

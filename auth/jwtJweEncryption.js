@@ -1,26 +1,11 @@
 const jwt = require("jsonwebtoken");
-const crypto = require("crypto");
+
 const {
   errorResponse,
+  successResponse,
+  BadRequestError,
+  InternalServerError,
 } = require("../controllers/errorhandler/responseHandler");
-
-const encryptionKey = crypto.randomBytes(32);
-const encryptionAlgorithm = "aes-256-cbc";
-
-async function encryptData(data) {
-  const iv = crypto.randomBytes(16);
-  const cipher = crypto.createCipheriv(encryptionAlgorithm, encryptionKey, iv);
-  let encryptedData = cipher.update(data, "utf8", "hex");
-  encryptedData += cipher.final("hex");
-  return iv.toString("hex") + ":" + encryptedData;
-}
-async function encryptExpireTimePeriod(data) {
-  const iv = crypto.randomBytes(16);
-  const cipher = crypto.createCipheriv(encryptionAlgorithm, encryptionKey, iv);
-  let encryptedData = cipher.update(data, "utf8", "hex");
-  encryptedData += cipher.final("hex");
-  return iv.toString("hex") + ":" + encryptedData;
-}
 
 const generateToken = async (req, res) => {
   try {
@@ -39,15 +24,22 @@ const generateToken = async (req, res) => {
         algorithm: "HS512",
       };
       const token = jwt.sign(data, jwtSecretKey, expireTimePeriod);
-      return res.status(200).send({ status: true, token: token });
-    } else {
-      return res.status(200).send({
-        error: true,
-        message: "Invalid client id & secret key has been found !",
+      return successResponse(res, 200, "Token generated successfully", {
+        token,
       });
+    } else {
+      return errorResponse(
+        res,
+        new BadRequestError("Invalid client ID & secret key", 400, "Authentication failed."),
+        req.url
+      );
     }
   } catch (error) {
-    errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(error.message, 500, "An unexpected error occurred."),
+      req.url
+    );
   }
 };
 

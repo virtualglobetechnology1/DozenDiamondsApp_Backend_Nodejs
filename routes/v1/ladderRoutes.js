@@ -45,10 +45,8 @@ const {
 const {
   successResponse,
 } = require("../../controllers/errorhandler/responseHandler");
-const ladder = require("../../validation/ladder");
-// const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
-// const { updateLadderParameters } = require("../../controllers/v1/ladder/ladderMethods");
+
 
 ladderRouter.use("/user/:id/", auth, isAuthenticated);
 
