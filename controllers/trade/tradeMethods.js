@@ -4,7 +4,7 @@ const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
@@ -51,7 +51,15 @@ const findPreviousTradeId = async (ladderId, userId, res) => {
     console.log("previousTrade-----", previousTrade);
     return previousTrade ? previousTrade.trade_id : null;
   } catch (error) {
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while finding previous trade id."
+      ),
+      req.url
+    );
   }
 };
 const updateCurrentTradeIdInPrevTrade = async (
@@ -147,7 +155,7 @@ const updateTradeRelationParameters = async (tradeId, positionId, res) => {
 
     if (positionId !== null && positionId !== undefined) {
       updateData.trade_position_id = positionId;
-    
+
     }
     //update
     const isTradeRelationParameters = await dd_trades.update(updateData, {
@@ -156,7 +164,15 @@ const updateTradeRelationParameters = async (tradeId, positionId, res) => {
     // console.log('isTradeRelationParameters', isTradeRelationParameters)
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating Trade Relation Parameters.  "
+      ),
+      req.url
+    );
   }
 };
 
@@ -276,13 +292,7 @@ const updateTradesParameters = async (orderId, qtyToSettle, res) => {
       ladderDetails.lad_recent_trade_id,
       { raw: true }
     );
-    // orderDetails.order_follow_up == "replicate_trade_no_follow_up"
-    // const fetchUnsettledTradeUnits = await dd_trades.findByPk(
-    //   orderDetails.order_follow_up == "replicate_trade_no_follow_up"
-    //     ? orderDetails.manual_order_trade_id
-    //     : ladderDetails.lad_recent_trade_id,
-    //   { raw: true }
-    // );
+
 
     //doing adding bcz in sell units are store in orders tabel in negative
     const newUnsettledTradeUnits =
@@ -307,7 +317,15 @@ const updateTradesParameters = async (orderId, qtyToSettle, res) => {
     }
   } catch (error) {
     console.log("error in updateTradesParameters", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating trades."
+      ),
+      req.url
+    );
   }
 };
 

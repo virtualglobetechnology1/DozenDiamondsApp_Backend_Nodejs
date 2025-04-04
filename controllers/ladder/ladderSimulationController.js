@@ -4,7 +4,7 @@ const {
 } = require("../../models/ladder/ladderModels.js");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel.js");
 const { convertToCurrency } = require("../../controllers/reuse/conversion.js");
-const { errorResponse } = require("../errorhandler/responseHandler.js");
+const { errorResponse, BadRequestError, InternalServerError } = require("../errorhandler/responseHandler.js");
 const {
   fetchAllOpenOrder,
   executeOrderForSimulation,
@@ -53,12 +53,13 @@ const simualteTickerPrice = async (req, res) => {
     // console.log("allActiveLadderList", allActiveLadderList);
 
     if (allActiveLadderList.length == 0) {
-      return errorResponse(res, 400, "Invalid newPrice", {
-        description:
+      return errorResponse(res,
+        new BadRequestError( "Invalid newPrice" ,400 ,
           "At least one ladder should be active to perform the simulation.",
-        suggestion:
           "Please ensure that there is at least one active ladder available before attempting to run a simulation. Check your user settings and try again.",
-      });
+        ),
+        req.url
+        );
     }
     const currentPrice = convertToCurrency(
       selectedTickerDetails.us_simulated_price
@@ -99,14 +100,13 @@ const simualteTickerPrice = async (req, res) => {
       newPrice = currentPrice; // Fallback to the current price
       return errorResponse(
         res,
-        400,
-        "Stock new price cannot be negative or zero",
-        {
-          description:
-            "Stock price cannot be zero or negative. At least one ladder should be active to perform the simulation.",
-          suggestion:
-            "Ensure that the new price is a positive value and there is at least one active ladder available. Check your settings and try again.",
-        }
+        new BadRequestError(
+          "Stock new price cannot be negative or zero",
+          400,
+          "Stock price cannot be zero or negative. At least one ladder should be active to perform the simulation.",
+          "Ensure that the new price is a positive value and there is at least one active ladder available. Check your settings and try again.",
+        ),
+        req.url
       );
     }
 
@@ -159,77 +159,26 @@ const simualteTickerPrice = async (req, res) => {
         "orderRejectedList.rejectedOrdersList==",
         orderRejectedList.rejectedOrdersList
       );
-      // cancel rejected orders
-      // if (orderRejectedList.rejectedOrdersList.length == 1) {
-      //   // cancel rejected orders
-      //   await cancelSimulatedOrder(
-      //     orderRejectedList.rejectedOrdersList[0].order_id,
-      //     res
-      //   );
-      // } else if (
-      //   openOrderList.orderList.length == 3 &&
-      //   orderRejectedList.rejectedOrdersList.length == 2
-      // ) {
-      //   const checkAfterSimulationReduceOrderExist =
-      //     openOrderListAfterSimulation.orderList.some(
-      //       (order) =>
-      //         order.order_follow_up == "reduce_trade_no_follow_up" ||
-      //         order.order_follow_up == "replicate_trade_no_follow_up"
-      //     );
-      //   let rejectedOrderIdOfReduce = null;
-      //   openOrderListAfterSimulation.orderList.map((order) => {
-      //     if (
-      //       order.order_follow_up == "reduce_trade_no_follow_up" ||
-      //       order.order_follow_up == "replicate_trade_no_follow_up"
-      //     ) {
-      //       rejectedOrderIdOfReduce = order.order_id;
-      //     }
-      //   });
-      //   if (checkAfterSimulationReduceOrderExist) {
-      //     for (let order of orderRejectedList.rejectedOrdersList) {
-      //       if (order.order_id != rejectedOrderIdOfReduce) {
-      //         await cancelSimulatedOrder(order.order_id, res);
-      //       }
-      //     }
-      //   }
-      // }
+    
     }
-    //Sell All Traddes if Target price Or Mininmum price Match
+   
 
-    // //for testing dont delete
-    // allActiveLadderList.map(async (ladder, index) => {
-    //     let result = {};
-    //     result.ticker = `${tickerDetails.ticker}`;
-    //     result.ticker_id = `${tickerDetails.ticker_id}`;
-    //     result.security_code = `""${tickerDetails.ticker_security_code}""`;
-    //     result.ss_simulated_price = newPrice;
-    //     result.lad_id = ladder.lad_id;
-    //     // console.log(result, userId)
-    //     await checkLimitOrderWithPrice([result], userId);
-    // });
-
-    return res.status(200).send({
-      status: true,
-      message: "Success",
-      success: {
-        description: "The request has been processed successfully.",
-        suggestion: "No further action is required.",
-      },
+    return successResponse(res, 200, "Success", {
+      description: "The request has been processed successfully.",
+      suggestion: "No further action is required.",
     });
-  } catch (err) {
-    console.log(err);
-
-    return res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+  } catch (error) {
+    console.log(error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while simulating Ticker Price."
+      ),
+      req.url
+    );
+    
   }
 };
 

@@ -1,7 +1,7 @@
 
 const { dd_orders } = require("../../models/order/orderModel")
 const { dd_orders_trades } = require("../../models/ordersTrades/ordersTradesModel")
-const { errorResponse, successResponse } = require("../errorhandler/responseHandler")
+const { errorResponse, successResponse, InternalServerError } = require("../errorhandler/responseHandler")
 const { convertToUnits } = require("../reuse/conversion")
 
 const fetAllDataFromOrderTradesTbl = async (req, res) => {
@@ -12,8 +12,15 @@ const fetAllDataFromOrderTradesTbl = async (req, res) => {
         successResponse(res, 200, "Success", orderTradeList)
     }
     catch (error) {
-
-        errorResponse(res, 500)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while fetching Data From Order Trades."
+            ),
+            req.url
+          );
     }
 }
 const fetchAllClosedOrderTrades = async (req, res) => {
@@ -25,7 +32,15 @@ const fetchAllClosedOrderTrades = async (req, res) => {
     }
     catch (error) {
 
-        errorResponse(res, 500)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while fetching All Closed Order Trades."
+            ),
+            req.url
+          );
     }
 }
 

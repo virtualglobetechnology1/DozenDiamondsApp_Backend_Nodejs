@@ -13,6 +13,7 @@ const {
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion.js");
 const {
@@ -178,7 +179,15 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
 
     // Rollback the transaction if we created it
 
-    return { status: false, message: "Error", error };
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -437,7 +446,15 @@ const handleLimitOrders = async (
     }
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while creating/updating position."
+      ),
+      req.url
+    );
   }
 };
 const handleInitialOrder = async (userId, tradingMode, ladderObject) => {
@@ -504,7 +521,15 @@ const updateOrderStatusParameters = async (
     console.log("isOrderStatusParameters==", isOrderStatusParameters);
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating order status parameters."
+      ),
+      req.url
+    );
   }
 };
 
@@ -539,7 +564,15 @@ const updateOrderPerformanceParameters = async (
     });
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating order performance parameters."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1338,7 +1371,15 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
       }
     } catch (error) {
       console.log(error);
-      return errorResponse(res, 500);
+      return errorResponse(
+        res,
+        new InternalServerError(
+          error.message,
+          500,
+          "An unexpected error occurred while checkSellOrder For Position Reached To Simulated Price."
+        ),
+        req.url
+      );
     }
   }
 
@@ -5307,7 +5348,15 @@ const fetchAllOpenOrder = async (userId, tradingMode, tickerId) => {
     });
     return { orderList: orderList };
   } catch (error) {
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching open orders."
+      ),
+      req.url
+    );
   }
 };
 
@@ -5325,7 +5374,15 @@ const fetchOnlyCashHoldingOrder = async (userId, tradingMode, tickerId) => {
     });
     return { orderList: orderList };
   } catch (error) {
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Cash Holding Order."
+      ),
+      req.url
+    );
   }
 };
 const fetchAllOpenOrderOfLadder = async (
@@ -5356,7 +5413,15 @@ const fetchAllOpenOrderOfLadder = async (
     return { orderList: orderList };
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching open orders."
+      ),
+      req.url
+    );
   }
 };
 const fetchAllOpenOrderOfByLadId = async (
@@ -5432,7 +5497,15 @@ const fetchAllOpenOrderOfByLadId = async (
     }
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetch All OpenOrder By LadId."
+      ),
+      req.url
+    );
   }
 };
 const cancelSimulatedOrder = async (orderId, res, executedOrderId) => {
@@ -5473,7 +5546,15 @@ const cancelSimulatedOrder = async (orderId, res, executedOrderId) => {
     );
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while canceling simulated order."
+      ),
+      req.url
+    );
   }
 };
 
@@ -5490,7 +5571,15 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
     );
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while canceling simulated order of ladder."
+      ),
+      req.url
+    );
   }
 };
 

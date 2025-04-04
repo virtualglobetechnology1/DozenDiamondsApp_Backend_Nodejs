@@ -8,6 +8,7 @@ const { sequelizeInstance } = require("../../util/database");
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const {
   resetAccountParameters,
@@ -62,7 +63,11 @@ const resetWithRetainLadder = async (req, res) => {
     );
   } catch (error) {
     transaction.rollback();
-    errorResponse(res, 400, error.message, {});
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, err.message),
+      req.url
+    );
   }
 };
 

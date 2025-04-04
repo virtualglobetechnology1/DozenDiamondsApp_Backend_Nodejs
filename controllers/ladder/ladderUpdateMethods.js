@@ -1,5 +1,5 @@
 
-const { errorResponse, successResponse } = require("../errorhandler/responseHandler")
+const { errorResponse, successResponse, InternalServerError } = require("../errorhandler/responseHandler")
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels")
 
 
@@ -37,11 +37,17 @@ const updateLadderStatusParameters = async (ladderId, ladderCashGain, ladderLast
         
         const isLadderStatusParameters = await dd_ladders_implementation.update(updateData, { where: { lad_id: ladderId } })
 
-        // console.log("numberOfStepsBelow", numberOfStepsBelow)
-        // console.log("isLadderStatusParameters", isLadderStatusParameters)
     } catch (error) {
         console.log("error", error)
-        return errorResponse(res, 500)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while updating ladder status parameters."
+            ),
+            req.url
+          );
     }
 }
 const updateLadderRelationParameters = async (ladderId, tradeId, positionId, res) => {
@@ -59,7 +65,15 @@ const updateLadderRelationParameters = async (ladderId, tradeId, positionId, res
         // console.log("isLadderDefinitionParameterUpdated", isLadderDefinitionParameterUpdated)
     } catch (error) {
 
-        return errorResponse(res, 500)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while updating ladder relation parameters."
+            ),
+            req.url
+          );
     }
 }
 const updateLadderPerformanceParameters = async (ladderId, extraCashGenerated, realizedProfit, res) => {
@@ -81,7 +95,15 @@ const updateLadderPerformanceParameters = async (ladderId, extraCashGenerated, r
     }
     } catch (error) {
 
-        return errorResponse(res, 500)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while updating Ladder Performance Parameters."
+            ),
+            req.url
+          );
     }
 }
 const updateLadderCalculatedParameters = async (ladderId, unsoldStockCashGain, res) => {
@@ -101,7 +123,15 @@ const updateLadderCalculatedParameters = async (ladderId, unsoldStockCashGain, r
     }
     } catch (error) {
 
-        return errorResponse(res, 500)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while updating Ladder Calculated Parameters."
+            ),
+            req.url
+          );
     }
 }
 module.exports = { updateLadderStatusParameters, updateLadderRelationParameters,updateLadderPerformanceParameters,updateLadderCalculatedParameters }

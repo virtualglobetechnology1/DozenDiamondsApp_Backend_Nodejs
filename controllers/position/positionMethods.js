@@ -116,7 +116,15 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
         }
     } catch (error) {
         console.log("error", error)
-        return errorResponse(res, 500)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while creating/updating position."
+            ),
+            req.url
+          );
     }
 }
 

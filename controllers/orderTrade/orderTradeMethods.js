@@ -2,7 +2,7 @@ const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
 
 const updateOrdersTradeStatusParameters = async (
   orderId,
@@ -64,7 +64,15 @@ const updateOrdersTradePerformanceParameters = async (
     );
     console.log("updateData", updateData);
   } catch (error) {
-    errorResponse(res, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 const updateOrdersTradeRelationParameters = async (
@@ -111,7 +119,15 @@ const updateOrdersTradeRelationParameters = async (
       isOrdersTradeDefinationParametersUpdated
     );
   } catch (error) {
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating order trades relation parameters."
+      ),
+      req.url
+    );
   }
 };
 
@@ -146,7 +162,15 @@ const createOrderTrades = async (orderTradeObject, tradingMode, res) => {
     return orderTradeDetails;
   } catch (error) {
     console.log(error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while creating order trades."
+      ),
+      req.url
+    );
   }
 };
 

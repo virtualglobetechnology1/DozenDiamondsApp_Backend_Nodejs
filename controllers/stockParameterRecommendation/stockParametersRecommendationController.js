@@ -1,7 +1,7 @@
 const {
   dd_stock_recommended_parameter,
 } = require("../../models/stockRecommendedParameters/stockRecommendedParametersModel");
-const { successResponse } = require("../errorhandler/responseHandler");
+const { successResponse, InternalServerError, errorResponse } = require("../errorhandler/responseHandler");
 
 const getStockParametersRecommendation = async (req, res) => {
   try {
@@ -25,9 +25,17 @@ const getStockParametersRecommendation = async (req, res) => {
       `Stock Recommended Parameters received`,
       listOfStockRecommendatedParameters
     );
-  } catch (err) {
-    console.error("error in the getStockParametersRecommendation: ", err);
-    throw err;
+  } catch (error) {
+    console.error("error in the getStockParametersRecommendation: ", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while getStockParametersRecommendation."
+      ),
+      req.url
+    );
   }
 };
 module.exports = { getStockParametersRecommendation };

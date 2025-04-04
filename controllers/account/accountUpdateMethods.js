@@ -1,6 +1,6 @@
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
 const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
 const {
     convertToCurrency,
     convertToUnits,
@@ -33,7 +33,15 @@ const updateAccountPerformanceParameters = async (orderDetails, realizedProfit, 
         }
     } catch (error) {
         console.log(error);
-        return { err: error, status: false }
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while updating Account Performance Parameters."
+            ),
+            req.url
+          );
     }
 
 }
@@ -61,7 +69,15 @@ const updateAccountCalculatedValuesParameters = async (orderDetails, unsoldStock
         }
     } catch (error) {
         console.log(error);
-        return { err: error, status: false }
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while updating Account Calcuated Values Parameter."
+            ),
+            req.url
+          );
     }
 }
 const updateAccountStatusParameters = async (userId, tradingMode) => {
@@ -98,7 +114,15 @@ const addLadderCashNeededInAccountUnallocatedCash = async (ladderCashNeeded, use
         console.log("isAccountUnallocatedCashUpdated", isAccountUnallocatedCashUpdated)
     } catch (error) {
         console.log("error", error)
-        return errorResponse(res, 500, error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while saving Ladder Definition."
+            ),
+            req.url
+          );
     }
 }
 module.exports = { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters, updateAccountStatusParameters, addLadderCashNeededInAccountUnallocatedCash }

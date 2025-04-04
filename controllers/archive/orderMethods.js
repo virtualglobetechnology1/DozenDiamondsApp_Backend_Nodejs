@@ -13,6 +13,7 @@ const {
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
 } = require("../errorhandler/responseHandler.js");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion.js");
 const { createOrUpdatePosition } = require("../position/positionMethods.js");
@@ -309,7 +310,15 @@ const handleLimitOrders = async (
     }
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while handle Limit Orders."
+      ),
+      req.url
+    );
   }
 };
 const handleInitialOrder = async (userId, tradingMode, ladderObject) => {

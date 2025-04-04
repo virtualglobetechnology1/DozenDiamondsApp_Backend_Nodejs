@@ -2,6 +2,8 @@ const { dd_positions } = require("../../models/position/positionModels");
 const {
   successResponse,
   errorResponse,
+  InternalServerError,
+  NotFoundError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
@@ -127,7 +129,15 @@ const fetchAllOpenPositions = async (req, res) => {
     return successResponse(res, 200, "Success", positionDetails);
   } catch (error) {
     console.log(error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Open All Positions."
+      ),
+      req.url
+    );
   }
 };
 
@@ -795,7 +805,15 @@ const ClosePositions = async (req, res) => {
     );
   } catch (error) {
     console.log(error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Close Position."
+      ),
+      req.url
+    );
   }
 };
 
@@ -812,14 +830,15 @@ const downloadPositionCsv = async (req, res) => {
     });
     console.log("userAllPositions", userAllPositions);
     if (userAllPositions.length === 0) {
-      return res.status(404).send({
-        status: false,
-        message: "Not Found",
-        error: {
-          description: "No position found.",
-          suggestion: "Please check your search criteria and try again.",
-        },
-      });
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "No position found.",
+          404,
+          "Please check your search criteria and try again."
+        ),
+        req.url
+      );
     }
 
     let filteredPositions = [];
@@ -906,11 +925,15 @@ const downloadPositionCsv = async (req, res) => {
     console.log("filteredPositions", filteredPositions);
 
     if (filteredPositions.length == 0) {
-      return errorResponse(res, 400, "No position data found", {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion: "Please try again later or contact support.",
-      });
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "No position found.",
+          404,
+          "Please check your search criteria and try again."
+        ),
+        req.url
+      );
     }
     nodemailer.nodemailer(
       filteredPositions,
@@ -921,26 +944,25 @@ const downloadPositionCsv = async (req, res) => {
       otherAttachments
     );
 
-    return res.status(200).send({
-      status: true,
-      message:
-        "The position CSV file has been generated and sent to your email.",
-      success: {
+    return successResponse(
+      res,
+      200,
+      "The position CSV file has been generated and sent to your email.",
+      {
         description: "CSV file created and emailed.",
         suggestion: "Please check your email for the CSV file.",
-      },
-    });
+      }
+    );
   } catch (err) {
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion: "Please try again later or contact support.",
-      },
-      err: err.message,
-    });
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred on the server.",
+        500,
+        "Please try again later or contact support."
+      ),
+      req.url
+    );
   }
 };
 

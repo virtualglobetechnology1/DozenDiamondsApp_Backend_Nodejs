@@ -1,8 +1,5 @@
 const express = require("express");
-
 const userStockInUsedRouter = express.Router();
-
-// const { addStockInSstbl, fetchStocksInSstbl, updateCashAllocate, fetchSsListWithLadderNames, removeStockInSstbl } = require("../../../controllers/selectedStocks/selectedStocksController");
 const { testSmsApi } = require("../../controllers/sms/awsSnsController");
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
@@ -18,7 +15,6 @@ const {
     validateMaxStockLimit,
 } = require("../../middleware/validate");
 const { addStockInUserStockTable } = require("../../controllers/userStocksUsed/userStocksUsedController");
-// const { checkCurrentSelectedBroker } = require("../../middleware/tradingMode");
 
 userStockInUsedRouter.post(
     "/user/:id/stock-in-used/add",

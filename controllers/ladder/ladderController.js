@@ -66,6 +66,9 @@ const { dd_positions } = require("../../models/position/positionModels");
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
+  BadRequestError,
+  NotFoundError,
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const ladder = require("../../validation/ladder");
@@ -333,7 +336,15 @@ const implementTheLadder = async (req, res, next) => {
     );
 
     await transaction.rollback();
-    await errorResponse(res, 500, "", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -398,7 +409,15 @@ const saveLadderDefinition = async (req, res, next) => {
       transaction
     );
     await transaction.rollback();
-    await errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -473,7 +492,15 @@ const getImplementedLadders = async (req, res) => {
       null,
       res
     );
-    await errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Ladders."
+      ),
+      req.url
+    );
   }
 };
 
@@ -503,7 +530,15 @@ const getLadderdefinition = async (req, res) => {
       null,
       res
     );
-    await errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 const fetchLadderCreationTickers = async (req, res) => {
@@ -591,14 +626,21 @@ const fetchLadderCreationTickers = async (req, res) => {
       null,
       res
     );
-    await errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Ladder Creation Tickers."
+      ),
+      req.url
+    );
   }
 };
 const updateLadder = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
     const ladId = convertToUnits(req.body.lad_id);
-    console.log("ladId", ladId);
     const allowedParametersToUpdate = [
       "lad_cash_allocated",
       "lad_minimum_price",
@@ -611,10 +653,9 @@ const updateLadder = async (req, res) => {
       }
     });
 
-    // console.log("requestedUpdateParameterObject", requestedUpdateParameterObject)
 
     if (!requestedUpdateParameterObject.lad_cash_allocated) {
-      return errorResponse(res, 400, "parameter not allowed to update");
+      return errorResponse(res, new BadRequestError("parameter not allowed to update", 400, ""),req.url);
     }
     const result = await updateLadderParameters(
       ladId,
@@ -639,7 +680,11 @@ const updateLadder = async (req, res) => {
       null,
       res
     );
-    await errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(error.message, 500, "An unexpected error occurred."),
+      req.url
+    );
   }
 };
 const updateLadderImplementationStatus = async (req, res) => {
@@ -691,7 +736,6 @@ const updateLadderImplementationStatus = async (req, res) => {
       await dd_ladders_implementation.findByPk(ladderId, { raw: true });
 
     console.log("ladderImplementationDetails", ladderImplementationDetails);
-    // Updating account cash needed for inactive ladders
     const {
       account_cash_needed_for_inactive_ladders,
       account_cash_needed_for_active_ladders,
@@ -708,17 +752,11 @@ const updateLadderImplementationStatus = async (req, res) => {
       updateAccountData.account_cash_needed_for_inactive_ladders =
         convertToCurrency(account_cash_needed_for_inactive_ladders) +
         convertToCurrency(ladderImplementationDetails.lad_cash_needed);
-      // updateAccountData.account_cash_needed_for_active_ladders =
-      //   convertToCurrency(account_cash_needed_for_active_ladders) -
-      //   convertToCurrency(ladderImplementationDetails.lad_cash_needed);
-    } else {
+          } else {
       updateAccountData.account_cash_needed_for_inactive_ladders =
         convertToCurrency(account_cash_needed_for_inactive_ladders) -
         convertToCurrency(ladderImplementationDetails.lad_cash_needed);
-      // updateAccountData.account_cash_needed_for_active_ladders =
-      //   convertToCurrency(account_cash_needed_for_active_ladders) +
-      //   convertToCurrency(ladderImplementationDetails.lad_cash_needed);
-    }
+        }
     dd_user_account_details.update(updateAccountData, {
       where: {
         account_user_id: userId,
@@ -801,7 +839,11 @@ const updateLadderImplementationStatus = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, "Server Error", error);
+    return errorResponse(
+      res,
+      new InternalServerError(error.message, 500, "An unexpected error occurred."),
+      req.url
+    );
   }
 };
 const updateLadderImplementationAllLadderStatus = async (req, res) => {
@@ -818,11 +860,15 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
     });
 
     if (userLadders.length === 0) {
-      return errorResponse(res, 404, "Ladder Not Found", {
-        description: "The requested resource was not found.",
-        suggestion:
-          "Please check the request parameters to ensure they are correct. If you believe this is an error, contact support for further assistance.",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError(
+         "Ladder Not Found",
+          400,
+          ""        ),
+        req.url
+      )
+      
     }
     const updateLadderData = {};
     const updateAccountData = {};
@@ -844,17 +890,11 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         updateAccountData.account_cash_needed_for_inactive_ladders =
           convertToCurrency(account_cash_needed_for_inactive_ladders) +
           convertToCurrency(userLadders[i].lad_cash_needed);
-        // updateAccountData.account_cash_needed_for_active_ladders =
-        //   convertToCurrency(account_cash_needed_for_active_ladders) -
-        //   convertToCurrency(userLadders[i].lad_cash_needed);
       } else {
         updateLadderData.lad_status = "ACTIVE";
         updateAccountData.account_cash_needed_for_inactive_ladders =
           convertToCurrency(account_cash_needed_for_inactive_ladders) -
           convertToCurrency(userLadders[i].lad_cash_needed);
-        // updateAccountData.account_cash_needed_for_active_ladders =
-        //   convertToCurrency(account_cash_needed_for_active_ladders) +
-        //   convertToCurrency(userLadders[i].lad_cash_needed);
       }
       if (ladderStatus !== userLadders[i].lad_status) {
         const isLadderImplementationStatusUpdated =
@@ -886,7 +926,15 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1216,7 +1264,15 @@ const handleLadderStartStopStatus = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1246,8 +1302,11 @@ const validateCash = async (req, res, next) => {
     ) {
       errorResponse(
         res,
-        400,
-        "Insufficient Cash in account to create this ladder, Please add sufficient funds to implement this ladder."
+        new BadRequestError(
+          "Insufficient Cash in account to create this ladder, Please add sufficient funds to implement this ladder.",
+          400,
+            "" ),
+            req.url
       );
     } else {
       next();
@@ -1265,7 +1324,15 @@ const validateCash = async (req, res, next) => {
       null,
       res
     );
-    errorResponse(res, 500, "", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1412,7 +1479,15 @@ const updateAccountAndLadderCash = async (req, res) => {
       null,
       res
     );
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1496,7 +1571,15 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message); // Added error message for clarity
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching All Active Simulation Tickers."
+      ),
+      req.url
+    );// Added error message for clarity
   }
 };
 
@@ -1681,14 +1764,20 @@ const mergeLadders = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while merging the Ladder Definition."
+      ),
+      req.url
+    );
   }
 };
 
 const downloadLadderCsv = async (req, res) => {
-  // let data= req.params
   try {
-    //attributes:["lad_ticker","lad_status","lad_initial_purchase_price","lad_initial_buy_quantity","lad_target_price","lad_minimum_price","lad_step_size","lad_default_buy_sell_quantity"]
     let laddder_data = await dd_ladders_implementation.findAll({
       attributes: [
         "lad_ticker",
@@ -1717,15 +1806,15 @@ const downloadLadderCsv = async (req, res) => {
 
     // //  });
     if (laddder_data.length == 0) {
-      return res.status(404).send({
-        status: false,
-        message: "Not Found",
-        error: {
-          description: "No ladder data available to generate a CSV file.",
-          suggestion:
-            "Please ensure that your search criteria are correct or that the ladder data exists. If you need assistance with creating ladder data or have any queries, please contact support.",
-        },
-      });
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "No ladder data available to generate a CSV file.",
+          404,
+          "Please ensure that your search criteria are correct or that the ladder data exists. If you need assistance with creating ladder data or have any queries, please contact support."
+        ),
+        req.url
+      );
     }
     let filteredCsvLadData = [];
 
@@ -1794,11 +1883,16 @@ const downloadLadderCsv = async (req, res) => {
     let selectedTemplate = "analytics";
 
     if (filteredCsvLadData.length == 0) {
-      return errorResponse(res, 400, "No ladder data found", {
-        code: "NO_DATA_FOUND",
-        description: "We could not find any ladder data matching your request.",
-        suggestion: "Please contact support for further assistance.",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "No ladder data found",
+          400,
+          "We could not find any ladder data matching your request."
+        ),
+        req.url
+      )
+     
     }
     // nodemailer.nodemailer(output, emailSubject, userEmail)
     nodemailer.nodemailer(
@@ -1809,15 +1903,11 @@ const downloadLadderCsv = async (req, res) => {
       selectedTemplate,
       otherAttachments
     );
-    return res.status(200).send({
-      status: true,
-      message: "Success",
-      success: {
-        description:
-          "Email successfully sent to your registered email address.",
-        suggestion:
-          "Please check your email inbox to ensure you received the email. If you do not see the email, check your spam folder or contact support if further assistance is needed.",
-      },
+    return successResponse(res, 200, "Success", {
+      description:
+        "Email successfully sent to your registered email address.",
+      suggestion:
+        "Please check your email inbox to ensure you received the email. If you do not see the email, check your spam folder or contact support if further assistance is needed.",
     });
   } catch (err) {
     await create_user_activity(
@@ -1830,17 +1920,15 @@ const downloadLadderCsv = async (req, res) => {
       null,
       res
     );
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "Internal Server Error",
+        500,
+        "An unexpected error occurred on the server."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1977,7 +2065,15 @@ const updateLadderOrderSize = async (req, res) => {
 
       await successResponse(res, 201, "Ladder successfully updated");
     } else {
-      await successResponse(res, 400, "Failed to modified ladder");
+      return errorResponse(
+        res,
+        new BadRequestError(
+           "Failed to modified ladder",
+           400,
+           ""
+        ),
+        req.url
+      )
     }
   } catch (error) {
     const userId = req.params.id;
@@ -1991,7 +2087,15 @@ const updateLadderOrderSize = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating Ladder Order Size."
+      ),
+      req.url
+    );
   }
 };
 
@@ -2130,7 +2234,15 @@ const updateLadderStepSize = async (req, res) => {
 
       await successResponse(res, 201, "Ladder successfully updated");
     } else {
-      await successResponse(res, 400, "Failed to modified ladder");
+      return errorResponse(
+        res,
+        new BadRequestError(
+           "Failed to modified ladder",
+           400,
+           ""
+        ),
+        req.url
+      )
     }
   } catch (error) {
     const userId = req.params.id;
@@ -2144,7 +2256,15 @@ const updateLadderStepSize = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating Ladder Order Size."
+      ),
+      req.url
+    );
   }
 };
 
@@ -2844,7 +2964,15 @@ const updateLadderTargetPrice = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating Ladder Target Price."
+      ),
+      req.url
+    );
   }
 };
 
@@ -2884,7 +3012,15 @@ const moveFundsToLadder = async (req, res) => {
       if (new_cash_needed < toLadderCashNeeded + fromLadderCashNeeded) {
         if (sell_units) {
         } else {
-          return errorResponse(res, 400, "Sell Units required");
+           return errorResponse(
+                  res,
+                  new BadRequestError(
+                    "Bad Request",
+                    400,
+                   "Sell Units required"
+                  ),
+                  req.url
+                );
         }
       } else {
         const ladderObject = {
@@ -3112,16 +3248,13 @@ const moveFundsToLadder = async (req, res) => {
             res
           );
 
-          return res.status(200).send({
-            status: true,
-            message: "Funds successfully moved from ladder",
-          });
+          return successResponse(res, 200, "Funds successfully moved from ladder");
         } else {
           throw new Error("Failed to move funds from ladeer");
         }
       }
     } else {
-      return errorResponse(res, 400, "Ladder not found");
+      return errorResponse(res,new BadRequestError("Ladder not found", 400,""),req.url);
     }
   } catch (error) {
     const userId = req.params.id;
@@ -3135,7 +3268,15 @@ const moveFundsToLadder = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while start Trading Mode."
+      ),
+      req.url
+    );
   }
 };
 const makeCashEmpty = async (req, res) => {
@@ -3144,10 +3285,15 @@ const makeCashEmpty = async (req, res) => {
     const { id } = req.params;
 
     if (!id || !lad_id) {
-      return res.status(400).json({
-        status: false,
-        message: "Missing required parameters: user_id, lad_id",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Missing required parameters: user_id, lad_id",
+          400,
+          ""
+        ),
+        req.url
+      );
     }
 
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -3158,10 +3304,11 @@ const makeCashEmpty = async (req, res) => {
     });
 
     if (!ladderDetails) {
-      return res.status(400).json({
-        status: false,
-        message: "Ladder not found",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("Ladder not found", 400, ""),
+        req.url
+      );
     } else {
       await dd_ladders_implementation.update(
         {
@@ -3213,10 +3360,7 @@ const makeCashEmpty = async (req, res) => {
         res
       );
 
-      return res.status(200).send({
-        status: true,
-        message: "Ladder cash empty successful",
-      });
+      return successResponse(res, 200, "Ladder cash empty successful");
     }
   } catch (error) {
     const userId = req.params.id;
@@ -3230,11 +3374,19 @@ const makeCashEmpty = async (req, res) => {
       null,
       res
     );
-    return errorResponse(res, 500, error.message);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while start Trading Mode."
+      ),
+      req.url
+    );
   }
 };
 
-const getIndividualLadderDetails = async (req, res) => {
+const  getIndividualLadderDetails = async (req, res) => {
   try {
     const userId = req.params.id;
     const ladId = req.body.lad_id;
@@ -3244,7 +3396,11 @@ const getIndividualLadderDetails = async (req, res) => {
       raw: true,
     });
     if (!ladderDetails) {
-      return errorResponse(res, 400, "Ladder not Found");
+      return errorResponse(
+        res,
+        new NotFoundError("Ladder not Found",400,""),
+        req.url)
+        
     }
     let response = {
       lad_ladder_name: ladderDetails.lad_name,
@@ -3266,14 +3422,16 @@ const getIndividualLadderDetails = async (req, res) => {
       "Ladder details fetched successfully",
       response
     );
-  } catch (err) {
+  } catch (error) {
     return errorResponse(
       res,
-      500,
-      "Internal server error",
-      err,
-      req.originalUrl
-    );
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while creating/updating position."
+      ),
+      req.url
+    )
     // throw err;
   }
 };

@@ -1,5 +1,6 @@
 const { dd_subscriptions } = require('../../models/transactions/ddSubscribtionModel');
 const { dd_transactions } = require('../../models/transactions/ddTransactionModel');
+const { BadRequestError } = require('../errorhandler/responseHandler');
 
 const handleSubscriptionActivated = async (payload) => {
     const subscriptionId = payload.subscription.entity.id;
@@ -124,9 +125,9 @@ const razorpayWebHook = async (req, res) => {
 
         console.log('Transaction recorded and subscription updated successfully.');
 
-        res.json({ status: 'ok' });
+        return successResponse(res, 200, 'Transaction recorded and subscription updated successfully.');
     } else {
-        res.status(400).send('Invalid signature');
+        return errorResponse(res, new BadRequestError("Invalid signature", 400, "Invalid signature"));
     }
 };
 
@@ -157,7 +158,7 @@ const razorpayOrderWebhook = async (req, res) => {
             res.json({ status: "ok" });
         }
     } else {
-        res.status(400).send("Invalid signature");
+        return errorResponse(res, new BadRequestError("Invalid signature", 400, "Invalid signature"));
     }
 };
 
