@@ -37,6 +37,7 @@ const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { dd_stock_price_range } = require("../../../models/stock/stockPriceRangeModel");
 const { currentTime } = require("../../../helpers/moment");
 const { createRealTradingOrder } = require("./brokerWebSocketService");
+const TradingService = require("../../../broker/tradingService");
 
 const WEBSOCKET_URL = "wss://tns.angelone.in/smart-order-update";
 
