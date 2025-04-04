@@ -100,20 +100,22 @@ module.exports = {
 
     try {
       if (req.url == `/resendotp`) {
-        const attachments = [
-          {
-            filename: "emailVerificationIcon.png",
-            path: global.__basedir + "/assets/emailVerificationIcon.png",
-            cid: "envelopeLogo@123",
-          },
-        ];
-        emailService(
-          data.email,
-          "emailVerification",
-          "Verify your Dozen Diamonds account",
-          { user: user.dataValues.reg_username, email: data.email, OTP: gOpt },
-          attachments
-        );
+        // const attachments = [
+        //   // {
+        //   //   filename: "emailVerificationIcon.png",
+        //   //   path: global.__basedir + "/assets/emailVerificationIcon.png",
+        //   //   cid: "envelopeLogo@123",
+        //   // },
+        // ];
+        const OTP_Part1 = gOpt.slice(0, 3);
+        const OTP_Part2 = gOpt.slice(3, 6);
+        const subjectForEmail = "Verify your Dozen Diamonds Account";
+        emailService(data.email, "emailVerification", subjectForEmail, {
+          user: user.dataValues.reg_username,
+          email: data.email,
+          OTP_Part1: OTP_Part1,
+          OTP_Part2: OTP_Part2,
+        });
         return res.status(200).send({
           status: true,
           message:
@@ -543,17 +545,17 @@ module.exports = {
     let message = `We have recieved password reset request please use below reset Otp \n \n ${gOpt}`;
 
     try {
-      const attachments = [
-        {
-          filename: "emailVerificationIcon.png",
-          path: global.__basedir + "/assets/emailVerificationIcon.png",
-          cid: "envelopeLogo@123",
-        },
-      ];
+      // const attachments = [
+      //   {
+      //     filename: "emailVerificationIcon.png",
+      //     path: global.__basedir + "/assets/emailVerificationIcon.png",
+      //     cid: "envelopeLogo@123",
+      //   },
+      // ];
       emailService(
         email,
         "emailVerification",
-        "Verify your Dozen Diamonds account",
+        "test verify",
         { user: user.dataValues.reg_username, email: email, OTP: gOpt },
         attachments
       );
