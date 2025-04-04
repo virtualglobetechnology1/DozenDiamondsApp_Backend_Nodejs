@@ -4,7 +4,9 @@ dotenv.config();
 const Queue = require("bull");
 const { redisOptions } = require("./util/redisConfig");
 
-const orderQueue = new Queue(process.env.REDIS_INITIAL_BUY_QUEUE_NAME, {
+const queueName = `{${process.env.REDIS_INITIAL_BUY_QUEUE_NAME}}`;
+
+const orderQueue = new Queue(queueName, {
   redis: redisOptions,
 });
 
