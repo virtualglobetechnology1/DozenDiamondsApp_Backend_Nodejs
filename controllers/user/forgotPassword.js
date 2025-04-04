@@ -18,78 +18,78 @@ const {
 } = require("../errorhandler/responseHandler.js");
 module.exports = {
   forgetPassword: async (req, res) => {
-    try{
+    try {
       let { email } = req.body;
 
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    const emailRxforlst2Char = /\@[^.]{2,}\./;
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      const emailRxforlst2Char = /\@[^.]{2,}\./;
 
-    if (!emailRegex.test(email) || !emailRxforlst2Char.test(email)) {
-      return errorResponse(res, new BadRequestError("Invalid email address", 400, "Please enter a valid email address in the correct format."));
-    }
+      if (!emailRegex.test(email) || !emailRxforlst2Char.test(email)) {
+        return errorResponse(res, new BadRequestError("Invalid email address", 400, "Please enter a valid email address in the correct format."));
+      }
 
-    let user = await dd_registrations.findOne({
-      where: { reg_email: email },
-    });
+      let user = await dd_registrations.findOne({
+        where: { reg_email: email },
+      });
 
-    if (!user) {
-      return errorResponse(res, new NotFoundError("User does not exist", 404, "The user with the provided email address was not found."));
-    }
-    
-    let gOpt = await optgenrator();
+      if (!user) {
+        return errorResponse(res, new NotFoundError("User does not exist", 404, "The user with the provided email address was not found."));
+      }
 
-    let resetPasswordOtp = crypto
-      .createHash("sha256")
-      .update(gOpt)
-      .digest("hex");
-    let passWordResetTokenExp = addTimeInUtc(currentTime()).add(5, "minute");
-    let updatePassResetToken = await user.update(
-      {
-        reg_otp: resetPasswordOtp,
-        reg_pass_reset_token_exp: passWordResetTokenExp,
-      },
-      { where: { reg_email: data.email } }
-    );
+      let gOpt = await optgenrator();
+
+      let resetPasswordOtp = crypto
+        .createHash("sha256")
+        .update(gOpt)
+        .digest("hex");
+      let passWordResetTokenExp = addTimeInUtc(currentTime()).add(5, "minute");
+      let updatePassResetToken = await user.update(
+        {
+          reg_otp: resetPasswordOtp,
+          reg_pass_reset_token_exp: passWordResetTokenExp,
+        },
+        { where: { reg_email: data.email } }
+      );
 
 
-    try {
-      if (req.url == `/resendotp`) {
-        const attachments = [
-          {
-            filename: "emailVerificationIcon.png",
-            path: global.__basedir + "/assets/emailVerificationIcon.png",
-            cid: "envelopeLogo@123",
-          },
-        ];
+      try {
+        if (req.url == `/resendotp`) {
+          const attachments = [
+            {
+              filename: "emailVerificationIcon.png",
+              path: global.__basedir + "/assets/emailVerificationIcon.png",
+              cid: "envelopeLogo@123",
+            },
+          ];
+          emailService(
+            data.email,
+            "emailVerification",
+            "Verify your Dozen Diamonds account",
+            { user: user.dataValues.reg_username, email: data.email, OTP: gOpt },
+            attachments
+          );
+
+        }
         emailService(
           data.email,
-          "emailVerification",
-          "Verify your Dozen Diamonds account",
-          { user: user.dataValues.reg_username, email: data.email, OTP: gOpt },
-          attachments
+          "forgetPassword",
+          "Dozen Diamonds password reset",
+          { user: user["reg_username"], email: data.email, OTP: gOpt }
         );
-       
-      }
-      emailService(
-        data.email,
-        "forgetPassword",
-        "Dozen Diamonds password reset",
-        { user: user["reg_username"], email: data.email, OTP: gOpt }
-      );
-      return successResponse(res, 200, "Password reset OTP sent successfully.", {
-        description: "An OTP has been sent to your email for password reset.",
-        suggestion: "Check your email and follow the instructions to reset your password.",
-      });
-    } catch (err) {
-      updatePassResetToken.dataValues.reg_pass_reset_token = undefined;
-      updatePassResetToken.dataValues.reg_pass_reset_token_exp = undefined;
-      updatePassResetToken.dataValues.reg_otp = undefined;
+        return successResponse(res, 200, "Password reset OTP sent successfully.", {
+          description: "An OTP has been sent to your email for password reset.",
+          suggestion: "Check your email and follow the instructions to reset your password.",
+        });
+      } catch (err) {
+        updatePassResetToken.dataValues.reg_pass_reset_token = undefined;
+        updatePassResetToken.dataValues.reg_pass_reset_token_exp = undefined;
+        updatePassResetToken.dataValues.reg_otp = undefined;
 
-      return errorResponse(res, new InternalServerError("Internal Server Error", 500, "An unexpected error occurred while sending the email."));
+        return errorResponse(res, new InternalServerError("Internal Server Error", 500, "An unexpected error occurred while sending the email."));
+      }
+    } catch (err) {
+      return errorResponse(res, new InternalServerError("Internal Server Error", 500, "An error occurred on the server."));
     }
-  } catch (err) {
-    return errorResponse(res, new InternalServerError("Internal Server Error", 500, "An error occurred on the server."));
-  }
   },
 
   resetPassword: async (req, res) => {
@@ -188,7 +188,7 @@ module.exports = {
           req.url
         );
       }
-      
+
       const concatenatedPassword = passWord + user.reg_id;
 
       const encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
@@ -198,7 +198,7 @@ module.exports = {
         { where: { req_email: user.dataValues.reg_email } }
       );
 
-      return successResponse(res,200, "Password reset successful.", req.url);
+      return successResponse(res, 200, "Password reset successful.", req.url);
     } catch (err) {
       return errorResponse(
         res,
@@ -225,7 +225,7 @@ module.exports = {
           res,
           new NotFoundError("Invalid OTP", 404, "The provided OTP is invalid or has expired."),
           req.url
-        
+
         );
       }
 
@@ -340,7 +340,7 @@ module.exports = {
         description: "Password reset successful",
         suggestion: "The password has been reset successfully. You can now log in with your new password.",
       });
-      
+
     } catch (err) {
       return errorResponse(
         res,
@@ -452,17 +452,17 @@ module.exports = {
         );
       }
 
-      let isOptExpired =
+      let isOtpExpired =
         new Date(subTimeInUtc(user.reg_pass_reset_token_exp)).getTime() <
         new Date(currentTime()).getTime();
 
-        if (isOtpExpired) {
-          return errorResponse(
-            res,
-            new BadRequestError("OTP expired", 400, "The OTP has expired. Please request a new OTP."),
-            req.url
-          );
-        } 
+      if (isOtpExpired) {
+        return errorResponse(
+          res,
+          new BadRequestError("OTP expired", 400, "The OTP has expired. Please request a new OTP."),
+          req.url
+        );
+      }
 
       let result = await dd_registrations.update(
         { reg_email_verify: true },
@@ -470,20 +470,66 @@ module.exports = {
       );
 
       return successResponse(
-      res,
-      200,
-      "Email successfully verified",
-      {
-        description: "The email has been verified successfully.",
-        suggestion: "You can now login with your verified email address.",
-        data: user,
-      }
-    );
+        res,
+        200,
+        "Email successfully verified",
+        {
+          description: "The email has been verified successfully.",
+          suggestion: "You can now login with your verified email address.",
+          data: user,
+        }
+      );
     } catch (err) {
       return errorResponse(
         res,
         new InternalServerError(err.message, 500, "An unexpected error occurred on the server."),
         req.url
-      );}
+      );
+    }
   },
+
+  accountDelete: async (req, res) => {
+    try {
+      const userID = req.params.id
+
+      let user = await dd_registrations.findOne({
+        where: {
+          reg_id: userID,
+        },
+        raw: true,
+      });
+      if (!user) {
+        return errorResponse(
+          res,
+          new NotFoundError("User doesn't exist", 404, "The requested user was not found in the database. Please double-check the user ID and try again."),
+          req.url
+        );
+      }
+
+      let result = await dd_registrations.update(
+        { account_deleted: true },
+        { where: { reg_id: userID } }
+      );
+
+      return successResponse(
+        res,
+        200,
+        "Account successfully deleted",
+        {
+          description: "The account has been deleted successfully.",
+          suggestion: "You will not be able to access your account anymore.",
+          data: user,
+        }
+      );
+
+
+    }
+    catch (err) {
+      return errorResponse(
+        res,
+        new InternalServerError(err.message, 500, "An unexpected error occurred on the server."),
+        req.url
+      )
+    }
+  }
 };

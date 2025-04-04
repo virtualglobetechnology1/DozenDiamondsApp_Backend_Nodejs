@@ -21,6 +21,7 @@ const {
   emailVerify,
   optForResetPassword,
   resetPasswordNew,
+  accountDelete,
 } = require("../../controllers/user/forgotPassword");
 
 const { generateToken } = require("../../auth/jwtJweEncryption");
@@ -79,6 +80,8 @@ userRoute.post("/resendotp", emailLimiter, auth, forgetPassword);
 userRoute.get("/jwt-test", generateToken);
 
 userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
+
+userRoute.put("/:id/update-account-status",auth,accountDelete)
 
 module.exports = { userRoute };
 
