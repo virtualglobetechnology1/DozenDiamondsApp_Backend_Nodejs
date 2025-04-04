@@ -2,7 +2,7 @@ const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("./conversion");
 
 const fetchDefaultBuySellQtyOfLadder = async (ladId) => {
@@ -14,7 +14,15 @@ const fetchDefaultBuySellQtyOfLadder = async (ladId) => {
     return convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
   } catch (error) {
     console.log(error);
-    return { status: false, error: error };
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching default buy sell quantity of ladder."
+      ),
+      req.url
+    );
   }
 };
 const fetchLadderStepSize = async (ladId) => {
@@ -26,7 +34,15 @@ const fetchLadderStepSize = async (ladId) => {
     return convertToCurrency(ladderDetails.lad_step_size);
   } catch (error) {
     console.log(error);
-    return { status: false, error: error };
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching ladder step size."
+      ),
+      req.url
+    );
   }
 };
 

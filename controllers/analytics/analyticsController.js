@@ -5,6 +5,7 @@ const {
   BadRequestError,
   successResponse,
   NoContentError,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const {
   customCsvFunction,
@@ -95,17 +96,19 @@ const getProfitVsPriceOrders = async (req, res) => {
       });
     }
 
-    res.status(200).json({
-      status: true,
-      message: "Profit vs Price graph data retrieved successfully",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
+    return successResponse(res, 200, "Profit vs Price graph data retrieved successfully", {
       data: responseData,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Profit vs Price Data."
+      ),
+      req.url
+    );
   }
 };
 const getExtraCashVsPrice = async (req, res) => {
@@ -189,17 +192,28 @@ const getExtraCashVsPrice = async (req, res) => {
       });
     }
 
-    res.status(200).json({
-      status: true,
-      message: "Extra cash vs Price graph data retrieved successfully",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: responseData,
-    });
+    return successResponse(
+      res,
+      200,
+      "Extra cash vs Price graph data retrieved successfully",
+      {
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+        data: responseData,
+      }
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Extraa Cash vs Price Data."
+      ),
+      req.url
+    );
   }
 };
 const getAverageCostVsPrice = async (req, res) => {
@@ -293,17 +307,21 @@ const getAverageCostVsPrice = async (req, res) => {
         number_of_stocks: convertToCurrency(cumulativeClosedUnits),
       });
     }
-    return res.status(200).json({
-      status: true,
-      message: "Average cost vs Price graph data retrieved successfully",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
+    return successResponse(res, 200, "Average cost vs Price graph data retrieved successfully", {
+      description: "Graph data fetched successfully",
+      suggestion: "No further action required",
       data: responseData,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Average Cost vs Price Data."
+      ),
+      req.url
+    );
   }
 };
 const getAverageCostVsNumberOfStocks = async (req, res) => {
@@ -391,17 +409,22 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
         number_of_stocks: convertToCurrency(cumulativeClosedUnits),
       });
     }
-    return res.status(200).json({
-      status: true,
-      message: "Average cost vs Price graph data retrieved successfully",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: responseData,
-    });
+    return successResponse(
+      res,
+      200,
+      "Average cost vs Number Of Stocks graph data retrieved successfully",
+      responseData
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Average Cost vs Number Of Stocks Data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -485,17 +508,22 @@ const getPriceVsValue = async (req, res) => {
       });
     }
 
-    return res.status(200).json({
-      status: true,
-      message: "Price vs value graph data retrieved successfully",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: responseData,
-    });
+    return successResponse(
+      res,
+      200,
+      "Price vs value graph data retrieved successfully",
+      responseData
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Price vs value of Data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -626,17 +654,28 @@ const getPriceVsLaddersValue = async (req, res) => {
           convertToCurrency(positionValue),
       });
     }
-    return res.status(200).json({
-      status: true,
-      message: "Price vs Ladders value graph data retrieved successfully",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: responseData,
-    });
+    return successResponse(
+      res,
+      200,
+      "Price vs Ladders value graph data retrieved successfully",
+      {
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+        data: responseData,
+      }
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Price vs Ladders value graph data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -724,18 +763,28 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
 
     responseData.pop();
 
-    return res.status(200).json({
-      status: true,
-      message:
-        "Differential Selling Price vs Open Order Price graph data retrieved successfully",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: responseData,
-    });
+    return successResponse(
+      res,
+      200,
+      "Differential Selling Price vs Open Order Price graph data retrieved successfully",
+      {
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+        data: responseData,
+      }
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Differential Selling Price vs Open Order Price value graph data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -875,9 +924,7 @@ const getUnsettledClosedBuys = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return res.status(200).json({
-      status: true,
-      message: "Unsettled (Table) Closest buys data retrieved successfully",
+    return successResponse(res, 200, "Unsettled (Table) Closest buys data retrieved successfully", {
       success: {
         description: "Data fetched successfully",
         suggestion: "No further action required",
@@ -886,7 +933,15 @@ const getUnsettledClosedBuys = async (req, res) => {
       total: total,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Differential Selling Price vs Open Order Price value graph data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1032,18 +1087,20 @@ const getSettledClosedBuys = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return res.status(200).json({
-      status: true,
-      message: "Settled (Table) Closest buys data retrieved successfully",
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
+    return successResponse(res, 200, "Settled (Table) Closest buys data retrieved successfully", {
       data: responseData,
       total: total,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while settled Closed Buys graph data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1188,9 +1245,7 @@ const getUnsettledRecentBuys = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return res.status(200).json({
-      status: true,
-      message: "Unsettled (Table) Recent buys data retrieved successfully",
+    return successResponse(res, 200, "Unsettled (Table) Recent buys data retrieved successfully", {
       success: {
         description: "Data fetched successfully",
         suggestion: "No further action required",
@@ -1199,7 +1254,15 @@ const getUnsettledRecentBuys = async (req, res) => {
       total: total,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Unsettled Recent Buys data."
+      ),
+      req.url
+    );
   }
 };
 const getSettledRecentBuys = async (req, res) => {
@@ -1349,18 +1412,26 @@ const getSettledRecentBuys = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return res.status(200).json({
-      status: true,
-      message: "Settled (Table) Recent buys data retrieved successfully",
-      success: {
+    return successResponse(
+      res,
+      200,
+      "Settled (Table) Recent buys data retrieved successfully",
+      {
         description: "Data fetched successfully",
         suggestion: "No further action required",
       },
-      data: responseData,
-      total: total,
-    });
+      { data: responseData, total: total }
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while settled Recent Buys data."
+      ),
+      req.url
+    );
   }
 };
 const getAllTrade = async (req, res) => {
@@ -1443,18 +1514,20 @@ const getAllTrade = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return res.status(200).json({
-      status: true,
-      message: "All Trade (Table) data retrieved successfully",
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
+    return successResponse(res, 200, "All Trade (Table) data retrieved successfully", {
       data: responseData,
       total: total,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while all trade Recent Buys data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1550,17 +1623,19 @@ const getAlphaVsPrice = async (req, res) => {
       return order;
     });
 
-    return res.status(200).json({
-      status: true,
-      message: "Alpha vs Price graph data retrieved successfully",
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
+    return successResponse(res, 200, "Alpha vs Price graph data retrieved successfully", {
       data: responseData,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Alpha vs Price graph data."
+      ),
+      req.url
+    );
   }
 };
 const getAlphaGainVsPrice = async (req, res) => {
@@ -1674,17 +1749,19 @@ const getAlphaGainVsPrice = async (req, res) => {
       return order;
     });
 
-    return res.status(200).json({
-      status: true,
-      message: "Alpha Gain vs Price graph data retrieved successfully",
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
+    return successResponse(res, 200, "Alpha Gain vs Price graph data retrieved successfully", {
       data: responseData,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Alpha Gain vs Price graph data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1720,15 +1797,16 @@ const fetchUserVisitedTicker = async (req, res) => {
     const visitedTickers = [...new Set(sSList.map((ss) => ss.lad_ticker))];
     console.log("visitedTickers", visitedTickers);
     if (sSList.length <= 0) {
-      return res.status(200).json({
-        status: true,
-        message: "No Visited Stocks Found",
-        data: visitedTickers,
-      });
+      return successResponse(
+        res,
+        200,
+        "No Visited Stocks Found",
+        {
+          data: visitedTickers,
+        }
+      );
     }
-    res.status(200).json({
-      status: true,
-      message: "Visited stocks retrieved successfully",
+    return successResponse(res, 200, "Visited stocks retrieved successfully", {
       success: {
         description: "Visited data fetched successfully",
         suggestion: "No further action required",
@@ -1737,17 +1815,16 @@ const fetchUserVisitedTicker = async (req, res) => {
     });
   } catch (error) {
     console.log("error_______", error);
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: error.message,
-    });
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Alpha vs Price graph data."
+      ),
+      req.url
+    );
+   
   }
 };
 
@@ -1849,18 +1926,22 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     const csv_name = "Profit Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return res.status(200).send({
-      status: true,
-      message:
-        "The profit vs price CSV file has been generated and sent to your email.",
+    return successResponse(res, 200, "The profit vs price CSV file has been generated and sent to your email.", {
       success: {
         description: "Graph data fetched successfully",
         suggestion: "No further action required",
       },
     });
   } catch (error) {
-    // console.log(err)
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while profit vs price CSV file graph data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -1934,17 +2015,22 @@ const downloadExtraCashVsPrice = async (req, res) => {
     const csv_name = "Extra Cash Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return res.status(200).send({
-      status: true,
-      message:
-        "The extra cash vs price CSV file has been generated and sent to your email.",
+    return successResponse(res, 200, "The extra cash vs price CSV file has been generated and sent to your email.", {
       success: {
         description: "Graph data fetched successfully",
         suggestion: "No further action required",
       },
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Alpha vs Price graph data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -2043,18 +2129,26 @@ const downloadAverageCostVsPrice = async (req, res) => {
     const csv_name = "Average Cost Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return res.status(200).send({
-      status: true,
-      message:
-        "The average cost vs price CSV file has been generated and sent to your email.",
-      success: {
+    return successResponse(
+      res,
+      200,
+      "The average cost vs price CSV file has been generated and sent to your email.",
+      {
         description: "Graph data fetched successfully",
         suggestion: "No further action required",
-      },
-    });
+      }
+    );
   } catch (error) {
     console.log(error);
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while average cost vs price CSV file data."
+      ),
+      req.url
+    );
   }
 };
 const downloadAverageCostVsNumberOfStocks = async (req, res) => {
@@ -2146,17 +2240,25 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
     const csv_name = "Average Cost Vs Number of Stocks";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return res.status(200).send({
-      status: true,
-      message:
-        "The average cost vs number of stocks CSV file has been generated and sent to your email.",
-      success: {
+    return successResponse(
+      res,
+      200,
+      "The average cost vs number of stocks CSV file has been generated and sent to your email.",
+      {
         description: "Graph data fetched successfully",
         suggestion: "No further action required",
-      },
-    });
+      }
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred whileaverage cost vs number of stocks graph data."
+      ),
+      req.url
+    );
   }
 };
 const downloadPriceVsValue = async (req, res) => {
@@ -2242,19 +2344,27 @@ const downloadPriceVsValue = async (req, res) => {
     const csv_name = "Price Vs Value";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return res.status(200).send({
-      status: true,
-      message:
-        "The price vs value of stocks CSV file has been generated and sent to your email.",
-      success: {
+    return successResponse(
+      res,
+      200,
+      "The price vs value of stocks CSV file has been generated and sent to your email.",
+      {
         description: "Graph data fetched successfully",
         suggestion: "No further action required",
-      },
-    });
+      }
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
-  }
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while price vs value of stocks graph data."
+      ),
+      req.url
+    );
 };
+}
 
 const downloadNumberOfStocksVsValue = async (req, res) => {
   try {
@@ -2327,17 +2437,27 @@ const downloadNumberOfStocksVsValue = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Price Vs Value";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message:
-        "The Number of stocks vs stock value CSV file has been generated and sent to your email.",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+    return successResponse(
+      res,
+      200,
+      "The Number of stocks vs stock value CSV file has been generated and sent to your email.",
+      {
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Number of stocks vs stock value graph data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -2456,17 +2576,27 @@ const downloadPriceVsLaddersValue = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Price Vs LaddersValue";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message:
-        "The price vs ladders value of stocks CSV file has been generated and sent to your email.",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+    return successResponse(
+      res,
+      200,
+      "The price vs ladders value of stocks CSV file has been generated and sent to your email.",
+      {
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while  price vs ladders value of stocks data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -2557,17 +2687,20 @@ const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "DifferentialSellingPrice Vs OpenOrderPrice";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message:
-        "The differential selling price vs open order price CSV file has been generated and sent to your email.",
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
+    return successResponse(res, 200, "The differential selling price vs open order price CSV file has been generated and sent to your email.", {
+      description: "Graph data fetched successfully",
+      suggestion: "No further action required",
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while  selling price vs open order price graph data."
+      ),
+      req.url
+    );
   }
 };
 const downloadUnsettledClosedBuys = async (req, res) => {
@@ -2684,16 +2817,23 @@ const downloadUnsettledClosedBuys = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Unsettled (Table) Closest buys";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message: "Unsettled (Table) Closest buys data retrieved successfully",
+    return successResponse(res, 200, "Unsettled (Table) Closest buys data retrieved successfully", {
       success: {
         description: "Data fetched successfully",
         suggestion: "No further action required",
       },
     });
+    
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Unsettled (Table) Closest buys data."
+      ),
+      req.url
+    );
   }
 };
 
@@ -2814,16 +2954,18 @@ const downloadSettledClosedBuys = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Settled (Table) Closest buys";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message: "Settled (Table) Closest buys data retrieved successfully",
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+   
+    return successResponse(res, 200, "Settled (Table) Closest buys data retrieved successfully");
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Settled (Table) Closest buys data."
+      ),
+      req.url
+    );
   }
 };
 const downloadUnsettledRecentBuys = async (req, res) => {
@@ -2964,16 +3106,23 @@ const downloadUnsettledRecentBuys = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Unsettled (Table) Recent buys";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message: "Unsettled (Table) Recent buys data retrieved successfully",
+   
+    return successResponse(res, 200, "Unsettled (Table) Recent buys data retrieved successfully", {
       success: {
         description: "Data fetched successfully",
         suggestion: "No further action required",
-      },
+      }
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Unsettled (Table) Recent buys data."
+      ),
+      req.url
+    );
   }
 };
 const downloadSettledRecentBuys = async (req, res) => {
@@ -3097,16 +3246,26 @@ const downloadSettledRecentBuys = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Settled (Table) Recent buys";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message: "Settled (Table) Recent buys data retrieved successfully",
+   
+
+    return successResponse(res, 200, "Settled (Table) Recent buys data retrieved successfully", {
       success: {
         description: "Data fetched successfully",
         suggestion: "No further action required",
       },
+      data: visitedTickers,
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Alpha vs Price graph data."
+      ),
+      req.url
+    );
+   
   }
 };
 const downloadAllTrade = async (req, res) => {
@@ -3175,16 +3334,23 @@ const downloadAllTrade = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "All Trade (Table)";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message: "All Trade (Table) data retrieved successfully",
+   
+    return successResponse(res, 200, "All Trade (Table) data retrieved successfully", {
       success: {
         description: "Data fetched successfully",
         suggestion: "No further action required",
       },
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while All Trade (Table) data."
+      ),
+      req.url
+    );
   }
 };
 const downloadPriceVsAlpha = async (req, res) => {
@@ -3282,16 +3448,24 @@ const downloadPriceVsAlpha = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Alpha vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message: "Alpha vs Price graph data retrieved successfully",
+   
+
+    return successResponse(res, 200, "Alpha vs Price graph data retrieved successfully", {
       success: {
         description: "Data fetched successfully",
         suggestion: "No further action required",
       },
     });
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Alpha vs Price graph data."
+      ),
+      req.url
+    );
   }
 };
 const downloadAlphaGainVsPrice = async (req, res) => {
@@ -3416,16 +3590,24 @@ const downloadAlphaGainVsPrice = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Alpha Gain vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return res.status(200).send({
-      status: true,
-      message: "Alpha Gain vs Price graph data retrieved successfully",
+
+    return successResponse(res, 200, "Alpha Gain vs Price graph data retrieved successfully", {
       success: {
         description: "Data fetched successfully",
         suggestion: "No further action required",
       },
     });
+
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Alpha Gain vs Price graph data."
+      ),
+      req.url
+    );
   }
 };
 

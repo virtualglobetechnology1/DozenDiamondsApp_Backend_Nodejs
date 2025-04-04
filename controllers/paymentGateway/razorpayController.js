@@ -1,6 +1,6 @@
 const Razorpay = require('razorpay');
 
-const { errorResponse, successResponse } = require('../errorhandler/responseHandler');
+const { errorResponse, successResponse, InternalServerError, BadRequestError } = require('../errorhandler/responseHandler');
 const { getPlanDetails, createOrder, createRazorpayOrder, verifyRazorpayPayment } = require('./razorpayMethods');
 const { dd_subscription_plans } = require('../../models/subscriptionPlan/ddSubscriptionPlanModels');
 const { dd_transactions } = require('../../models/transactions/ddTransactionModel');
@@ -50,9 +50,7 @@ const initiatRazorpayOrder = async (req, res) => {
         // Find the plan by ID
         const plan = await dd_subscription_plans.findByPk(planId);
         if (!plan) {
-
-            return errorResponse(res, 404, "Plan not found", {})
-            // return res.status(404).json({ error: 'Plan not found' });
+            return errorResponse(res, new BadRequestError( "Plan not found", 404 ,""),req.url)
         }
 
         // Create order using the plan amount
@@ -72,7 +70,7 @@ const initiatRazorpayOrder = async (req, res) => {
         // res.json(order);
     } catch (error) {
         console.error('Error creating order:', error);
-        res.status(500).json({ error: 'Failed to create order' });
+        return errorResponse(res, new InternalServerError('Failed to Create Order'), req.url);
     }
 }
 
@@ -126,13 +124,29 @@ const razorpayVerifyOrder = async (req, res) => {
                 },
                 { where: { razorpay_order_id } }
             );
-            res.json({ status: false, message: 'Payment verification failed.' });
+            return errorResponse(
+                res,
+                new BadRequestError(
+                    "Payment verification failed.",
+                    400,
+                    "Please try again later or contact support if the issue persists."
+                ),
+                req.url
+            );
         }
 
     } catch (error) {
 
         console.log("error", error)
-        return errorResponse(res, 500, "Server error", error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+                "An unexpected error occurred on the server.",
+                500,
+                "Please try again later or contact support if the issue persists."
+            ),
+            req.url
+        );
     }
 }
 
@@ -179,7 +193,15 @@ const getAllSubscriptionPlans = async (req, res) => {
     } catch (error) {
         console.log("error", error)
 
-        return errorResponse(res, 500, "Server Error", error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+                "An unexpected error occurred on the server.",
+                500,
+                "Please try again later or contact support if the issue persists."
+            ),
+            req.url
+        );
     }
 }
 

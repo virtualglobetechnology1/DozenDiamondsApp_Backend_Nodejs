@@ -4,6 +4,7 @@ const path = require('path');
 const os = require('os');
 const moment = require('moment');
 const csv = require('csv-parser');
+const { BadRequestError, NotFoundError, InternalServerError } = require('../errorhandler/responseHandler');
 
 async function csvToJsonRev(csvFilePath, reqData) {
     try {
@@ -89,88 +90,62 @@ const getHistoricalDataByticker = async (req, res) => {
         let data = req.body
         console.log(data)
         if (!data.symbolName) {
-            return res.status(400).send({
-                status: false,
-                "message": "Bad Request",
-                "error": {
-                    "description": "ladsymbolName_id is a required field.",
-                    "suggestion": "Please include the 'symbolName' in your request and try again. Make sure that all required fields are filled out to proceed with the operation."
-                }
-            })
+            return errorResponse(res, new BadRequestError("ladsymbolName_id is a required field.", 400, "Please include the 'symbolName' in your request and try again. Make sure that all required fields are filled out to proceed with the operation."))
         }
 
         if (!data.monthframe) {
-            return res.status(400).send({
-                status: false,
-                "message": "Bad Request",
-                "error": {
-                    "description": "monthframe is a required field.",
-                    "suggestion": "Please include the 'monthframe' in your request and try again. Timeframe should be minutes or hours only.."
-                }
-            })
+            return errorResponse(
+                res,
+                new BadRequestError(
+                    "monthframe is a required field.",
+                    400,
+                    "Please include the 'monthframe' in your request and try again. Timeframe should be minutes or hours only."
+                ),
+                req.url
+            );
         }
-        // if (!data.date) {
-        //     return res.status(400).send({
-        //         status: false,
-        //         "message": "Bad Request",
-        //         "error": {
-        //             "description": "date is a required field.",
-        //             "suggestion": "Please include the 'date' in your request and try again. Make sure that all required fields are filled out to proceed with the operation."
-        //         }
-        //     })
-        // }
+        
         const symbolName = data.symbolName
 
-        // data.date = (data.date).replace(/-/g, '')
-
-        // console.log(data)
-        //to Upper case
+        
         symbolName.toUpperCase()
-        // const downloadsFolderPath = path.join(os.homedir(), 'Downloads', 'EQ-2023', "T", `${symbolName}.csv`)
-        // const downloadsFolderPath = '/home/ubuntu/Downloads/EQ-2023/T/' + symbolName + '.csv';
-        // const downloadsFolderPath = path.join(os.homedir(), "HistoricalData", "EQ-2023", `${symbolName}.csv`)
+      
         const downloadsFolderPath = path.join("/home/ubuntu/", "HistoricalData", "EQ-2023", `${symbolName}.csv`)
-        // console.log("downloadsFolderPath", downloadsFolderPath)
         let csvFilePath = downloadsFolderPath
-        // const jsonString = await csvToJson(csvFilePath, data)
         const jsonString = await csvToJsonRev(csvFilePath, data)
 
         //add filters
-        return res.status(200).send({
-            status: true, message: "Success",
-            Success: {
-                suggestion: "Ensure to provide valid symbol, date, and month parameters for accurate results.",
-                description: "This API endpoint retrieves filtered data based on symbol, date, and month parameters.",
-            },
+        return successResponse(res, {
             totalCount: JSON.parse(jsonString).length,
             data: JSON.parse(jsonString),
-
-        })
+            suggestion: "Ensure to provide valid symbol, date, and month parameters for accurate results.",
+            description: "This API endpoint retrieves filtered data based on symbol, date, and month parameters.",
+        }, 200)
     }
     catch (err) {
         console.log(err);
 
         if (err.code === 'ENOENT') {
-            return res.status(404).json({
-                status: false,
-                message: "Symbol Not Found",
-                error: {
-                    description: "The symbol name is not found.",
-                    suggestion: "Ensure that the symbol name is correct or contact support for assistance."
-                }
-            });
+            return errorResponse(
+                res,
+                new NotFoundError(
+                    "Symbol Not Found",
+                    404,
+                    "The symbol name is not found.",
+                    "Ensure that the symbol name is correct or contact support for assistance."
+                ),
+                req.url
+            );
         }
-        return res.status(500).send({
-            status: false,
-            message: "Internal Server Error",
-            error: {
-                code: "SERVER_ERROR",
-                description: "An unexpected error occurred on the server.",
-                suggestion:
-                    "Please try again later or contact support if the issue persists.",
-            },
-            err: err.message,
-        });
+        return errorResponse(
+            res,
+            new InternalServerError(
+                "An unexpected error occurred on the server.",
+                500,
+                "Please try again later or contact support if the issue persists."
+            ),
+            req.url
+        );
     }
 
 

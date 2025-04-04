@@ -6,6 +6,7 @@ const { Sequelize } = require("sequelize");
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { findTickerPriceByLadIdFromDB } = require("../reuse/reusableMethods");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
@@ -66,7 +67,15 @@ const addFomoCash = async function (req, res) {
       null,
       res
     );
-    await errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating ladder status parameters."
+      ),
+      req.url
+    );
   }
 };
 
@@ -104,7 +113,7 @@ const withdrawFomoCash = async function (req, res) {
     );
 
     successResponse(res, 200, "Successfully withdrawn your cash from a ladder");
-  } catch (err) {
+  } catch (error) {
     const userId = req.params.id;
     await create_user_activity(
       "Error from withdrawFomoCash function",
@@ -116,7 +125,15 @@ const withdrawFomoCash = async function (req, res) {
       null,
       res
     );
-    errorResponse(res, 400, "error while withdrawing cash from a ladder", err);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating withdraw FOMO cash."
+      ),
+      req.url
+    );
   }
 };
 

@@ -2,6 +2,8 @@ const { dd_user_activity } = require("../../models/Activity/activityModel");
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../../controllers/reuse/conversion");
 const nodemailer = require("../nodemailer.js");
@@ -153,12 +155,15 @@ const downloadActivityCsv = async (req, res) => {
     console.log("finalResult", finalResult);
 
     if (finalResult.length == 0) {
-      return errorResponse(res, 400, "No activity data found", {
-        code: "NO_DATA_FOUND",
-        description:
-          "We could not find any activity data matching your request.",
-        suggestion: "Please contact support for further assistance.",
-      });
+    return  errorResponse(
+        res,
+        new BadRequestError(
+          "No activity data found",
+          400,
+           "We could not find any activity data matching your request." ),
+            req.url
+      );
+   
     }
     nodemailer.nodemailer(
       finalResult,
@@ -168,27 +173,20 @@ const downloadActivityCsv = async (req, res) => {
       selectedTemplate,
       otherAttachments
     );
-    return res.status(200).send({
-      status: true,
-      message:
-        "The activity CSV file has been generated and sent to your email.",
-      success: {
-        suggestion: "",
-        description: "",
-      },
+    return successResponse(res, 200, "The activity CSV file has been generated and sent to your email.", {
+      suggestion: "",
+      description: "",
     });
   } catch (err) {
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Download Activity CSV"
+      ),
+      req.url
+    );
   }
 };
 
@@ -282,10 +280,16 @@ const fetchAllActivityList = async (req, res) => {
   } catch (error) {
     console.error("Error in fetchAllActivityList:", error);
     if (!res.headersSent) {
-      return errorResponse(res, 500, {
-        message: "An unexpected error occurred.",
-        error: error.message,
-      });
+      return errorResponse(
+        res,
+        new InternalServerError(
+          error.message,
+          500,
+          "An unexpected error occurred while fetching All Activity List."
+        ),
+        req.url
+      );
+     
     }
   }
 };

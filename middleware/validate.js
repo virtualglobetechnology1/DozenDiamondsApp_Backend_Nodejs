@@ -3,6 +3,7 @@ const {
   successResponse,
   BadRequestError,
   InternalServerError,
+  NotFoundError,
 } = require("../controllers/errorhandler/responseHandler");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ladders_implementation } = require("../models/ladder/ladderModels");
@@ -141,7 +142,11 @@ const validateUpdateLadStatus = (req, res, next) => {
   });
   console.log(error);
   if (error) {
-    return errorResponse(res, 400, error.details[0].message);
+    return errorResponse(
+      res,
+      new BadRequestError("Validation while updating All ladder Status Error", 400, error.details[0].message),
+      req.url
+    );
   }
   next();
 };
@@ -150,9 +155,12 @@ const validateUpdateAllLadderStatus = (req, res, next) => {
     lad_user_id: req.params.id,
     lad_status: req.body.lad_status,
   });
-  console.log("error", error);
   if (error) {
-    return errorResponse(res, 400, error.details[0].message);
+    return errorResponse(
+      res,
+      new BadRequestError("Validation while updating All ladder Status Error", 400, error.details[0].message),
+      req.url
+    );
   }
   next();
 };
@@ -160,11 +168,19 @@ const validateUpdateLadder = async (req, res, next) => {
   try {
     const { error } = ladderUpdateSchema.validate(req.body);
     if (error) {
-      return errorResponse(res, 400, error.details[0].message);
+      return errorResponse(
+        res,
+        new BadRequestError("Validation while updating ladder Error", 400, error.details[0].message),
+        req.url
+      );
     }
     next();
   } catch (error) {
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError("Internal Server Error", 500, "An unexpected error occurred on the server."),
+      req.url
+    );
   }
 };
 const validateWithdrawCashToLadder = async (req, res, next) => {
@@ -385,7 +401,7 @@ const validateTradingIsEnable = async (req, res, next) => {
     if (!userDetails) {
       return errorResponse(
         res,
-        new InternalServerError("User not found", 404, "No user found with the given ID."),
+        new NotFoundError("User not found", 404, "No user found with the given ID."),
         req.url
       );
     }

@@ -1,4 +1,5 @@
 const { dd_orders } = require("../../models/order/orderModel");
+const { InternalServerError } = require("../errorhandler/responseHandler");
 
 
 const updateOrderRelationParameters = async (orderId, positionId, res) => {
@@ -19,7 +20,15 @@ const updateOrderRelationParameters = async (orderId, positionId, res) => {
         console.log('isOrderRelationParameters', isOrderRelationParameters)
     } catch (error) {
         console.log("error", error)
-        return errorResponse(res, 500)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while updating order relation parameters in Trading Mode."
+            ),
+            req.url
+          );
     }
 }
 module.exports = { updateOrderRelationParameters }

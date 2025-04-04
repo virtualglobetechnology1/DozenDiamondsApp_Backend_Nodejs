@@ -256,7 +256,11 @@ const removeStockInWatchList = async (req, res) => {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError("Server Error", 500, error.message),
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while removing Stock From WatchList."
+      ),
       req.url
     );
   }

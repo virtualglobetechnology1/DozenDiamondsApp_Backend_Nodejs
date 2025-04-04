@@ -204,7 +204,9 @@ const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
     });
     const currentPrice = convertToCurrency(selectedTickerDetails.ticker_price);
     return currentPrice;
-  } catch (err) {}
+  } catch (err) {
+    throw new Error(" Error in findTickerPriceByLadIdFromDB");
+  }
 };
 const updateLtpViaBroker = async (req, res, next) => {
   try {
@@ -603,7 +605,15 @@ const fetchLadderQuantity = async (ladId) => {
     return convertToUnits(ladderDetails.lad_current_quantity);
   } catch (error) {
     console.log(error);
-    return { status: false, error: error };
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching ladder quantity."
+      ),
+      req.url
+    );
   }
 };
 const generateRandomPrice = async (min, max) => {
@@ -651,10 +661,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
 
       return tickerCurrentPrice.us_simulated_price;
     } else {
-      //for angle one
-      // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })
-      // const tickerCurrentPrice = await getLtpStockListByTokenSymbols([tickerDetails.ticker_security_code])
-      // return tickerCurrentPrice.fetched[0].ltp
+      
       const tickerCurrentPrice = await dd_stock.findOne({
         attributes: ["ticker_price"],
         where: { ticker_id: tickerId },
@@ -667,7 +674,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
       return tickerCurrentPrice.ticker_price;
     }
   } catch (error) {
-    return { status: false, error: error };
+   throw new error
   }
 };
 // getSimulatedCurrentPriceWithTickerAndTickerId(9885, 1653, "REALTIME-PAPER");

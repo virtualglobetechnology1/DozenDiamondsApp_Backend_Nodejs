@@ -1,5 +1,5 @@
 const Razorpay = require('razorpay');
-const { errorResponse, successResponse } = require('../errorhandler/responseHandler');
+const { errorResponse, successResponse, InternalServerError } = require('../errorhandler/responseHandler');
 const crypto = require('crypto');
 const { dd_subscriptions } = require('../../models/transactions/ddSubscribtionModel');
 const { convertToUnits } = require('../reuse/conversion');
@@ -76,7 +76,7 @@ const createSubscriptionPlan = async (req, res) => {
         return successResponse(res, 200, 'Subscription created successfully:', subscription);
     } catch (error) {
         console.error(error);
-        res.status(500).json({ success: false, message: 'Subscription creation failed' });
+        return errorResponse(res, new InternalServerError('Subscription creation failed'), req.url);
     }
 }
 

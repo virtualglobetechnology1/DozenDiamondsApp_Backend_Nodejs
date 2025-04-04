@@ -5,6 +5,7 @@ const {
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 
 const sendWhatsAppMessageToUser = async (req, res) => {
@@ -17,7 +18,15 @@ const sendWhatsAppMessageToUser = async (req, res) => {
     return successResponse(res, 200, "Success");
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Download Activity CSV"
+      ),
+      req.url
+    );
   }
 };
 

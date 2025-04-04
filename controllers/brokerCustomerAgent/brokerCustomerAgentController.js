@@ -1,7 +1,7 @@
 const { Op } = require("sequelize");
 const { dd_broker_customer_agents } = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel");
 const { dd_registrations } = require("../../util/associations");
-const { successResponse, errorResponse, NotFoundError } = require("../errorhandler/responseHandler");
+const { successResponse, errorResponse, NotFoundError, InternalServerError } = require("../errorhandler/responseHandler");
 const { calculateUserAccountDetails } = require("./brokerCustomerAgentMethods");
 
 const searchCustomerFromRegistration = async (req, res) => {
@@ -26,7 +26,15 @@ const searchCustomerFromRegistration = async (req, res) => {
             return successResponse(res, 200, "No matching customer found.", []);
         }
     } catch (error) {
-        return errorResponse(res, 500, error.message, error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while searchCustomerFromRegistration ."
+            ),
+            req.url
+          );
     }
 }
 
@@ -78,7 +86,15 @@ const addBrokerCustomerAgent = async (req, res) => {
             return successResponse(res, 200, "A broker customer relationship already exists for this broker agent.");
         }
     } catch (error) {
-        return errorResponse(res, 500, error.message, error);
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while addingBrokerCustomerAgent."
+            ),
+            req.url
+          );
     }
 }
 
@@ -126,7 +142,15 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
             return successResponse(res, 200, "Broker customer agents fetched successfully.", responseData);
         }
     } catch (error) {
-        return errorResponse(res, 500, error.message, error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while getAllCustomersByBrokerAgentId."
+            ),
+            req.url
+          );
     }
 }
 

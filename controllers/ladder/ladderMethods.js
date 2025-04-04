@@ -1,6 +1,8 @@
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const {
   dd_ladders_implementation,
@@ -258,16 +260,16 @@ const  handleStartTradingMode = async (
           );
         }
       }
-      return res.status(400).send({
-        status: false,
-        message: "Bad Request",
-        error: {
-          description:
-            "The server could not understand the request because no active ladders were found.",
-          suggestion:
-            "Please ensure that at least one ladder is active before making this request.",
-        },
-      });
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Bad Request",
+          400,
+          "The server could not understand the request because no active ladders were found.",
+          "Please ensure that at least one ladder is active before making this request."
+        ),
+        req.url
+      );
     }
 
     for (const ladder of allActiveLadderList) {
@@ -373,7 +375,6 @@ const  handleStartTradingMode = async (
             res
           );
       const initialBuy = true;
-      //send openOrder list to executeOrderForSimulation
       await executeOrderForSimulation(
         openOrderList.orderList,
         initialBuy,
@@ -382,12 +383,19 @@ const  handleStartTradingMode = async (
         tradingMode
       );
     }
-    //send to a broker in our case i have created one simulated broker
     successResponse(res, 200, "Trading status updated successfully");
   } catch (error) {
     console.log(error);
 
-    return errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while start Trading Mode."
+      ),
+      req.url
+    );
   }
 };
 
@@ -513,9 +521,10 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
     }
   } catch (error) {
     console.error("Error modifying ladder", error);
-    return res
-      .status(400)
-      .json({ message: "Failed to modify ladder", error: error.message });
+    return errorResponse(
+      res,
+      new InternalServerError("Failed to modify ladder", 400, error.message)
+    );
   }
 };
 

@@ -1,5 +1,5 @@
 const { dd_registrations } = require("../../util/associations")
-const { errorResponse, successResponse } = require("../errorhandler/responseHandler")
+const { errorResponse, successResponse, InternalServerError } = require("../errorhandler/responseHandler")
 const { convertToUnits } = require("../../controllers/reuse/conversion")
 const nodemailer = require("../../controllers/nodemailer");
 
@@ -27,7 +27,15 @@ const sendEmailToSupport = async (req, res) => {
         return successResponse(res, 200, "Success")
     } catch (error) {
 
-        return errorResponse(res, 500,)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while Sending Email To support."
+            ),
+            req.url
+          );
     }
 }
 
