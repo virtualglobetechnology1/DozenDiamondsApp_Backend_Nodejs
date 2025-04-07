@@ -777,7 +777,7 @@ const handleGoogleAuthentication = async (req, res) => {
 
     // Check if user exists
     let user = await dd_registrations.findOne({
-      where: { reg_email: payload.email },
+      where: { reg_email: payload.email , account_deleted: false},
       raw: true,
     });
 
