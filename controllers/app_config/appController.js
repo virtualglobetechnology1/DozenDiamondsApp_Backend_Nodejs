@@ -1,5 +1,5 @@
 const path = require("path");
-const { InternalServerError, errorResponse } = require("../errorhandler/responseHandler");
+const { InternalServerError, errorResponse, successResponse } = require("../errorhandler/responseHandler");
 const fs = require("fs").promises;
 
 const appConfig = async (req, res) => {

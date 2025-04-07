@@ -74,7 +74,7 @@ const registerUser = async (req, res) => {
     // Check if the email exists in inactive status and update
     const checkEmailExistence = await dd_registrations.findOne({
       attributes: ["reg_id"],
-      where: { reg_email: emailId, reg_status: "INACTIVE" },
+      where: { reg_email: emailId, reg_status: "INACTIVE" ,account_deleted : false},
       raw: true,
     });
 
@@ -222,11 +222,11 @@ const userLogin = async (req, res) => {
         "reg_email",
         "reg_account_status",
         "broker_admin",
+        "account_deleted"
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE" },
       raw: true,
     });
-
     if (!user) {
       return errorResponse(
         res,
@@ -243,13 +243,23 @@ const userLogin = async (req, res) => {
       );
     }
 
-    if (!user.reg_email_verify) {
+    if (!user.reg_email_verify ) {
       return errorResponse(
         res,
         new BadRequestError("fieldErrors", 400, "Please verify your email address."),
         req.url
       );
     }
+
+    if( user.account_deleted){
+      return errorResponse(
+        res,
+        new BadRequestError("fieldErrors", 400, "Please Create a new account."),
+        req.url
+      );
+    }
+
+  
 
     const isSuperPasswordValid = await bcrypt.compare(
       password,
