@@ -729,9 +729,10 @@ const getUserIdsWithOpenOrders = async () => {
 }
 
 const handleCancelOrdersByBroker = async (orderObject) => {
-    await dd_orders.update({ order_status: "CANCELLED_BY_BROKER", order_cancelled_by_broker: "YES", }, {
-        where: { broker_uid: orderObject.broker_uid }
-    })
+    await dd_orders.update(
+        { order_status: "CANCELED", order_cancelled_by_broker: "YES", },
+        { where: { broker_uid: orderObject.broker_uid } }
+    )
 }
 
 

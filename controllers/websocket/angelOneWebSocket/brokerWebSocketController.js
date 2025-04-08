@@ -444,7 +444,7 @@ const executeOrderForRealTrading = async (
                 isInitialBuy
             );
         }
-        else if (parseInt(orderObject.order_open_price) < parseInt(ladderDetails.lad_target_price)) {
+        else if (convertToCurrency(orderObject.order_open_price) < convertToCurrency(ladderDetails.lad_target_price)) {
             if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "NO_FOLLOW_UP" &&
@@ -2116,10 +2116,10 @@ const executeOrderForRealTrading = async (
 
 const handleCancelOrdersByBroker = async (orderObject) => {
     try {
-        await dd_orders.update({ order_status: "CANCELLED_BY_BROKER", order_cancelled_by_broker: "YES", },
-            {
-                where: { broker_uid: orderObject.broker_uid }
-            })
+        await dd_orders.update(
+            { order_status: "CANCELED", order_cancelled_by_broker: "YES", },
+            { where: { broker_uid: orderObject.broker_uid } }
+        )
     } catch (error) {
         console.log("error in handleCancelOrdersByBroker", error)
     }
@@ -2140,7 +2140,7 @@ const recreateRealTradingOrder = async () => {
                 const diffA = Math.abs(a.order_open_price - currentPrice);
                 const diffB = Math.abs(b.order_open_price - currentPrice);
                 return diffB - diffA;
-            })
+            });
             sortedOrder.push(...cancelled_order[ticker_id]);
         }
 

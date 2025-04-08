@@ -2273,12 +2273,12 @@ const updateLadderOrderSize = async (req, res) => {
 
         let type = "Open Order";
         let jsonData = {};
-        jsonData.sell_entry = convertToCurrency(sellOrderPlaced.order_open_price);
-        jsonData.sellQuantity = convertToUnits(sellOrderPlaced.order_units);
+        jsonData.sell_entry = convertToCurrency(sellOrderPlaced.createOrderList[0].order_open_price);
+        jsonData.sellQuantity = convertToUnits(sellOrderPlaced.createOrderList[0].order_units);
         await create_user_activity(
-          `${sellOrderPlaced.order_stock_name} Sell Order Created. ${sellOrderPlaced.createOrderList[0].order_id}`,
-          sellOrderPlaced.order_user_id,
-          sellOrderPlaced.order_ladder_id,
+          `${sellOrderPlaced.createOrderList[0].order_stock_name} Sell Order Created. ${sellOrderPlaced.createOrderList[0].order_id}`,
+          sellOrderPlaced.createOrderList[0].order_user_id,
+          sellOrderPlaced.createOrderList[0].order_ladder_id,
           jsonData,
           type,
           1,
@@ -2287,12 +2287,12 @@ const updateLadderOrderSize = async (req, res) => {
         );
         type = "Open Order";
         jsonData = {};
-        jsonData.buy_entry = convertToCurrency(buyOrderPlaced.order_open_price);
-        jsonData.buyQuantity = convertToUnits(buyOrderPlaced.order_units);
+        jsonData.buy_entry = convertToCurrency(buyOrderPlaced.createOrderList[0].order_open_price);
+        jsonData.buyQuantity = convertToUnits(buyOrderPlaced.createOrderList[0].order_units);
         await create_user_activity(
-          `${buyOrderPlaced.order_stock_name} Buy Order Created. ${buyOrderPlaced.createOrderList[0].order_id}`,
-          buyOrderPlaced.order_user_id,
-          buyOrderPlaced.order_ladder_id,
+          `${buyOrderPlaced.createOrderList[0].order_stock_name} Buy Order Created. ${buyOrderPlaced.createOrderList[0].order_id}`,
+          buyOrderPlaced.createOrderList[0].order_user_id,
+          buyOrderPlaced.createOrderList[0].order_ladder_id,
           jsonData,
           type,
           1,
@@ -2462,12 +2462,12 @@ const updateLadderStepSize = async (req, res) => {
 
           let type = `Open Order`;
           let jsonData = {};
-          jsonData.sell_entry = convertToCurrency(sellOrderPlaced.order_open_price);
-          jsonData.sellQuantity = convertToUnits(sellOrderPlaced.order_units);
+          jsonData.sell_entry = convertToCurrency(sellOrderPlaced.createOrderList[0].order_open_price);
+          jsonData.sellQuantity = convertToUnits(sellOrderPlaced.createOrderList[0].order_units);
           await create_user_activity(
-            `${sellOrderPlaced.order_stock_name} Sell Order Created. ${sellOrderPlaced.createOrderList[0].order_id}`,
-            sellOrderPlaced.order_user_id,
-            sellOrderPlaced.order_ladder_id,
+            `${sellOrderPlaced.createOrderList[0].order_stock_name} Sell Order Created. ${sellOrderPlaced.createOrderList[0].order_id}`,
+            sellOrderPlaced.createOrderList[0].order_user_id,
+            sellOrderPlaced.createOrderList[0].order_ladder_id,
             jsonData,
             type,
             1,
@@ -2476,12 +2476,12 @@ const updateLadderStepSize = async (req, res) => {
           );
           type = `Open Order`;
           jsonData = {};
-          jsonData.buy_entry = convertToCurrency(buyOrderPlaced.order_open_price);
-          jsonData.buyQuantity = convertToUnits(buyOrderPlaced.order_units);
+          jsonData.buy_entry = convertToCurrency(buyOrderPlaced.createOrderList[0].order_open_price);
+          jsonData.buyQuantity = convertToUnits(buyOrderPlaced.createOrderList[0].order_units);
           await create_user_activity(
-            `${buyOrderPlaced.order_stock_name} Buy Order Created. ${buyOrderPlaced.createOrderList[0].order_id}`,
-            buyOrderPlaced.order_user_id,
-            buyOrderPlaced.order_ladder_id,
+            `${buyOrderPlaced.createOrderList[0].order_stock_name} Buy Order Created. ${buyOrderPlaced.createOrderList[0].order_id}`,
+            buyOrderPlaced.createOrderList[0].order_user_id,
+            buyOrderPlaced.createOrderList[0].order_ladder_id,
             jsonData,
             type,
             1,

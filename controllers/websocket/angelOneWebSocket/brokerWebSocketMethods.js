@@ -2,6 +2,7 @@ const { Op } = require("sequelize");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
 const { dd_orders } = require("../../../models/order/orderModel");
 const { AuthorizationError, InternalServerError } = require("../../errorhandler/responseHandler");
+const { create_user_activity } = require("../../activity/activityMethods");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
@@ -9,28 +10,29 @@ const userSocketConnecting = {}; // to prevent multiple connections from being m
 const fetchAllPreviousOrderCancelledByBroker = async () => {
     const ordersCancelByBroker = await dd_orders.findAll({
         where: {
-            order_status: ["CANCELLED_BY_BROKER"],
+            order_status: ["CANCELED"],
             order_trading_mode: "REAL",
             order_cancelled_by_broker: "YES",
             isDeletedOrders: false,
         },
         raw: true
     });
-    const cancelAndClosedOrders = await dd_orders.findAll({
-        where: {
-            order_status: ["CANCELED", "CLOSED"],
-            order_trading_mode: "REAL",
-            isDeletedOrders: false,
-        },
-        raw: true
-    });
 
-    const cancelAndClosedOrders_set = new Set(cancelAndClosedOrders.map((order) => order.order_original_id));
+    // const cancelAndClosedOrders = await dd_orders.findAll({
+    //     where: {
+    //         order_status: ["CANCELED", "CLOSED"],
+    //         order_trading_mode: "REAL",
+    //         isDeletedOrders: false,
+    //     },
+    //     raw: true
+    // });
 
-    const recreateOrderList = ordersCancelByBroker.filter(order => !cancelAndClosedOrders_set.has(order.order_original_id))
+    // const cancelAndClosedOrders_set = new Set(cancelAndClosedOrders.map((order) => order.order_original_id));
+
+    // const recreateOrderList = ordersCancelByBroker.filter(order => !cancelAndClosedOrders_set.has(order.order_original_id))
 
     const filteredOrders = {}
-    recreateOrderList.reduce((acc, order) => {
+    ordersCancelByBroker.reduce((acc, order) => {
         if (!acc[order.order_original_id]) {
             acc[order.order_original_id] = 1
             if (filteredOrders[order.order_ticker_id]) {
@@ -85,8 +87,21 @@ const processOrders = async (orders, createRealTradingOrder) => {
                     order_original_id: order.order_original_id
                 };
 
-                await createRealTradingOrder(orderObject);
+                const createdOrder = await createRealTradingOrder(orderObject);
+                if (createdOrder.createOrderList.length > 0 && createdOrder.createOrderList[0].order_id) {
+                    await dd_orders.update({ order_status: "CANCELLED_BY_BROKER" }, { where: { order_id: order.order_id } });
+                }
             } catch (error) {
+                const userId = convertToUnits(order.order_user_id);
+                await create_user_activity(
+                    "Error in processOrders",
+                    userId,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
                 console.log("error in processOrders", error);
             }
         }
