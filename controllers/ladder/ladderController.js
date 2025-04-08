@@ -914,7 +914,7 @@ const softDeleteLadderApi = async (req, res) => {
       where: { user_id: id, trading_mode: ladderDetails.lad_trading_mode },
     });
 
-    await dd_orders.update({ order_status: "CANCELED" }, { where: { order_ladder_id: lad_id, order_user_id: id } });
+    await dd_orders.update({ order_status: "CANCELED" }, { where: { order_ladder_id: lad_id, order_user_id: id, order_status: "OPEN", isDeletedOrders: false } });
 
     if (convertToUnits(ladderDetails.lad_current_quantity) <= 0) {
       await dd_ladders_implementation.update(
@@ -2160,7 +2160,7 @@ const updateLadderTargetPrice = async (req, res) => {
           await create_user_activity(
             `${orderDetails.order_stock_name} BUY Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            lad_id,
             jsonData,
             type,
             1,
@@ -2465,7 +2465,7 @@ const updateLadderTargetPrice = async (req, res) => {
           await create_user_activity(
             `${orderDetails.order_stock_name} Sell Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            lad_id,
             jsonData,
             type,
             1,
@@ -3159,7 +3159,7 @@ const resetLadder = async (req, res) => {
     const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, {
       raw: true,
     });
-    
+
     const market_price = await getMarketPrice(ladderDetails.lad_user_id, ladderDetails);
 
     if (ladderDetails.lad_current_quantity == 0) {
