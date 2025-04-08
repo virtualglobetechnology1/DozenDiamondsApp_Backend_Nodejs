@@ -132,8 +132,6 @@ router.use("/start-market-function", async (req, res) => {
     res.status(400).json({ error: error });
   }
 });
-router.use("/", (req, res) => {
-  res.status(200).json({ message: "UAT Server is healthy..." });
-});
+
 
 module.exports = { router };

@@ -39,6 +39,8 @@ const {
   sendWhatsAppMessageToUser,
 } = require("../whatsApp/whatsAppApiController");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
+const { Sequelize } = require("sequelize");
+const { create_user_activity } = require("../activity/activityMethods");
 
 const updateLadderParameters = async (
   ladId,
@@ -482,7 +484,10 @@ const updateExtraCashLeftFromLadders = async () => {
 };
 
 const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
-  try {
+  const t = await Sequelize.transaction({
+    isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED 
+ }); 
+  try { 
     if (ladderId) {
       if (!ladderUserId) {
         throw new Error("lad_user_id is required.");
@@ -494,6 +499,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
     // check whether the ladder is exist or not
     const ladder = await dd_ladders_implementation.findOne({
       where: { lad_id: ladderId, lad_user_id: ladderUserId },
+      transaction: t, 
     });
 
     // if ladder does not exist throw message : ladder not found or something else...
@@ -511,15 +517,28 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
     // update the ladder data that you want to update
     const ladderUpdate = await dd_ladders_implementation.update(
       ladderUpdateObject,
-      { where: { lad_id: ladderId, lad_user_id: ladderUserId } }
+      { where: { lad_id: ladderId, lad_user_id: ladderUserId },transaction: t, }
     );
 
+    await t.commit();
+    
     // after successfull updation of ladder return from the function
     if (ladderUpdate) {
+      await create_user_activity(
+        `${ladder.lad_ticker} ${ladder.lad_name} Updated`,
+        ladderUserId,
+        ladderId,
+        jsonData,
+        type,
+        1,
+        null,
+        res
+      )
       return true;
       // return res.status(200).json({ message: "Ladder modified successfully" });
     }
   } catch (error) {
+    await t.rollback();
     console.error("Error modifying ladder", error);
     return errorResponse(
       res,
