@@ -105,10 +105,20 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         //     console.log("Received pong, connection is alive");
         // });
 
-        ws.on("error", (error) => {
+        ws.on("error", async (error) => {
             try {
-                handleAngelOneWebSocketOrderStatusError(error);
+                await handleAngelOneWebSocketOrderStatusError(error);
             } catch (err) {
+                const userId = ws.clientId ? ws.clientId : user_id;
+                await create_user_activity(
+                    `Error occurred for user: ${userId}`,
+                    userId,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
                 console.log("error_________________________________", err)
             }
         });
@@ -2191,7 +2201,23 @@ const initializeSocketsForOpenOrders = async () => {
     try {
         const userIds = await getUserIdsWithOpenOrders();
         if (userIds.length > 0) {
-            await Promise.all(userIds.map(async (user_id) => await angelOneWebsocketOrderStatus(user_id)));
+            for (const user_id of userIds) {
+                try {
+                    await angelOneWebsocketOrderStatus(user_id);
+                } catch (error) {
+                    await create_user_activity(
+                        `Error occurred for user: ${user_id}`,
+                        user_id,
+                        null,
+                        { error: error.message },
+                        "Logging Bugs",
+                        4,
+                        null
+                    );
+                    console.log("error in initializeSocketsForOpenOrders", error);
+                }
+            }
+
         }
     } catch (error) {
         console.log("error in initializeSocketsForOpenOrders", error);
