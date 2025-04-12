@@ -10,7 +10,7 @@ const { updateOrderRelationParameters } = require("../order/orderUpdateMethods")
 
 const { updateOrdersTradeRelationParameters } = require("../orderTrade/orderTradeMethods")
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel")
-const { dd_user_configurations } = require("../../util/associations")
+const { dd_user_configurations, dd_registrations } = require("../../util/associations")
 const { create_user_activity } = require("../activity/activityMethods")
 const { dd_user_stock } = require("../../models/stock/userStocksModel")
 const { dd_stock } = require("../../models/stock/stockModel")
@@ -28,7 +28,7 @@ const getPositionValueRequiredParameterList = async (userId) => {
         return { status: false, error: error }
     }
 }
- 
+
 const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extraCashGenerated, orderDetails, unsoldStockCashGain, res) => {
     try {
         //find  closed order
@@ -43,7 +43,8 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             const totalCashAllocated = convertToCurrency(ladderDetails.lad_cash_allocated || 0); // Use parseFloat to handle numeric
             const totalCashNeeded = convertToCurrency(ladderDetails.lad_cash_needed || 0); // Use parseFloat to handle numeric values
             const totalExtraCashGenerated = extraCashGenerated; // Use parseFloat to handle numeric ;
-            const positionAvgPurchasePrice = (cashGain / orderUnits);
+
+            const positionAvgPurchasePrice = -(cashGain / orderUnits);
             //create position in db
 
             const recentRun = await dd_recent_run.findOne({ where: { user_id: orderDetails.order_user_id, trading_mode: orderDetails.order_trading_mode } })
@@ -82,6 +83,9 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
                 res
             );
 
+
+            await dd_orders.update({ cumulative_cash_gain: cashGain }, { order_id: orderDetails.order_id });
+
             console.log("positionDetails", positionDetails.dataValues)
 
             //update position id in realation paramerts
@@ -102,8 +106,23 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             const newRealizedProfit = convertToCurrency(checkTickerPositionExist.postn_realized_profit) + realizedProfit;
             const newExtraCashGenerated = convertToCurrency(checkTickerPositionExist.postn_extra_cash_generated) + extraCashGenerated;
             const newUnsoldStocksCashGain = convertToCurrency(checkTickerPositionExist.postn_unsold_stock_cash_gain) + unsoldStockCashGain;
+            const newPositionAvgPurchasePrice = -(newCashGain / newPositionQty);
 
-            await dd_positions.update({ postn_total_quantity: newPositionQty, postn_cash_gain: newCashGain, postn_realized_profit: newRealizedProfit, postn_extra_cash_generated: newExtraCashGenerated, postn_unsold_stock_cash_gain: newUnsoldStocksCashGain }, { where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode, isDeletedPosition: false } })
+            await dd_positions.update({ postn_total_quantity: newPositionQty, postn_average_purchase_price: newPositionAvgPurchasePrice, postn_cash_gain: newCashGain, postn_realized_profit: newRealizedProfit, postn_extra_cash_generated: newExtraCashGenerated, postn_unsold_stock_cash_gain: newUnsoldStocksCashGain }, { where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode, isDeletedPosition: false } })
+            const findLatestOrder = await dd_orders.findOne({
+                where: {
+                    order_status: "CLOSED",
+                    order_ladder_id: orderDetails.order_id,
+                    isDeletedOrders: false
+                },
+                order: [["createdAt", "DESC"]],
+                offset: 1,
+                raw: true
+            })
+            
+            const newCumulative_cash_gain = findLatestOrder.cumulative_cash_gain + cashGain;
+            await dd_orders.update({ cumulative_cash_gain: newCumulative_cash_gain }, { order_id: orderDetails.order_id });
+
             await create_user_activity(
                 `Position updated for ladder ${ladderDetails.lad_id}`,
                 orderDetails.order_user_id,
@@ -152,6 +171,56 @@ const getMarketPrice = async (ladder) => {
     }
     return price;
 }
+
+const updateUnsoldCashGainOfAllPosition = async () => {
+    try {
+        console.log("In updateAveragePurchasePriceOfAllPosition");
+
+        const positionList = await dd_positions.findAll({
+            attributes: ["postn_id", "postn_cash_gain", "postn_unsold_stock_cash_gain", "postn_user_id", "postn_ticker"],
+            where: { isDeletedPosition: false },
+            // where: { isDeletedPosition: false, postn_id: 2640 },
+            raw: true
+        });
+
+        for (const positionDetails of positionList) {
+            const total_cash_gain = await dd_ladders_implementation.sum('lad_cash_gain', {
+                where: { lad_position_id: positionDetails.postn_id, isDeleteLadImp: false },
+            });
+
+            if (positionDetails.postn_cash_gain == total_cash_gain) {
+                // console.log("total_cash_gain", total_cash_gain);
+                // const user = await dd_registrations.findOne({
+                //     attributes: ["reg_username","reg_email","reg_mpin"],
+                //     where:{ reg_id: positionDetails.postn_user_id },
+                //     raw: true
+
+                // })
+                // console.log("positionDetails.postn_id",total_cash_gain, positionDetails.postn_cash_gain, positionDetails.postn_id, positionDetails.postn_ticker, positionDetails.postn_user_id, user.reg_username, user.reg_email, user.reg_mpin);
+            } else {
+                const user = await dd_registrations.findOne({
+                    attributes: ["reg_username", "reg_email", "reg_mpin"],
+                    where: { reg_id: positionDetails.postn_user_id },
+                    raw: true
+
+                })
+                console.log("positionDetails.postn_id", total_cash_gain, positionDetails.postn_cash_gain, positionDetails.postn_id, positionDetails.postn_ticker, positionDetails.postn_user_id, user.reg_username, user.reg_email, user.reg_mpin);
+            }
+
+            // await dd_positions.update(
+            //     { postn_cash_gain: total_cash_gain },
+            //     { where: { postn_id: positionDetails.postn_id } }
+            // );
+
+        }
+        console.log("Position updated...");
+
+    } catch (error) {
+        console.log(error);
+    }
+}
+
+
 
 
 module.exports = { createOrUpdatePosition, getPositionValueRequiredParameterList, getMarketPrice }
