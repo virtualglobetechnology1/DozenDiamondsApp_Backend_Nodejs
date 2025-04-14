@@ -726,7 +726,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
             await create_user_activity(
               `${sellOrder.order_stock_name} SELL Order Executed.`,
               order.userId,
-              null,
+              ladderDetails.lad_id,
               jsonData,
               type,
               1,
@@ -3896,7 +3896,7 @@ const executeOrderForSimulation = async (
       );
       console.log("Price and the ladderDetails", price, ladderDetails);
 
-      if (parseInt(price) < parseInt(ladderDetails.lad_target_price)) {
+      if (convertToCurrency(price) < convertToCurrency(ladderDetails.lad_target_price)) {
         if (
           orderObject.order_type == "SELL" &&
           orderObject.order_follow_up == "Buy&Sell"
