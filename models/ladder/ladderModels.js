@@ -176,7 +176,16 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0.0,
     },
-
+    lad_executed_orders: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+    lad_open_orders: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
     // lad_ladder_steps: {
     //     type: DataTypes.INTEGER,
     //     allowNull: true
