@@ -16,6 +16,13 @@ const {
 module.exports = {
   forgetPassword: async (req, res) => {
     //1 email
+    logger.info({
+      message: "Discontinued forgot password version access attempt",
+      ip: req.ip,
+      email: req.body?.email,
+      userAgent: req.headers["user-agent"],
+      timestamp: new Date().toISOString(),
+    });
     return res.status(400).json({
       status: false,
       error: {

@@ -60,6 +60,7 @@ const {
   errorResponse,
   successResponse,
 } = require("../errorhandler/responseHandler.js");
+const logger = require("../../logger.js");
 const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
@@ -68,6 +69,13 @@ dotenv.config();
 
 const registerUser = async (req, res) => {
   try {
+    logger.info({
+      message: "Discontinued register version access attempt",
+      ip: req.ip,
+      email: req.body?.email,
+      userAgent: req.headers["user-agent"],
+      timestamp: new Date().toISOString(),
+    });
     return res.status(400).json({
       status: false,
       error: {
@@ -272,6 +280,13 @@ const registerUser = async (req, res) => {
 };
 const userLogin = async (req, res) => {
   try {
+    logger.info({
+      message: "Discontinued login version access attempt",
+      ip: req.ip,
+      email: req.body?.email,
+      userAgent: req.headers["user-agent"],
+      timestamp: new Date().toISOString(),
+    });
     return res.status(400).json({
       status: false,
       error: {
@@ -648,6 +663,13 @@ const generateMpin = async (req, res) => {
 
 const validateMpin = async (req, res) => {
   try {
+    logger.info({
+      message: "Discontinued Mpin version access attempt",
+      ip: req.ip,
+      email: req.body?.email,
+      userAgent: req.headers["user-agent"],
+      timestamp: new Date().toISOString(),
+    });
     return res.status(400).json({
       status: false,
       error: {
