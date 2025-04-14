@@ -3330,6 +3330,9 @@ const executeOrderForSimulation = async (
             res
           );
 
+          const initial_order_executed_time = new Date();
+          await dd_ladders_implementation.update({ lad_initial_order_executed_time: initial_order_executed_time }, { where: { lad_id: ladderDetails.lad_id } })
+
           const cashGain = await calculateCashGain(
             brokerOrderDetails.executedUnits,
             brokerOrderDetails.executedPrice
