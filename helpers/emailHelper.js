@@ -55,7 +55,7 @@ const emailService = (emailId, template, subject, context, attachments) => {
     subject: subject,
     template: template,
     context: context,
-    attachments: localAttachments,
+    // attachments: localAttachments,
   });
 };
 const sendEmailToDevelopers = async (

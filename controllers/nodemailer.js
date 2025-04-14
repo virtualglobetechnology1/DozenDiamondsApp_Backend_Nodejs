@@ -82,9 +82,13 @@ module.exports.nodemailer = async (
     console.log("CSV file created successfully");
     //Sending mail
     const transporter = nodemailer.createTransport({
-      SES: new AWS.SES({
-        apiVersion: "2010-12-01",
-      }),
+      host: process.env.SMTP_HOST,
+      port: process.env.SMTP_PORT,
+      secure: true,
+      auth: {
+        user: process.env.AWS_SES_ACCESS_KEY_ID,
+        pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
+      },
     });
 
     const mailOptions = {
@@ -117,18 +121,13 @@ module.exports.nodemailerForForgetPass = async (
   emailSubject,
   selectedTemplate
 ) => {
-  const transporter = await nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -165,17 +164,12 @@ module.exports.sendContactFormEmail = async (
   selectedTemplate
 ) => {
   const transporter = nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -210,17 +204,12 @@ module.exports.sendRUserDetailsViaEmail = async (
   selectedTemplate
 ) => {
   const transporter = nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
   let attachment = [
@@ -254,18 +243,13 @@ module.exports.nodemailerToSendBulkEmail = async (
   emailSubject,
   selectedTemplate
 ) => {
-  const transporter = await nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -299,18 +283,13 @@ module.exports.sendEmailToContact = async (
   emailSubject,
   selectedTemplate
 ) => {
-  const transporter = await nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      // user: "virtualglobetechnology.com",
-      // pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
-      user: "social.media@dozendiamonds.com",
-      pass: "GJcmTo7Lhre4MkCx",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -342,15 +321,12 @@ module.exports.sendEmailToContact = async (
 //dailyTaskCron
 module.exports.dailyTaskCron = async (emailSubject) => {
   const transporter = nodemailer.createTransport({
-    host: "mail.smtp2go.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
     auth: {
-      user: "virtualglobetechnology.com",
-      pass: "Fdtbbwnj2bh29s9U",
-      // user: "virtualglobetechnology@gmail.com",
-      // pass: "TuNdxesORHSXLBc3",
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
     },
   });
 
@@ -376,4 +352,106 @@ module.exports.dailyTaskCron = async (emailSubject) => {
     if (err) console.log(err);
     else console.log(info);
   });
+};
+
+module.exports.nodemailerAttachMultipleTbls = async (
+  datasets,
+  emailSubject,
+  userDetails,
+  fileName,
+  selectedTemplate,
+  otherAttachments,
+  extraData
+) => {
+  try {
+    const basePath = path.join(__dirname, "backups");
+
+    // Ensure directory exists
+    if (!fs.existsSync(basePath)) {
+      fs.mkdirSync(basePath);
+    }
+
+    let csvFiles = [];
+    for (let index = 0; index < datasets.length; index++) {
+      const title = datasets[index].title;
+      const dataset = datasets[index].data;
+
+      if (!dataset || dataset.length === 0) continue; // Skip empty datasets
+
+      let dataKeys = Object.keys(dataset[0]); // Get headers from first object
+      let csvHeaderData = dataKeys.map((key) => ({ id: key, title: key.toUpperCase() }));
+
+      // Define unique CSV file path
+      const csvFilePath = path.join(basePath, `${title}_${index + 1}_${Date.now()}.csv`);
+      csvFiles.push(csvFilePath);
+
+      const csvWriter = createCsvWriter({
+        path: csvFilePath,
+        header: csvHeaderData,
+      });
+
+      let csvDataValues = [...dataset];
+
+      // Append extra data if available
+      if (extraData && Array.isArray(extraData)) {
+        csvDataValues = [...csvDataValues, ...extraData];
+      }
+
+      console.log(`Writing CSV: ${csvFilePath}`);
+      await csvWriter.writeRecords(csvDataValues);
+    }
+
+    console.log("All CSV files created successfully");
+
+    // Email Attachments (Include CSVs + Extra Attachments)
+    const attachments = [
+      {
+        filename: "appBarLogo.jpg",
+        path: global.__basedir + "/assets/appBarLogo.jpg",
+        cid: "appBarLogo@1234",
+      },
+      ...csvFiles.map((file) => ({ filename: path.basename(file), path: file })),
+      ...otherAttachments,
+    ];
+
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: process.env.SMTP_PORT,
+      secure: true,
+      auth: {
+        user: process.env.AWS_SES_ACCESS_KEY_ID,
+        pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
+      },
+    });
+
+    const mailOptions = {
+      from: "social.media@dozendiamonds.com",
+      // to: [userDetails.email, "harshal.maheshram@dozendiamonds.com"],
+      to: ["harshal.maheshram@dozendiamonds.com"],
+      subject: emailSubject,
+      attachments,
+      template: selectedTemplate,
+      context: userDetails,
+    };
+
+    transporter.use("compile", hbs(handlebarOptions));
+
+    // Send Email
+    transporter.sendMail(mailOptions, async (err, info) => {
+      if (err) {
+        console.error("Nodemailer Error:", err);
+      } else {
+        console.log("Email sent successfully:", info);
+
+        // Delete CSV files after sending
+        csvFiles.forEach((file) => fs.unlink(file, (err) => {
+          if (err) console.error("File delete error:", err);
+          else console.log("Deleted:", file);
+        }));
+      }
+    });
+
+  } catch (error) {
+    console.error("Error in nodemailerAttachMultipleTbls:", error);
+  }
 };

@@ -214,3 +214,34 @@ const addOrWithdrawCash = async (
 //     res
 //   );
 // }
+
+const updateAllLadInitialOrderExecutedTime = async () => {
+  try {
+    const ladderList = await dd_ladders_implementation.findAll({ raw: true });
+    let cnt = 0;
+    for (const ladderDetails of ladderList) {
+      cnt++;
+      console.log(cnt);
+      try {
+        const nextExecutedOrderOfInitialOrder = await dd_orders.findOne({
+          attributes: ["createdAt"],
+          where: { order_ladder_id: ladderDetails.lad_id, [Op.or]: [{ order_status: "CLOSED" }, { order_status: "OPEN" }, { order_status: "CANCELED" }] },
+          raw: true,
+          order: [["createdAt", "ASC"]],
+          offset: 1
+        });
+
+        if (nextExecutedOrderOfInitialOrder) {
+          await dd_ladders_implementation.update({ lad_initial_order_executed_time: nextExecutedOrderOfInitialOrder.createdAt }, { where: { lad_id: ladderDetails.lad_id } })
+        }
+
+      } catch (error) {
+        console.log("Ladder Id ", ladderDetails.lad_id, " error.message", error.message);
+      }
+    }
+    // console.log("lad_initial_order_executed_time updated");
+
+  } catch (error) {
+    console.log(error.message);
+  }
+};

@@ -78,7 +78,7 @@ const incrementWatchListCount = async (
       watchListFind = await dd_stock.create({
         ticker_name: tickerName,
         ticker_id: tickerId,
-        ticker_price: price,
+        ticker_price: null,
         ticker_exchange: stockDetails.ticker_exchange,
         stock_security_code: stockDetails.ticker_security_code,
         stock_isin_no: stockDetails.ticker_isin_no,

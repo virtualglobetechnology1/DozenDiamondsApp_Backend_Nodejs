@@ -266,6 +266,11 @@ const dd_ladders_implementation = sequelizeInstance.define(
       type: DataTypes.DECIMAL(13, 2), //request
       allowNull: false,
     },
+    lad_initial_order_executed_time: {
+      type: DataTypes.DATE, 
+      defaultValue: null,
+      allowNull: true,
+    },
   },
   {
     tableName: "dd_ladders_implementation",

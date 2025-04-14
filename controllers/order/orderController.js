@@ -21,6 +21,7 @@ const {
   fetchAllOpenOrder,
   fetchOnlyCashHoldingOrder,
 } = require("./orderMethods");
+const { customCsvFunction } = require("../analytics/analyticsMethods");
 
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
@@ -425,4 +426,5 @@ module.exports = {
   downloadOrdersCsv,
   createPartialOrder,
   getAllCashHoldingOpenOrderForFrontend,
+  downloadExecutedOrderCSV,
 };
