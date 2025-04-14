@@ -1185,7 +1185,7 @@ const executeClosePositionSellOrderForRealTrading = async (
           where: {
             order_user_id: order.userId,
             order_trading_mode: orderObject.order_trading_mode,
-            order_ladder_id: orderObject.order_position_id,
+            order_ladder_id: orderObject.order_ladder_id,
             isDeletedOrders: false,
             order_follow_up: "Cash_holding_order"
           },
