@@ -1,132 +1,363 @@
-const { dd_ladders_implementation } = require("../../models/ladder/ladderModels")
-const { dd_orders } = require("../../models/order/orderModel")
-const { dd_positions } = require("../../models/position/positionModels")
-const { dd_trades } = require("../../models/trade/tradeModels")
-const { errorResponse } = require("../errorhandler/responseHandler")
-const { convertToCurrency } = require("../reuse/conversion")
-const { updateLadderRelationParameters } = require("../ladder/ladderUpdateMethods")
-const { updateOrderRelationParameters } = require("../order/orderUpdateMethods")
+/*
+Author: Saif Rahman
+To Do 
+1. Whenever a order is executed, and the position is updated. Before updating the position check with the previously executed order
+its total cash gain matches with the cash gain of the order (sum the latest orders of the ladders of that stock). Then update it
+2. Send Email if error.
+3. Cumulative Cash Gain and cumulative unsold stocks cash gain take the difference of the both and check with the realized profit in the ladder and the position. For position take the sum of the orders.
+*/
+const {
+  dd_ladders_implementation,
+} = require("../../models/ladder/ladderModels");
+const { dd_orders } = require("../../models/order/orderModel");
+const { dd_positions } = require("../../models/position/positionModels");
+const { dd_trades } = require("../../models/trade/tradeModels");
+const { errorResponse } = require("../errorhandler/responseHandler");
+const { convertToCurrency } = require("../reuse/conversion");
+const {
+  updateLadderRelationParameters,
+} = require("../ladder/ladderUpdateMethods");
+const {
+  updateOrderRelationParameters,
+} = require("../order/orderUpdateMethods");
 
-
-const { updateOrdersTradeRelationParameters } = require("../orderTrade/orderTradeMethods")
-const { dd_recent_run } = require("../../models/recentRun/recentRunModel")
-const { dd_user_configurations } = require("../../util/associations")
-const { create_user_activity } = require("../activity/activityMethods")
-
+const {
+  updateOrdersTradeRelationParameters,
+} = require("../orderTrade/orderTradeMethods");
+const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const {
+  dd_user_configurations,
+  dd_registrations,
+} = require("../../util/associations");
+const { create_user_activity } = require("../activity/activityMethods");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_stock } = require("../../models/stock/stockModel");
 
 const getPositionValueRequiredParameterList = async (userId) => {
+  try {
+    const tradingMode = await dd_user_configurations.findOne({
+      attributes: ["trading_mode"],
+      where: { reg_id: userId },
+      raw: true,
+    });
+    const AllRequiredPositionValueParameterList = await dd_positions.findAll({
+      attributes: [
+        "postn_id",
+        "postn_total_quantity",
+        "postn_ticker",
+        "postn_ticker_id",
+        "postn_user_id",
+        "postn_cash_left",
+      ],
+      where: {
+        postn_user_id: userId,
+        postn_position_status: "OPEN",
+        isDeletedPosition: false,
+        postn_trading_mode: tradingMode.trading_mode,
+      },
+      raw: true,
+    });
 
-    try {
-        const tradingMode = await dd_user_configurations.findOne({ attributes: ["trading_mode"], where: { reg_id: userId }, raw: true })
-        const AllRequiredPositionValueParameterList = await dd_positions.findAll({ attributes: ['postn_id', "postn_total_quantity", "postn_ticker", "postn_ticker_id", "postn_user_id", "postn_cash_left"], where: { postn_user_id: userId, postn_position_status: "OPEN", isDeletedPosition: false, postn_trading_mode: tradingMode.trading_mode }, raw: true })
+    return AllRequiredPositionValueParameterList;
+  } catch (error) {
+    console.log("error", error);
+    return { status: false, error: error };
+  }
+};
 
-        return AllRequiredPositionValueParameterList
-    } catch (error) {
-        console.log("error", error)
-        return { status: false, error: error }
-    }
-}
- 
-const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extraCashGenerated, orderDetails, unsoldStockCashGain, res) => {
-    try {
-        //find  closed order
-        // const closedOrderDetails = await dd_orders.findOne({ where: { order_id: orderId, order_status: "CLOSED", order_trading_mode: tradingMode }, raw: true })
-        //check is position exist for ticker
-        const checkTickerPositionExist = await dd_positions.findOne({ where: { postn_ticker_id: orderDetails.order_ticker_id, postn_user_id: orderDetails.order_user_id, postn_trading_mode: orderDetails.order_trading_mode, postn_position_status: "OPEN", isDeletedPosition: false } })
+const createOrUpdatePosition = async (
+  cashGain,
+  orderUnits,
+  realizedProfit,
+  extraCashGenerated,
+  orderDetails,
+  unsoldStockCashGain,
+  res
+) => {
+  try {
+    //find  closed order
+    // const closedOrderDetails = await dd_orders.findOne({ where: { order_id: orderId, order_status: "CLOSED", order_trading_mode: tradingMode }, raw: true })
+    //check is position exist for ticker
+    const checkTickerPositionExist = await dd_positions.findOne({
+      where: {
+        postn_ticker_id: orderDetails.order_ticker_id,
+        postn_user_id: orderDetails.order_user_id,
+        postn_trading_mode: orderDetails.order_trading_mode,
+        postn_position_status: "OPEN",
+        isDeletedPosition: false,
+      },
+    });
 
-        const ladderDetails = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id);
+    const ladderDetails = await dd_ladders_implementation.findByPk(
+      orderDetails.order_ladder_id
+    );
 
-        if (checkTickerPositionExist == null) {
-            //  sum of lad_cash_allocated 
-            const totalCashAllocated = convertToCurrency(ladderDetails.lad_cash_allocated || 0); // Use parseFloat to handle numeric
-            const totalCashNeeded = convertToCurrency(ladderDetails.lad_cash_needed || 0); // Use parseFloat to handle numeric values
-            const totalExtraCashGenerated = extraCashGenerated; // Use parseFloat to handle numeric ;
-            const positionAvgPurchasePrice = (cashGain / orderUnits);
-            //create position in db
+    if (checkTickerPositionExist == null) {
+      //  sum of lad_cash_allocated
+      const totalCashAllocated = convertToCurrency(
+        ladderDetails.lad_cash_allocated || 0
+      ); // Use parseFloat to handle numeric
+      const totalCashNeeded = convertToCurrency(
+        ladderDetails.lad_cash_needed || 0
+      ); // Use parseFloat to handle numeric values
+      const totalExtraCashGenerated = extraCashGenerated; // Use parseFloat to handle numeric ;
 
-            const recentRun = await dd_recent_run.findOne({ where: { user_id: orderDetails.order_user_id, trading_mode: orderDetails.order_trading_mode } })
+      const positionAvgPurchasePrice = -(cashGain / orderUnits);
+      //create position in db
 
-            const postionObject = {
-                postn_total_quantity: orderUnits,
-                postn_ticker: ladderDetails.lad_ticker,
-                postn_user_id: orderDetails.order_user_id,
-                postn_position_status: 'OPEN',
-                postn_exchange: orderDetails.order_exchange,
-                postn_trading_mode: orderDetails.order_trading_mode,
-                postn_cash_allocated: totalCashAllocated,
-                postn_average_purchase_price: positionAvgPurchasePrice,
-                postn_automated: 1,
-                postn_cash_gain: cashGain,
-                postn_realized_profit: realizedProfit,
-                postn_ticker_id: orderDetails.order_ticker_id,
-                postn_cash_left: 0,
-                postn_number_of_ladders: 0,
-                postn_cash_needed: totalCashNeeded,
-                postn_extra_cash_generated: totalExtraCashGenerated,
-                postn_unsold_stock_cash_gain: cashGain,
-                recent_run: recentRun?.dataValues?.recent_run_id
+      const recentRun = await dd_recent_run.findOne({
+        where: {
+          user_id: orderDetails.order_user_id,
+          trading_mode: orderDetails.order_trading_mode,
+        },
+      });
 
-            };
-            const positionDetails = await dd_positions.create(postionObject)
+      const postionObject = {
+        postn_total_quantity: orderUnits,
+        postn_ticker: ladderDetails.lad_ticker,
+        postn_user_id: orderDetails.order_user_id,
+        postn_position_status: "OPEN",
+        postn_exchange: orderDetails.order_exchange,
+        postn_trading_mode: orderDetails.order_trading_mode,
+        postn_cash_allocated: totalCashAllocated,
+        postn_average_purchase_price: positionAvgPurchasePrice,
+        postn_automated: 1,
+        postn_cash_gain: cashGain,
+        postn_realized_profit: realizedProfit,
+        postn_ticker_id: orderDetails.order_ticker_id,
+        postn_cash_left: 0,
+        postn_number_of_ladders: 0,
+        postn_cash_needed: totalCashNeeded,
+        postn_extra_cash_generated: totalExtraCashGenerated,
+        postn_unsold_stock_cash_gain: cashGain,
+        recent_run: recentRun?.dataValues?.recent_run_id,
+      };
+      const positionDetails = await dd_positions.create(postionObject);
 
-            await create_user_activity(
-                `Position created for ladder ${ladderDetails.lad_id}`,
-                postionObject.postn_user_id,
-                ladderDetails.lad_id,
-                {},
-                "Position created",
-                1,
-                null,
-                res
-            );
+      await create_user_activity(
+        `Position created for ladder ${ladderDetails.lad_id}`,
+        postionObject.postn_user_id,
+        ladderDetails.lad_id,
+        {},
+        "Position created",
+        1,
+        null,
+        res
+      );
 
-            console.log("positionDetails", positionDetails.dataValues)
+      await dd_orders.update(
+        { cumulative_cash_gain: cashGain },
+        { order_id: orderDetails.order_id }
+      );
 
-            //update position id in realation paramerts
-            await updateLadderRelationParameters(orderDetails.order_ladder_id, null, positionDetails.postn_id, res)
-            await updateOrdersTradeRelationParameters(orderDetails.order_id, null, null, positionDetails.postn_id, res)
-            await updateOrderRelationParameters(orderDetails.order_id, positionDetails.postn_id, res)
+      console.log("positionDetails", positionDetails.dataValues);
 
-            return positionDetails.dataValues
-            // await updateTradeRelationParmerters()
+      //update position id in realation paramerts
+      await updateLadderRelationParameters(
+        orderDetails.order_ladder_id,
+        null,
+        positionDetails.postn_id,
+        res
+      );
+      await updateOrdersTradeRelationParameters(
+        orderDetails.order_id,
+        null,
+        null,
+        positionDetails.postn_id,
+        res
+      );
+      await updateOrderRelationParameters(
+        orderDetails.order_id,
+        positionDetails.postn_id,
+        res
+      );
+
+      return positionDetails.dataValues;
+      // await updateTradeRelationParmerters()
+    } else {
+      console.log("else postion");
+
+      const positionDetails = await dd_positions.findOne({
+        where: {
+          postn_user_id: orderDetails.order_user_id,
+          postn_position_status: "OPEN",
+          postn_ticker_id: orderDetails.order_ticker_id,
+          postn_trading_mode: orderDetails.order_trading_mode,
+          isDeletedPosition: false,
+        },
+        raw: true,
+      });
+      //update the position quantity , cash-gain , realized profit , extraCashGenerated
+      const newPositionQty =
+        checkTickerPositionExist.postn_total_quantity + orderUnits;
+      const newCashGain =
+        convertToCurrency(checkTickerPositionExist.postn_cash_gain) + cashGain;
+      const newRealizedProfit =
+        convertToCurrency(checkTickerPositionExist.postn_realized_profit) +
+        realizedProfit;
+      const newExtraCashGenerated =
+        convertToCurrency(checkTickerPositionExist.postn_extra_cash_generated) +
+        extraCashGenerated;
+      const newUnsoldStocksCashGain =
+        convertToCurrency(
+          checkTickerPositionExist.postn_unsold_stock_cash_gain
+        ) + unsoldStockCashGain;
+      const newPositionAvgPurchasePrice = -(newCashGain / newPositionQty);
+
+      await dd_positions.update(
+        {
+          postn_total_quantity: newPositionQty,
+          postn_average_purchase_price: newPositionAvgPurchasePrice,
+          postn_cash_gain: newCashGain,
+          postn_realized_profit: newRealizedProfit,
+          postn_extra_cash_generated: newExtraCashGenerated,
+          postn_unsold_stock_cash_gain: newUnsoldStocksCashGain,
+        },
+        {
+          where: {
+            postn_user_id: orderDetails.order_user_id,
+            postn_position_status: "OPEN",
+            postn_ticker_id: orderDetails.order_ticker_id,
+            postn_trading_mode: orderDetails.order_trading_mode,
+            isDeletedPosition: false,
+          },
         }
-        else {
-            console.log("else postion")
+      );
+      const findLatestOrder = await dd_orders.findOne({
+        where: {
+          order_status: "CLOSED",
+          order_ladder_id: orderDetails.order_id,
+          isDeletedOrders: false,
+        },
+        order: [["createdAt", "DESC"]],
+        offset: 1,
+        raw: true,
+      });
 
-            const positionDetails = await dd_positions.findOne({ where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode, isDeletedPosition: false }, raw: true });
-            //update the position quantity , cash-gain , realized profit , extraCashGenerated
-            const newPositionQty = checkTickerPositionExist.postn_total_quantity + orderUnits
-            const newCashGain = convertToCurrency(checkTickerPositionExist.postn_cash_gain) + cashGain;
-            const newRealizedProfit = convertToCurrency(checkTickerPositionExist.postn_realized_profit) + realizedProfit;
-            const newExtraCashGenerated = convertToCurrency(checkTickerPositionExist.postn_extra_cash_generated) + extraCashGenerated;
-            const newUnsoldStocksCashGain = convertToCurrency(checkTickerPositionExist.postn_unsold_stock_cash_gain) + unsoldStockCashGain;
+      const newCumulative_cash_gain =
+        findLatestOrder.cumulative_cash_gain + cashGain;
+      await dd_orders.update(
+        { cumulative_cash_gain: newCumulative_cash_gain },
+        { order_id: orderDetails.order_id }
+      );
 
-            await dd_positions.update({ postn_total_quantity: newPositionQty, postn_cash_gain: newCashGain, postn_realized_profit: newRealizedProfit, postn_extra_cash_generated: newExtraCashGenerated, postn_unsold_stock_cash_gain: newUnsoldStocksCashGain }, { where: { postn_user_id: orderDetails.order_user_id, postn_position_status: "OPEN", postn_ticker_id: orderDetails.order_ticker_id, postn_trading_mode: orderDetails.order_trading_mode, isDeletedPosition: false } })
-            await create_user_activity(
-                `Position updated for ladder ${ladderDetails.lad_id}`,
-                orderDetails.order_user_id,
-                ladderDetails.lad_id,
-                {},
-                "Update Position",
-                1,
-                null,
-                res
-            );
-            return positionDetails
-        }
-    } catch (error) {
-        console.log("error", error)
-        return errorResponse(
-            res,
-            new InternalServerError(
-              error.message,
-              500,
-              "An unexpected error occurred while creating/updating position."
-            ),
-            req.url
-          );
+      await create_user_activity(
+        `Position updated for ladder ${ladderDetails.lad_id}`,
+        orderDetails.order_user_id,
+        ladderDetails.lad_id,
+        {},
+        "Update Position",
+        1,
+        null,
+        res
+      );
+      return positionDetails;
     }
-}
+  } catch (error) {
+    console.log("error", error);
+    return errorResponse(res, 500);
+  }
+};
 
+const getMarketPrice = async (ladder) => {
+  const stockData = await dd_user_stock.findOne({
+    attributes: ["us_simulated_price"],
+    where: {
+      user_id: ladder.lad_user_id,
+      us_ticker_id: ladder.lad_ticker_id,
+      isDeleteUserStock: false,
+    },
+    raw: true,
+  });
 
-module.exports = { createOrUpdatePosition, getPositionValueRequiredParameterList }
+  const ltpStockPrice = await dd_stock.findOne({
+    where: {
+      ticker_id: ladder.lad_ticker_id,
+    },
+    attributes: ["ticker_price"],
+    raw: true,
+  });
+
+  let price;
+  if (
+    ladder.lad_trading_mode === "REALTIME-PAPER" ||
+    ladder.lad_trading_mode === "REAL"
+  ) {
+    price = ltpStockPrice.ticker_price;
+  } else if (ladder.lad_trading_mode === "SIMULATION-PAPER") {
+    price = stockData.us_simulated_price;
+  }
+  return price;
+};
+
+const updateUnsoldCashGainOfAllPosition = async () => {
+  try {
+    console.log("In updateAveragePurchasePriceOfAllPosition");
+
+    const positionList = await dd_positions.findAll({
+      attributes: [
+        "postn_id",
+        "postn_cash_gain",
+        "postn_unsold_stock_cash_gain",
+        "postn_user_id",
+        "postn_ticker",
+      ],
+      where: { isDeletedPosition: false },
+      // where: { isDeletedPosition: false, postn_id: 2640 },
+      raw: true,
+    });
+
+    for (const positionDetails of positionList) {
+      const total_cash_gain = await dd_ladders_implementation.sum(
+        "lad_cash_gain",
+        {
+          where: {
+            lad_position_id: positionDetails.postn_id,
+            isDeleteLadImp: false,
+          },
+        }
+      );
+
+      if (positionDetails.postn_cash_gain == total_cash_gain) {
+        // console.log("total_cash_gain", total_cash_gain);
+        // const user = await dd_registrations.findOne({
+        //     attributes: ["reg_username","reg_email","reg_mpin"],
+        //     where:{ reg_id: positionDetails.postn_user_id },
+        //     raw: true
+        // })
+        // console.log("positionDetails.postn_id",total_cash_gain, positionDetails.postn_cash_gain, positionDetails.postn_id, positionDetails.postn_ticker, positionDetails.postn_user_id, user.reg_username, user.reg_email, user.reg_mpin);
+      } else {
+        const user = await dd_registrations.findOne({
+          attributes: ["reg_username", "reg_email", "reg_mpin"],
+          where: { reg_id: positionDetails.postn_user_id },
+          raw: true,
+        });
+        console.log(
+          "positionDetails.postn_id",
+          total_cash_gain,
+          positionDetails.postn_cash_gain,
+          positionDetails.postn_id,
+          positionDetails.postn_ticker,
+          positionDetails.postn_user_id,
+          user.reg_username,
+          user.reg_email,
+          user.reg_mpin
+        );
+      }
+
+      // await dd_positions.update(
+      //     { postn_cash_gain: total_cash_gain },
+      //     { where: { postn_id: positionDetails.postn_id } }
+      // );
+    }
+    console.log("Position updated...");
+  } catch (error) {
+    console.log(error);
+  }
+};
+
+module.exports = {
+  createOrUpdatePosition,
+  getPositionValueRequiredParameterList,
+  getMarketPrice,
+};

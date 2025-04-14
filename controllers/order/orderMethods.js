@@ -190,7 +190,45 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
     );
   }
 };
+//cumulative executed orders in the orders table
 
+const updateExecutedOrderCountOfLadder = async (orderId) => {
+  try {
+    const ladder = await dd_orders.findByPk(orderId, {
+      attributes: ["order_ladder_id"],
+      raw: true,
+    });
+    const updatedLadder = await dd_ladders_implementation.increment({
+      lad_executed_orders,
+      where: { lad_id: ladder.order_ladder_id },
+    });
+    console.log(
+      "updated from updateExecutedOrderCountOfLadder: ",
+      updatedLadder
+    );
+  } catch (err) {
+    console.log("Error from updatedExecutedOrderCountOfLadder: ", err);
+    throw err;
+  }
+};
+const updateOpenOrderCountOfLadder = async (ladderId) => {
+  try {
+    const openOrders = await dd_orders.findAll({
+      attributes: ["order_id"],
+      where: { order_status: "OPEN", order_ladder_id: ladderId },
+    });
+    const countOfOpenOrders = openOrders.length;
+
+    const updatedLadder = await dd_ladders_implementation.update({
+      lad_open_orders: countOfOpenOrders,
+      where: { order_ladder_id: ladderId },
+    });
+    console.log("here is the updatedLadder: ", updatedLadder);
+  } catch (err) {
+    console.log("Error in the updateOpenOrderCountOfLadder: ", err);
+    throw err;
+  }
+};
 const handleLimitOrders = async (
   orderId,
   userId,
@@ -230,6 +268,7 @@ const handleLimitOrders = async (
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
+      cumulative_executed_orders: orderDetails.cumulative_executed_orders + 1,
     };
     console.log("here the sell order is being created");
     const sellOrderDetails = await createOrder(
@@ -260,6 +299,7 @@ const handleLimitOrders = async (
     console.log("your result is ", sellOrderDetails);
     if (sellOrderDetails) {
       if (sellOrderDetails.createOrderList.length != 0) {
+        // here create a check when the sell order is created
         sellOrderTradeObject.ot_order_id =
           sellOrderDetails.createOrderList[0].order_id;
 
@@ -293,6 +333,7 @@ const handleLimitOrders = async (
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
+      cumulative_executed_orders: orderDetails.cumulative_executed_orders + 1,
     };
     console.log("here the buy order is being created");
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -372,6 +413,7 @@ const handleLimitOrders = async (
 
     if (buyOrderObject && sellOrderDetails) {
       if (buyorderDetails.createOrderList != 0) {
+        // here create a check when the buy order is created
         buyOrderTradeObject.ot_order_id =
           buyorderDetails.createOrderList[0].order_id;
 
@@ -386,6 +428,7 @@ const handleLimitOrders = async (
         sellOrderDetails.createOrderList != 0 &&
         buyorderDetails.createOrderList != 0
       ) {
+        await updateOpenOrderCountOfLadder(orderDetails.order_ladder_id);
         let type = `Open Order`;
         let jsonData = {};
         const currentPrice =
@@ -517,7 +560,7 @@ const updateOrderStatusParameters = async (
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
-
+    await updateExecutedOrderCountOfLadder(orderId);
     console.log("isOrderStatusParameters==", isOrderStatusParameters);
   } catch (error) {
     console.log("error", error);

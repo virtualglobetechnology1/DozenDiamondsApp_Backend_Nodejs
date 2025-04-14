@@ -288,7 +288,6 @@ const downloadOrdersCsv = async (req, res) => {
           "Please check your email to download and review the CSV file.",
       }
     );
-    
   } catch (error) {
     return errorResponse(
       res,
@@ -344,10 +343,13 @@ const createPartialOrder = async function (req, res) {
     if (!selectedStocksPrice) {
       return errorResponse(
         res,
-        new NotFoundError("SelectedStocksPrice not found", 404, "SelectedStocksPrice not found."),
+        new NotFoundError(
+          "SelectedStocksPrice not found",
+          404,
+          "SelectedStocksPrice not found."
+        ),
         req.url
       );
-     
     }
 
     const orderDetails = await dd_orders.findOne({
