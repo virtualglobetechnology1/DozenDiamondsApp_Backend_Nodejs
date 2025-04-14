@@ -1,10 +1,24 @@
 {
-    "host": "localhost",
-    "user":"root",
-    "database":"dozen_diamonds",
-    "password":"",
-    "useUTC": false,
-    "timezone": "-05:30"
-
-   
-}
+    "development": {
+      "username": "dbadmin",
+      "password": "supersecretpassword",
+      "database": "dozendiamonds",
+      "host": "mjp-rds-db.cquf5wjduj4w.ap-south-1.rds.amazonaws.com",
+      "dialect": "mysql"
+    },
+    "test": {
+      "username": "your_db_user",
+      "password": "your_db_password",
+      "database": "test_db",
+      "host": "127.0.0.1",
+      "dialect": "mysql"
+    },
+    "production": {
+      "username": "your_db_user",
+      "password": "your_db_password",
+      "database": "prod_db",
+      "host": "127.0.0.1",
+      "dialect": "mysql"
+    }
+  }
+  
