@@ -67,8 +67,16 @@ const client = new OAuth2Client(
 dotenv.config();
 
 const registerUser = async (req, res) => {
-  const transaction = await sequelizeInstance.transaction();
   try {
+    return res.status(400).json({
+      status: false,
+      error: {
+        description: "This version has been discontinued",
+        suggestion: "Please install the latest version of the app.",
+      },
+      message:
+        "This version has been discontinued, please install the latest version of the app",
+    });
     performance.mark("start");
     const { firstName, lastName, password, emailId, mobileNo, fcm_token } =
       req.body;
@@ -264,10 +272,20 @@ const registerUser = async (req, res) => {
 };
 const userLogin = async (req, res) => {
   try {
+    return res.status(400).json({
+      status: false,
+      error: {
+        description: "This version has been discontinued",
+        suggestion: "Please install the latest version of the app.",
+      },
+      message:
+        "This version has been discontinued, please install the latest version of the app",
+    });
     performance.mark("start");
     const { useremail, password, fcm_token } = req.body;
     const isEmailValid = emailRegex.test(useremail);
     const transaction = await sequelizeInstance.transaction();
+
     if (!isEmailValid) {
       return res.status(400).json({
         status: false,
@@ -630,6 +648,15 @@ const generateMpin = async (req, res) => {
 
 const validateMpin = async (req, res) => {
   try {
+    return res.status(400).json({
+      status: false,
+      error: {
+        description: "This version has been discontinued",
+        suggestion: "Please install the latest version of the app.",
+      },
+      message:
+        "This version has been discontinued, please install the latest version of the app",
+    });
     const { mPinNo, userId, fcm_token } = req.body;
 
     if (isEmptyOrSpaces(mPinNo)) {

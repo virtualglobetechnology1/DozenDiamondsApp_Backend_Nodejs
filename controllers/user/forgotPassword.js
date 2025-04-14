@@ -16,6 +16,15 @@ const {
 module.exports = {
   forgetPassword: async (req, res) => {
     //1 email
+    return res.status(400).json({
+      status: false,
+      error: {
+        description: "This version has been discontinued",
+        suggestion: "please install the latest version of the app.",
+      },
+      message:
+        "This version has been discontinued, please install the latest version of the app",
+    });
     let data = req.body;
     const userId = parseInt(req.params.id);
 
