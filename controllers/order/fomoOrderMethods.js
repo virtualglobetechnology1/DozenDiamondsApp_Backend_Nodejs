@@ -1211,8 +1211,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
   res,
   userId,
   tradingMode,
-  isInitialBuy,
-  createRealTradingOrder
+  isInitialBuy
 ) => {
   try {
     let rejectedOrders = [];
@@ -1591,7 +1590,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
                 limitOrderSellQty,
                 orderValidationDetails.tradesToSettle,
                 res,
-                createRealTradingOrder
+                // createRealTradingOrder
               );
             }
           }
@@ -1853,8 +1852,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
             ladderOpenOrderDetails.sellPrice,
             ladderOpenOrderDetails.sellQty,
             orderValidationDetails.tradesToSettle,
-            res,
-            createRealTradingOrder
+            res
           );
         }
       }

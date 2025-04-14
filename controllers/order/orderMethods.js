@@ -224,8 +224,8 @@ const handleLimitOrders = async (
       previous_ladder_order_id: orderId,
     };
 
-    console.log("sellOrderObject in handleLimitOrders",sellOrderObject);
-    
+    console.log("sellOrderObject in handleLimitOrders", sellOrderObject);
+
 
     let sellOrderDetails = null;
     if (orderDetails.order_trading_mode == "REAL") {
@@ -3014,7 +3014,6 @@ const handleExecutionOfReplicateTradeOrder = async (
   order,
   userId,
   res,
-  createRealTradingOrder
 ) => {
   if (brokerOrderDetails.orderType == "BUY") {
     let type = `Replicate BUY Trade Execute`;
@@ -3145,6 +3144,17 @@ const handleExecutionOfReplicateTradeOrder = async (
 
     const cashNeededForPreviousOrder =
       await calculateCashNeededForPreviousOrder(ladderDetails);
+
+    await create_user_activity(
+      `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}.`,
+      order.userId,
+      orderObject.order_ladder_id,
+      {},
+      "Calculate Details",
+      2,
+      null,
+      res
+    );
     const differenceInPrevAndCurrentcashNeededOfALadder =
       cashNeededForCurrentOrder - cashNeededForPreviousOrder;
     if (createdTradeDetails.status == true) {
@@ -3245,22 +3255,6 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
-    const ladderQuantity = await fetchLadderQuantity(
-      orderObject.order_ladder_id
-    );
-    const tickerActualPrice =
-      await getSimulatedCurrentPriceWithTickerAndTickerId(
-        orderObject.order_ticker_id,
-        orderObject.order_user_id,
-        orderObject.order_trading_mode
-      );
-    const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
-      orderObject.order_ladder_id,
-      orderObject.order_id,
-      "BUY",
-      res
-    );
-
     await updateCumulativeExtraCashGenerated(
       orderObject.order_ladder_id,
       orderObject.order_id,
@@ -3269,7 +3263,6 @@ const handleExecutionOfReplicateTradeOrder = async (
     );
 
     if (createdTradeDetails.status == true) {
-
       let type = `Trade Replication`;
       let jsonData = {};
 
@@ -3419,13 +3412,22 @@ const handleExecutionOfReplicateTradeOrder = async (
         res
       );
 
+    await create_user_activity(
+      `Calculating totalRealizedProfit & totalUnsoldStockCashGain: ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
+      order.userId,
+      orderObject.order_ladder_id,
+      {},
+      "Calculate Details",
+      2,
+      null,
+      res
+    );
+
     await updateOrderTradesParameters(
       orderObject.order_id,
       brokerOrderDetails.executedUnits,
       brokerOrderDetails.executedPrice
     );
-
-    console.log("realizedProfit", totalRealizedProfit);
 
     await updateOrdersTradePerformanceParameters(
       orderObject.order_id,
@@ -3458,6 +3460,17 @@ const handleExecutionOfReplicateTradeOrder = async (
 
     const previousTradeId = orderObject.manual_order_trade_id;
 
+    await create_user_activity(
+      `Fetching previousTradeId: ${previousTradeId}.`,
+      order.userId,
+      orderObject.order_ladder_id,
+      {},
+      "Fetch & Update",
+      3,
+      null,
+      res
+    );
+
     const cashNeededForCurrentOrder = await calculateCashNeededForCurrentOrder(
       orderObject,
       ladderDetails
@@ -3476,6 +3489,17 @@ const handleExecutionOfReplicateTradeOrder = async (
 
     const cashNeededForPreviousOrder =
       await calculateCashNeededForPreviousOrder(ladderDetails);
+
+    await create_user_activity(
+      `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}.`,
+      order.userId,
+      orderObject.order_ladder_id,
+      {},
+      "Calculate Details",
+      2,
+      null,
+      res
+    );
     const differenceInPrevAndCurrentcashNeededOfALadder =
       cashNeededForCurrentOrder - cashNeededForPreviousOrder;
 
@@ -3645,6 +3669,17 @@ const handleExecutionOfReduceTradeOrder = async (
       res
     );
 
+  await create_user_activity(
+    `Calculate totalRealizedProfit & totalUnsoldStockCashGain ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
+    order.userId,
+    orderObject.order_ladder_id,
+    {},
+    "Calculate Details",
+    2,
+    null,
+    res
+  );
+
   await updateOrderTradesParameters(
     orderObject.order_id,
     brokerOrderDetails.executedUnits,
@@ -3683,6 +3718,17 @@ const handleExecutionOfReduceTradeOrder = async (
   const previousTradeId = await findPreviousTradeId(
     orderObject.order_ladder_id,
     orderObject.order_user_id,
+    res
+  );
+
+  await create_user_activity(
+    `Fetching previousTradeId: ${previousTradeId}.`,
+    order.userId,
+    orderObject.order_ladder_id,
+    {},
+    "Fetch & Update",
+    3,
+    null,
     res
   );
 
@@ -3734,6 +3780,17 @@ const handleExecutionOfReduceTradeOrder = async (
 
   const cashNeededForPreviousOrder =
     await calculateCashNeededForPreviousOrder(ladderDetails);
+
+  await create_user_activity(
+    `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}.`,
+    order.userId,
+    orderObject.order_ladder_id,
+    {},
+    "Calculate Details",
+    2,
+    null,
+    res
+  );
   const differenceInPrevAndCurrentcashNeededOfALadder =
     cashNeededForCurrentOrder - cashNeededForPreviousOrder;
 
@@ -4186,6 +4243,17 @@ const executeOrderForSimulation = async (
             res
           );
           const cashNeededForPreviousOrder = ladderDetails.lad_cash_needed;
+
+          await create_user_activity(
+            `Calculate cash needed for previous order ${cashNeededForPreviousOrder}.`,
+            order.userId,
+            orderObject.order_ladder_id,
+            {},
+            "Calculate Details",
+            2,
+            null,
+            res
+          );
           const differenceInPrevAndCurrentcashNeededOfALadder =
             cashNeededForCurrentOrder - cashNeededForPreviousOrder;
           if (createdTradeDetails.status == true) {
@@ -4272,8 +4340,6 @@ const executeOrderForSimulation = async (
               res
             );
           }
-
-          console.log("positionDetails_____", positionDetails);
 
           await updateAccountPerformanceParameters(
             orderObject,
@@ -4535,6 +4601,17 @@ const executeOrderForSimulation = async (
           );
           const cashNeededForPreviousOrder =
             await calculateCashNeededForPreviousOrder(ladderDetails);
+
+          await create_user_activity(
+            `Calculate cash needed for previous order ${cashNeededForPreviousOrder}.`,
+            order.userId,
+            orderObject.order_ladder_id,
+            {},
+            "Calculate Details",
+            2,
+            null,
+            res
+          );
           const differenceInPrevAndCurrentcashNeededOfALadder =
             cashNeededForCurrentOrder - cashNeededForPreviousOrder;
           if (createdTradeDetails.status == true) {
@@ -4606,7 +4683,6 @@ const executeOrderForSimulation = async (
             differenceInPrevAndCurrentcashNeededOfALadder
           );
           if (createdTradeDetails.status == true) {
-            console.log("positionDetails____", positionDetails);
             await updateTradeRelationParameters(
               createdTradeDetails.data.trade_id,
               positionDetails.postn_id,
