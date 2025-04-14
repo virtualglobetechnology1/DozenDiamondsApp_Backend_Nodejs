@@ -395,8 +395,7 @@ const handleStartTradingMode = async (
     successResponse(res, 200, "Trading status updated successfully");
   } catch (error) {
     console.log(error);
-
-    return errorResponse(res, 500, error);
+    return errorResponse(res, 500, error.message);
   }
 };
 

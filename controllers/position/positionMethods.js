@@ -84,7 +84,7 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             );
 
 
-            await dd_orders.update({ cumulative_cash_gain: cashGain }, { order_id: orderDetails.order_id });
+            await dd_orders.update({ cumulative_cash_gain: cashGain }, { where: { order_id: orderDetails.order_id } });
 
             console.log("positionDetails", positionDetails.dataValues)
 
@@ -121,7 +121,7 @@ const createOrUpdatePosition = async (cashGain, orderUnits, realizedProfit, extr
             })
             
             const newCumulative_cash_gain = findLatestOrder.cumulative_cash_gain + cashGain;
-            await dd_orders.update({ cumulative_cash_gain: newCumulative_cash_gain }, { order_id: orderDetails.order_id });
+            await dd_orders.update({ cumulative_cash_gain: newCumulative_cash_gain }, { where: { order_id: orderDetails.order_id } });
 
             await create_user_activity(
                 `Position updated for ladder ${ladderDetails.lad_id}`,
