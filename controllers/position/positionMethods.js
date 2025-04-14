@@ -147,7 +147,7 @@ const createOrUpdatePosition = async (
 
       await dd_orders.update(
         { cumulative_cash_gain: cashGain },
-        { order_id: orderDetails.order_id }
+        { where: { order_id: orderDetails.order_id } }
       );
 
       console.log("positionDetails", positionDetails.dataValues);
@@ -226,19 +226,18 @@ const createOrUpdatePosition = async (
       const findLatestOrder = await dd_orders.findOne({
         where: {
           order_status: "CLOSED",
-          order_ladder_id: orderDetails.order_id,
+          order_ladder_id: orderDetails.order_ladder_id,
           isDeletedOrders: false,
         },
         order: [["createdAt", "DESC"]],
         offset: 1,
         raw: true,
       });
-
       const newCumulative_cash_gain =
         findLatestOrder.cumulative_cash_gain + cashGain;
       await dd_orders.update(
         { cumulative_cash_gain: newCumulative_cash_gain },
-        { order_id: orderDetails.order_id }
+        { where: { order_id: orderDetails.order_id } }
       );
 
       await create_user_activity(
