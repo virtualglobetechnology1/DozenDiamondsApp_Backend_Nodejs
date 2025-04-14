@@ -34,10 +34,6 @@ const {
 } = require("../errorhandler/responseHandler.js");
 
 const { OAuth2Client } = require("google-auth-library");
-const {
-  errorResponse,
-  successResponse,
-} = require("../errorhandler/responseHandler.js");
 const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
