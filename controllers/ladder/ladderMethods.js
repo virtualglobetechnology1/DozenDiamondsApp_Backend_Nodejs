@@ -291,6 +291,7 @@ const handleStartTradingMode = async (
         order_ticker_id: ladder.lad_ticker_id,
         order_stock_name: ladder.lad_ticker,
         isDeletedOrders: false,
+        cumulative_executed_orders: 0,
       };
 
       const checkTickerPrice = await dd_stock.findOne({

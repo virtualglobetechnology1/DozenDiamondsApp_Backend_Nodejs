@@ -157,6 +157,16 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0.0,
     },
+    order_lad_cash_left: {
+      type: Sequelize.DECIMAL(15, 2),
+      allowNull: false,
+      defaultValue: 0.0,
+    },
+    order_lad_cash_needed: {
+      type: Sequelize.DECIMAL(15, 2),
+      allowNull: false,
+      defaultValue: 0.0,
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: DataTypes.NOW,

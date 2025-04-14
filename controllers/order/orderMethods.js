@@ -182,15 +182,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
 
     // Rollback the transaction if we created it
 
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while saving Ladder Definition."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
 //cumulative executed orders in the orders table
@@ -201,10 +193,10 @@ const updateExecutedOrderCountOfLadder = async (orderId) => {
       attributes: ["order_ladder_id"],
       raw: true,
     });
-    const updatedLadder = await dd_ladders_implementation.increment({
-      lad_executed_orders,
-      where: { lad_id: ladder.order_ladder_id },
-    });
+    const updatedLadder = await dd_ladders_implementation.increment(
+      { lad_executed_orders: 1 }, // increment this column by 1
+      { where: { lad_id: ladder.order_ladder_id } }
+    );
     console.log(
       "updated from updateExecutedOrderCountOfLadder: ",
       updatedLadder
@@ -222,10 +214,10 @@ const updateOpenOrderCountOfLadder = async (ladderId) => {
     });
     const countOfOpenOrders = openOrders.length;
 
-    const updatedLadder = await dd_ladders_implementation.update({
-      lad_open_orders: countOfOpenOrders,
-      where: { order_ladder_id: ladderId },
-    });
+    const updatedLadder = await dd_ladders_implementation.update(
+      { lad_open_orders: countOfOpenOrders }, // Data to update
+      { where: { lad_id: ladderId } } // Where condition
+    );
     console.log("here is the updatedLadder: ", updatedLadder);
   } catch (err) {
     console.log("Error in the updateOpenOrderCountOfLadder: ", err);
@@ -271,7 +263,8 @@ const handleLimitOrders = async (
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
-      cumulative_executed_orders: orderDetails.cumulative_executed_orders + 1,
+      cumulative_executed_orders:
+        orderDetails.cumulative_executed_orders + 1 || 0,
     };
     console.log("here the sell order is being created");
     const sellOrderDetails = await createOrder(
@@ -336,7 +329,8 @@ const handleLimitOrders = async (
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
-      cumulative_executed_orders: orderDetails.cumulative_executed_orders + 1,
+      cumulative_executed_orders:
+        orderDetails.cumulative_executed_orders + 1 || 0,
     };
     console.log("here the buy order is being created");
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -380,6 +374,8 @@ const handleLimitOrders = async (
         order_stock_name: orderDetails.order_stock_name,
         previous_ladder_order_id: orderId,
         order_follow_up: "Cash_holding_order",
+        cumulative_executed_orders:
+          orderDetails.cumulative_executed_orders + 1 || 0,
       };
 
       const buyholdingorderDetails = await createOrder(
@@ -491,15 +487,7 @@ const handleLimitOrders = async (
     }
   } catch (error) {
     console.log("error", error);
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while creating/updating position."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
 const handleInitialOrder = async (userId, tradingMode, ladderObject) => {
@@ -3415,7 +3403,10 @@ const executeOrderForSimulation = async (
           );
 
           const initial_order_executed_time = new Date();
-          await dd_ladders_implementation.update({ lad_initial_order_executed_time: initial_order_executed_time }, { where: { lad_id: ladderDetails.lad_id } })
+          await dd_ladders_implementation.update(
+            { lad_initial_order_executed_time: initial_order_executed_time },
+            { where: { lad_id: ladderDetails.lad_id } }
+          );
 
           const cashGain = await calculateCashGain(
             brokerOrderDetails.executedUnits,
@@ -4934,6 +4925,8 @@ const executeOrderForSimulation = async (
               order_ticker_id: orderObject.order_ticker_id,
               order_stock_name: orderObject.order_stock_name,
               previous_ladder_order_id: orderObject.order_id,
+              cumulative_executed_orders:
+                orderObject.cumulative_executed_orders + 1,
             };
 
             const buyOrderDetails = await createOrder(
