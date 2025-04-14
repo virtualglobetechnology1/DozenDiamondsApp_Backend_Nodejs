@@ -1123,7 +1123,7 @@ const executeClosePositionSellOrderForRealTrading = async (
         jsonData.sellQuantity = order.units;
 
         await create_user_activity(
-          `${orderObject.order_stock_name} SELL Order Executed.`,
+          `${orderObject.order_stock_name} SELL Order Executed For Close Position, positionId: ${orderObject.order_position_id}.`,
           order.userId,
           null,
           jsonData,
@@ -2598,13 +2598,22 @@ const executePartialNoFollowUpOrderForRealTrading = async (
           res
         );
 
+      await create_user_activity(
+        `Calculating totalRealizedProfit & totalUnsoldStockCashGain: ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
+        order.userId,
+        partialOrderDetails.order_ladder_id,
+        {},
+        "Calculate Details",
+        2,
+        null,
+        res
+      );
+
       await updateOrderTradesParameters(
         partialOrderDetails.order_id,
         brokerOrderDetails.executedUnits,
         brokerOrderDetails.executedPrice
       );
-
-      console.log("realizedProfit", totalRealizedProfit);
 
       await updateOrdersTradePerformanceParameters(
         partialOrderDetails.order_id,
@@ -2627,9 +2636,11 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         brokerOrderDetails.executedPrice,
         res
       );
+
       await updateNumberOfTradesCountOfLadder(
         partialOrderDetails.order_ladder_id
       );
+
       await updateOrderPerformanceParameters(
         partialOrderDetails.order_id,
         totalRealizedProfit,
@@ -2640,6 +2651,17 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       const previousTradeId = await findPreviousTradeId(
         partialOrderDetails.order_ladder_id,
         partialOrderDetails.order_user_id,
+        res
+      );
+
+      await create_user_activity(
+        `Finding previousTradeId : ${previousTradeId}.`,
+        order.userId,
+        partialOrderDetails.order_ladder_id,
+        {},
+        "Fetch & Update",
+        3,
+        null,
         res
       );
 
@@ -2660,6 +2682,18 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       );
       const cashNeededForPreviousOrder =
         await calculateCashNeededForPreviousOrder(ladderDetails);
+
+      await create_user_activity(
+        `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}.`,
+        order.userId,
+        partialOrderDetails.order_ladder_id,
+        {},
+        "Calculate Details",
+        2,
+        null,
+        res
+      );
+
       const differenceInPrevAndCurrentcashNeededOfALadder =
         cashNeededForCurrentOrder - cashNeededForPreviousOrder;
 
@@ -2877,6 +2911,17 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       );
       const cashNeededForPreviousOrder =
         await calculateCashNeededForPreviousOrder(ladderDetails);
+
+      await create_user_activity(
+        `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}`,
+        order.userId,
+        partialOrderDetails.order_ladder_id,
+        {},
+        "Calculate Details",
+        2,
+        null,
+        res
+      );
       const differenceInPrevAndCurrentcashNeededOfALadder =
         cashNeededForCurrentOrder - cashNeededForPreviousOrder;
       if (createdTradeDetails.status == true) {
