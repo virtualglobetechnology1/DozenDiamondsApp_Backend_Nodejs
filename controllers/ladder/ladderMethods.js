@@ -392,7 +392,7 @@ const  handleStartTradingMode = async (
     return errorResponse(
       res,
       new InternalServerError(
-        error.message,
+        error.message,          
         500,
         "An unexpected error occurred while start Trading Mode."
       ),
@@ -484,9 +484,9 @@ const updateExtraCashLeftFromLadders = async () => {
 };
 
 const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
-  const t = await Sequelize.transaction({
-    isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED 
- }); 
+//   const t = await Sequelize.transaction({
+//     isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED 
+//  }); 
   try { 
     if (ladderId) {
       if (!ladderUserId) {
@@ -499,7 +499,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
     // check whether the ladder is exist or not
     const ladder = await dd_ladders_implementation.findOne({
       where: { lad_id: ladderId, lad_user_id: ladderUserId },
-      transaction: t, 
+      // transaction: t, 
     });
 
     // if ladder does not exist throw message : ladder not found or something else...
@@ -517,13 +517,17 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
     // update the ladder data that you want to update
     const ladderUpdate = await dd_ladders_implementation.update(
       ladderUpdateObject,
-      { where: { lad_id: ladderId, lad_user_id: ladderUserId },transaction: t, }
+      { where: { lad_id: ladderId, lad_user_id: ladderUserId }, }
     );
 
-    await t.commit();
+    // await t.commit();
     
     // after successfull updation of ladder return from the function
     if (ladderUpdate) {
+      let type = `Open Order`;
+              let jsonData = {};
+              jsonData.buy_entry = convertToCurrency(ladder.order_open_price);
+              jsonData.buyQuantity = convertToUnits(ladder.order_units);
       await create_user_activity(
         `${ladder.lad_ticker} ${ladder.lad_name} Updated`,
         ladderUserId,
@@ -538,7 +542,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
       // return res.status(200).json({ message: "Ladder modified successfully" });
     }
   } catch (error) {
-    await t.rollback();
+    // await t.rollback();
     console.error("Error modifying ladder", error);
     return errorResponse(
       res,

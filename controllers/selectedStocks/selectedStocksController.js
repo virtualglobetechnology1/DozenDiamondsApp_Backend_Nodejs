@@ -35,12 +35,7 @@ const { generateSmartApiToken } = require("../cronScheduler/corn");
       const selectedBrokerId = req.current_selected_broker_id;
       const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
 
-      if (!stockDetails) {
-        return errorResponse(
-          res,
-          new NotFoundError("Stock Not Found", 404, "The requested stock does not exist.")
-        );
-      }
+    
       const tradingMode = await dd_user_configurations.findOne({
         attributes: ["trading_mode"],
         where: {
@@ -75,6 +70,7 @@ const { generateSmartApiToken } = require("../cronScheduler/corn");
         },
         raw: true,
       });
+      console.log("isAlreadyAdded", isAlreadyAdded);
       if (isAlreadyAdded) {
         return successResponse(res, 208, "Stock already added", {
           description: "The Stock was already added.",
