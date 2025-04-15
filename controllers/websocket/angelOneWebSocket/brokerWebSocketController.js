@@ -119,7 +119,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                     4,
                     null
                 );
-                console.log("error_________________________________", err)
+                console.log("error_________________________________", userId, err)
             }
         });
 
