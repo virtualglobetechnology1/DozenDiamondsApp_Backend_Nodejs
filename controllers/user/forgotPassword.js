@@ -62,7 +62,7 @@ module.exports = {
           reg_otp: resetPasswordOtp,
           reg_pass_reset_token_exp: passWordResetTokenExp,
         },
-        { where: { reg_email: data.email } }
+        { where: { reg_email: email } }
       );
 
       try {
@@ -77,9 +77,9 @@ module.exports = {
           const OTP_Part1 = gOpt.slice(0, 3);
           const OTP_Part2 = gOpt.slice(3, 6);
           const subjectForEmail = "Verify your Dozen Diamonds Account";
-          emailService(data.email, "emailVerification", subjectForEmail, {
+          emailService(email, "emailVerification", subjectForEmail, {
             user: user.dataValues.reg_username,
-            email: data.email,
+            email: email,
             OTP_Part1: OTP_Part1,
             OTP_Part2: OTP_Part2,
           });
@@ -94,12 +94,11 @@ module.exports = {
             },
           });
         }
-        emailService(
-          data.email,
-          "forgetPassword",
-          "Dozen Diamonds password reset",
-          { user: user["reg_username"], email: data.email, OTP: gOpt }
-        );
+        emailService(email, "forgetPassword", "Dozen Diamonds password reset", {
+          user: user["reg_username"],
+          email: email,
+          OTP: gOpt,
+        });
         return res.status(200).send({
           status: true,
           message: "password reset otp send to user email",
