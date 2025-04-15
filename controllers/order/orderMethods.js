@@ -764,6 +764,17 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                 },
               });
 
+              await create_user_activity(
+                `Fetching Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+                order.userId,
+                ladderId,
+                {},
+                "Fetch & Update",
+                3,
+                null,
+                res
+              );
+
               if (position) {
                 position.postn_total_quantity -= totalUnsettledUnits;
                 position.postn_realized_profit += totalRealizedProfit;
@@ -772,6 +783,17 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                   position.postn_position_status = "CLOSED";
                   position.postn_total_quantity = 0;
                 }
+
+                await create_user_activity(
+                  `Updated Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+                  order.userId,
+                  ladderId,
+                  {},
+                  "Fetch & Update",
+                  3,
+                  null,
+                  res
+                );
                 await position.save();
               }
             }
@@ -865,6 +887,17 @@ const executeDeleteLadderSellOrderForRealTrading = async (
           },
         });
 
+        await create_user_activity(
+          `Fetching Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+          order.userId,
+          ladderDetails.lad_id,
+          {},
+          "Fetch & Update",
+          3,
+          null,
+          res
+        );
+
         if (position) {
           position.postn_total_quantity -= totalUnsettledUnits;
           position.postn_realized_profit += totalRealizedProfit;
@@ -873,6 +906,17 @@ const executeDeleteLadderSellOrderForRealTrading = async (
             position.postn_position_status = "CLOSED";
             position.postn_total_quantity = 0;
           }
+
+          await create_user_activity(
+            `Updated Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+            order.userId,
+            ladderDetails.lad_id,
+            {},
+            "Fetch & Update",
+            3,
+            null,
+            res
+          );
           await position.save();
         }
       }
@@ -928,7 +972,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       await create_user_activity(
         `Ladder successfully deleted, ladder ID: ${ladderDetails.lad_id}.`,
         orderObject.order_user_id,
-        null,
+        ladderDetails.lad_id,
         {},
         "Calculate Details",
         1,
@@ -1009,7 +1053,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
 
           await create_user_activity(
             `${orderObject.order_stock_name} SELL Order Executed.`,
-            order.userId,
+            userId,
             null,
             jsonData,
             type,
@@ -1048,6 +1092,17 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
               },
             });
 
+            await create_user_activity(
+              `Fetching Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+              userId,
+              null,
+              {},
+              "Fetch & Update",
+              3,
+              null,
+              res
+            );
+
             if (position) {
               position.postn_total_quantity -= totalUnsettledUnits;
               position.postn_realized_profit += totalRealizedProfit;
@@ -1056,6 +1111,18 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
                 position.postn_position_status = "CLOSED";
                 position.postn_total_quantity = 0;
               }
+
+              await create_user_activity(
+                `Updated Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+                userId,
+                null,
+                {},
+                "Fetch & Update",
+                3,
+                null,
+                res
+              );
+
               await position.save();
             }
           }
@@ -1164,6 +1231,17 @@ const executeClosePositionSellOrderForRealTrading = async (
             },
           });
 
+          await create_user_activity(
+            `Fetching Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+            order.userId,
+            null,
+            {},
+            "Fetch & Update",
+            3,
+            null,
+            res
+          );
+
           if (position) {
             position.postn_total_quantity -= totalUnsettledUnits;
             position.postn_realized_profit += totalRealizedProfit;
@@ -1172,6 +1250,17 @@ const executeClosePositionSellOrderForRealTrading = async (
               position.postn_position_status = "CLOSED";
               position.postn_total_quantity = 0;
             }
+
+            await create_user_activity(
+              `Updated Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+              order.userId,
+              null,
+              {},
+              "Fetch & Update",
+              3,
+              null,
+              res
+            );
             await position.save();
           }
         }
@@ -2599,7 +2688,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         );
 
       await create_user_activity(
-        `Calculating totalRealizedProfit & totalUnsoldStockCashGain: ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
+        `Calculated totalRealizedProfit & totalUnsoldStockCashGain: ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
         order.userId,
         partialOrderDetails.order_ladder_id,
         {},
@@ -3413,7 +3502,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       );
 
     await create_user_activity(
-      `Calculating totalRealizedProfit & totalUnsoldStockCashGain: ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
+      `Calculated totalRealizedProfit & totalUnsoldStockCashGain: ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
       order.userId,
       orderObject.order_ladder_id,
       {},

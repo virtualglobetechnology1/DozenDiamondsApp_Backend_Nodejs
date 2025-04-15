@@ -1321,7 +1321,7 @@ const executeOrderForRealTrading = async (
                     );
 
                 await create_user_activity(
-                    `Calculating totalRealizedProfit & totalUnsoldStockCashGain: ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
+                    `Calculated totalRealizedProfit & totalUnsoldStockCashGain: ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
                     order.userId,
                     orderObject.order_ladder_id,
                     {},
@@ -1773,7 +1773,7 @@ const executeOrderForRealTrading = async (
                         );
 
                     await create_user_activity(
-                        `Calculating totalRealizedProfit & totalUnsoldStockCashGain ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
+                        `Calculated totalRealizedProfit & totalUnsoldStockCashGain ${totalRealizedProfit} & ${totalUnsoldStockCashGain}.`,
                         order.userId,
                         orderObject.order_ladder_id,
                         {},
