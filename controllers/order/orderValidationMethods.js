@@ -3,8 +3,10 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
-const { errorResponse, BadRequestError } = require("../errorhandler/responseHandler");
+const {
+  dd_user_account_details,
+} = require("../../models/userAcount/userAccountModel");
+const { errorResponse, InternalServerError, BadRequestError } = require("../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 
 const handleLimitOrdersValidations = async (
@@ -53,9 +55,14 @@ const handleLimitOrdersValidations = async (
     } else {
       return errorResponse(
         res,
-        400,
-        "Insuffient account cash left to create new buy limit order."
+        new BadRequestError(
+            "Insuffient account cash left to create new buy limit order.",
+            400,
+            ""
+        ),
+        req.url,
       );
+    
     }
     let tradesToSettle = []; // To store tradeId and qty for settlement
     // Check if the ladder has enough quantity for the sell order
@@ -110,8 +117,12 @@ const handleLimitOrdersValidations = async (
     } else {
       return errorResponse(
         res,
-        400,
-        "Not have enough units to create new sell order"
+        new BadRequestError(
+            "Not have enough units to create new sell order",
+            400,
+            ""
+        ),
+        req.url,
       );
     }
 
@@ -124,7 +135,15 @@ const handleLimitOrdersValidations = async (
     };
   } catch (error) {
     console.log("inside handleLimitOrdersValidations", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while creating/updating position."
+      ),
+      req.url
+    );
   }
 };
 

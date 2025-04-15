@@ -2,7 +2,7 @@ const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
 
 const updateOrdersTradeStatusParameters = async (
   orderId,

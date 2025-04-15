@@ -2,6 +2,8 @@ const { dd_positions } = require("../../models/position/positionModels");
 const {
   successResponse,
   errorResponse,
+  InternalServerError,
+  NotFoundError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
@@ -34,7 +36,11 @@ const {
   cancelGTTRealOrder,
 } = require("../order/orderMethods");
 
-const { createOrUpdatePosition, getMarketPrice } = require("./positionMethods");
+const {
+  getPositionValueRequiredParameterList,
+  createOrUpdatePosition,
+  getMarketPrice,
+} = require("./positionMethods");
 const nodemailer = require("../nodemailer");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
@@ -56,7 +62,7 @@ const fetchAllOpenPositions = async (req, res) => {
         postn_user_id: userId,
         postn_position_status: "OPEN",
         postn_trading_mode: tradingMode,
-        isDeletedPosition: false
+        isDeletedPosition: false,
       },
       raw: true,
     });
@@ -69,7 +75,7 @@ const fetchAllOpenPositions = async (req, res) => {
           order_status: "OPEN",
           order_trading_mode: tradingMode,
           order_position_id: position.postn_id,
-          isDeletedOrders: false
+          isDeletedOrders: false,
         },
         raw: true,
       });
@@ -85,9 +91,7 @@ const fetchAllOpenPositions = async (req, res) => {
         raw: true,
       });
 
-      position.number_of_orders = convertToCurrency(
-        activeOpenOrdersCount || 0
-      );
+      position.number_of_orders = convertToCurrency(activeOpenOrdersCount || 0);
       let isNoFollowUp = true;
       for (let order of orderList) {
         if (order.order_follow_up == "Buy&Sell") {
@@ -111,7 +115,15 @@ const fetchAllOpenPositions = async (req, res) => {
     return successResponse(res, 200, "Success", positionDetails);
   } catch (error) {
     console.log(error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Open All Positions."
+      ),
+      req.url
+    );
   }
 };
 
@@ -131,7 +143,7 @@ const closePosition = async (req, res) => {
         lad_position_id: postnId,
         lad_deleted: 0,
         lad_current_quantity: { [Op.gt]: 0 },
-        isDeleteLadImp: false
+        isDeleteLadImp: false,
       },
       order: [["createdAt", "ASC"]],
       raw: true,
@@ -144,10 +156,10 @@ const closePosition = async (req, res) => {
     let stockName = null;
     let ladDefaultBuySellQuantity = null;
 
-    const price = await getMarketPrice(laders[0], laders[0].lad_trading_mode);
+    const price = await getMarketPrice(laders[0]);
 
     if (laders) {
-      console.log("laders___", laders)
+      console.log("laders___", laders);
       tickerName = laders[0].lad_ticker;
       tickerId = laders[0].lad_ticker_id;
       openPrice = productType === "LIMIT" ? limitPrice : price;
@@ -165,13 +177,15 @@ const closePosition = async (req, res) => {
           };
         }
       });
-
     }
 
     // create order for unsold stocks
-    const recentRun = await dd_recent_run.findOne({ where: { user_id: userId, trading_mode: laders[0].lad_trading_mode } })
+    const recentRun = await dd_recent_run.findOne({
+      where: { user_id: userId, trading_mode: laders[0].lad_trading_mode },
+    });
 
-    const units = ladderInfoAccordingToExchange[laders[0].lad_exchange].unsoldStockPrice;
+    const units =
+      ladderInfoAccordingToExchange[laders[0].lad_exchange].unsoldStockPrice;
     const orderData = {
       order_type: "SELL",
       order_status: "OPEN",
@@ -189,10 +203,11 @@ const closePosition = async (req, res) => {
       order_stock_name: tickerName,
       order_follow_up: "NO_FOLLOW_UP",
       // order_ladder_id: laders[0].lad_id,
-      recent_run: recentRun?.dataValues?.recent_run_id
+      recent_run: recentRun?.dataValues?.recent_run_id,
     };
 
-    await dd_orders.update({ order_status: "CLOSED" },
+    await dd_orders.update(
+      { order_status: "CLOSED" },
       {
         where: {
           order_position_id: postnId,
@@ -228,13 +243,15 @@ const closePosition = async (req, res) => {
         brokerOrderDetails.status == "Executed" &&
         brokerOrderDetails.orderType == "SELL"
       ) {
-
         sellOrderObject.order_ladder_id = ladder.lad_id;
-        await dd_orders.update({ order_ladder_id: ladder.lad_id }, {
-          where: {
-            order_id: sellOrderObject.order_id
+        await dd_orders.update(
+          { order_ladder_id: ladder.lad_id },
+          {
+            where: {
+              order_id: sellOrderObject.order_id,
+            },
           }
-        })
+        );
 
         executionStatus = brokerOrderDetails.status;
         currentExecutedPrice += brokerOrderDetails.executedPrice;
@@ -266,11 +283,13 @@ const closePosition = async (req, res) => {
         );
         jsonData.ticketNumber = order.id;
         jsonData.sellQuantity = order.units;
-        jsonData.profit = convertToCurrency((
-          -order.units *
-          (convertToCurrency(brokerOrderDetails.executedPrice) -
-            convertToCurrency(purchasePrice))
-        ).toFixed(2));
+        jsonData.profit = convertToCurrency(
+          (
+            -order.units *
+            (convertToCurrency(brokerOrderDetails.executedPrice) -
+              convertToCurrency(purchasePrice))
+          ).toFixed(2)
+        );
 
         await create_user_activity(
           `${sellOrderObject.order_stock_name} Sell Order Executed.`,
@@ -372,10 +391,7 @@ const closePosition = async (req, res) => {
         );
 
         const cashNeededForCurrentOrder =
-          await calculateCashNeededForCurrentOrder(
-            sellOrderObject,
-            ladder
-          );
+          await calculateCashNeededForCurrentOrder(sellOrderObject, ladder);
 
         await create_user_activity(
           `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
@@ -480,7 +496,6 @@ const closePosition = async (req, res) => {
         // );
         console.log("at line number 3760");
       }
-
     }
 
     if (executionStatus == "Executed") {
@@ -499,11 +514,14 @@ const closePosition = async (req, res) => {
         })
       );
 
-      await dd_orders.update({ order_ladder_id: null }, {
-        where: {
-          order_id: sellOrderObject.order_id
+      await dd_orders.update(
+        { order_ladder_id: null },
+        {
+          where: {
+            order_id: sellOrderObject.order_id,
+          },
         }
-      });
+      );
 
       await dd_positions.update(
         { postn_position_status: "CLOSED" },
@@ -548,26 +566,31 @@ const ClosePositions = async (req, res) => {
         lad_position_id: postnId,
         lad_deleted: 0,
         lad_current_quantity: { [Op.gt]: 0 },
-        isDeleteLadImp: false
+        isDeleteLadImp: false,
       },
       order: [["createdAt", "ASC"]],
       raw: true,
     });
 
     if (!laders.length) {
-      return errorResponse(res, 404, "No active ladders found for the position.");
+      throw NotFoundError("No active ladders found for the position.");
     }
 
-    const price = await getMarketPrice(laders[0], laders[0].lad_trading_mode);
+    const price = await getMarketPrice(laders[0]);
 
+    // calculate total unsold stocks
     let ladderInfoAccordingToExchange = {};
     let exchanges = [];
+
     laders.forEach((lader) => {
       if (ladderInfoAccordingToExchange[lader.lad_exchange]) {
-        ladderInfoAccordingToExchange[lader.lad_exchange].unsoldStockPrice += lader.lad_current_quantity;
+        ladderInfoAccordingToExchange[lader.lad_exchange].unsoldStockPrice +=
+          lader.lad_current_quantity;
       } else {
         exchanges.push(lader.lad_exchange);
-        ladderInfoAccordingToExchange[lader.lad_exchange] = { unsoldStockPrice: lader.lad_current_quantity };
+        ladderInfoAccordingToExchange[lader.lad_exchange] = {
+          unsoldStockPrice: lader.lad_current_quantity,
+        };
       }
     });
 
@@ -678,7 +701,11 @@ const ClosePositions = async (req, res) => {
             totalRealizedProfit += trade.trade_realized_profit || 0;
 
             await dd_trades.update(
-              { trade_status: "SETTLED", trade_unsettled_trade_units: 0, trade_settled_trade_units: trade.trade_unsettled_trade_units },
+              {
+                trade_status: "SETTLED",
+                trade_unsettled_trade_units: 0,
+                trade_settled_trade_units: trade.trade_unsettled_trade_units,
+              },
               { where: { trade_id: trade.trade_id, trade_status: "UNSETTLED" } }
             );
           })
@@ -721,7 +748,17 @@ const ClosePositions = async (req, res) => {
           console.log("error in close position");
         }
       }
-
+      
+      await create_user_activity(
+        `Position closed, position ID: ${orderData.order_position_id}.`,
+        orderData.order_user_id,
+        null,
+        {},
+        "Calculate Details",
+        1,
+        null,
+        res
+      );
       return successResponse(res, 200, "Success", "Position successfully closed.");
     } else {
       await create_user_activity(
@@ -734,15 +771,18 @@ const ClosePositions = async (req, res) => {
         null,
         res
       );
-
       return successResponse(res, 200, "Success", "Sell order created for close position.");
-
     }
-
-
-
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while Close Position."
+      ),
+      req.url
+    );
   }
 };
 
@@ -753,20 +793,21 @@ const downloadPositionCsv = async (req, res) => {
         postn_user_id: parseInt(req.params.id),
         postn_position_status: "OPEN",
         isDeletedPosition: false,
-        postn_trading_mode: req.current_trading_mode
+        postn_trading_mode: req.current_trading_mode,
       },
       raw: true,
     });
     console.log("userAllPositions", userAllPositions);
     if (userAllPositions.length === 0) {
-      return res.status(404).send({
-        status: false,
-        message: "Not Found",
-        error: {
-          description: "No position found.",
-          suggestion: "Please check your search criteria and try again.",
-        },
-      });
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "No position found.",
+          404,
+          "Please check your search criteria and try again."
+        ),
+        req.url
+      );
     }
 
     let filteredPositions = [];
@@ -783,17 +824,15 @@ const downloadPositionCsv = async (req, res) => {
       //   raw: true,
       // });
 
-
       let currentPrice = await dd_user_stock.findOne({
         where: {
           us_ticker_id: position.postn_ticker_id,
           user_id: parseInt(req.params.id),
-          isDeleteUserStock: false
+          isDeleteUserStock: false,
         },
         attributes: ["us_simulated_price"],
         raw: true,
       });
-
 
       console.log("currentPrice", currentPrice);
 
@@ -802,7 +841,7 @@ const downloadPositionCsv = async (req, res) => {
         where: {
           lad_user_id: parseInt(req.params.id),
           lad_ticker: position.postn_ticker,
-          lad_trading_mode: req.current_trading_mode
+          lad_trading_mode: req.current_trading_mode,
         },
         raw: true,
       });
@@ -811,9 +850,9 @@ const downloadPositionCsv = async (req, res) => {
       // Calculate total profit/loss
       let totalProfitLoss =
         parseInt(position.postn_total_quantity) *
-        parseFloat(currentPrice.us_simulated_price) -
+          parseFloat(currentPrice.us_simulated_price) -
         parseFloat(ladderDetails.lad_initial_buy_price) *
-        parseInt(ladderDetails.lad_initial_buy_quantity);
+          parseInt(ladderDetails.lad_initial_buy_quantity);
 
       // Fill tempObj with calculated details
       tempObj.no = filteredPositions.length + 1;
@@ -821,7 +860,8 @@ const downloadPositionCsv = async (req, res) => {
       tempObj.quantity = position.postn_total_quantity;
       tempObj.total_profit_and_loss = totalProfitLoss;
       tempObj.average_purchase_price = (
-        -Number(position.postn_cash_gain) / Number(position.postn_total_quantity)
+        -Number(position.postn_cash_gain) /
+        Number(position.postn_total_quantity)
       ).toFixed(2);
       tempObj.current_price = parseFloat(currentPrice.us_simulated_price);
       filteredPositions.push(tempObj);
@@ -854,11 +894,15 @@ const downloadPositionCsv = async (req, res) => {
     console.log("filteredPositions", filteredPositions);
 
     if (filteredPositions.length == 0) {
-      return errorResponse(res, 400, "No position data found", {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion: "Please try again later or contact support.",
-      });
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "No position found.",
+          404,
+          "Please check your search criteria and try again."
+        ),
+        req.url
+      );
     }
     nodemailer.nodemailer(
       filteredPositions,
@@ -869,26 +913,25 @@ const downloadPositionCsv = async (req, res) => {
       otherAttachments
     );
 
-    return res.status(200).send({
-      status: true,
-      message:
-        "The position CSV file has been generated and sent to your email.",
-      success: {
+    return successResponse(
+      res,
+      200,
+      "The position CSV file has been generated and sent to your email.",
+      {
         description: "CSV file created and emailed.",
         suggestion: "Please check your email for the CSV file.",
-      },
-    });
+      }
+    );
   } catch (err) {
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion: "Please try again later or contact support.",
-      },
-      err: err.message,
-    });
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred on the server.",
+        500,
+        "Please try again later or contact support."
+      ),
+      req.url
+    );
   }
 };
 
@@ -896,5 +939,5 @@ module.exports = {
   fetchAllOpenPositions,
   closePosition,
   downloadPositionCsv,
-  ClosePositions
+  ClosePositions,
 };

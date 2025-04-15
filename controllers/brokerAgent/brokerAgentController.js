@@ -1,6 +1,6 @@
 const { Op } = require("sequelize");
 const { dd_registrations } = require("../../util/associations");
-const { successResponse, errorResponse } = require("../errorhandler/responseHandler");
+const { successResponse, errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
 
 const searchBrokerFromRegistration = async (req, res) => {
     try {
@@ -24,7 +24,15 @@ const searchBrokerFromRegistration = async (req, res) => {
         }
 
     } catch (error) {
-        return errorResponse(res, 500, error.message, error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while search Broker From Registration."
+            ),
+            req.url
+          );
     }
 }
 
@@ -47,7 +55,15 @@ const addBrokerAgent = async (req, res) => {
         } else return successResponse(res, 200, "Broker agent already exist.");
 
     } catch (error) {
-        return errorResponse(res, 500, error.message, error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while addBrokerAgent."
+            ),
+            req.url
+          );
     }
 }
 
@@ -75,7 +91,15 @@ const getAllBrokersByCustomerId = async (req, res) => {
             return successResponse(res, 200, "Customer broker details fetched successfully.", []);
         }
     } catch (error) {
-        return errorResponse(res, 500, error.message, error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while getAllBrokersByCustomerId."
+            ),
+            req.url
+          );
     }
 }
 

@@ -1,10 +1,13 @@
 const nodemailer = require("nodemailer");
+require("dotenv").config();
+
 let transporter = nodemailer.createTransport({
-  host: "pro.turbo-smtp.com",
-  port: 587,
+  host: process.env.SMTP_HOST,
+  port: process.env.SMTP_PORT,
+  secure: true,
   auth: {
-    user: process.env.SMTP_USERNAME1,
-    pass: process.env.SMTP_PASSWORD1,
+    user: process.env.AWS_SES_ACCESS_KEY_ID,
+    pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
   },
 });
 

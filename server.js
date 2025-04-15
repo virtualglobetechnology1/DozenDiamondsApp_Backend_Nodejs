@@ -50,9 +50,7 @@ const { errorResponse } = require("./controllers/errorhandler/responseHandler");
 const {
   handleSimulationPaper,
 } = require("./controllers/ladder/ladderPracticeMarketMethods");
-const {
-  handleWebsocket,
-} = require("./controllers/websocket/websocketController");
+
 const { dd_stock } = require("./models/stock/stockModel");
 const { dd_selected_stocks, dd_registrations } = require("./util/associations");
 const {
@@ -109,8 +107,8 @@ app.use(
 );
 
 useTreblle(app, {
-  apiKey: "S37XcYOY1y1F0UdXR4SwPRaGyhuhA4Ov",
-  projectId: "Vr9nwCu78HCPfCjO",
+  apiKey: "3GZzhcNlFbmgvx2WdRPI3FnjM2PNo7OciciK2slUsCqDLsrGzd2O4OzBls1bXA6B",
+  projectId: "5TZjlsg64jMTJX3",
 });
 app.use(compression());
 app.use(responseTime());
@@ -154,7 +152,7 @@ const limiter = rateLimit({
   message: "Too Many Requests",
 });
 
-app.use(limiter);
+// app.use(limiter);
 app.use((req, res, next) => {
   return res.status(429).send("Invalid Route");
 });
@@ -228,6 +226,7 @@ notificationQueue.process(async (job) => {
 //   }
 // });
 
+// changeTimeToRecoverInLadder();
 setInterval(addDeviceLog, intervalForSocketData);
 setInterval(addPlatformActiveLog, intervalForSocketData);
 app.set("view engine", "ejs");

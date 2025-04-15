@@ -1,3 +1,4 @@
+const { errorResponse, BadRequestError, NotFoundError, successResponse, InternalServerError } = require("../errorhandler/responseHandler");
 const {
   checkCsvStatus,
   checkTradingMode,
@@ -10,10 +11,37 @@ module.exports = {
   getComponentStatus: async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) {
+        return errorResponse(
+          res,
+          new BadRequestError("Invalid user ID", 400, "User ID must be a valid number."),
+          req.url
+        );
+      }
       const CsvStatusData = await checkCsvStatus(userId);
-
+      if (!CsvStatusData) {
+        return errorResponse(
+          res,
+          new NotFoundError("CSV status not found", 404, "No CSV status data available for this user."),
+          req.url
+        );
+      }
       const CurrentTradingMode = await checkTradingMode(userId);
+      if (!CurrentTradingMode) {
+        return errorResponse(
+          res,
+          new NotFoundError("Trading mode not found", 404, "No trading mode found for this user."),
+          req.url
+        );
+      }
       const CurrentTradingStatus = await checkTradingStatus(userId);
+      if (!CurrentTradingStatus) {
+        return errorResponse(
+          res,
+          new NotFoundError("Trading status not found", 404, "No trading status found for this user."),
+          req.url
+        );
+      }
       const isAnyLadderActive = await checkIsAnyLadderActive(
         userId,
         CurrentTradingMode.currentTradingStatus
@@ -32,27 +60,13 @@ module.exports = {
         anyLadderActive: isAnyLadderActive.anyLadderActive,
         anyLadderExists: anyLadderExists.anyLadderExists,
       };
-      return res.status(200).send({
-        status: true,
-        message: "Success",
-        success: {
-          description: "Components status data retrieved successfully.",
-          suggestion: "Review the retrieved components status.",
-        },
-        data: result,
-      });
+      return successResponse(res, 200, "Components status retrieved successfully.", result);
     } catch (err) {
-      return res.status(500).send({
-        status: false,
-        message: "Internal Server Error",
-        error: {
-          code: "SERVER_ERROR",
-          description: "An unexpected error occurred on the server.",
-          suggestion:
-            "Please try again later or contact support if the issue persists.",
-        },
-        err: err.message,
-      });
+      return errorResponse(
+        res,
+        new InternalServerError(err.message, 500, "An unexpected error occurred on the server."),
+        req.url
+      );
     }
   },
 };

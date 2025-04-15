@@ -4,6 +4,8 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const {
   errorResponse,
   successResponse,
+  BadRequestError,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 
 // Function to fetch and process stock data
@@ -12,7 +14,6 @@ const checkAndFetchStockPrices = async (req, res) => {
     const userId = req.params.id;
     const tradingMode = req.current_trading_mode
 
-    // Fetch user's stocks
     const userStocks = await dd_user_stock.findAll({
       attributes: ["us_ticker_id"], // Only fetch ticker_id
       where: { user_id: userId, isDeleteUserStock: false ,trading_mode:tradingMode },
@@ -20,15 +21,19 @@ const checkAndFetchStockPrices = async (req, res) => {
     });
 
     if (userStocks.length === 0) {
-      return errorResponse(res, 400, "No Stock Found");
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "No Stocks Found",
+          404,
+          "No stocks found for the user."
+        ),
+        req.url
+      );
     }
 
-    // Extract ticker_ids into an array
     const tickerIds = userStocks.map((stock) => stock.us_ticker_id);
 
-    console.log(`Ticker IDs for user ${userId}:`, tickerIds);
-
-    // Fetch ticker prices from dd_stock table
     const tickerPrices = await dd_stock.findAll({
       attributes: ["ticker_id", "ticker_price", "ticker_name"],
       where: { ticker_id: tickerIds }, // Match ticker_ids
@@ -36,24 +41,14 @@ const checkAndFetchStockPrices = async (req, res) => {
     });
 
     if (tickerPrices.length === 0) {
-      return successResponse(res, 400, "No Stock Found");
+      return successResponse(res, 200, "No Stock Found");
     }
-
     return successResponse(res, 200, "SuccessFully Fetched Data", tickerPrices);
-
-    // Perform any further processing with tickerPrices
   } catch (error) {
     return errorResponse(
       res,
-      500,
-      "Internal Server Error",
-      {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      error.message
+      new InternalServerError("Server Error", 500, error.message),
+      req.url
     );
   }
 };

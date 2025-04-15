@@ -4,6 +4,9 @@ const {
 const {
   successResponse,
   errorResponse,
+  BadRequestError,
+  NotFoundError,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -110,6 +113,19 @@ const getUserAccountCashDetails = async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
     const tradingMode = req.current_trading_mode;
+
+    if (!userId || isNaN(userId)) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Invalid User ID",
+          400,
+          "The provided user ID is not valid."
+        ),
+        req.url
+      );
+    }
+
     const accountDetails = await dd_user_account_details.findOne({
       attributes: [
         "account_unallocated_cash",
@@ -128,19 +144,31 @@ const getUserAccountCashDetails = async (req, res) => {
       },
       raw: true,
     });
-
+    if (!accountDetails) {
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "Account Details Not Found",
+          404,
+          "No account details found for the given user ID and trading mode."
+        ),
+        req.url
+      );
+    }
     return successResponse(res, 200, "Success", accountDetails);
   } catch (error) {
     console.log("error", error);
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, error.message),
+      req.url
+    );
   }
 };
 const getUserAccountDetails = async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
     const tradingMode = req.current_trading_mode;
-    console.log("tradingMode here", tradingMode);
-    console.log("userId", userId);
     let accountDetails = await dd_user_account_details.findOne({
       attributes: { exclude: ["createdAt", "updatedAt"] },
       where: {
@@ -151,6 +179,17 @@ const getUserAccountDetails = async (req, res) => {
       raw: true,
     });
 
+    if (!accountDetails) {
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "Account Details Not Found",
+          404,
+          "No account details found for the given user."
+        ),
+        req.originalUrl
+      );
+    }
     console.log("accountDetails", accountDetails);
     accountDetails.position_value_required_parameters =
       await getPositionValueRequiredParameterList(userId);
@@ -189,8 +228,18 @@ const getUserAccountDetails = async (req, res) => {
       raw: true,
     });
 
+    if (!ladderDetails) {
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "Ladder Details Not Found",
+          404,
+          "Ladder details not found for the given user."
+        ),
+        req.originalUrl
+      );
+    }
     console.log("ladderDetails", ladderDetails);
-
     const activeTradesCount = await dd_trades.count({
       where: {
         trade_user_id: userId,
@@ -221,7 +270,6 @@ const getUserAccountDetails = async (req, res) => {
       raw: true,
     });
 
-    console.log("sSList", sSList);
 
     const visitedTickers = [...new Set(sSList.map((ss) => ss.us_ticker))];
 
@@ -263,8 +311,11 @@ const getUserAccountDetails = async (req, res) => {
     accountDetails.currentPrices = currenPriceParameterList;
     return successResponse(res, 200, "Success", accountDetails);
   } catch (error) {
-    console.log("error in acccount details", error);
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, error.message),
+      req.originalUrl
+    );
   }
 };
 

@@ -1,5 +1,5 @@
 
-const { errorResponse, successResponse } = require("../errorhandler/responseHandler")
+const { errorResponse, successResponse, InternalServerError } = require("../errorhandler/responseHandler")
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels")
 
 
@@ -37,8 +37,6 @@ const updateLadderStatusParameters = async (ladderId, ladderCashGain, ladderLast
         
         const isLadderStatusParameters = await dd_ladders_implementation.update(updateData, { where: { lad_id: ladderId } })
 
-        // console.log("numberOfStepsBelow", numberOfStepsBelow)
-        // console.log("isLadderStatusParameters", isLadderStatusParameters)
     } catch (error) {
         console.log("error", error)
         throw error;

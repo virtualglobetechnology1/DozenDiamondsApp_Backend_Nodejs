@@ -1,4 +1,4 @@
-const { Sequelize, Op } = require("sequelize");
+const { Op, Sequelize } = require("sequelize");
 const { dd_user_activity } = require("../../models/Activity/activityModel");
 const {
   dd_ladders_definition,
@@ -16,7 +16,9 @@ const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
 const { dd_selected_stocks } = require("../../util/associations");
-const moment = require("moment");
+const moment = require('moment')
+
+
 const updateAllTablesRecentRuns = async (inActiveRunId, userId,tradingMode) => {
   try {
     console.log("here are the parameters", userId);
@@ -281,12 +283,13 @@ const updateAllTablesRecentRuns = async (inActiveRunId, userId,tradingMode) => {
 };
 
 const findRunIds = async (findAllDeleted, userId) => {
-  try {
+  try {    
     const runIds = await dd_run.findAll({
       where: { userId: userId, Deleted: findAllDeleted ? "yes" : "no" },
       attributes: ["run_id","created_at","updated_at"],
       raw: true,
     });
+
     if (runIds.length === 0) {
       return []; 
     }
@@ -314,4 +317,7 @@ const findRunIds = async (findAllDeleted, userId) => {
     return null;
   }
 };
+
+
+
 module.exports = { updateAllTablesRecentRuns, findRunIds };

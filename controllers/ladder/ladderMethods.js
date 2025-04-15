@@ -2,6 +2,7 @@ const {
   errorResponse,
   successResponse,
   NotFoundError,
+  InternalServerError,
   BadRequestError,
 } = require("../errorhandler/responseHandler");
 const {
@@ -287,6 +288,7 @@ const handleStartTradingMode = async (
         order_ticker_id: ladder.lad_ticker_id,
         order_stock_name: ladder.lad_ticker,
         isDeletedOrders: false,
+        cumulative_executed_orders: 0,
       };
 
       let holdingOrderDetails = {
@@ -384,11 +386,19 @@ const handleStartTradingMode = async (
         );
       }
     }
-    //send to a broker in our case i have created one simulated broker
     successResponse(res, 200, "Trading status updated successfully");
   } catch (error) {
-    throw error;
-    // return errorResponse(res, 500, error);
+    console.log(error);
+
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while start Trading Mode."
+      ),
+      req.url
+    );
   }
 };
 
@@ -514,7 +524,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
     }
   } catch (error) {
     console.error("Error modifying ladder", error);
-    throw new BadRequestError("Failed to modify ladder")
+    throw error;
   }
 };
 
@@ -611,7 +621,15 @@ const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
       next();
     }
   } catch (error) {
-    errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "Failed to fetch app configuration."
+      ),
+      req.url
+    );
   }
 }
 
@@ -656,34 +674,39 @@ const ordergenerator = async (lad_id, tradingMode) => {
       );
     }
   } catch (error) {
-    errorResponse(res, 500, error.message, error);
+    throw error;
   }
 }
 
 const getMarketPrice = async (ladderDetails) => {
-  const stockData = await dd_user_stock.findOne({
-    attributes: ["us_simulated_price"],
-    where: {
-      user_id: ladderDetails.lad_user_id,
-      us_ticker_id: ladderDetails.lad_ticker_id,
-      isDeleteUserStock: false
-    },
-    raw: true,
-  });
-
-  const ltpStockPrice = await dd_stock.findOne({
-    where: { ticker_id: ladderDetails.lad_ticker_id },
-    attributes: ["ticker_price"],
-    raw: true,
-  });
-
-  let price;
-  if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
-    price = ltpStockPrice?.ticker_price;
-  } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
-    price = stockData?.us_simulated_price;
+  try {
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: {
+        user_id: ladderDetails.lad_user_id,
+        us_ticker_id: ladderDetails.lad_ticker_id,
+        isDeleteUserStock: false
+      },
+      raw: true,
+    });
+  
+    const ltpStockPrice = await dd_stock.findOne({
+      where: { ticker_id: ladderDetails.lad_ticker_id },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+  
+    let price;
+    if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
+      price = ltpStockPrice?.ticker_price;
+    } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
+      price = stockData?.us_simulated_price;
+    }
+    return price
+    
+  } catch (error) {
+    throw error;
   }
-  return price
 }
 module.exports = {
   findNameAndExchange,

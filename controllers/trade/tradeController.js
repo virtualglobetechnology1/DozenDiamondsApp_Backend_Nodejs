@@ -6,7 +6,9 @@ const {
 const {
   successResponse,
   errorResponse,
+  InternalServerError,
   NotFoundError,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
@@ -79,7 +81,15 @@ const fetchAllUnsettledTrades = async (req, res) => {
     return successResponse(res, 200, "Success", tradeDetails);
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching All Unsettled Trades."
+      ),
+      req.url
+    );
   }
 };
 
@@ -104,7 +114,11 @@ const replicateTradeController = async function (req, res) {
     });
 
     if (!trade) {
-      throw new NotFoundError("Trade not found");
+      return errorResponse(
+        res,
+        new NotFoundError("Trade not found", 404, "The requested trade does not exist."),
+        req.url
+      );
     }
 
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -196,9 +210,7 @@ const replicateTradeController = async function (req, res) {
       );
     }
 
-    res.status(200).send({
-      status: true,
-      message: "Success",
+    return successResponse(res, 200, "Success", {
       success: {
         description: "Replica Trade Successfully Done.",
         suggestion: "No further action is required.",
@@ -206,7 +218,11 @@ const replicateTradeController = async function (req, res) {
     });
   } catch (error) {
     console.log("tradeResponse", error);
-    return res.status(500).send({ status: false, message: error.message });
+    return errorResponse(
+      res,
+      new InternalServerError("Server error", 500, "Failed to create audit log."),
+      req.url
+    );
   }
 };
 
@@ -231,7 +247,11 @@ const reduceTradeController = async function (req, res) {
     });
 
     if (!trade) {
-      throw new NotFoundError("Trade not found");
+      return errorResponse(
+        res,
+        new BadRequestError("Trade not found", 400, "The requested trade does not exist."),
+        req.url
+      );
     }
 
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -328,7 +348,11 @@ const reduceTradeController = async function (req, res) {
       },
     });
   } catch (error) {
-    return res.status(500).send({ status: false, message: error.message });
+    return errorResponse(
+      res,
+      new InternalServerError("Server error", 500, "Failed to reduce Trade."),
+      req.url
+    );
   }
 };
 
@@ -361,10 +385,15 @@ const downloadTradeCsv = async (req, res) => {
     });
 
     if (tradeData.length === 0) {
-      return res.status(404).send({
-        status: false,
-        message: "No Trade data available to generate a CSV file.",
-      });
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "No Trade data available to generate a CSV file.",
+          404,
+          "Please ensure that your search criteria are correct or that the trade data exists. If you need assistance with creating trade data or have any queries, please contact support."
+        ),
+        req.url
+      );
     }
 
     console.log(tradeData,"tradeData");
@@ -391,7 +420,7 @@ const downloadTradeCsv = async (req, res) => {
     });
 
     if (!userDetails) {
-      return res.status(404).send({ status: false, message: "User not found" });
+      return errorResponse(res, new NotFoundError("User not found", 404, "Please ensure that the user ID is correct or that the user exists. If you need assistance with creating a user or have any queries, please contact support."), req.url);
     }
 
        let emailSubject = "User-Open-Order-CSV";
@@ -405,11 +434,10 @@ const downloadTradeCsv = async (req, res) => {
                   not hesitate to contact us.`,
       };
        if (filteredCsvTradeData.length == 0) {
-         return errorResponse(res, 400, "No order data found", {
-           code: "NO_DATA_FOUND",
-           description: "We could not find any order data matching your request.",
-           suggestion: "Please contact support for further assistance.",
-         });
+         return errorResponse(res, 
+          new BadRequestError("No order data found",400,"We could not find any order data matching your request."),
+          req.url
+         )
        }
        const otherAttachments = [
         {
@@ -427,29 +455,27 @@ const downloadTradeCsv = async (req, res) => {
          otherAttachments
        );
    
-       return res.status(200).send({
-         message:
-           "The Trade CSV file has been generated and sent to your email.",
-         success: {
+       return successResponse(
+         res,
+         200,
+         "The Trade CSV file has been generated and sent to your email.",
+         {
            description:
              "The CSV file containing your requested Trade data has been successfully created and emailed to you.",
            suggestion:
              "Please check your email to download and review the CSV file.",
-         },
-         status: true,
-       });
+         }
+       );
      } catch (err) {
-       res.status(500).send({
-         status: false,
-         message: "Internal Server Error",
-         error: {
-           code: "SERVER_ERROR",
-           description: "An unexpected error occurred on the server.",
-           suggestion:
-             "Please try again later or contact support if the issue persists.",
-         },
-         err: err.message,
-       });
+       return errorResponse(
+         res,
+         new InternalServerError(
+           "An unexpected error occurred on the server.",
+           500,
+           "Failed to download CSV file."
+         ),
+         req.url
+       );
      }
 };
 

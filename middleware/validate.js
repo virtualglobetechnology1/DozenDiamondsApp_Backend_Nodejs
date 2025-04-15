@@ -1,6 +1,9 @@
 const {
   errorResponse,
   successResponse,
+  BadRequestError,
+  InternalServerError,
+  NotFoundError,
 } = require("../controllers/errorhandler/responseHandler");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ladders_implementation } = require("../models/ladder/ladderModels");
@@ -22,6 +25,16 @@ const validateCreateLadderdata = (req, res, next) => {
   try {
     if (!req.body.lad_cash_assigned) {
       lad_cash_allocated = parseFloat(req.body.lad_cash_allocated);
+
+      if (isNaN(lad_cash_allocated) || lad_cash_allocated <= 0) {
+        return errorResponse(
+          res,
+          new InternalServerError("Invalid Input", 400, "lad_cash_allocated must be a valid positive number."),
+          req.url
+        );
+      }
+
+
       let divisor = Math.pow(10, Math.floor(Math.log10(lad_cash_allocated)));
       console.log(divisor);
       let lad_cash_assigned = Math.ceil(lad_cash_allocated / divisor) * divisor;
@@ -30,13 +43,19 @@ const validateCreateLadderdata = (req, res, next) => {
     const { error: bodyError } = ladderSchema.validate(req.body);
     console.log("bodyError", bodyError);
     if (bodyError) {
-      return res
-        .status(400)
-        .json({ status: false, error: bodyError.details[0].message });
+     return errorResponse(
+        res,
+        new BadRequestError("Validation Error", 400, bodyError.details[0].message),
+        req.url
+      );
     }
     next();
   } catch (error) {
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError("Internal Server Error", 500, "An unexpected error occurred on the server."),
+      req.url
+    );
   }
 };
 const isUserStockInSelectedStockList = async (req, res, next) => {
@@ -53,18 +72,29 @@ const isUserStockInSelectedStockList = async (req, res, next) => {
       raw: true,
     });
     console.log("dd_selected_stocks ..result", result);
-    if (result == null) {
-      return errorResponse(res, 400, "Ladder creation failed", {
-        description:
-          "Please select this stock in your stock list first. Ensure all stock values are accurate before proceeding.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-        code: "CLIENT_ERROR",
-      });
+    
+    if (!result) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Ladder creation failed",
+          400,
+          "Please select this stock in your stock list first. Ensure all stock values are accurate before proceeding."
+        ),
+        req.url
+      );
     }
     next();
   } catch (error) {
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while verifying stock selection."
+      ),
+      req.url
+    );
   }
 };
 const isDuplicateLadder = async (req, res, next) => {
@@ -78,15 +108,24 @@ const isDuplicateLadder = async (req, res, next) => {
       raw: true,
     });
     if (isDuplicate) {
-      return errorResponse(res, 400, "Ladder creation failed", {
-        description: "Duplicate ladder.",
-        suggestion: "Please edit ladder parameters.",
-        code: "CLIENT_ERROR",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError("Ladder creation failed",400,"Duplicate ladder."),
+        req.url
+      )
+    
     }
     next();
   } catch (error) {
-    return errorResponse(res, 500, error.message, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while verifying stock selection."
+      ),
+      req.url
+    );
   }
 };
 
@@ -103,7 +142,11 @@ const validateUpdateLadStatus = (req, res, next) => {
   });
   console.log(error);
   if (error) {
-    return errorResponse(res, 400, error.details[0].message);
+    return errorResponse(
+      res,
+      new BadRequestError("Validation while updating All ladder Status Error", 400, error.details[0].message),
+      req.url
+    );
   }
   next();
 };
@@ -112,9 +155,12 @@ const validateUpdateAllLadderStatus = (req, res, next) => {
     lad_user_id: req.params.id,
     lad_status: req.body.lad_status,
   });
-  console.log("error", error);
   if (error) {
-    return errorResponse(res, 400, error.details[0].message);
+    return errorResponse(
+      res,
+      new BadRequestError("Validation while updating All ladder Status Error", 400, error.details[0].message),
+      req.url
+    );
   }
   next();
 };
@@ -122,11 +168,19 @@ const validateUpdateLadder = async (req, res, next) => {
   try {
     const { error } = ladderUpdateSchema.validate(req.body);
     if (error) {
-      return errorResponse(res, 400, error.details[0].message);
+      return errorResponse(
+        res,
+        new BadRequestError("Validation while updating ladder Error", 400, error.details[0].message),
+        req.url
+      );
     }
     next();
   } catch (error) {
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError("Internal Server Error", 500, "An unexpected error occurred on the server."),
+      req.url
+    );
   }
 };
 const validateWithdrawCashToLadder = async (req, res, next) => {
@@ -259,12 +313,15 @@ const validateAndSearchticker = async (req, res, next) => {
       return successResponse(res, 200, "Success", result);
     }
     if (!req.query.pageNumber) {
-      return errorResponse(res, 400, "pageNumber is required in query params");
+      return errorResponse(res, new BadRequestError("", 400, "pageNumber is required in query params"), req.url);
     }
     next();
   } catch (error) {
     console.log(error);
-    errorResponse(res, 500);
+    return errorResponse(res,
+      new InternalServerError(err.message, 500, "An unexpected error occurred on the server."),
+      req.url
+    );
   }
 };
 const validateCountry = (req, res, next) => {
@@ -293,48 +350,83 @@ const validateAddStockInSstbl = (req, res, next) => {
   });
 
   if (error) {
-    return errorResponse(res, 400, error.details[0].message);
+    return errorResponse(
+      res,
+      new BadRequestError(
+        "Validation Error",
+        400,
+        error.details[0].message
+      ),
+      req.url
+    );
   }
 
   next();
 };
 const validateMaxStockLimit = async (req, res, next) => {
-  const userId = convertToUnits(req.params.id);
-  const stockInUsedCount = await dd_selected_stocks.count({
-    where: { ss_reg_id: userId, ss_removed: 0, isDeletedSelectedStocks: false },
-  });
-  console.log("stockInUsedCount", stockInUsedCount);
-  if (stockInUsedCount >= 12) {
-    errorResponse(res, 400, "Limit error", {
-      description: "User cannot add more than the allowed limit i.e(12).",
-      suggestion:
-        "Please try again later or contact support if the issue persists.",
-      code: "CLIENT_ERROR",
+  try {
+    const userId = convertToUnits(req.params.id);
+    const stockInUsedCount = await dd_selected_stocks.count({
+      where: { ss_reg_id: userId, ss_removed: 0, isDeletedSelectedStocks: false },
     });
-  } else {
-    next();
+    console.log("stockInUsedCount", stockInUsedCount);
+    if (stockInUsedCount >= 12) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Limit Exceeded",
+          400,
+          "User cannot add more than the allowed limit (12)."
+        ),
+        req.url
+      );
+    } else {
+      next();
+    }
+  } catch (error) {
+    console.error("Error in validateMaxStockLimit:", error);
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, error.message),
+      req.url
+    );
   }
 };
 
 const validateTradingIsEnable = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
-    console.log("userId", userId);
     const userDetails = await dd_registrations.findByPk(userId, { raw: true });
 
-    // console.log("userDetails", userDetails)
-    if (userDetails.reg_enable_trading == 0) {
-      return res.status(403).send({
-        message:
-          "Your trading account has been blocked by the admin. Please contact support for further assistance.",
-        status: false,
-      });
-    } else {
-      next();
+    if (!userDetails) {
+      return errorResponse(
+        res,
+        new NotFoundError("User not found", 404, "No user found with the given ID."),
+        req.url
+      );
     }
+
+        if (userDetails.reg_enable_trading === 0) {
+      return errorResponse(
+        res,
+        new InternalServerError(
+          "Trading Disabled",
+          403,
+          "Your trading account has been blocked by the admin. Please contact support for further assistance."
+        ),
+        req.url
+      );
+    }
+   
+      next();
+    
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, error.message),
+      req.url
+    );
   }
 };
 

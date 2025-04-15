@@ -7,6 +7,9 @@ const {
 const {
   successResponse,
   errorResponse,
+  BadRequestError,
+  InternalServerError,
+  NotFoundError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
 
@@ -16,7 +19,6 @@ const {
   decrementWatchlistCount,
 } = require("./watchListMethod");
 const { processGrammarFixes } = require("../reuse/textCorrectionService");
-const { handleWebsocket } = require("../websocket/websocketController");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 
@@ -26,6 +28,17 @@ const addStockInWatchList = async (req, res) => {
     console.log("here is the request body", req.body);
     const { ticker_id } = req.body;
     console.log("here is thetickerId", ticker_id);
+    if (!Array.isArray(ticker_id) || ticker_id.length === 0) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Invalid Request",
+          400,
+          "ticker_id should be a non-empty array."
+        ),
+        req.url
+      );
+    }
     const alreadyExistsList = [];
     const tradingMode = req.current_trading_mode;
 
@@ -105,13 +118,14 @@ const addStockInWatchList = async (req, res) => {
           : "All stocks are already in the watchlist."
         : "Stocks added to watchlist successfully.";
 
-    const mss = processGrammarFixes(message);
-    return successResponse(res, 200, mss, null);
+    return successResponse(res, 200, processGrammarFixes(message), null);
   } catch (error) {
     console.error("Error adding stock to watchlist:", error);
-    return errorResponse(res, 500, "Internal Server Error", {
-      error: error.message,
-    });
+    return errorResponse(
+      res,
+      new InternalServerError("Internal Server Error", 500, error.message),
+      req.url
+    );
   }
 };
 
@@ -174,11 +188,7 @@ const fetchStocksInWatchList = async (req, res) => {
           raw: true,
         });
         console.log("tickerDetails", tickerDetails, tickerPrice);
-        try {
-          await handleWebsocket(userId, tradingMode?.trading_mode);
-        } catch (wsError) {
-          console.error("Error sending data via WebSocket:", wsError);
-        }
+
         return {
           ...stock,
           exchange: tickerDetails?.ticker_exchange || "Not Found",
@@ -193,7 +203,11 @@ const fetchStocksInWatchList = async (req, res) => {
     return successResponse(res, 200, "Success", enrichedWatchList);
   } catch (error) {
     console.error("Error fetching stocks in watchlist:", error);
-    errorResponse(res, 500, "Internal Server Error", { error: error.message });
+    return errorResponse(
+      res,
+      new InternalServerError("Internal Server Error", 500, error.message),
+      req.url
+    );
   }
 };
 
@@ -214,12 +228,14 @@ const removeStockInWatchList = async (req, res) => {
       raw: true,
     });
 
-    if (istickerIdPresentInWatchList == null) {
-      return errorResponse(res, 404, "Ticker not found", {
-        description: "Invalid ticker ID.",
-        suggestion: "Check the ticker id or contact support for assistance.",
-      });
+    if (!istickerIdPresentInWatchList) {
+      return errorResponse(
+        res,
+        new NotFoundError("Ticker Not Found", 404, "Invalid ticker ID. Please check the ID or contact support."),
+        req.url
+      );
     }
+
     const isWatchListRemoved = await dd_watchlist.update(
       { wl_removed: 1 },
       { where: { wl_reg_id: userId, wl_id: wl_id } }
@@ -235,10 +251,18 @@ const removeStockInWatchList = async (req, res) => {
       res,
       200,
       "Stock removed successfully",
-      isWatchListRemoved
+      { affectedRows: isWatchListRemoved }
     );
   } catch (error) {
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while removing Stock From WatchList."
+      ),
+      req.url
+    );
   }
 };
 

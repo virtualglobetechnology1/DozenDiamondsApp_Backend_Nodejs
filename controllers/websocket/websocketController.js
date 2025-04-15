@@ -11,6 +11,7 @@ const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
   successResponse,
   errorResponse,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { dd_selected_stocks } = require("../../util/associations");
 const { executeOrderForSimulation } = require("../order/orderMethods");
@@ -171,11 +172,10 @@ const openAngelOneWebSocket = async (jwtToken, feedToken) => {
 
 
           // Post-processing
-          // await Promise.all([
-          await ddStockWebSocket(ddStockTableWs);
-          //   userId &&
-          //     handleRealTimePaper(Array.from(updates.map((u) => u.tokenInt))),
-          // ]);
+          await Promise.all([
+            ddStockWebSocket(ddStockTableWs) &&
+              handleRealTimePaper(Array.from(updates.map((u) => u.tokenInt))),
+          ]);
         } catch (error) {
           console.error("Batch processing error:", error);
         } finally {
@@ -280,7 +280,7 @@ const closeAngelOneWebSocket = async (userId, jwtToken, feedToken) => {
       }
     });
   } catch (error) {
-    return errorResponse(res, 500, "Server Error", error);
+    throw new error
   }
 };
 
@@ -317,7 +317,15 @@ const handleWebsocketStartStop = async (req, res) => {
     }
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500, "Server Error", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while handleWebSocket start-stop."
+      ),
+      req.url
+    );
   }
 };
 const handleWebsocket = async (userId, tradingStatus) => {

@@ -3,7 +3,7 @@ const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
 const { Sequelize } = require("sequelize");
 const { convertToCurrency } = require("../reuse/conversion");
 const { calculateCashGain } = require("../calculations/calculations");
@@ -91,8 +91,15 @@ const updateOrdersTradeStatusParameters = async (
     }
   } catch (error) {
     console.log("inside OrderTrades statusParamerter", error);
-    throw error;
-    // return errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating order trades status parameters."
+      ),
+      req.url
+    );
   }
 };
 const updateOrderTradesParameters = async (

@@ -14,7 +14,7 @@ const sequelizeInstance = new Sequelize(
       max: 30, // Maximum number of connections in the pool
       min: 0, // Minimum number of connections in the pool
       acquire: 60000, // Maximum time (ms) Sequelize will wait to acquire a connection
-      idle: 10000, // Maximum time (ms) a connection can be idle before being released
+      idle: 2000, // Maximum time (ms) a connection can be idle before being released
     },
     timezone: "-05:30",
     logging: false,

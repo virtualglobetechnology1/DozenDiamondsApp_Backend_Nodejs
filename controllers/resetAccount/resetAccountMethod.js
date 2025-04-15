@@ -160,6 +160,7 @@ const createRetainLadder = async (
           ticker_exchange: stockExchange,
           stock_security_code: stockDetails.ticker_security_code,
           stock_isin_no: stockDetails.ticker_isin_no,
+          stock_issuer_name:stockDetails.ticker_issuer_name
         },
         { transaction }
       );
@@ -595,23 +596,11 @@ const updateUserAccountDetails = async (userId, tradingMode, runId) => {
   }
 };
 
-// (async () => {
-//   let ladderDetails = await dd_ladders_implementation.findOne({
-//     where: { lad_id: 4516 },
-//     raw: true,
-//   });
 
-//   if (ladderDetails) {
-//     // Convert Sequelize object to plain JS object
-//     let result = calculateLadderParameters(ladderDetails, 2);
-//     console.log(result);
-//   } else {
-//     console.log("Ladder details not found.");
-//   }
-// })();
 module.exports = {
   createRetainLadder,
   resetAccountParameters,
   updateUserAccountDetails,
   retainLadder,
+  calculateLadderParameters
 };

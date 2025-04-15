@@ -2,12 +2,15 @@ const express = require("express");
 const userSettingRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
+const {
+  validateToggleTradingMode,
+} = require("../../validation/tradingModeValidation");
 
 const { toggleTradingMode, authenicationCSDLNSDL, getAuthenicationCSDLNSDL } = require("../../controllers/user/userSettingController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
 
-userSettingRouter.put("/user/:id/settings/switch-trading-mode", auth, isAuthenticated, toggleTradingMode);
+userSettingRouter.put("/user/:id/settings/switch-trading-mode", auth, isAuthenticated, validateToggleTradingMode, toggleTradingMode);
 
 userSettingRouter.post("/user/:id/settings/CSDL-NSDL-authenication", auth,isAuthenticated,checkCurrentTradingMode,authenicationCSDLNSDL);
 
@@ -19,3 +22,4 @@ userSettingRouter.get("/user/:id/settings/fetchCSDL-NSDL-authenication", auth,is
 module.exports = userSettingRouter
 
 
+module.exports = userSettingRouter;

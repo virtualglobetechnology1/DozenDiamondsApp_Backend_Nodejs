@@ -1,6 +1,7 @@
 const path = require("path");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { dd_registrations, dd_user_configurations } = require("../../util/associations");
+const { InternalServerError, errorResponse } = require("../errorhandler/responseHandler");
 const fs = require("fs").promises;
 
 const appConfig = async (req, res) => {
@@ -10,12 +11,19 @@ const appConfig = async (req, res) => {
     const configData = await fs.readFile(configPath, "utf-8");
     const config = JSON.parse(configData);
 
-    res.status(200).json(config);
+    return successResponse(res, 200, config);
   } catch (error) {
     console.error("Error sending app config:", error);
-    res.status(500).json({
-      message: "Failed to fetch app configuration.",
-    });
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "Failed to fetch app configuration."
+      ),
+      req.url
+    );
+  
   }
 };
 

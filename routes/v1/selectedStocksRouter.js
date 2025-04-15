@@ -1,8 +1,5 @@
 const express = require("express");
-
 const selectedStockRouter = express.Router();
-
-// const { addStockInSstbl, fetchStocksInSstbl, updateCashAllocate, fetchSsListWithLadderNames, removeStockInSstbl } = require("../../../controllers/selectedStocks/selectedStocksController");
 const { testSmsApi } = require("../../controllers/sms/awsSnsController");
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
@@ -18,7 +15,6 @@ const {
   validateMaxStockLimit,
 } = require("../../middleware/validate");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
-// const { checkCurrentSelectedBroker } = require("../../middleware/tradingMode");
 
 selectedStockRouter.post(
   "/user/:id/selected-stock/add",
@@ -57,7 +53,7 @@ selectedStockRouter.get(
   fetchSsListWithLadderNames
 );
 
-//smsApi Test
+
 selectedStockRouter.post("/send/otp", testSmsApi);
 
 module.exports = selectedStockRouter;

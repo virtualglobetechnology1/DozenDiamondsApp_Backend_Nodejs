@@ -25,6 +25,9 @@ const { convertToCurrency } = require("../reuse/conversion.js");
 const {
   successResponse,
   errorResponse,
+  BadRequestError,
+  NotFoundError,
+  InternalServerError,
 } = require("../errorhandler/responseHandler.js");
 const { create_user_activity } = require("../activity/activityMethods.js");
 module.exports = {
@@ -106,35 +109,40 @@ module.exports = {
  
     
       if (!req.params.id) {
-        return res.status(400).send({
-          status: false,
-          message: "User id is required field in params",
-          error: {
-            description: "Missing user ID in request parameters",
-            suggestion: "Please provide the user ID in the request parameters.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "User ID Required",
+            400,
+            "Missing user ID in request parameters."
+          ),
+          req.url
+        );
       }
+      if (!data.amount || isNaN(data.amount)) {
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Invalid Amount",
+            400,
+            "Amount is required and must be a valid number."
+          ),
+          req.url
+        );
+      }
+
       if (data.amount < 0) {
-        return res.status(400).send({
-          status: false,
-          message: "Amount should not be in negative",
-          error: {
-            description: "negative amount in request parameters",
-            suggestion: "Please provide the amount in positive.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Negative Amount Not Allowed",
+            400,
+            "Please provide a positive amount."
+          ),
+          req.url
+        )  
       }
-      if (!data.amount) {
-        return res.status(400).send({
-          status: false,
-          message: "amount is required field",
-          error: {
-            description: "Missing amount in request body",
-            suggestion: "Please provide the amount in the request body.",
-          },
-        });
-      }
+     
 
       const userAccDetails = await dd_user_account_details.findOne({
         attributes: [
@@ -151,14 +159,15 @@ module.exports = {
       console.log("userAccDetails", userAccDetails);
 
       if (!userAccDetails) {
-        return res.status(404).send({
-          status: false,
-          message: "Error, user account not found.",
-          error: {
-            description: "User account not found",
-            suggestion: "Please ensure you have provided the correct user ID.",
-          },
-        });
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "User Account Not Found",
+            404,
+            "Please ensure you have provided the correct user ID."
+          ),
+          req.url
+        );
       }
       const updateAccountCashDeposite = (
         convertToCurrency(userAccDetails.account_cash_deposit) +
@@ -211,14 +220,8 @@ module.exports = {
           raw: true,
         }
       );
-      return res.status(200).send({
-        message: "Fund Added Successfully",
-        status: true,
-        success: {
-          description: "The fund was added successfully.",
-          suggestion: "Proceed with the next step.",
-        },
-      });
+      
+      return successResponse(res, 200, "Fund Added Successfully");
     } catch (err) {
       const userId = req.params.id;
       await create_user_activity(
@@ -231,16 +234,11 @@ module.exports = {
         null,
         res
       );
-      return res.status(500).send({
-        status: false,
-        message: "Server Error",
-        error: {
-          description: "An unexpected error occurred on the server.",
-          suggestion:
-            "Please try again later or contact support if the issue persists.",
-        },
-        err: err.message,
-      });
+      return errorResponse(
+        res,
+        new InternalServerError("Server Error", 500, err.message),
+        req.url
+      );
     }
   },
 

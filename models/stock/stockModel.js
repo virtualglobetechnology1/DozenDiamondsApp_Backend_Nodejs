@@ -28,6 +28,10 @@ const dd_stock = sequelizeInstance.define(
       //   key: "ticker_security_code",
       // },
     },
+    stock_issuer_name: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
     ticker_name: {
       type: DataTypes.STRING,
       allowNull: false,

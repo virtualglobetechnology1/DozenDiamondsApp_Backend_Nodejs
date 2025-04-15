@@ -1,7 +1,7 @@
 const { dd_orders } = require("../../models/order/orderModel");
 
 const { dd_user_activity } = require("../../models/Activity/activityModel");
-const { errorResponse } = require("../errorhandler/responseHandler");
+const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
 const { currentTime } = require("../../helpers/moment");
 const {
   dd_registrations,
@@ -96,8 +96,15 @@ const create_user_activity = async (
     result.updatedAt = currentTime();
   } catch (error) {
     console.log("error-inside activity methods", error.message);
-    throw error;
-    // return errorResponse(res, 500, error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while creating user activity."
+      ),
+      req.url
+    );
   }
 };
 module.exports = { createOrderExecuteActivity, create_user_activity };

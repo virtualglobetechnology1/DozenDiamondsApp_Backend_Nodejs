@@ -3,8 +3,10 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { findNameAndExchange } = require("../ladder/ladderMethods");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const { updatePrevClosePriceInDDStockTbl } = require("../smartAPIs/smartApiFunctions");
-
+const {
+  updatePrevClosePriceInDDStockTbl,
+} = require("../smartAPIs/smartApiFunctions");
+const { restartSocketQueue } = require("../../src/queue");
 
 const incrementWatchListCount = async (
   tickerId,
@@ -17,9 +19,15 @@ const incrementWatchListCount = async (
   trading_mode
 ) => {
   try {
+    console.log("here is the incrementWatchListCount");
     // Check for the stock in the dd_user_stock table
     let userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false ,trading_mode:trading_mode },
+      where: {
+        us_ticker_id: tickerId,
+        user_id: userId,
+        isDeleteUserStock: false,
+        trading_mode: trading_mode,
+      },
     });
 
     if (!userStockFind) {
@@ -33,19 +41,26 @@ const incrementWatchListCount = async (
         us_ticker_exchange: ss_exchange,
         us_simulated_price: price,
         us_number_of_watchlist: 1, // Initial value
-        trading_mode:trading_mode
+        trading_mode: trading_mode,
       });
 
-      
-      const recentRun = await dd_recent_run.findOne({where:{user_id: userId , trading_mode:trading_mode}})
+      const recentRun = await dd_recent_run.findOne({
+        where: { user_id: userId, trading_mode: trading_mode },
+      });
 
-      await dd_user_stock.update({recent_run:recentRun?.dataValues?.recent_run_id },{ where: {user_id: userId ,us_id:userStockFind?.dataValues?.us_id} })
-    
+      await dd_user_stock.update(
+        { recent_run: recentRun?.dataValues?.recent_run_id },
+        { where: { user_id: userId, us_id: userStockFind?.dataValues?.us_id } }
+      );
     } else {
       // Increment watchlist count if the record exists
       await dd_user_stock.increment("us_number_of_watchlist", {
         by: 1,
-        where: { us_ticker_id: tickerId, user_id: userId , trading_mode:trading_mode },
+        where: {
+          us_ticker_id: tickerId,
+          user_id: userId,
+          trading_mode: trading_mode,
+        },
       });
     }
 
@@ -54,27 +69,33 @@ const incrementWatchListCount = async (
       where: { ticker_id: tickerId },
     });
     const stockDetails = await findNameAndExchange(tickerId);
- 
+
+    console.log("stockDetails733",typeof stockDetails.ticker_issuer_name);
     
+
     if (!watchListFind) {
       // If stock does not exist, create a new record
       watchListFind = await dd_stock.create({
         ticker_name: tickerName,
         ticker_id: tickerId,
-        ticker_price: price,
+        ticker_price: null,
         ticker_exchange: stockDetails.ticker_exchange,
         stock_security_code: stockDetails.ticker_security_code,
         stock_isin_no: stockDetails.ticker_isin_no,
         number_of_watchlist: 1, // Initial value
+        stock_issuer_name: stockDetails.ticker_issuer_name,
       });
-
+      await restartSocketQueue.add({ userId });
     } else {
       // Increment watchlist count if the record exists
-      await dd_stock.update(
+      
+      
+     watchListFind = await dd_stock.update(
         {
           ticker_exchange: stockDetails.ticker_exchange,
           stock_security_code: stockDetails.ticker_security_code,
           stock_isin_no: stockDetails.ticker_isin_no,
+          stock_issuer_name: stockDetails.ticker_issuer_name,
         },
         {
           where: {
@@ -83,17 +104,23 @@ const incrementWatchListCount = async (
               { ticker_exchange: null },
               { stock_security_code: null },
               { stock_isin_no: null },
+              { stock_issuer_name: null },
             ],
           },
         }
       );
+
+      console.log("watchListFind", watchListFind);
       await dd_stock.increment("number_of_watchlist", {
         by: 1,
         where: { ticker_id: tickerId },
       });
     }
 
-    await updatePrevClosePriceInDDStockTbl(stockDetails.ticker_security_code, stockDetails.ticker_exchange);
+    await updatePrevClosePriceInDDStockTbl(
+      stockDetails.ticker_security_code,
+      stockDetails.ticker_exchange
+    );
 
     console.log(
       ` Watchlist count for ticker ${tickerName} updated successfully!`
@@ -104,13 +131,18 @@ const incrementWatchListCount = async (
   }
 };
 
-const decrementWatchlistCount = async (tickerId, userId,tradingMode) => {
-  console.log("Ticker ID and User ID:", tickerId, userId,tradingMode);
+const decrementWatchlistCount = async (tickerId, userId, tradingMode) => {
+  console.log("Ticker ID and User ID:", tickerId, userId, tradingMode);
 
   try {
     // Handle user-specific stock (dd_user_stock)
     const userStockFind = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false,trading_mode:tradingMode },
+      where: {
+        us_ticker_id: tickerId,
+        user_id: userId,
+        isDeleteUserStock: false,
+        trading_mode: tradingMode,
+      },
     });
 
     if (userStockFind) {

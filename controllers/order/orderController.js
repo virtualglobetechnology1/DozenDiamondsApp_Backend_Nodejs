@@ -4,6 +4,8 @@ const { dd_registrations } = require("../../util/associations");
 const {
   errorResponse,
   successResponse,
+  InternalServerError,
+  BadRequestError,
   NotFoundError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
@@ -17,7 +19,8 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../activity/activityMethods");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
-const { createOrder, fetchAllOpenOrder, cancelRealOrder, cancelGTTRealOrder } = require("./orderMethods");
+const { createOrder, fetchAllOpenOrder, cancelRealOrder, cancelGTTRealOrder, fetchOnlyCashHoldingOrder } = require("./orderMethods");
+const { customCsvFunction } = require("../analytics/analyticsMethods");
 
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
@@ -36,10 +39,62 @@ const getAllOpenOrderForFrontend = async (req, res) => {
     successResponse(res, 200, "Success", orderList.orderList);
   } catch (error) {
     console.log("fetchAllOrder", error);
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching open orders."
+      ),
+      req.url
+    );
   }
 };
 
+const getAllCashHoldingOpenOrderForFrontend = async (req, res) => {
+  try {
+    const isValid = req.query.isSuper;
+
+    if (isValid === "false" || isValid == undefined) {
+      errorResponse(
+        res,
+        new BadRequestError(
+          "Invalid Super Account",
+          400,
+          "You do not have super account access."
+        ),
+        req.url
+      );
+      return;
+    }
+
+    const userId = convertToUnits(req.params.id);
+
+    const tradingMode = req.current_trading_mode;
+
+    const orderList = await fetchOnlyCashHoldingOrder(userId, tradingMode);
+
+    for (let order of orderList.orderList) {
+      order.current_price = await getCurrentPrice(
+        order.order_ticker_id,
+        userId,
+        tradingMode
+      );
+    }
+
+    successResponse(res, 200, "Success", orderList.orderList);
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while getAll Cash Holding Open Order For Frontend."
+      ),
+      req.url
+    );
+  }
+};
 const fetchAllClosedOrder = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -65,7 +120,15 @@ const fetchAllClosedOrder = async (req, res) => {
 
     successResponse(res, 200, "Success", orderList);
   } catch (error) {
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching All Closed Order."
+      ),
+      req.url
+    );
   }
 };
 
@@ -84,7 +147,15 @@ const fetchAllCanceledOrder = async (req, res) => {
     });
     successResponse(res, 200, "Success", orderList);
   } catch (error) {
-    errorResponse(res, 500);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching All Cancelled Order."
+      ),
+      req.url
+    );
   }
 };
 const downloadOrdersCsv = async (req, res) => {
@@ -111,15 +182,16 @@ const downloadOrdersCsv = async (req, res) => {
     result.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     if (result.length === 0) {
-      return res.status(400).send({
-        status: false,
-        message: "Bad Request",
-        error: {
-          description: "No open orders found.",
-          suggestion:
-            "Please ensure that you have open orders before making this request.",
-        },
-      });
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Bad Request",
+          400,
+          "No open orders found.",
+          "Please ensure that you have open orders before making this request."
+        ),
+        req.url
+      );
     }
 
     let filterOpenOrders = [];
@@ -185,11 +257,16 @@ const downloadOrdersCsv = async (req, res) => {
     let selectedTemplate = "analytics";
 
     if (filterOpenOrders.length == 0) {
-      return errorResponse(res, 400, "No order data found", {
-        code: "NO_DATA_FOUND",
-        description: "We could not find any order data matching your request.",
-        suggestion: "Please contact support for further assistance.",
-      });
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Bad Request",
+          400,
+          "No order data found.",
+          "Please contact support for further assistance."
+        ),
+        req.url
+      );
     }
     nodemailer.nodemailer(
       filterOpenOrders,
@@ -200,29 +277,27 @@ const downloadOrdersCsv = async (req, res) => {
       otherAttachments
     );
 
-    return res.status(200).send({
-      message:
-        "The open-order CSV file has been generated and sent to your email.",
-      success: {
+    return successResponse(
+      res,
+      200,
+      "The open-order CSV file has been generated and sent to your email.",
+      {
         description:
           "The CSV file containing your requested open-order data has been successfully created and emailed to you.",
         suggestion:
           "Please check your email to download and review the CSV file.",
-      },
-      status: true,
-    });
-  } catch (err) {
-    res.status(500).send({
-      status: false,
-      message: "Internal Server Error",
-      error: {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+      }
+    );
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Download Order CSV."
+      ),
+      req.url
+    );
   }
 };
 
@@ -249,9 +324,11 @@ const createPartialOrder = async function (req, res) {
     });
 
     if (!ladderDetails) {
-      return res
-        .status(400)
-        .send({ status: false, message: "ladderDetails not found" });
+      return errorResponse(
+        res,
+        new NotFoundError("LadderDetails not found", 404, "Ladder not found."),
+        req.url
+      );
     }
 
     const stockData = await dd_user_stock.findOne({
@@ -280,7 +357,15 @@ const createPartialOrder = async function (req, res) {
     }
 
     if (!selectedStocksPrice) {
-      throw new NotFoundError("selectedStocksPrice not found");
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "SelectedStocksPrice not found",
+          404,
+          "SelectedStocksPrice not found."
+        ),
+        req.url
+      );
     }
 
     const orderToCancel = await dd_orders.findOne({
@@ -417,8 +502,69 @@ const createPartialOrder = async function (req, res) {
 
     }
     successResponse(res, 200, "Successfully created partial order");
-  } catch (e) {
-    errorResponse(res, 500, e.message, e);
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while creating Partial Order."
+      ),
+      req.url
+    );
+  }
+
+};
+const downloadExecutedOrderCSV = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+
+    const { lad_id, stock_name } = req.body;
+
+    if (!lad_id || !stock_name) {
+      throw new BadRequestError("lad_id or stock_name required..");
+    }
+
+    const orderDetails = await dd_orders.findAll({
+      where: {
+        order_ladder_id: lad_id,
+        isDeletedOrders: false,
+        order_status: "CLOSED",
+      },
+      raw: true,
+    });
+
+    if (orderDetails.length == 0) {
+      return successResponse(
+        res,
+        200,
+        `No executed orders found for this ${stock_name}`
+      );
+    }
+
+    const responseData = orderDetails.map((order, index) => {
+      order.trade_number = index + 1;
+      return order;
+    });
+
+    const finalResult = responseData;
+    const csv_name = `${stock_name} CSV`;
+    await customCsvFunction(finalResult, user_id, csv_name, res);
+    return successResponse(
+      res,
+      200,
+      `${stock_name} csv data retrieved successfully`
+    );
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while creating Partial Order."
+      ),
+      req.url
+    );
   }
 };
 module.exports = {
@@ -427,4 +573,6 @@ module.exports = {
   fetchAllCanceledOrder,
   downloadOrdersCsv,
   createPartialOrder,
+  getAllCashHoldingOpenOrderForFrontend,
+  downloadExecutedOrderCSV,
 };

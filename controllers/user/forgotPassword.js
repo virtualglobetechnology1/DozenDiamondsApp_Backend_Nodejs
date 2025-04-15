@@ -12,150 +12,126 @@ const { emailService } = require("../../helpers/emailHelper");
 const {
   successResponse,
   errorResponse,
+  BadRequestError,
+  NotFoundError,
+  InternalServerError,
 } = require("../errorhandler/responseHandler.js");
 module.exports = {
   forgetPassword: async (req, res) => {
-    //1 email
-    let data = req.body;
-    const userId = parseInt(req.params.id);
-
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    const emailRxforlst2Char = /\@[^.]{2,}\./;
-
-    if (!emailRegex.test(data.email)) {
-      return res.status(400).send({
-        status: false,
-        message: "Invalid email address",
-        error: {
-          description: "Please enter a valid email address.",
-          suggestion:
-            "Ensure the email address follows the standard format (e.g., user@example.com).",
-        },
-      });
-    }
-    if (!emailRxforlst2Char.test(data.email)) {
-      return res.status(400).send({
-        status: false,
-        message: "Invalid email address",
-        error: {
-          description: "Please enter a valid email address.",
-          suggestion:
-            "Ensure the email address follows the standard format (e.g., user@example.com).",
-        },
-      });
-    }
-
-    let user = await dd_registrations.findOne({
-      where: { reg_email: data.email },
-    });
-
-    if (!user) {
-      return res.status(400).send({
-        status: false,
-        message: "User does not exist",
-        error: {
-          description:
-            "The user with the provided email address was not found.",
-          suggestion:
-            "Please verify the email address or register for an account.",
-        },
-      });
-    }
-    //2 genrate simple reset token
-
-    //     const resetToken = crypto.randomBytes(32).toString("hex")
-
-    //     let passWordResetToken = crypto.createHash("sha256").update(resetToken).digest("hex")
-    //     let passWordResetTokenExp = addTimeInUtc(currentTime()).add(10, 'minute')
-
-    //  let updatePassResetToken= await user.update({reg_pass_reset_token:passWordResetToken,reg_pass_reset_token_exp:passWordResetTokenExp},{where: {reg_email : data.email}})
-
-    // console.log(resetToken)
-    // // console.log(user)
-    // console.log(passWordResetToken)
-    // console.log(passWordResetToken1)
-
-    //2 for now genrate otp
-    let gOpt = await optgenrator();
-
-    let resetPasswordOtp = crypto
-      .createHash("sha256")
-      .update(gOpt)
-      .digest("hex");
-    // console.log(resetPasswordOtp)
-    let passWordResetTokenExp = addTimeInUtc(currentTime()).add(5, "minute");
-    // console.log(gOpt)
-    let updatePassResetToken = await user.update(
-      {
-        reg_otp: resetPasswordOtp,
-        reg_pass_reset_token_exp: passWordResetTokenExp,
-      },
-      { where: { reg_email: data.email } }
-    );
-
-    // 3 nodemailer
-
-    // let resetUrl= `${req.protocol}://${req.get("host")}/user/resetpassword/${resetToken}`
-    let message = `We have recieved password reset request please use below reset Otp \n \n ${gOpt}`;
-
     try {
-      if (req.url == `/resendotp`) {
-        const attachments = [
-          {
-            filename: "emailVerificationIcon.png",
-            path: global.__basedir + "/assets/emailVerificationIcon.png",
-            cid: "envelopeLogo@123",
-          },
-        ];
+      let { email } = req.body;
+
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      const emailRxforlst2Char = /\@[^.]{2,}\./;
+
+      if (!emailRegex.test(email) || !emailRxforlst2Char.test(email)) {
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Invalid email address",
+            400,
+            "Please enter a valid email address in the correct format."
+          )
+        );
+      }
+
+      let user = await dd_registrations.findOne({
+        where: { reg_email: email },
+      });
+
+      if (!user) {
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "User does not exist",
+            404,
+            "The user with the provided email address was not found."
+          )
+        );
+      }
+
+      let gOpt = await optgenrator();
+
+      let resetPasswordOtp = crypto
+        .createHash("sha256")
+        .update(gOpt)
+        .digest("hex");
+      let passWordResetTokenExp = addTimeInUtc(currentTime()).add(5, "minute");
+      let updatePassResetToken = await user.update(
+        {
+          reg_otp: resetPasswordOtp,
+          reg_pass_reset_token_exp: passWordResetTokenExp,
+        },
+        { where: { reg_email: data.email } }
+      );
+
+      try {
+        if (req.url == `/resendotp`) {
+          // const attachments = [
+          //   // {
+          //   //   filename: "emailVerificationIcon.png",
+          //   //   path: global.__basedir + "/assets/emailVerificationIcon.png",
+          //   //   cid: "envelopeLogo@123",
+          //   // },
+          // ];
+          const OTP_Part1 = gOpt.slice(0, 3);
+          const OTP_Part2 = gOpt.slice(3, 6);
+          const subjectForEmail = "Verify your Dozen Diamonds Account";
+          emailService(data.email, "emailVerification", subjectForEmail, {
+            user: user.dataValues.reg_username,
+            email: data.email,
+            OTP_Part1: OTP_Part1,
+            OTP_Part2: OTP_Part2,
+          });
+          return res.status(200).send({
+            status: true,
+            message:
+              "Verification email otp has been send to the user register email address",
+            success: {
+              description: "Password reset OTP has been sent successfully.",
+              suggestion:
+                "Please check your email and follow the instructions to reset your password.",
+            },
+          });
+        }
         emailService(
           data.email,
-          "emailVerification",
-          "Verify your Dozen Diamonds account",
-          { user: user.dataValues.reg_username, email: data.email, OTP: gOpt },
-          attachments
+          "forgetPassword",
+          "Dozen Diamonds password reset",
+          { user: user["reg_username"], email: data.email, OTP: gOpt }
         );
         return res.status(200).send({
           status: true,
-          message:
-            "Verification email otp has been send to the user register email address",
+          message: "password reset otp send to user email",
           success: {
             description: "Password reset OTP has been sent successfully.",
             suggestion:
               "Please check your email and follow the instructions to reset your password.",
           },
         });
-      }
-      emailService(
-        data.email,
-        "forgetPassword",
-        "Dozen Diamonds password reset",
-        { user: user["reg_username"], email: data.email, OTP: gOpt }
-      );
-      return res.status(200).send({
-        status: true,
-        message: "password reset otp send to user email",
-        success: {
-          description: "Password reset OTP has been sent successfully.",
-          suggestion:
-            "Please check your email and follow the instructions to reset your password.",
-        },
-      });
-    } catch (err) {
-      updatePassResetToken.dataValues.reg_pass_reset_token = undefined;
-      updatePassResetToken.dataValues.reg_pass_reset_token_exp = undefined;
-      updatePassResetToken.dataValues.reg_otp = undefined;
+      } catch (err) {
+        updatePassResetToken.dataValues.reg_pass_reset_token = undefined;
+        updatePassResetToken.dataValues.reg_pass_reset_token_exp = undefined;
+        updatePassResetToken.dataValues.reg_otp = undefined;
 
-      return res.status(500).send({
-        status: false,
-        message: "Internal Server Error",
-        error: {
-          code: "SERVER_ERROR",
-          description: "An unexpected error occurred on the server.",
-          suggestion:
-            "Please try again later or contact support if the issue persists.",
-        },
-        err: err.message,
-      });
+        return errorResponse(
+          res,
+          new InternalServerError(
+            "Internal Server Error",
+            500,
+            "An unexpected error occurred while sending the email."
+          )
+        );
+      }
+    } catch (err) {
+      return errorResponse(
+        res,
+        new InternalServerError(
+          "Internal Server Error",
+          500,
+          "An error occurred on the server."
+        )
+      );
     }
   },
 
@@ -172,68 +148,58 @@ module.exports = {
       const passRegexLgChar = /^[A-Za-z\d@$!%*?&].{7,}/;
 
       if (!passRegexLgChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must be minimum 8 characters long",
-          error: {
-            description:
-              "Password does not meet the minimum length requirement.",
-            suggestion: "Please enter a password with at least 8 characters.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password must be minimum 8 characters long.",
+            400
+          ),
+          req.url
+        );
       }
       if (!passRegexLwChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must contain at least one lowercase letter",
-          error: {
-            description: "Password does not contain a lowercase letter.",
-            suggestion:
-              "Please include at least one lowercase letter in the password.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password must contain at least one lowercase letter.",
+            400
+          ),
+          req.url
+        );
       }
       if (!passRegexUpChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must contain at least one uppercase letter",
-          error: {
-            description: "Password does not contain an uppercase letter.",
-            suggestion:
-              "Please include at least one uppercase letter in the password.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password must contain at least one uppercase letter.",
+            400
+          ),
+          req.url
+        );
       }
       if (!passRegexDiChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must contain at least one number",
-          error: {
-            description: "Password does not contain a number.",
-            suggestion: "Please include at least one number in the password.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password must contain at least one number.",
+            400
+          ),
+          req.url
+        );
       }
       if (!passRegexSpChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must contain at least one special character",
-          error: {
-            description: "Password does not contain a special character.",
-            suggestion:
-              "Please include at least one special character in the password.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password must contain at least one special character.",
+            400
+          ),
+          req.url
+        );
       }
-
-      // if (!passRegex.test(passWord)) {
-      //     return res.status(400).send({msg:`The password must contain at least one alphabetical character,at least one digit,at least one uppercase character, at least one special character,at least 8 characters long.` ,status:false})
-      // }
 
       const resetOtp = req.params.token;
       let token = crypto.createHash("sha256").update(resetOtp).digest("hex");
-
-      // console.log(token)
 
       let user = await dd_registrations.findOne({
         where: {
@@ -241,36 +207,21 @@ module.exports = {
           reg_pass_reset_token_exp: { [Op.gt]: currentTime() },
         },
       });
-      // let user = await dd_registrations.findOne({ where: { [Op.and]: [{ reg_otp: token }, { reg_pass_reset_token_exp: {[Op.gt]:currentTime()}}]}})
       if (!user) {
-        return res.status(400).send({
-          status: false,
-          message: "Invalid OTP",
-          error: {
-            description: "The provided OTP is invalid or has expired.",
-            suggestion: "Please request a new OTP and try again.",
-          },
-        });
+        return errorResponse(
+          res,
+          new NotFoundError("Invalid OTP or OTP has expired.", 404),
+          req.url
+        );
       }
 
       if (req.body.newPassword != req.body.confirmPassword) {
-        return res.status(400).send({
-          status: false,
-          message: "Password mismatch",
-          error: {
-            description: "The new password and confirm password do not match.",
-            suggestion: "Please ensure that both passwords are identical.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError("Password mismatch.", 400),
+          req.url
+        );
       }
-      // let isOptExpired =  (new Date(user.dataValues.reg_pass_reset_token_exp).getTime())< (new Date(currentTime()).getTime())
-      // console.log((new Date(currentTime()).getTime()))
-      // console.log(new Date(user.dataValues.reg_pass_reset_token_exp).getTime())
-      // console.log(isOptExpired)
-      // console.log(currentTime())
-
-      // let a=new Date(subTimeInUtc(user.dataValues.reg_pass_reset_token_exp)).getTime()
-      // let b = new Date( currentTime()).getTime()
 
       let isOptExpired =
         new Date(
@@ -278,16 +229,13 @@ module.exports = {
         ).getTime() < new Date(currentTime()).getTime();
 
       if (isOptExpired) {
-        return res.status(400).send({
-          status: false,
-          message: "OTP expired",
-          error: {
-            description: "The OTP has expired.",
-            suggestion: "Please request a new OTP and try again.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError("OTP expired. Please request a new one.", 400),
+          req.url
+        );
       }
-      // console.log(user)
+
       const concatenatedPassword = passWord + user.reg_id;
 
       const encryptPassword = await bcrypt.hash(concatenatedPassword, 10);
@@ -297,26 +245,13 @@ module.exports = {
         { where: { req_email: user.dataValues.reg_email } }
       );
 
-      return res.status(200).send({
-        status: true,
-        message: "Password reset successful",
-        success: {
-          description: "The password has been reset successfully.",
-          suggestion: "You can now login with your new password.",
-        },
-      });
+      return successResponse(res, 200, "Password reset successful.", req.url);
     } catch (err) {
-      return res.status(500).send({
-        status: false,
-        message: "Internal Server Error",
-        error: {
-          code: "SERVER_ERROR",
-          description: "An unexpected error occurred on the server.",
-          suggestion:
-            "Please try again later or contact support if the issue persists.",
-        },
-        err: err.message,
-      });
+      return errorResponse(
+        res,
+        new InternalServerError("Internal Server Error.", 500),
+        req.url
+      );
     }
   },
 
@@ -333,14 +268,15 @@ module.exports = {
       });
 
       if (!user) {
-        return res.status(400).send({
-          status: false,
-          message: "Invalid OTP",
-          error: {
-            description: "The provided OTP is invalid or has expired.",
-            suggestion: "Please request a new OTP and try again.",
-          },
-        });
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "Invalid OTP",
+            404,
+            "The provided OTP is invalid or has expired."
+          ),
+          req.url
+        );
       }
 
       let isOptExpired =
@@ -349,24 +285,27 @@ module.exports = {
         ).getTime() < new Date(currentTime()).getTime();
 
       if (isOptExpired) {
-        return res.status(400).send({
-          status: false,
-          message: "OTP expired",
-          error: {
-            description: "The OTP has expired.",
-            suggestion: "Please request a new OTP and try again.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "OTP expired",
+            400,
+            "The OTP has expired. Please request a new OTP and try again."
+          ),
+          req.url
+        );
       }
       return successResponse(res, 200, "The OTP has been verified");
     } catch (err) {
-      return errorResponse(res, 500, "Internal Server Error", {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-        error: `${err.message}`,
-      });
+      return errorResponse(
+        res,
+        new InternalServerError(
+          "Internal Server Error",
+          500,
+          "An unexpected error occurred on the server."
+        ),
+        req.url
+      );
     }
   },
   resetPasswordNew: async (req, res) => {
@@ -382,14 +321,15 @@ module.exports = {
       });
 
       if (!user) {
-        return res.status(400).send({
-          status: false,
-          message: "Invalid OTP",
-          error: {
-            description: "The provided OTP is invalid or has expired.",
-            suggestion: "Please request a new OTP and try again.",
-          },
-        });
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "Invalid OTP",
+            404,
+            "The provided OTP is invalid or has expired."
+          ),
+          req.url
+        );
       }
       let passWord = req.body.new_password;
       const passRegex =
@@ -401,69 +341,71 @@ module.exports = {
       const passRegexLgChar = /^[A-Za-z\d@$!%*?&].{7,}/;
 
       if (!passRegexLgChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must be minimum 8 characters long",
-          error: {
-            description:
-              "Password does not meet the minimum length requirement.",
-            suggestion: "Please enter a password with at least 8 characters.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password Validation Failed",
+            400,
+            "Password must contain at least 8 characters long."
+          ),
+          req.url
+        );
       }
       if (!passRegexLwChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must contain at least one lowercase letter",
-          error: {
-            description: "Password does not contain a lowercase letter.",
-            suggestion:
-              "Please include at least one lowercase letter in the password.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password Validation Failed",
+            400,
+            "Please include at least one lowercase letter in the password."
+          ),
+          req.url
+        );
       }
       if (!passRegexUpChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must contain at least one uppercase letter",
-          error: {
-            description: "Password does not contain an uppercase letter.",
-            suggestion:
-              "Please include at least one uppercase letter in the password.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password Validation Failed",
+            400,
+            "Please include at least one UpperCase letter in the password."
+          ),
+          req.url
+        );
       }
       if (!passRegexDiChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must contain at least one number",
-          error: {
-            description: "Password does not contain a number.",
-            suggestion: "Please include at least one number in the password.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password Validation Failed",
+            400,
+            "Please include at least one number in the password."
+          ),
+          req.url
+        );
       }
       if (!passRegexSpChar.test(passWord)) {
-        return res.status(400).send({
-          status: false,
-          message: "Password must contain at least one special character",
-          error: {
-            description: "Password does not contain a special character.",
-            suggestion:
-              "Please include at least one special character in the password.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password Validation Failed",
+            400,
+            "Please include at least one special character in the password."
+          ),
+          req.url
+        );
       }
 
       if (req.body.new_password != req.body.confirm_password) {
-        return res.status(400).send({
-          status: false,
-          message: "Password mismatch",
-          error: {
-            description: "The new password and confirm password do not match.",
-            suggestion: "Please ensure that both passwords are identical.",
-          },
-        });
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Password Mismatch",
+            400,
+            "The new password and confirm password do not match."
+          ),
+          req.url
+        );
       }
       let encryptPassword = "";
       const canBeUsedWithConcatenationLogic = user.reg_id >= 5150;
@@ -480,27 +422,21 @@ module.exports = {
         { reg_password: encryptPassword },
         { where: { req_email: user.dataValues.reg_email } }
       );
-
-      return res.status(200).send({
-        status: true,
-        message: "Password reset successful",
-        success: {
-          description: "The password has been reset successfully.",
-          suggestion: "You can now login with your new password.",
-        },
+      return successResponse(res, 200, "Password reset successful", {
+        description: "Password reset successful",
+        suggestion:
+          "The password has been reset successfully. You can now log in with your new password.",
       });
     } catch (err) {
-      return res.status(500).send({
-        status: false,
-        message: "Internal Server Error",
-        error: {
-          code: "SERVER_ERROR",
-          description: "An unexpected error occurred on the server.",
-          suggestion:
-            "Please try again later or contact support if the issue persists.",
-        },
-        err: err.message,
-      });
+      return errorResponse(
+        res,
+        new InternalServerError(
+          "Internal Server Error",
+          500,
+          "An unexpected error occurred on the server."
+        ),
+        req.url
+      );
     }
   },
 
@@ -543,17 +479,17 @@ module.exports = {
     let message = `We have recieved password reset request please use below reset Otp \n \n ${gOpt}`;
 
     try {
-      const attachments = [
-        {
-          filename: "emailVerificationIcon.png",
-          path: global.__basedir + "/assets/emailVerificationIcon.png",
-          cid: "envelopeLogo@123",
-        },
-      ];
+      // const attachments = [
+      //   {
+      //     filename: "emailVerificationIcon.png",
+      //     path: global.__basedir + "/assets/emailVerificationIcon.png",
+      //     cid: "envelopeLogo@123",
+      //   },
+      // ];
       emailService(
         email,
         "emailVerification",
-        "Verify your Dozen Diamonds account",
+        "test verify",
         { user: user.dataValues.reg_username, email: email, OTP: gOpt },
         attachments
       );
@@ -591,8 +527,6 @@ module.exports = {
       const verifyOtp = req.params.token;
       let token = crypto.createHash("sha256").update(verifyOtp).digest("hex");
 
-      // console.log(token)
-
       let user = await dd_registrations.findOne({
         where: {
           reg_otp: token,
@@ -600,58 +534,99 @@ module.exports = {
         },
         raw: true,
       });
-      // let user = await dd_registrations.findOne({ where: { [Op.and]: [{ reg_otp: token }, { reg_pass_reset_token_exp: {[Op.gt]:currentTime()}}]}})
       if (!user) {
-        return res.status(400).send({
-          status: false,
-          message: "Invalid OTP",
-          error: {
-            description: "The provided OTP is invalid or has expired.",
-            suggestion: "Please request a new OTP and try again.",
-          },
-        });
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "Invalid OTP",
+            404,
+            "The provided OTP is invalid or has expired."
+          ),
+          req.url
+        );
       }
 
-      let isOptExpired =
+      let isOtpExpired =
         new Date(subTimeInUtc(user.reg_pass_reset_token_exp)).getTime() <
         new Date(currentTime()).getTime();
 
-      if (isOptExpired) {
-        return res.status(400).send({
-          status: false,
-          message: "OTP expired",
-          error: {
-            description: "The OTP has expired.",
-            suggestion: "Please request a new OTP and try again.",
-          },
-        });
+      if (isOtpExpired) {
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "OTP expired",
+            400,
+            "The OTP has expired. Please request a new OTP."
+          ),
+          req.url
+        );
       }
+
       let result = await dd_registrations.update(
         { reg_email_verify: true },
         { where: { reg_email: user.reg_email } }
       );
 
-      return res.status(200).send({
-        status: true,
-        message: "Email successfully verified",
-        success: {
-          description: "The email has been verified successfully.",
-          suggestion: "You can now login with your verified email address.",
-        },
+      return successResponse(res, 200, "Email successfully verified", {
+        description: "The email has been verified successfully.",
+        suggestion: "You can now login with your verified email address.",
         data: user,
       });
     } catch (err) {
-      return res.status(500).send({
-        status: false,
-        message: "Internal Server Error",
-        error: {
-          code: "SERVER_ERROR",
-          description: "An unexpected error occurred on the server.",
-          suggestion:
-            "Please try again later or contact support if the issue persists.",
+      return errorResponse(
+        res,
+        new InternalServerError(
+          err.message,
+          500,
+          "An unexpected error occurred on the server."
+        ),
+        req.url
+      );
+    }
+  },
+
+  accountDelete: async (req, res) => {
+    try {
+      const userID = req.params.id;
+
+      let user = await dd_registrations.findOne({
+        where: {
+          reg_id: userID,
         },
-        err: err.message,
+        raw: true,
       });
+      if (!user) {
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "User doesn't exist",
+            404,
+            "The requested user was not found in the database. Please double-check the user ID and try again."
+          ),
+          req.url
+        );
+      }
+
+      let result = await dd_registrations.update(
+        { account_deleted: true },
+        { where: { reg_id: userID } }
+      );
+
+      return successResponse(res, 200, "Account successfully deleted", {
+        description: "The account has been deleted successfully.",
+        suggestion: "You will not be able to access your account anymore.",
+        data: user,
+      });
+    } catch (err) {
+      return errorResponse(
+        res,
+        new InternalServerError(
+          err.message,
+          500,
+          "An unexpected error occurred on the server."
+        ),
+        req.url
+      );
     }
   },
 };
