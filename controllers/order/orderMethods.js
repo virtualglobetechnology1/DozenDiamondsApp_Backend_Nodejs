@@ -210,7 +210,11 @@ const updateOpenOrderCountOfLadder = async (ladderId) => {
   try {
     const openOrders = await dd_orders.findAll({
       attributes: ["order_id"],
-      where: { order_status: "OPEN", order_ladder_id: ladderId },
+      where: {
+        order_status: "OPEN",
+        order_follow_up: "Buy&Sell",
+        order_ladder_id: ladderId,
+      },
     });
     const countOfOpenOrders = openOrders.length;
 
