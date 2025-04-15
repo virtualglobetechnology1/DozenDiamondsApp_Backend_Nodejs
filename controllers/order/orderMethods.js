@@ -157,7 +157,10 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       orderObject.order_id = orderDetails.dataValues.order_id;
       if (isInitialBuy) {
         console.log("Adding order to queue for processing...", orderQueue);
-        await orderQueue.add(orderObject, { delay: 120000 });
+        await orderQueue.add(orderObject, {
+          delay: 120000,
+          removeOnComplete: true,
+        });
       }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
@@ -179,18 +182,48 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
 
     // Rollback the transaction if we created it
 
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while saving Ladder Definition."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
+//cumulative executed orders in the orders table
 
+const updateExecutedOrderCountOfLadder = async (orderId) => {
+  try {
+    const ladder = await dd_orders.findByPk(orderId, {
+      attributes: ["order_ladder_id"],
+      raw: true,
+    });
+    const updatedLadder = await dd_ladders_implementation.increment(
+      { lad_executed_orders: 1 }, // increment this column by 1
+      { where: { lad_id: ladder.order_ladder_id } }
+    );
+    console.log(
+      "updated from updateExecutedOrderCountOfLadder: ",
+      updatedLadder
+    );
+  } catch (err) {
+    console.log("Error from updatedExecutedOrderCountOfLadder: ", err);
+    throw err;
+  }
+};
+const updateOpenOrderCountOfLadder = async (ladderId) => {
+  try {
+    const openOrders = await dd_orders.findAll({
+      attributes: ["order_id"],
+      where: { order_status: "OPEN", order_ladder_id: ladderId },
+    });
+    const countOfOpenOrders = openOrders.length;
+
+    const updatedLadder = await dd_ladders_implementation.update(
+      { lad_open_orders: countOfOpenOrders }, // Data to update
+      { where: { lad_id: ladderId } } // Where condition
+    );
+    console.log("here is the updatedLadder: ", updatedLadder);
+  } catch (err) {
+    console.log("Error in the updateOpenOrderCountOfLadder: ", err);
+    throw err;
+  }
+};
 const handleLimitOrders = async (
   orderId,
   userId,
@@ -230,6 +263,8 @@ const handleLimitOrders = async (
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
+      cumulative_executed_orders:
+        orderDetails.cumulative_executed_orders + 1 || 0,
     };
     console.log("here the sell order is being created");
     const sellOrderDetails = await createOrder(
@@ -260,6 +295,7 @@ const handleLimitOrders = async (
     console.log("your result is ", sellOrderDetails);
     if (sellOrderDetails) {
       if (sellOrderDetails.createOrderList.length != 0) {
+        // here create a check when the sell order is created
         sellOrderTradeObject.ot_order_id =
           sellOrderDetails.createOrderList[0].order_id;
 
@@ -293,63 +329,66 @@ const handleLimitOrders = async (
       order_ticker_id: orderDetails.order_ticker_id,
       order_stock_name: orderDetails.order_stock_name,
       previous_ladder_order_id: orderId,
+      cumulative_executed_orders:
+        orderDetails.cumulative_executed_orders + 1 || 0,
     };
     console.log("here the buy order is being created");
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: { lad_id: orderDetails.order_ladder_id },
       raw: true,
     });
-    console.log;
-    let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(
-      Number(ladderDetails?.lad_cash_needed),
-      Number(limitOrderBuyPrice)
-    );
+
+    if (orderDetails.order_trading_mode == "REAL") {
+      let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+        cashHoldingOrder(
+          Number(ladderDetails?.lad_cash_needed),
+          Number(limitOrderBuyPrice)
+        );
+      const deleteOrder = await dd_orders.update(
+        { isDeletedOrders: true },
+        {
+          where: {
+            order_ladder_id: orderDetails.order_ladder_id,
+            order_follow_up: "Cash_holding_order",
+          },
+        },
+        { raw: true }
+      );
+
+      let buyholdingOrderObject = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_ladder_name: orderDetails.order_ladder_name,
+        order_user_id: userId,
+        order_position_id: orderDetails.order_position_id,
+        order_ladder_id: orderDetails.order_ladder_id,
+        order_automated: 1,
+        order_open_price: actualLowerBuyOrderPrice,
+        order_trading_mode: orderDetails.order_trading_mode,
+        order_units: unitsToBuyAtLowerPrice,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: orderDetails.order_exchange,
+        order_ticker_id: orderDetails.order_ticker_id,
+        order_stock_name: orderDetails.order_stock_name,
+        previous_ladder_order_id: orderId,
+        order_follow_up: "Cash_holding_order",
+        cumulative_executed_orders:
+          orderDetails.cumulative_executed_orders + 1 || 0,
+      };
+
+      const buyholdingorderDetails = await createOrder(
+        buyholdingOrderObject,
+        orderDetails.order_trading_mode
+      );
+    }
     const buyorderDetails = await createOrder(
       buyOrderObject,
       orderDetails.order_trading_mode
     );
 
-    const deleteOrder = await dd_orders.update(
-      { isDeletedOrders: true },
-      {
-        where: {
-          order_ladder_id: orderDetails.order_ladder_id,
-          order_follow_up: "Cash_holding_order",
-        },
-      },
-      { raw: true }
-    );
-
-    let buyholdingOrderObject = {
-      order_type: "BUY",
-      order_status: "OPEN",
-      order_ladder_name: orderDetails.order_ladder_name,
-      order_user_id: userId,
-      order_position_id: orderDetails.order_position_id,
-      order_ladder_id: orderDetails.order_ladder_id,
-      order_automated: 1,
-      order_open_price: actualLowerBuyOrderPrice,
-      order_trading_mode: orderDetails.order_trading_mode,
-      order_units: unitsToBuyAtLowerPrice,
-      order_closed_units: 0,
-      order_cash_gain: 0,
-      order_realized_profit: 0,
-      order_exchange: orderDetails.order_exchange,
-      order_ticker_id: orderDetails.order_ticker_id,
-      order_stock_name: orderDetails.order_stock_name,
-      previous_ladder_order_id: orderId,
-      order_follow_up: "Cash_holding_order",
-    };
-
-    const buyholdingorderDetails = await createOrder(
-      buyholdingOrderObject,
-      orderDetails.order_trading_mode
-    );
     console.log("buyorderDetails--------------------------", buyorderDetails);
-    console.log(
-      "buyorderDetails--------------------------",
-      buyholdingorderDetails
-    );
     let buyOrderTradeObject = {
       ot_order_type: "BUY",
       ot_order_status: "OPEN",
@@ -372,6 +411,7 @@ const handleLimitOrders = async (
 
     if (buyOrderObject && sellOrderDetails) {
       if (buyorderDetails.createOrderList != 0) {
+        // here create a check when the buy order is created
         buyOrderTradeObject.ot_order_id =
           buyorderDetails.createOrderList[0].order_id;
 
@@ -386,6 +426,7 @@ const handleLimitOrders = async (
         sellOrderDetails.createOrderList != 0 &&
         buyorderDetails.createOrderList != 0
       ) {
+        await updateOpenOrderCountOfLadder(orderDetails.order_ladder_id);
         let type = `Open Order`;
         let jsonData = {};
         const currentPrice =
@@ -446,15 +487,7 @@ const handleLimitOrders = async (
     }
   } catch (error) {
     console.log("error", error);
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while creating/updating position."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
 const handleInitialOrder = async (userId, tradingMode, ladderObject) => {
@@ -517,7 +550,7 @@ const updateOrderStatusParameters = async (
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
-
+    await updateExecutedOrderCountOfLadder(orderId);
     console.log("isOrderStatusParameters==", isOrderStatusParameters);
   } catch (error) {
     console.log("error", error);
@@ -650,40 +683,33 @@ const updateCumulativeExtraCashGenerated = async (
 };
 
 const checkSellOrderForLadder = async (userId, tradingMode, res) => {
-  let checkSellOrderForLadderExecuted = false;
   try {
-    const ladders = await dd_ladders_implementation.findAll({
+    const sellOrders = await dd_orders.findAll({
       where: {
-        lad_user_id: userId,
-        isDeleteLadImp: false,
-        lad_trading_mode: tradingMode,
+        order_user_id: userId,
+        order_ladder_id: { [Op.ne]: null },
+        order_status: "OPEN",
+        order_type: "SELL",
+        order_follow_up: "NO_FOLLOW_UP",
+        order_trading_mode: tradingMode,
+        isDeletedOrders: false,
       },
       raw: true,
     });
+
     console.log(
       "here are the ladders from the checkSellOrderForLadder",
-      ladders
+      sellOrders
     );
-    for (const ladder of ladders) {
-      console.log("here is the single ladder", ladder);
-      const tradingMode = ladder.lad_trading_mode;
+
+    for (const sellOrder of sellOrders) {
+      const ladder = await dd_ladders_implementation.findByPk(
+        sellOrder.order_ladder_id
+      );
       const ladderId = ladder.lad_id;
       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
         raw: true,
       });
-
-      const sellOrder = await dd_orders.findOne({
-        where: {
-          order_user_id: userId,
-          order_ladder_id: ladderId,
-          order_type: "OPEN",
-          order_type: "SELL",
-          order_follow_up: "NO_FOLLOW_UP",
-        },
-        raw: true,
-      });
-
-      console.log(ladder.lad_ticker_id);
 
       const stockData = await dd_user_stock.findOne({
         attributes: ["us_simulated_price"],
@@ -694,7 +720,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
         },
         raw: true,
       });
-      console.log("here is the ladder ticker id", ladder.lad_ticker_id);
+
       const ltpStockPrice = await dd_stock.findOne({
         where: {
           ticker_id: ladder.lad_ticker_id,
@@ -705,15 +731,12 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
 
       let simulatedPriceData;
 
-      // Determine which price to use based on the trading mode
       if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-        simulatedPriceData = ltpStockPrice.ticker_price; // Use the broker-provided price
+        simulatedPriceData = ltpStockPrice.ticker_price;
       } else if (tradingMode === "SIMULATION-PAPER") {
         console.log("stockData_____", stockData);
-        simulatedPriceData = stockData.us_simulated_price; // Use the simulated price
+        simulatedPriceData = stockData.us_simulated_price;
       }
-
-      console.log("simulatedPriceData", simulatedPriceData);
 
       const simulatedPrice = simulatedPriceData
         ? convertToCurrency(simulatedPriceData.ss_simulated_price)
@@ -723,40 +746,10 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
         if (simulatedPrice < convertToCurrency(sellOrder.order_open_price)) {
           continue;
         } else {
-          checkSellOrderForLadderExecuted = true;
-          await cancelSimulatedOrderOfLadder(ladderId, tradingMode, res);
-
-          await addLadderCashNeededInAccountUnallocatedCash(
-            ladderDetails.lad_cash_needed,
-            userId,
-            tradingMode,
-            res
-          );
-
-          let sellOrderDetails = {
-            order_id: sellOrder.order_id,
-            order_type: "SELL",
-            order_status: "OPEN",
-            order_ladder_name: sellOrder.order_ladder_name,
-            order_user_id: userId,
-            order_position_id: sellOrder.order_position_id,
-            order_ladder_id: sellOrder.order_ladder_id,
-            order_automated: 1,
-            order_open_price: simulatedPrice,
-            order_trading_mode: sellOrder.order_trading_mode,
-            order_units: -ladderDetails.lad_current_quantity,
-            order_closed_units: 0,
-            order_cash_gain: 0,
-            order_realized_profit: 0,
-            order_exchange: sellOrder.order_exchange,
-            order_ticker_id: sellOrder.order_ticker_id,
-            order_stock_name: sellOrder.order_stock_name,
-          };
-
           const order = {
             units: sellOrder.order_units,
-            price: null,
-            productType: "MARKET",
+            price: sellOrder.order_open_price,
+            productType: "LIMIT",
             orderType: "SELL",
             tickerId: ladderDetails.lad_ticker_id,
             userId: userId,
@@ -765,126 +758,65 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
 
           const brokerOrderDetails = await simulatedBroker(order);
 
+          console.log("brokerOrderDetails", brokerOrderDetails);
+
           if (
             brokerOrderDetails.status == "Executed" &&
             brokerOrderDetails.orderType == "SELL"
           ) {
             let type = `SELL Trade Execute`;
             let jsonData = {};
+
             jsonData.trade_exe_price = convertToCurrency(
               brokerOrderDetails.executedPrice
             );
-
-            const findUnsettledTrades = await dd_trades.findAll({
-              where: {
-                trade_ladder_id: ladderId,
-                trade_status: "UNSETTLED",
-              },
-              raw: true,
-            });
-
-            let profit = 0;
-
-            findUnsettledTrades.forEach((trade) => {
-              profit +=
-                trade.trade_total_units *
-                (convertToCurrency(brokerOrderDetails.executedPrice) -
-                  convertToCurrency(trade.trade_execution_price));
-            });
-
             jsonData.ticketNumber = order.id;
-            jsonData.sellQuantity = brokerOrderDetails.executedUnits;
-            jsonData.profit = convertToCurrency(profit.toFixed(2));
+            jsonData.sellQuantity = order.units;
+
             await create_user_activity(
-              `${sellOrderDetails.order_stock_name} Sell Order Executed.`,
+              `${sellOrder.order_stock_name} SELL Order Executed.`,
               order.userId,
-              sellOrderDetails.order_ladder_id,
+              null,
               jsonData,
               type,
               1,
               null,
               res
             );
-
-            const cashGain = await calculateCashGain(
-              brokerOrderDetails.executedUnits,
-              brokerOrderDetails.executedPrice
-            );
-            const extraCashGenerated = await calculateExtraCashGenerated(
-              cashGain,
-              sellOrderDetails.order_id,
-              sellOrderDetails.order_ladder_id,
-              res
-            );
-
-            const { totalRealizedProfit, totalUnsoldStockCashGain } =
-              await calculateRealizedProfitAndUnsoldStocksCashGain(
-                brokerOrderDetails.executedUnits,
-                brokerOrderDetails.executedPrice,
-                sellOrderDetails.order_ladder_id,
-                extraCashGenerated,
-                res
-              );
-
-            await updateOrderStatusParameters(
-              sellOrderDetails.order_id,
-              "CLOSED",
-              brokerOrderDetails.executedUnits,
-              cashGain,
-              brokerOrderDetails.executedPrice,
-              res
-            );
-            await updateNumberOfTradesCountOfLadder(
-              sellOrderDetails.order_ladder_id
-            );
-            await updateLadderRecentOrderAndPrevNextParameters(
-              sellOrderDetails.order_ladder_id,
-              sellOrderDetails.order_id
-            );
-
-            await addLadderCashNeededInAccountUnallocatedCash(
-              cashGain,
-              userId,
-              tradingMode,
-              res
+            await dd_orders.update(
+              { order_status: "CLOSED" },
+              { where: { order: sellOrder.order_id } }
             );
 
             const unsettledTrades = await dd_trades.findAll({
               where: {
-                trade_ladder_id: ladderId,
+                trade_ladder_id: ladderDetails.lad_id,
                 trade_status: "UNSETTLED",
               },
               raw: true,
             });
 
-            await updateCumulativeExtraCashGenerated(
-              sellOrderDetails.order_ladder_id,
-              sellOrderDetails.order_id,
-              userId,
-              res
-            );
-            console.log("unsettledTrades=========", unsettledTrades);
-            console.log(
-              "unsettledTrades length=========",
-              unsettledTrades.length
-            );
             if (unsettledTrades.length > 0) {
               let totalUnsettledUnits = 0;
+              let totalRealizedProfit = 0;
+
               await Promise.all(
                 unsettledTrades.map(async (trade) => {
                   totalUnsettledUnits += trade.trade_unsettled_trade_units;
-
-                  trade.trade_status = "SETTLED";
-                  trade.trade_unsettled_trade_units = 0;
+                  totalRealizedProfit += trade.trade_realized_profit || 0;
 
                   await dd_trades.update(
-                    { trade_status: "SETTLED", trade_unsettled_trade_units: 0 },
+                    {
+                      trade_status: "SETTLED",
+                      trade_unsettled_trade_units: 0,
+                      trade_settled_trade_units:
+                        trade.trade_unsettled_trade_units,
+                    },
                     {
                       where: {
-                        trade_ladder_id: ladderId,
+                        trade_id: trade.trade_id,
                         trade_status: "UNSETTLED",
                       },
-                      raw: true,
                     }
                   );
                 })
@@ -892,8 +824,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
 
               const position = await dd_positions.findOne({
                 where: {
-                  postn_user_id: userId,
-                  postn_ticker_id: unsettledTrades[0].trade_ticker_id,
+                  postn_id: sellOrder.order_position_id,
                   postn_position_status: "OPEN",
                   isDeletedPosition: false,
                 },
@@ -912,8 +843,15 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
             }
 
             await dd_ladders_implementation.update(
-              { lad_status: "INACTIVE", lad_deleted: 1 },
-              { where: { lad_id: ladderId } }
+              { lad_deleted: 1, lad_status: "INACTIVE" },
+              { where: { lad_id: ladderDetails.lad_id } }
+            );
+
+            await addLadderCashNeededInAccountUnallocatedCash(
+              ladderDetails.lad_cash_needed,
+              userId,
+              tradingMode,
+              res
             );
           }
         }
@@ -925,7 +863,6 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
     console.log("error", error);
     errorResponse(res, 500);
   }
-  return checkSellOrderForLadderExecuted;
 };
 
 const checkSellOrderForPositionReachedToSimulatedPrice = async (
@@ -948,17 +885,21 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
     raw: true,
   });
 
-  let isSellOrderExecuted = false;
-
-  for (let orderObject of orders) {
+  for (const orderObject of orders) {
     try {
       if (orderObject.order_follow_up == "NO_FOLLOW_UP") {
-        const { order_position_id: postnId, order_open_price: limitPrice } =
-          orderObject;
-        const productType = "LIMIT";
+        const order = {
+          id: orderObject.order_id,
+          units: orderObject.order_units,
+          price: orderObject.order_open_price,
+          productType: "LIMIT",
+          orderType: orderObject.order_type,
+          tickerId: orderObject.order_ticker_id,
+          userId: orderObject.order_user_id,
+          tradingMode: orderObject.order_trading_mode,
+        };
 
-        let tickerName = null;
-        let tickerId = null;
+        const { order_position_id: postnId } = orderObject;
 
         const laders = await dd_ladders_implementation.findAll({
           where: {
@@ -971,400 +912,109 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
           raw: true,
         });
 
-        const stockData = await dd_user_stock.findOne({
-          attributes: ["us_simulated_price"],
-          where: {
-            user_id: orderObject.order_user_id,
-            us_ticker_id: laders[0].lad_ticker_id,
-            isDeleteUserStock: false,
-          },
-          raw: true,
-        });
+        const brokerOrderDetails = await simulatedBroker(order);
 
-        const ltpStockPrice = await dd_stock.findOne({
-          where: {
-            ticker_id: laders[0].lad_ticker_id,
-          },
-          attributes: ["ticker_price"],
-          raw: true,
-        });
-
-        let price;
-        if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-          price = ltpStockPrice.ticker_price; // Use the broker-provided price
-        } else if (tradingMode === "SIMULATION-PAPER") {
-          console.log("stockData_____", stockData);
-          price = stockData.us_simulated_price; // Use the simulated price
-        }
-
-        await create_user_activity(
-          `Retrieved Market price (${convertToCurrency(price).toFixed(
-            2
-          )}) for ${orderObject.order_stock_name}.`,
-          userId,
-          null,
-          {},
-          "Fetch Details",
-          3,
-          null,
-          res
-        );
-
-        if (laders) {
-          tickerId = laders[0].lad_ticker_id;
-        }
-
-        let currentExecutedUnits = 0;
-        let currentExtraCashGenerated = 0;
-        let currentTotalRealizedProfit = 0;
-        let currentTotalUnsoldStockCashGain = 0;
-        let currentCashGain = 0;
-        let currentExecutedPrice = 0;
-        let executionStatus = null;
-
-        for (let ladder of laders) {
-          const order = {
-            id: orderObject.order_id,
-            units: -ladder.lad_current_quantity,
-            price: orderObject.order_open_price,
-            productType: "LIMIT",
-            orderType: orderObject.order_type,
-            tickerId: orderObject.order_ticker_id,
-            userId: orderObject.order_user_id,
-            tradingMode: tradingMode,
-          };
-
-          const brokerOrderDetails = await simulatedBroker(order);
-
-          if (
-            isInitialBuy == false &&
-            brokerOrderDetails.status == "Rejected" &&
-            brokerOrderDetails.orderType == "SELL"
-          ) {
-            await create_user_activity(
-              `${orderObject.order_type} order ${
-                orderObject.order_id
-              } is not executed. Because market price (${convertToCurrency(
-                price
-              ).toFixed(2)}) ${"is not greater than or equal"} to ${
-                orderObject.order_type
-              } price (${convertToCurrency(
-                orderObject.order_open_price
-              ).toFixed(2)}).`,
-              orderObject.order_user_id,
-              ladder.lad_id,
-              {},
-              "Calculate Details",
-              2,
-              null,
-              res
-            );
-            break;
-          }
-
-          if (
-            isInitialBuy == false &&
-            brokerOrderDetails.status == "Executed" &&
-            brokerOrderDetails.orderType == "SELL"
-          ) {
-            orderObject.order_ladder_id = ladder.lad_id;
-            await dd_orders.update(
-              { order_ladder_id: ladder.lad_id },
-              {
-                where: {
-                  order_id: orderObject.order_id,
-                },
-              }
-            );
-
-            executionStatus = brokerOrderDetails.status;
-            currentExecutedPrice += brokerOrderDetails.executedPrice;
-            currentExecutedUnits += brokerOrderDetails.executedUnits;
-
-            // await scheduleCronJob(
-            //   userId,
-            //   ladder.lad_id,
-            //   res,
-            //   orderObject.order_id
-            // );
-
-            const trade = await dd_trades.findOne({
-              where: {
-                trade_ladder_id: ladder.lad_id,
-                trade_status: "UNSETTLED",
-              },
-              order: [["createdAt", "DESC"]],
-              raw: true,
-            });
-
-            const purchasePrice = trade.trade_execution_price;
-
-            let type = `SELL Trade Execute`;
-            let jsonData = {};
-
-            jsonData.trade_exe_price = convertToCurrency(
-              brokerOrderDetails.executedPrice
-            );
-            jsonData.ticketNumber = order.id;
-            jsonData.sellQuantity = order.units;
-            jsonData.profit = convertToCurrency(
-              (
-                -order.units *
-                (convertToCurrency(brokerOrderDetails.executedPrice) -
-                  convertToCurrency(purchasePrice))
-              ).toFixed(2)
-            );
-
-            await create_user_activity(
-              `${orderObject.order_stock_name} Sell Order Executed.`,
-              order.userId,
-              ladder.lad_id,
-              jsonData,
-              type,
-              1,
-              null,
-              res
-            );
-
-            console.log("at line number 3580");
-            const cashGain = await calculateCashGain(
-              brokerOrderDetails.executedUnits,
-              brokerOrderDetails.executedPrice
-            );
-
-            currentCashGain += cashGain;
-
-            await create_user_activity(
-              `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
-              order.userId,
-              ladder.lad_id,
-              {},
-              "Calculate Details",
-              2,
-              null,
-              res
-            );
-
-            const extraCashGenerated = await calculateExtraCashGenerated(
-              cashGain,
-              orderObject.order_id,
-              ladder.lad_id,
-              res
-            );
-
-            currentExtraCashGenerated += extraCashGenerated;
-
-            await create_user_activity(
-              `Extra cash generated for order ${order.id} : ${currentExtraCashGenerated}.`,
-              order.userId,
-              ladder.lad_id,
-              {},
-              "Calculate Details",
-              2,
-              null,
-              res
-            );
-
-            const { totalRealizedProfit, totalUnsoldStockCashGain } =
-              await calculateRealizedProfitAndUnsoldStocksCashGain(
-                brokerOrderDetails.executedUnits,
-                brokerOrderDetails.executedPrice,
-                ladder.lad_id,
-                extraCashGenerated,
-                res
-              );
-
-            currentTotalRealizedProfit += totalRealizedProfit;
-            currentTotalUnsoldStockCashGain += totalUnsoldStockCashGain;
-
-            console.log("at line number 3600");
-            await updateOrderTradesParameters(
-              orderObject.order_id,
-              brokerOrderDetails.executedUnits,
-              brokerOrderDetails.executedPrice
-            );
-
-            console.log("realizedProfit", totalRealizedProfit);
-
-            await updateOrdersTradePerformanceParameters(
-              orderObject.order_id,
-              totalRealizedProfit,
-              res
-            );
-            await updateOrdersTradeRelationParameters(
-              orderObject.order_id,
-              null,
-              ladder.lad_id,
-              null,
-              res
-            );
-
-            // await updateOrderStatusParameters(
-            //   orderObject.order_id,
-            //   "CLOSED",
-            //   brokerOrderDetails.executedUnits,
-            //   cashGain,
-            //   brokerOrderDetails.executedPrice,
-            //   res
-            // );
-
-            // await updateOrderPerformanceParameters(
-            //   orderObject.order_id,
-            //   totalRealizedProfit,
-            //   extraCashGenerated,
-            //   res
-            // );
-
-            const previousTradeId = await findPreviousTradeId(
-              ladder.lad_id,
-              orderObject.order_user_id,
-              res
-            );
-
-            const cashNeededForCurrentOrder =
-              await calculateCashNeededForCurrentOrder(orderObject, ladder);
-
-            await create_user_activity(
-              `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
-              order.userId,
-              ladder.lad_id,
-              {},
-              "Calculate Details",
-              2,
-              null,
-              res
-            );
-            const cashNeededForPreviousOrder =
-              await calculateCashNeededForPreviousOrder(ladder);
-            const differenceInPrevAndCurrentcashNeededOfALadder =
-              cashNeededForCurrentOrder - cashNeededForPreviousOrder;
-            console.log("at line number 3650");
-            await updateLadderStatusParameters(
-              ladder.lad_id,
-              cashGain,
-              brokerOrderDetails.executedPrice,
-              brokerOrderDetails.executedUnits,
-              true,
-              orderObject.order_open_price,
-              cashNeededForCurrentOrder,
-              res
-            );
-            console.log("at line number 3661");
-            await updateLadderRelationParameters(
-              ladder.lad_id,
-              previousTradeId,
-              null,
-              res
-            );
-            console.log("at line number 3668");
-            await updateLadderPerformanceParameters(
-              ladder.lad_id,
-              extraCashGenerated,
-              totalRealizedProfit,
-              res
-            );
-            console.log("at line number 3675");
-            await updateLadderCalculatedParameters(
-              ladder.lad_id,
-              totalUnsoldStockCashGain,
-              res
-            );
-            console.log("at line number 3681");
-            await updateOrdersTradeRelationParameters(
-              orderObject.order_id,
-              previousTradeId,
-              null,
-              null,
-              res
-            );
-            console.log("at line number 3689");
-            // await updateLadderRecentOrderAndPrevNextParameters(
-            //   ladder.lad_id,
-            //   orderObject.order_id
-            // );
-            console.log("at line number 3694");
-            const positionDetails = await createOrUpdatePosition(
-              cashGain,
-              brokerOrderDetails.executedUnits,
-              totalRealizedProfit,
-              extraCashGenerated,
-              orderObject,
-              totalUnsoldStockCashGain,
-              res
-            );
-            console.log("at line number 3704");
-            await updateAccountPerformanceParameters(
-              orderObject,
-              totalRealizedProfit,
-              extraCashGenerated
-            );
-            console.log("at line number 3710");
-            await updateAccountCalculatedValuesParameters(
-              orderObject,
-              totalUnsoldStockCashGain,
-              differenceInPrevAndCurrentcashNeededOfALadder
-            );
-            console.log("at line number 3716");
-            await updateTradeRelationParameters(
-              previousTradeId,
-              positionDetails.postn_id,
-              res
-            );
-
-            await updateOrderPerformanceParameters(
-              orderObject.order_id,
-              currentTotalRealizedProfit,
-              currentExtraCashGenerated,
-              res
-            );
-
-            console.log("at line number 3754");
-            // await updateCumulativeExtraCashGenerated(
-            //   ladder.lad_id,
-            //   orderObject.order_id,
-            //   userId,
-            //   res
-            // );
-            console.log("at line number 3760");
-          }
-        }
-
-        if (executionStatus == "Executed") {
-          await updateOrderStatusParameters(
-            orderObject.order_id,
-            "CLOSED",
-            currentExecutedUnits,
-            currentCashGain,
-            currentExecutedPrice,
+        if (brokerOrderDetails.status == "Executed") {
+          await create_user_activity(
+            `Position closed, position ID: ${orderObject.order_position_id}.`,
+            orderObject.order_user_id,
+            null,
+            {},
+            "Calculate Details",
+            1,
+            null,
             res
           );
 
-          await Promise.all(
-            laders.map(async (ladder) => {
-              await updateNumberOfTradesCountOfLadder(ladder.lad_id);
-            })
-          );
-
           await dd_orders.update(
-            { order_ladder_id: null },
-            {
-              where: {
-                order_id: orderObject.order_id,
-              },
-            }
+            { order_status: "CLOSED" },
+            { where: { order_id: orderObject.order_id } }
           );
 
-          await dd_positions.update(
-            { postn_position_status: "CLOSED" },
-            { where: { postn_id: postnId } }
-          );
+          const unsettledTrades = await dd_trades.findAll({
+            where: {
+              trade_position_id: orderObject.order_position_id,
+              trade_status: "UNSETTLED",
+            },
+            raw: true,
+          });
+
+          if (unsettledTrades.length > 0) {
+            let totalUnsettledUnits = 0;
+            let totalRealizedProfit = 0;
+
+            await Promise.all(
+              unsettledTrades.map(async (trade) => {
+                totalUnsettledUnits += trade.trade_unsettled_trade_units;
+                totalRealizedProfit += trade.trade_realized_profit || 0;
+
+                await dd_trades.update(
+                  {
+                    trade_status: "SETTLED",
+                    trade_unsettled_trade_units: 0,
+                    trade_settled_trade_units:
+                      trade.trade_unsettled_trade_units,
+                  },
+                  {
+                    where: {
+                      trade_id: trade.trade_id,
+                      trade_status: "UNSETTLED",
+                    },
+                  }
+                );
+              })
+            );
+
+            const position = await dd_positions.findOne({
+              where: {
+                postn_id: orderObject.order_position_id,
+                postn_position_status: "OPEN",
+                isDeletedPosition: false,
+              },
+            });
+
+            if (position) {
+              position.postn_total_quantity -= totalUnsettledUnits;
+              position.postn_realized_profit += totalRealizedProfit;
+
+              if (position.postn_total_quantity <= 0) {
+                position.postn_position_status = "CLOSED";
+                position.postn_total_quantity = 0;
+              }
+              await position.save();
+            }
+          }
 
           await dd_ladders_implementation.update(
-            { lad_status: "INACTIVE", lad_deleted: 1 },
-            {
-              where: { lad_position_id: postnId },
-            }
+            { lad_deleted: 1, lad_status: "INACTIVE" },
+            { where: { lad_position_id: orderObject.order_position_id } }
           );
+
+          for (const ladderDetails of laders) {
+            try {
+              await addLadderCashNeededInAccountUnallocatedCash(
+                ladderDetails.lad_cash_needed,
+                userId,
+                tradingMode,
+                res
+              );
+            } catch (error) {
+              console.log("error in close position");
+            }
+          }
+
+          await create_user_activity(
+            `Position closed, position ID: ${orderObject.order_position_id}.`,
+            orderObject.order_user_id,
+            null,
+            {},
+            "Calculate Details",
+            1,
+            null,
+            res
+          );
+        } else {
+          continue;
         }
       } else {
         continue;
@@ -1383,7 +1033,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
     }
   }
 
-  return isSellOrderExecuted;
+  // return isSellOrderExecuted;
 };
 
 const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
@@ -1545,7 +1195,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         await create_user_activity(
           `${orderDetails.order_stock_name} Partial Sell Order Executed.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          orderDetails.order_ladder_id,
           jsonData,
           type,
           1,
@@ -1572,7 +1222,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         await create_user_activity(
           `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          orderDetails.order_ladder_id,
           {},
           "Calculate Details",
           2,
@@ -1592,7 +1242,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             order.id
           } : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          partialOrderDetails.order_ladder_id,
           {},
           "Calculate Details",
           2,
@@ -1664,7 +1314,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         await create_user_activity(
           `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          partialOrderDetails.order_ladder_id,
           {},
           "Calculate Details",
           2,
@@ -1777,7 +1427,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         await create_user_activity(
           `${orderDetails.order_stock_name} Partial BUY Order Executed.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          partialOrderDetails.order_ladder_id,
           jsonData,
           type,
           1,
@@ -1793,7 +1443,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         await create_user_activity(
           `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          partialOrderDetails.order_ladder_id,
           {},
           "Calculate Details",
           2,
@@ -1813,7 +1463,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             order.id
           } : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          partialOrderDetails.order_ladder_id,
           {},
           "Calculate Details",
           2,
@@ -1872,7 +1522,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         await create_user_activity(
           `Trade created having total trade units : ${createdTradeDetails.data.trade_total_units}.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          partialOrderDetails.order_ladder_id,
           {},
           "Trade created",
           2,
@@ -1889,7 +1539,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         await create_user_activity(
           `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          partialOrderDetails.order_ladder_id,
           {},
           "Calculate Details",
           2,
@@ -2130,7 +1780,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
         await create_user_activity(
           `${orderDetails.order_stock_name} Sell Order Executed.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          orderObject.order_ladder_id,
           jsonData,
           type,
           1,
@@ -2360,7 +2010,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
         await create_user_activity(
           `${orderDetails.order_stock_name} Sell Order Executed.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          orderObject.order_ladder_id,
           jsonData,
           type,
           1,
@@ -2683,7 +2333,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     await create_user_activity(
       `${orderObject.order_stock_name} Replicate BUY Order Executed.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       jsonData,
       type,
       1,
@@ -2699,7 +2349,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     await create_user_activity(
       `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -2717,7 +2367,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     await create_user_activity(
       `Extra cash generated for order ${order.id} : ${extraCashGenerated}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -2774,7 +2424,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     await create_user_activity(
       `Trade created having total trade units : ${createdTradeDetails.data.trade_total_units}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Trade created",
       2,
@@ -2790,7 +2440,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     await create_user_activity(
       `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -2963,7 +2613,7 @@ const handleExecutionOfReplicateTradeOrder = async (
         await create_user_activity(
           `${orderObject.order_stock_name} Trade Replicated.`,
           order.userId,
-          brokerOrderDetails.order_ladder_id,
+          orderObject.order_ladder_id,
           jsonData,
           type,
           1,
@@ -3044,7 +2694,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     await create_user_activity(
       `${orderObject.order_stock_name} Sell Order Executed.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       jsonData,
       type,
       1,
@@ -3060,7 +2710,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     await create_user_activity(
       `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -3080,7 +2730,7 @@ const handleExecutionOfReplicateTradeOrder = async (
         extraCashGenerated
       ).toFixed(2)}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -3144,7 +2794,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     await create_user_activity(
       `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -3269,7 +2919,7 @@ const handleExecutionOfReduceTradeOrder = async (
     await create_user_activity(
       `${orderObject.order_stock_name} Reduce Sell Order Executed.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       jsonData,
       type,
       1,
@@ -3286,7 +2936,7 @@ const handleExecutionOfReduceTradeOrder = async (
     await create_user_activity(
       `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -3306,7 +2956,7 @@ const handleExecutionOfReduceTradeOrder = async (
         extraCashGenerated
       ).toFixed(2)}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -3385,7 +3035,7 @@ const handleExecutionOfReduceTradeOrder = async (
       await create_user_activity(
         `${orderObject.order_stock_name} Reduce Trade successful.`,
         order.userId,
-        brokerOrderDetails.order_ladder_id,
+        orderObject.order_ladder_id,
         jsonData,
         type,
         1,
@@ -3402,7 +3052,7 @@ const handleExecutionOfReduceTradeOrder = async (
     await create_user_activity(
       `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
       order.userId,
-      brokerOrderDetails.order_ladder_id,
+      orderObject.order_ladder_id,
       {},
       "Calculate Details",
       2,
@@ -3507,35 +3157,22 @@ const executeOrderForSimulation = async (
   try {
     console.log("orderList111", orderList);
     console.log("here is the tradingMode", tradingMode, userId);
-    const isSellOrderForPositionExecuted =
-      await checkSellOrderForPositionReachedToSimulatedPrice(
-        orderList,
-        userId,
-        tradingMode,
-        isInitialBuy,
-        res
-      );
 
-    const checkSellOrderForLadderExecuted = await checkSellOrderForLadder(
+    await checkSellOrderForPositionReachedToSimulatedPrice(
+      orderList,
       userId,
       tradingMode,
+      isInitialBuy,
       res
     );
+
+    await checkSellOrderForLadder(userId, tradingMode, res);
 
     const checkPartialOrderExecuted =
       await checkPartialOrderReachedToTheirExecutedPrice(userId, res);
 
-    if (
-      isSellOrderForPositionExecuted ||
-      checkSellOrderForLadderExecuted ||
-      checkPartialOrderExecuted
-    ) {
-      console.log(
-        "isSellOrderForPositionExecuted checkSellOrderForLadderExecuted checkPartialOrderExecuted",
-        isSellOrderForPositionExecuted,
-        checkSellOrderForLadderExecuted,
-        checkPartialOrderExecuted
-      );
+    if (checkPartialOrderExecuted) {
+      console.log("checkPartialOrderExecuted", checkPartialOrderExecuted);
       return { rejectedOrdersList: [] };
     }
 
@@ -3757,12 +3394,18 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `${orderObject.order_stock_name} BUY Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             jsonData,
             type,
             1,
             null,
             res
+          );
+
+          const initial_order_executed_time = new Date();
+          await dd_ladders_implementation.update(
+            { lad_initial_order_executed_time: initial_order_executed_time },
+            { where: { lad_id: ladderDetails.lad_id } }
           );
 
           const cashGain = await calculateCashGain(
@@ -3773,7 +3416,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -3788,7 +3431,7 @@ const executeOrderForSimulation = async (
               order.id
             } : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -3846,7 +3489,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Trade created having total trade units : ${createdTradeDetails.data.trade_total_units}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Trade created",
             2,
@@ -3862,7 +3505,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -4090,7 +3733,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `${orderObject.order_stock_name} BUY Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             jsonData,
             type,
             1,
@@ -4108,7 +3751,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -4128,7 +3771,7 @@ const executeOrderForSimulation = async (
               extraCashGenerated
             ).toFixed(2)}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -4193,7 +3836,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Trade created having total trade units : ${createdTradeDetails.data.trade_total_units}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Trade created",
             2,
@@ -4210,7 +3853,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -4387,7 +4030,7 @@ const executeOrderForSimulation = async (
             await create_user_activity(
               `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
               order.userId,
-              brokerOrderDetails.order_ladder_id,
+              orderObject.order_ladder_id,
               jsonData,
               type,
               1,
@@ -4550,7 +4193,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `${orderObject.order_stock_name} Sell Order Executed.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             jsonData,
             type,
             1,
@@ -4567,7 +4210,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -4585,7 +4228,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Extra cash generated for order ${order.id} : ${extraCashGenerated}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -4654,7 +4297,7 @@ const executeOrderForSimulation = async (
           await create_user_activity(
             `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
             order.userId,
-            brokerOrderDetails.order_ladder_id,
+            orderObject.order_ladder_id,
             {},
             "Calculate Details",
             2,
@@ -4828,7 +4471,7 @@ const executeOrderForSimulation = async (
             await create_user_activity(
               `${orderToCancel.order_stock_name} Buy Order Closed. ${orderToCancel.order_id}`,
               order.userId,
-              brokerOrderDetails.order_ladder_id,
+              orderObject.order_ladder_id,
               jsonData,
               type,
               1,
@@ -5031,7 +4674,7 @@ const executeOrderForSimulation = async (
             await create_user_activity(
               `${orderObject.order_stock_name} Sell Order Executed.`,
               order.userId,
-              brokerOrderDetails.order_ladder_id,
+              orderObject.order_ladder_id,
               jsonData,
               type,
               res
@@ -5045,7 +4688,7 @@ const executeOrderForSimulation = async (
             await create_user_activity(
               `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
               order.userId,
-              brokerOrderDetails.order_ladder_id,
+              orderObject.order_ladder_id,
               {},
               "Calculate Details",
               2,
@@ -5120,7 +4763,7 @@ const executeOrderForSimulation = async (
             await create_user_activity(
               `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
               order.userId,
-              brokerOrderDetails.order_ladder_id,
+              orderObject.order_ladder_id,
               {},
               "Calculate Details",
               2,
@@ -5234,7 +4877,7 @@ const executeOrderForSimulation = async (
               await create_user_activity(
                 `${orderObject.order_stock_name} Buy Order Closed. ${orderToCancel.order_id}`,
                 order.userId,
-                brokerOrderDetails.order_ladder_id,
+                orderObject.order_ladder_id,
                 jsonData,
                 type,
                 1,
@@ -5282,6 +4925,8 @@ const executeOrderForSimulation = async (
               order_ticker_id: orderObject.order_ticker_id,
               order_stock_name: orderObject.order_stock_name,
               previous_ladder_order_id: orderObject.order_id,
+              cumulative_executed_orders:
+                orderObject.cumulative_executed_orders + 1,
             };
 
             const buyOrderDetails = await createOrder(

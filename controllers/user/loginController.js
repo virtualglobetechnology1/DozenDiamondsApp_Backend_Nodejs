@@ -25,9 +25,18 @@ const { isEmptyOrSpaces } = require("../../helpers/generalHelper.js");
 const { web_personal } = require("../../models/web/webNotifyAboutModel.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
-const { errorResponse, successResponse, InternalServerError, BadRequestError, NotFoundError } = require("../errorhandler/responseHandler.js");
-const { Sequelize } = require("sequelize");
+const {
+  errorResponse,
+  successResponse,
+  InternalServerError,
+  BadRequestError,
+  NotFoundError,
+} = require("../errorhandler/responseHandler.js");
 
+const { OAuth2Client } = require("google-auth-library");
+const client = new OAuth2Client(
+  "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
+);
 
 dotenv.config();
 
@@ -52,24 +61,40 @@ const registerUser = async (req, res) => {
     const passwordErrors = validatePassword(password);
     if (passwordErrors.length > 0) {
       return errorResponse(
-         res,
-         new BadRequestError("passwordErrors", 400, "Password validation failed"), 
-         req.url);
+        res,
+        new BadRequestError(
+          "passwordErrors",
+          400,
+          "Password validation failed"
+        ),
+        req.url
+      );
     }
 
     const emailError = validateEmail(emailId);
     if (emailError) {
-      return errorResponse(res,
-        new BadRequestError(emailError.message, 400, "Please enter a valid email address in the correct format."),
-        req.url)
+      return errorResponse(
+        res,
+        new BadRequestError(
+          emailError.message,
+          400,
+          "Please enter a valid email address in the correct format."
+        ),
+        req.url
+      );
     }
 
     const phoneError = validatePhoneNumber(mobileNo);
     if (phoneError) {
-      return errorResponse(res,
-        new BadRequestError(phoneError.message, 400, "Please enter a valid phone number in the correct format."),
-        req.url 
-      )
+      return errorResponse(
+        res,
+        new BadRequestError(
+          phoneError.message,
+          400,
+          "Please enter a valid phone number in the correct format."
+        ),
+        req.url
+      );
     }
 
     const userName = `${firstName.trim()} ${lastName.trim()}`;
@@ -101,17 +126,25 @@ const registerUser = async (req, res) => {
         { where: { reg_id: userIdPK }, transaction }
       );
       await transaction.commit();
-      return successResponse(res, 201, "User has been successfully registered.");
+      return successResponse(
+        res,
+        201,
+        "User has been successfully registered."
+      );
     }
 
     // Check if email or phone already exists
     const existenceError = await checkEmailAndPhoneExistence(emailId, mobileNo);
     if (existenceError) {
-      return errorResponse(res,
-         new BadRequestError(existenceError.message, 400, existenceError.suggestion),
-         req.url
-      )
-     
+      return errorResponse(
+        res,
+        new BadRequestError(
+          existenceError.message,
+          400,
+          existenceError.suggestion
+        ),
+        req.url
+      );
     }
 
     // First create the user record (to get the user ID)
@@ -198,7 +231,11 @@ const registerUser = async (req, res) => {
   } catch (err) {
     await transaction.rollback();
     console.error(err);
-    return errorResponse(res, new InternalServerError(err.message, 500, err.suggestion), req.url);
+    return errorResponse(
+      res,
+      new InternalServerError(err.message, 500, err.suggestion),
+      req.url
+    );
   }
 };
 
@@ -216,7 +253,11 @@ const userLogin = async (req, res) => {
     if (!isEmailValid) {
       return errorResponse(
         res,
-        new BadRequestError("fieldErrors", 400, "Please enter a valid email address."),
+        new BadRequestError(
+          "fieldErrors",
+          400,
+          "Please enter a valid email address."
+        ),
         req.url
       );
     }
@@ -241,7 +282,11 @@ const userLogin = async (req, res) => {
     if (!user) {
       return errorResponse(
         res,
-        new NotFoundError("User not found", 404, "Invalid credentials, please provide correct email and password."),
+        new NotFoundError(
+          "User not found",
+          404,
+          "Invalid credentials, please provide correct email and password."
+        ),
         req.url
       );
     }
@@ -249,28 +294,26 @@ const userLogin = async (req, res) => {
     if (!user.reg_create_app_account == 0) {
       return errorResponse(
         res,
-        new BadRequestError("fieldErrors", 400, "Invalid credentials, please provide correct email and password."),
+        new BadRequestError(
+          "fieldErrors",
+          400,
+          "Invalid credentials, please provide correct email and password."
+        ),
         req.url
       );
     }
 
-    if (!user.reg_email_verify ) {
+    if (!user.reg_email_verify) {
       return errorResponse(
         res,
-        new BadRequestError("fieldErrors", 400, "Please verify your email address."),
+        new BadRequestError(
+          "fieldErrors",
+          400,
+          "Please verify your email address."
+        ),
         req.url
       );
     }
-
-    if( user.account_deleted){
-      return errorResponse(
-        res,
-        new BadRequestError("fieldErrors", 400, "Please Create a new account."),
-        req.url
-      );
-    }
-
-  
 
     const isSuperPasswordValid = await bcrypt.compare(
       password,
@@ -292,7 +335,11 @@ const userLogin = async (req, res) => {
       if (!isPasswordValid) {
         return errorResponse(
           res,
-          new BadRequestError("fieldErrors", 400, "Invalid credentials, please provide correct email and password."),
+          new BadRequestError(
+            "fieldErrors",
+            400,
+            "Invalid credentials, please provide correct email and password."
+          ),
           req.url
         );
       }
@@ -341,7 +388,11 @@ const userLogin = async (req, res) => {
           console.error("Audit creation failed:", auditError.message);
           return errorResponse(
             res,
-            new InternalServerError("Server error", 500, "Failed to create audit log."),
+            new InternalServerError(
+              "Server error",
+              500,
+              "Failed to create audit log."
+            ),
             req.url
           );
         }
@@ -408,7 +459,11 @@ const userLogin = async (req, res) => {
         console.error("Audit creation failed:", auditError.message);
         return errorResponse(
           res,
-          new InternalServerError("Server error", 500, "Failed to create audit log."),
+          new InternalServerError(
+            "Server error",
+            500,
+            "Failed to create audit log."
+          ),
           req.url
         );
       }
@@ -433,7 +488,11 @@ const userLogin = async (req, res) => {
     console.error("Login error:", error);
     return errorResponse(
       res,
-      new InternalServerError("Server error", 500, "Failed to create audit log."),
+      new InternalServerError(
+        "Server error",
+        500,
+        "Failed to create audit log."
+      ),
       req.url
     );
   }
@@ -450,28 +509,44 @@ const generateMpin = async (req, res) => {
       await transaction.rollback();
       return errorResponse(
         res,
-        new NotFoundError("Error, we are unable to find your account.", 404, "User account not found."),
+        new NotFoundError(
+          "Error, we are unable to find your account.",
+          404,
+          "User account not found."
+        ),
         req.url
       );
     } else if (isEmptyOrSpaces(mPinNo) || isEmptyOrSpaces(confirmMpinNo)) {
       await transaction.rollback();
       return errorResponse(
         res,
-        new BadRequestError("Please provide both M-PIN and confirm M-PIN.", 400, "Both M-PIN and confirm M-PIN are required."),
+        new BadRequestError(
+          "Please provide both M-PIN and confirm M-PIN.",
+          400,
+          "Both M-PIN and confirm M-PIN are required."
+        ),
         req.url
       );
     } else if (mPinNo.length !== 6) {
       await transaction.rollback();
       return errorResponse(
         res,
-        new BadRequestError("The length of the M-PIN should be 6.", 400, "Please enter a 6-digit M-PIN."),
+        new BadRequestError(
+          "The length of the M-PIN should be 6.",
+          400,
+          "Please enter a 6-digit M-PIN."
+        ),
         req.url
       );
     } else if (mPinNo !== confirmMpinNo) {
       await transaction.rollback();
       return errorResponse(
         res,
-        new BadRequestError("M-PIN and confirm M-PIN do not match.", 400, "Ensure that both M-PINs are identical."),
+        new BadRequestError(
+          "M-PIN and confirm M-PIN do not match.",
+          400,
+          "Ensure that both M-PINs are identical."
+        ),
         req.url
       );
     } else {
@@ -480,7 +555,11 @@ const generateMpin = async (req, res) => {
       if (!user) {
         return errorResponse(
           res,
-          new NotFoundError("Invalid user ID. User not found.", 404, "Please provide a valid user ID."),
+          new NotFoundError(
+            "Invalid user ID. User not found.",
+            404,
+            "Please provide a valid user ID."
+          ),
           req.url
         );
       }
@@ -496,7 +575,11 @@ const generateMpin = async (req, res) => {
         await transaction.rollback();
         return errorResponse(
           res,
-          new BadRequestError("Your new M-PIN must be different from your previously used M-PIN.", 400, "Please choose a different M-PIN."),
+          new BadRequestError(
+            "Your new M-PIN must be different from your previously used M-PIN.",
+            400,
+            "Please choose a different M-PIN."
+          ),
           req.url
         );
       } else {
@@ -510,22 +593,35 @@ const generateMpin = async (req, res) => {
           await transaction.rollback();
           return errorResponse(
             res,
-            new InternalServerError("Error, we are unable to generate M-PIN.", 500, "Failed to generate M-PIN."),
+            new InternalServerError(
+              "Error, we are unable to generate M-PIN.",
+              500,
+              "Failed to generate M-PIN."
+            ),
             req.url
           );
         }
 
-        return successResponse(res, 201, "M-PIN has been successfully generated.", {
-          description: "M-PIN generation successful",
-          suggestion: "You can now use your M-PIN for authentication.",
-        });
+        return successResponse(
+          res,
+          201,
+          "M-PIN has been successfully generated.",
+          {
+            description: "M-PIN generation successful",
+            suggestion: "You can now use your M-PIN for authentication.",
+          }
+        );
       }
     }
   } catch (err) {
     await transaction.rollback();
     return errorResponse(
       res,
-      new InternalServerError("Server Error", 500, "An error occurred on the server."),
+      new InternalServerError(
+        "Server Error",
+        500,
+        "An error occurred on the server."
+      ),
       req.url
     );
   }
@@ -549,7 +645,11 @@ const validateMpin = async (req, res) => {
       await transaction.rollback();
       return errorResponse(
         res,
-        new NotFoundError("User ID not provided", 404, "Error, we are unable to find your account."),
+        new NotFoundError(
+          "User ID not provided",
+          404,
+          "Error, we are unable to find your account."
+        ),
         req.url
       );
     } else {
@@ -559,7 +659,11 @@ const validateMpin = async (req, res) => {
         await transaction.rollback();
         return errorResponse(
           res,
-          new NotFoundError("User not found", 404, "Invalid user ID. User not found."),
+          new NotFoundError(
+            "User not found",
+            404,
+            "Invalid user ID. User not found."
+          ),
           req.url
         );
       }
@@ -578,7 +682,11 @@ const validateMpin = async (req, res) => {
         await transaction.rollback();
         return errorResponse(
           res,
-          new BadRequestError("Invalid M-PIN", 400, "Invalid M-PIN. Please provide the correct M-PIN."),
+          new BadRequestError(
+            "Invalid M-PIN",
+            400,
+            "Invalid M-PIN. Please provide the correct M-PIN."
+          ),
           req.url
         );
       }
@@ -598,7 +706,11 @@ const validateMpin = async (req, res) => {
           console.error("Audit creation failed:", auditError.message);
           return errorResponse(
             res,
-            new InternalServerError("Audit log creation failed", 500, "Failed to create audit log."),
+            new InternalServerError(
+              "Audit log creation failed",
+              500,
+              "Failed to create audit log."
+            ),
             req.url
           );
         }
@@ -611,7 +723,11 @@ const validateMpin = async (req, res) => {
   } catch (err) {
     return errorResponse(
       res,
-      new InternalServerError("Server Error", 500, "An error occurred on the server."),
+      new InternalServerError(
+        "Server Error",
+        500,
+        "An error occurred on the server."
+      ),
       req.url
     );
   }
@@ -644,8 +760,145 @@ const upsertFcmToken = async (fcm_user_id, fcm_token ,transaction = null) => {
     return true;
   } catch (error) {
     console.error("Error updating FCM token:", error);
-    throw new InternalServerError("Failed to update FCM token", 500, error.message);
+    throw new InternalServerError(
+      "Failed to update FCM token",
+      500,
+      error.message
+    );
   }
 };
 
-module.exports = { userLogin, registerUser, generateMpin, validateMpin };
+async function verifyGoogleToken(token) {
+  try {
+    const ticket = await client.verifyIdToken({
+      idToken: token,
+      audience: process.env.GOOGLE_AUDIENCE,
+    });
+    const payload = ticket.getPayload();
+    console.log("Verified Payload: " + JSON.stringify(payload));
+    return payload;
+  } catch (error) {
+    throw new Error("Google token verification failed. Please try again.");
+  }
+}
+
+const handleGoogleAuthentication = async (req, res) => {
+  try {
+    const { google_token, fcm_token } = req.body;
+
+    // Verify Google token
+    const payload = await verifyGoogleToken(google_token);
+    if (!payload) {
+      return errorResponse(
+        res,
+        401,
+        "Invalid Google token",
+        { description: "The provided Google token is invalid or expired." },
+        endPoint
+      );
+    }
+
+    // Validate email
+    const emailError = validateEmail(payload.email);
+    if (emailError) {
+      return errorResponse(
+        res,
+        400,
+        emailError.message,
+        {
+          description: emailError.message,
+          suggestion:
+            "Ensure the email follows the standard format (e.g., user@example.com).",
+        },
+        endPoint
+      );
+    }
+
+    // Check if user exists
+    let user = await dd_registrations.findOne({
+      where: { reg_email: payload.email },
+      raw: true,
+    });
+
+    if (!user) {
+      // Register user
+      user = await dd_registrations.create({
+        reg_username: payload.name,
+        reg_email: payload.email,
+        reg_password: "",
+      });
+
+      // Initialize trading account and configurations
+      const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
+      for (const mode of tradingModes) {
+        await dd_recent_run.create({
+          user_id: user.reg_id,
+          recent_run_id: 0,
+          trading_mode: mode,
+        });
+      }
+
+      await dd_user_account_details.create({
+        account_user_id: user.reg_id,
+        account_funds_in_play: 1000000,
+        account_cash_left: 1000000,
+        account_cash_deposit: 1000000,
+        account_unallocated_cash: 1000000,
+        account_cash_for_new_ladders: 1000000,
+        account_trading_mode: "SIMULATION-PAPER",
+      });
+      await dd_user_configurations.create({ reg_id: user.reg_id });
+    }
+
+    // Update FCM token if provided
+    if (fcm_token) {
+      await upsertFcmToken(user.reg_id, fcm_token);
+    }
+
+    // Log audit for login
+    try {
+      await dd_login_audit.create({
+        type: "Google Login",
+        email: user.reg_email,
+      });
+    } catch (auditError) {
+      console.error("Audit creation failed:", auditError.message);
+    }
+
+    return successResponse(
+      res,
+      200,
+      user.reg_password
+        ? "User has been logged in successfully."
+        : "User has been successfully registered.",
+      {
+        reg_id: user.reg_id,
+        reg_username: user.reg_username,
+        reg_email: user.reg_email,
+        reg_mpin_exist: !!user.reg_mpin,
+        reg_account_status: user.reg_account_status,
+        broker_admin: user.broker_admin,
+      }
+    );
+  } catch (error) {
+    return errorResponse(
+      res,
+      500,
+      "Server Error",
+      {
+        description: "An error occurred on the server.",
+        suggestion: "Please try again later or contact support for assistance.",
+        code: "SERVER_ERROR",
+      },
+      "handleGoogleAuthentication"
+    );
+  }
+};
+
+module.exports = {
+  userLogin,
+  registerUser,
+  generateMpin,
+  validateMpin,
+  handleGoogleAuthentication,
+};

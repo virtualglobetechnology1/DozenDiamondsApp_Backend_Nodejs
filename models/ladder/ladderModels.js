@@ -161,7 +161,31 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0,
     },
-
+    time_to_recover_in_month: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+    },
+    no_of_trades_per_month: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+    },
+    amount_already_recovered: {
+      type: DataTypes.DECIMAL(5, 2), // percentage value
+      allowNull: true,
+      defaultValue: 0.0,
+    },
+    lad_executed_orders: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+    lad_open_orders: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
     // lad_ladder_steps: {
     //     type: DataTypes.INTEGER,
     //     allowNull: true
@@ -218,7 +242,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
     },
     no_of_orders: {
       type: DataTypes.INTEGER, //I updated
-      allowNull: true
+      allowNull: true,
     },
     createdAt: {
       type: DataTypes.DATE,
@@ -241,6 +265,11 @@ const dd_ladders_implementation = sequelizeInstance.define(
     lad_cash_assigned: {
       type: DataTypes.DECIMAL(13, 2), //request
       allowNull: false,
+    },
+    lad_initial_order_executed_time: {
+      type: DataTypes.DATE, 
+      defaultValue: null,
+      allowNull: true,
     },
   },
   {

@@ -13,6 +13,8 @@ const {
   registerUser,
   generateMpin,
   validateMpin,
+  googleAuthenication,
+  handleGoogleAuthentication,
 } = require("../../controllers/user/loginController");
 
 const {
@@ -45,10 +47,11 @@ userRoute.post("/register", logInLimiter, auth, registerUser);
 
 userRoute.post("/login", logInLimiter, auth, userLogin);
 
+userRoute.post("/auth/google", auth, handleGoogleAuthentication);
+
 userRoute.post("/generateMpin", auth, generateMpin);
 
 userRoute.post("/validateMpin", auth, validateMpin);
-
 
 userRoute.post(
   "/forgetpassword",
@@ -81,7 +84,6 @@ userRoute.get("/jwt-test", generateToken);
 
 userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 
-userRoute.put("/:id/update-account-status",auth,accountDelete)
+userRoute.put("/:id/update-account-status", auth, accountDelete);
 
 module.exports = { userRoute };
-

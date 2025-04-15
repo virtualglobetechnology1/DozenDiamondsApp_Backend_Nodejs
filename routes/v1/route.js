@@ -45,10 +45,12 @@ const stockParameterRecommendationRouter = require("./stockParameterRecommendati
 const {
   handleWebsocket,
 } = require("../../controllers/websocket/websocketController.js");
+const adminRouter = require("./adminRoutes.js");
 
 const router = express.Router();
 
 router.use("/", userSettingRouter);
+router.use("/", adminRouter);
 router.use("/", searchRouter);
 router.use("/", selectedStockRouter);
 router.use("/", userStockInUsedRouter);

@@ -34,6 +34,7 @@
     "firebase": "^10.3.0",
     "firebase-admin": "^11.10.1",
     "fyers-api-v2": "^1.0.3",
+    "google-auth-library": "^9.15.1",
     "google-libphonenumber": "^3.2.32",
     "googleapis": "^134.0.0",
     "helmet": "^5.1.1",

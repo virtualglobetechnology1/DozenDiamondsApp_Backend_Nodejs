@@ -33,6 +33,7 @@ const {
   updateLadderOrderSize,
   downloadLadderCsv,
   getIndividualLadderDetails,
+  resetLadder,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -211,5 +212,12 @@ ladderRouter.post(
   auth,
   isAuthenticated,
   getIndividualLadderDetails
+);
+
+ladderRouter.post(
+  "/user/:id/ladder/reset-ladder",
+  auth,
+  isAuthenticated,
+  resetLadder
 );
 module.exports = ladderRouter;

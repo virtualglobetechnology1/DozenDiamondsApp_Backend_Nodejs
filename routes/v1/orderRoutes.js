@@ -2,9 +2,7 @@ const express = require("express");
 const orderRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
-const {
-  validateTradingIsEnable,
-} = require("../../middleware/validate");
+const { validateTradingIsEnable } = require("../../middleware/validate");
 const {
   getAllOpenOrderForFrontend,
   getAllCashHoldingOpenOrderForFrontend,
@@ -12,6 +10,7 @@ const {
   fetchAllCanceledOrder,
   createPartialOrder,
   downloadOrdersCsv,
+  downloadExecutedOrderCSV,
 } = require("../../controllers/order/orderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
@@ -44,5 +43,14 @@ orderRouter.get(
   checkCurrentTradingMode,
   downloadOrdersCsv
 );
+orderRouter.post(
+  "/user/:id/order/downloadExecutedOrderCsv",
+  auth,
+  checkCurrentTradingMode,
+  downloadExecutedOrderCSV
+);
+// orderRouter.patch("/user/:id/ladder/update", auth, isAuthenticated, validateUpdateLadder, updateLadder)
+// orderRouter.patch("/user/:id/ladder/update-status", auth, isAuthenticated, validateUpdateLadStatus, updateLadderImplementationStatus)
+// orderRouter.delete("/user/:id/ladder/delete", auth, isAuthenticated, softDeleteLadderApi)
 
 module.exports = orderRouter;

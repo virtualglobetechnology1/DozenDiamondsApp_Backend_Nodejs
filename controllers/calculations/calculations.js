@@ -7,7 +7,10 @@ const {
 } = require("../../models/ladder/ladderModels.js");
 const { dd_orders } = require("../../models/order/orderModel.js");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
+const {
+  errorResponse,
+  InternalServerError,
+} = require("../errorhandler/responseHandler");
 const { create_user_activity } = require("../activity/activityMethods.js");
 
 const calculateCashGain = async (units, executionPrice) => {
@@ -32,7 +35,7 @@ const calculateCashNeededForCurrentOrder = async (
 ) => {
   let numberOfStepsBelow = Math.floor(
     convertToCurrency(orderDetails.order_open_price) /
-    convertToCurrency(ladderDetails.lad_step_size)
+      convertToCurrency(ladderDetails.lad_step_size)
   );
   let cashNeededForCurrentOrder =
     (convertToCurrency(orderDetails.order_open_price) / 2) *
@@ -53,7 +56,7 @@ const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
 const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
   let numberOfStepsBelow = Math.floor(
     convertToCurrency(ladderDetails.lad_last_trade_order_price) /
-    convertToCurrency(ladderDetails.lad_step_size)
+      convertToCurrency(ladderDetails.lad_step_size)
   );
   let cashNeededOfPreviousOrder =
     (convertToCurrency(ladderDetails.lad_last_trade_order_price) / 2) *
@@ -200,6 +203,29 @@ const calculateLadderNumberOfStepsBelow = async (lastTradePrice, stepSize) => {
   return Math.floor(lastTradePrice / stepSize);
 };
 
+const calculateTimeToRecover = async (
+  initialLadValue,
+  currentLadValue,
+  tradesPerMonth,
+  extraCashPerTrade
+) => {
+  // number of trades per month
+  const rateOfExtraCash =
+    parseFloat(tradesPerMonth) * parseFloat(extraCashPerTrade);
+  const timeToRecover = (initialLadValue - currentLadValue) / rateOfExtraCash;
+  return { timeToRecover, rateOfExtraCash };
+};
+
+const calculateBreakEvenPrice = async () => {};
+
+const calculateAmountAlreadyRecovered = (
+  extraCashGenerated,
+  ladAllocatedCash
+) => {
+  const amountAlreadyRecovered = (extraCashGenerated / ladAllocatedCash) * 100;
+  return parseFloat(amountAlreadyRecovered.toFixed(2));
+};
+
 module.exports = {
   calculateCashGain,
   calculateLadderNumberOfStepsBelow,
@@ -207,4 +233,6 @@ module.exports = {
   calculateExtraCashGenerated,
   calculateCashNeededForPreviousOrder,
   calculateCashNeededForCurrentOrder,
+  calculateTimeToRecover,
+  calculateAmountAlreadyRecovered,
 };
