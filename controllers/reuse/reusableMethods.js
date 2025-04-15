@@ -656,10 +656,13 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
           us_ticker_id: tickerId,
           user_id: userId,
           isDeleteUserStock: false,
+          us_simulated_price: { [Op.ne]: null },
         },
+        raw: true,
       });
+      console.log("here is the tickerCurrentPrice222", tickerCurrentPrice);
 
-      return tickerCurrentPrice.us_simulated_price;
+      return tickerCurrentPrice?.us_simulated_price??null;
     } else {
       
       const tickerCurrentPrice = await dd_stock.findOne({
@@ -674,7 +677,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
       return tickerCurrentPrice.ticker_price;
     }
   } catch (error) {
-   throw new error
+   throw  error
   }
 };
 // getSimulatedCurrentPriceWithTickerAndTickerId(9885, 1653, "REALTIME-PAPER");
