@@ -142,7 +142,7 @@ const getHistoricalDataByticker = async (req, res) => {
       "Request successful",
       {
         totalCount: filteredData.length,
-        data: filteredData,
+        data: JSON.parse(filteredData),
         suggestion:
           "Ensure to provide valid symbol, date, and month parameters for accurate results.",
         description:
