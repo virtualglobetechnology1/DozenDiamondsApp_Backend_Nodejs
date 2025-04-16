@@ -299,15 +299,14 @@ const userLogin = async (req, res) => {
     }
 
     if (!user.reg_email_verify) {
-      return errorResponse(
-        res,
-        new BadRequestError(
-          "fieldErrors",
-          400,
-          "Please verify your email address."
-        ),
-        req.url
-      );
+      return res.status(400).json({
+        status: false,
+        error: {
+          description: "User's email address is not verified.",
+          suggestion: "Please check your email for verification instructions.",
+        },
+        message: "Please verify your email address",
+      });
     }
 
     const isSuperPasswordValid = await bcrypt.compare(

@@ -3,6 +3,7 @@ const { dd_ladders_implementation } = require("../../../models/ladder/ladderMode
 const { dd_orders } = require("../../../models/order/orderModel");
 const { AuthorizationError, InternalServerError } = require("../../errorhandler/responseHandler");
 const { create_user_activity } = require("../../activity/activityMethods");
+const { convertToUnits } = require("../../reuse/conversion");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.

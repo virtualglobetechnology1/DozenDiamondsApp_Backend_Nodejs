@@ -1531,6 +1531,17 @@ const softDeleteLadderApi = async (req, res) => {
           },
         });
 
+        await create_user_activity(
+          `Fetching Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+          id,
+          lad_id,
+          {},
+          "Fetch & Update",
+          3,
+          null,
+          res
+        );
+
         if (position) {
           position.postn_total_quantity -= totalUnsettledUnits;
           position.postn_realized_profit += totalRealizedProfit;
@@ -1539,6 +1550,17 @@ const softDeleteLadderApi = async (req, res) => {
             position.postn_position_status = "CLOSED";
             position.postn_total_quantity = 0;
           }
+
+          await create_user_activity(
+            `Updated Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+            id,
+            lad_id,
+            {},
+            "Fetch & Update",
+            3,
+            null,
+            res
+          );
           await position.save();
         }
       }
@@ -4317,7 +4339,7 @@ const resetLadder = async (req, res) => {
 
       const newUnallocatedCash =
         convertToCurrency(sellOrderObject.order_open_price) *
-          convertToUnits(ladderDetails.lad_current_quantity) +
+        convertToUnits(ladderDetails.lad_current_quantity) +
         convertToCurrency(ladderDetails.lad_cash_needed);
       const userAccountDetails = await dd_user_account_details.findOne({
         attributes: ["account_unallocated_cash"],

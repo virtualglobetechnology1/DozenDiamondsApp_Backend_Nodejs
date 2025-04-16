@@ -621,10 +621,8 @@ const ClosePositions = async (req, res) => {
       recent_run: recentRun?.dataValues?.recent_run_id
     };
 
-
-    const orderList = await dd_orders.findAll({ where: { order_position_id: postnId, order_status: "OPEN", isDeletedOrders: false } });
-
     if (laders[0].lad_trading_mode === "REAL") {
+      const orderList = await dd_orders.findAll({ where: { order_position_id: postnId, order_status: "OPEN", isDeletedOrders: false } });
       await Promise.all(orderList.map(async (orderToCancel) => {
         try {
           if (orderToCancel.broker_gtt_id) {
@@ -720,6 +718,17 @@ const ClosePositions = async (req, res) => {
           },
         });
 
+        await create_user_activity(
+          `Fetching Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+          userId,
+          null,
+          {},
+          "Fetch & Update",
+          3,
+          null,
+          res
+        );
+
         if (position) {
           position.postn_total_quantity -= totalUnsettledUnits;
           position.postn_realized_profit += totalRealizedProfit;
@@ -728,6 +737,18 @@ const ClosePositions = async (req, res) => {
             position.postn_position_status = "CLOSED";
             position.postn_total_quantity = 0;
           }
+
+          await create_user_activity(
+            `Updated Position, position details are: \npostn_total_quantity: ${position.postn_total_quantity}\npostn_realized_profit: ${position.postn_realized_profit}`,
+            userId,
+            null,
+            {},
+            "Fetch & Update",
+            3,
+            null,
+            res
+          );
+
           await position.save();
         }
       }
@@ -748,7 +769,7 @@ const ClosePositions = async (req, res) => {
           console.log("error in close position");
         }
       }
-      
+
       await create_user_activity(
         `Position closed, position ID: ${orderData.order_position_id}.`,
         orderData.order_user_id,
@@ -850,9 +871,9 @@ const downloadPositionCsv = async (req, res) => {
       // Calculate total profit/loss
       let totalProfitLoss =
         parseInt(position.postn_total_quantity) *
-          parseFloat(currentPrice.us_simulated_price) -
+        parseFloat(currentPrice.us_simulated_price) -
         parseFloat(ladderDetails.lad_initial_buy_price) *
-          parseInt(ladderDetails.lad_initial_buy_quantity);
+        parseInt(ladderDetails.lad_initial_buy_quantity);
 
       // Fill tempObj with calculated details
       tempObj.no = filteredPositions.length + 1;
