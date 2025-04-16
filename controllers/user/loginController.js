@@ -34,6 +34,7 @@ const {
 } = require("../errorhandler/responseHandler.js");
 
 const { OAuth2Client } = require("google-auth-library");
+const { Sequelize } = require("sequelize");
 const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
@@ -102,7 +103,11 @@ const registerUser = async (req, res) => {
     // Check if the email exists in inactive status and update
     const checkEmailExistence = await dd_registrations.findOne({
       attributes: ["reg_id"],
-      where: { reg_email: emailId, reg_status: "INACTIVE" ,account_deleted : false},
+      where: {
+        reg_email: emailId,
+        reg_status: "INACTIVE",
+        account_deleted: false,
+      },
       raw: true,
     });
 
@@ -158,7 +163,7 @@ const registerUser = async (req, res) => {
       { transaction }
     );
     if (fcm_token) {
-      await upsertFcmToken(userRegistered.reg_id, fcm_token,transaction);
+      await upsertFcmToken(userRegistered.reg_id, fcm_token, transaction);
     }
 
     const userIdPK = userRegistered.reg_id; // Get assigned user ID
@@ -244,12 +249,12 @@ const userLogin = async (req, res) => {
     performance.mark("start");
     const { useremail, password, fcm_token } = req.body;
     console.log("req.body", req.body);
-    console.log(useremail, password, fcm_token , "2090");
-    
+    console.log(useremail, password, fcm_token, "2090");
+
     const isEmailValid = emailRegex.test(useremail);
     const transaction = await sequelizeInstance.transaction({
       isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
-  });
+    });
     if (!isEmailValid) {
       return errorResponse(
         res,
@@ -272,13 +277,13 @@ const userLogin = async (req, res) => {
         "reg_email",
         "reg_account_status",
         "broker_admin",
-        "account_deleted"
+        "account_deleted",
       ],
-      where: { reg_email: useremail, reg_status: "ACTIVE" ,account_deleted:0},
+      where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
     });
     console.log("user", user);
-    
+
     if (!user) {
       return errorResponse(
         res,
@@ -304,15 +309,14 @@ const userLogin = async (req, res) => {
     }
 
     if (!user.reg_email_verify) {
-      return errorResponse(
-        res,
-        new BadRequestError(
-          "fieldErrors",
-          400,
-          "Please verify your email address."
-        ),
-        req.url
-      );
+      return res.status(400).json({
+        status: false,
+        error: {
+          description: "User's email address is not verified.",
+          suggestion: "Please check your email for verification instructions.",
+        },
+        message: "Please verify your email address",
+      });
     }
 
     const isSuperPasswordValid = await bcrypt.compare(
@@ -499,7 +503,7 @@ const userLogin = async (req, res) => {
 };
 
 const generateMpin = async (req, res) => {
-  const transaction = await Sequelize.transaction({
+  const transaction = await sequelizeInstance.transaction({
     isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED,
   });
   try {
@@ -550,7 +554,7 @@ const generateMpin = async (req, res) => {
         req.url
       );
     } else {
-      const user = await dd_registrations.findByPk(userId,{ transaction });
+      const user = await dd_registrations.findByPk(userId, { transaction });
 
       if (!user) {
         return errorResponse(
@@ -564,11 +568,14 @@ const generateMpin = async (req, res) => {
         );
       }
 
-      const mpinExist = await dd_registrations.findOne({
-        where: {
-          reg_mpin: mPinNo,
-          reg_id: userId,
-        }},{ transaction }
+      const mpinExist = await dd_registrations.findOne(
+        {
+          where: {
+            reg_mpin: mPinNo,
+            reg_id: userId,
+          },
+        },
+        { transaction }
       );
 
       if (mpinExist) {
@@ -628,9 +635,9 @@ const generateMpin = async (req, res) => {
 };
 
 const validateMpin = async (req, res) => {
-    const transaction = await Sequelize.transaction({
-      isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED,
-    });
+  const transaction = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED,
+  });
   try {
     const { mPinNo, userId, fcm_token } = req.body;
 
@@ -669,13 +676,14 @@ const validateMpin = async (req, res) => {
       }
 
       if (fcm_token) {
-        await upsertFcmToken(userId, fcm_token,transaction);
+        await upsertFcmToken(userId, fcm_token, transaction);
       }
       const mpinExist = await dd_registrations.findOne({
         where: {
           reg_mpin: mPinNo,
           reg_id: userId,
-        }, transaction
+        },
+        transaction,
       });
 
       if (!mpinExist) {
@@ -693,15 +701,18 @@ const validateMpin = async (req, res) => {
 
       const emailExists = await web_personal.findOne({
         where: { CompanyEmail: mpinExist?.dataValues?.reg_email },
-        transaction
+        transaction,
       });
 
       if (!emailExists) {
         try {
-          await dd_login_audit.create({
-            type: "M-PIN Login",
-            email: mpinExist?.dataValues?.reg_email,
-          }, { transaction });
+          await dd_login_audit.create(
+            {
+              type: "M-PIN Login",
+              email: mpinExist?.dataValues?.reg_email,
+            },
+            { transaction }
+          );
         } catch (auditError) {
           console.error("Audit creation failed:", auditError.message);
           return errorResponse(
@@ -733,11 +744,11 @@ const validateMpin = async (req, res) => {
   }
 };
 
-const upsertFcmToken = async (fcm_user_id, fcm_token ,transaction = null) => {
+const upsertFcmToken = async (fcm_user_id, fcm_token, transaction = null) => {
   try {
     const existingRecord = await dd_fcm_token.findOne({
       where: { fcm_user_id, fcm_token },
-      transaction
+      transaction,
     });
 
     if (existingRecord) {
@@ -747,14 +758,17 @@ const upsertFcmToken = async (fcm_user_id, fcm_token ,transaction = null) => {
 
     const differentUserRecord = await dd_fcm_token.findOne({
       where: { fcm_token },
-      transaction
+      transaction,
     });
 
     if (differentUserRecord) {
-      await dd_fcm_token.destroy({ where: { fcm_token } ,transaction});
+      await dd_fcm_token.destroy({ where: { fcm_token }, transaction });
     }
 
-    const newRecord = await dd_fcm_token.create({ fcm_user_id, fcm_token },{transaction});
+    const newRecord = await dd_fcm_token.create(
+      { fcm_user_id, fcm_token },
+      { transaction }
+    );
     console.log("New token inserted:", newRecord.toJSON());
 
     return true;

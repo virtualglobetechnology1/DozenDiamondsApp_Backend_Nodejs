@@ -525,6 +525,7 @@ const updateOrderStatusParameters = async (
   orderClosedUnits,
   orderCashGain,
   orderExecutionPrice,
+  orderLadderCurrentQuantity = 0,
   res
 ) => {
   try {
@@ -534,6 +535,7 @@ const updateOrderStatusParameters = async (
       orderStatus,
       orderClosedUnits,
       orderCashGain,
+      orderLadderCurrentQuantity,
       orderExecutionPrice
     );
     const updateData = {};
@@ -543,6 +545,8 @@ const updateOrderStatusParameters = async (
     }
     if (orderClosedUnits !== null && orderClosedUnits !== undefined) {
       updateData.order_closed_units = orderClosedUnits;
+      updateData.order_lad_current_quantity =
+        orderLadderCurrentQuantity + orderClosedUnits;
     }
     if (orderCashGain !== null && orderCashGain !== undefined) {
       updateData.order_cash_gain = orderCashGain;
@@ -3472,6 +3476,7 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
+            orderObject.order_lad_current_quantity,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -3811,6 +3816,8 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
+
+            orderObject.order_lad_current_quantity,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -4276,6 +4283,8 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
+
+            orderObject.order_lad_current_quantity,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -4740,6 +4749,8 @@ const executeOrderForSimulation = async (
               brokerOrderDetails.executedUnits,
               cashGain,
               brokerOrderDetails.executedPrice,
+
+              orderObject.order_lad_current_quantity,
               res
             );
             await updateNumberOfTradesCountOfLadder(
@@ -4997,15 +5008,7 @@ const fetchAllOpenOrder = async (userId, tradingMode, tickerId) => {
     });
     return { orderList: orderList };
   } catch (error) {
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while fetching open orders."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
 
