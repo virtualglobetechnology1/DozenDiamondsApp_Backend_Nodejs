@@ -4,6 +4,9 @@ const { dd_registrations } = require("../user/registrationModel");
 const { dd_ticker_list } = require("../symbolModels/symbolModel");
 const { dd_positions } = require("../position/positionModels");
 const { dd_ladders_implementation } = require("../ladder/ladderModels");
+const {
+  fetchAllUnsettledTrades,
+} = require("../../controllers/trade/tradeController");
 
 const dd_orders = sequelizeInstance.define(
   "dd_orders",
@@ -156,6 +159,19 @@ const dd_orders = sequelizeInstance.define(
       type: DataTypes.DECIMAL(13, 2),
       allowNull: false,
       defaultValue: 0.0,
+    },
+    order_settled_trade_units: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    order_unsettled_trade_units: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    order_lad_current_quantity: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
     },
     order_lad_cash_left: {
       type: Sequelize.DECIMAL(15, 2),
