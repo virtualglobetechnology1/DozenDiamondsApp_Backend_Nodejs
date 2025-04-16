@@ -135,20 +135,28 @@ const getHistoricalDataByticker = async (req, res) => {
     
     const csvString = await getS3CsvData();
     const filteredData = await csvToJsonRev(csvString, data);
-    
-    return successResponse(
-      res,
-      200,
-      "Request successful",
-      {
-        totalCount: filteredData.length,
-        data: JSON.parse(filteredData),
+      return res.status(200).send({
+        message: "Request successful",
         suggestion:
           "Ensure to provide valid symbol, date, and month parameters for accurate results.",
         description:
           "This API endpoint retrieves filtered data based on symbol, date, and month parameters from S3.",
-      }
-    );
+        totalCount: filteredData.length,
+        data: JSON.parse(filteredData),
+      })
+    // return successResponse(
+    //   res,  
+    //   200,
+    //   "Request successful",
+    //   {
+    //     totalCount: filteredData.length,
+    //     data: JSON.parse(filteredData),
+    //     suggestion:
+    //       "Ensure to provide valid symbol, date, and month parameters for accurate results.",
+    //     description:
+    //       "This API endpoint retrieves filtered data based on symbol, date, and month parameters from S3.",
+    //   }
+    // );
    
   } catch (error) {
 
