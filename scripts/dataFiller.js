@@ -3,10 +3,10 @@ Author: Saif Rahman
 Date: 14 April 2025
 To Do:
 Add the following parameters in order table at a ladder level when order is executed
-cash left
-lad_current_quantity
-realized profit
-cash Needed
+cash left ../
+lad_current_quantity ../ 
+realized profit it is already there
+cash Needed  ../
 no of orders
 Add a check for the position parameters the above on with the order so here we are order of ladders of the position add it and then check if it is wrong send a error email
 
