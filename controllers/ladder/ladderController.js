@@ -443,6 +443,9 @@ const getImplementedLadders = async (req, res) => {
     console.log("ladderDetails", ladderDetails);
 
     for (let ladder of ladderDetails) {
+      ladder.amount_already_recovered = parseFloat(
+        ladder.amount_already_recovered
+      );
       let orderList = await dd_orders.findAll({
         where: {
           order_user_id: userId,
