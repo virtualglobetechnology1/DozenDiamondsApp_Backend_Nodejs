@@ -104,7 +104,8 @@ const createOrUpdatePosition = async (
 
       const positionAvgPurchasePrice = -(cashGain / orderUnits);
       //create position in db
-
+      console.log("here is the order_execution_price: ", orderDetails);
+      const positionLastExecutedPrice = orderDetails.order_execution_price;
       const recentRun = await dd_recent_run.findOne({
         where: {
           user_id: orderDetails.order_user_id,
@@ -131,6 +132,7 @@ const createOrUpdatePosition = async (
         postn_extra_cash_generated: totalExtraCashGenerated,
         postn_unsold_stock_cash_gain: cashGain,
         recent_run: recentRun?.dataValues?.recent_run_id,
+        postn_last_executed_price: positionLastExecutedPrice,
       };
       const positionDetails = await dd_positions.create(postionObject);
 

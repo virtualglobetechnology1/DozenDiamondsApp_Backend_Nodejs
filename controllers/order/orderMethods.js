@@ -269,6 +269,8 @@ const handleLimitOrders = async (
       previous_ladder_order_id: orderId,
       cumulative_executed_orders:
         orderDetails.cumulative_executed_orders + 1 || 0,
+      order_settled_trade_units: 0,
+      order_unsettled_trade_units: 0,
     };
     console.log("here the sell order is being created");
     const sellOrderDetails = await createOrder(
@@ -335,6 +337,8 @@ const handleLimitOrders = async (
       previous_ladder_order_id: orderId,
       cumulative_executed_orders:
         orderDetails.cumulative_executed_orders + 1 || 0,
+      order_settled_trade_units: 0,
+      order_unsettled_trade_units: 2,
     };
     console.log("here the buy order is being created");
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -358,7 +362,6 @@ const handleLimitOrders = async (
         },
         { raw: true }
       );
-
       let buyholdingOrderObject = {
         order_type: "BUY",
         order_status: "OPEN",
@@ -387,6 +390,7 @@ const handleLimitOrders = async (
         orderDetails.order_trading_mode
       );
     }
+
     const buyorderDetails = await createOrder(
       buyOrderObject,
       orderDetails.order_trading_mode
@@ -4942,6 +4946,8 @@ const executeOrderForSimulation = async (
               previous_ladder_order_id: orderObject.order_id,
               cumulative_executed_orders:
                 orderObject.cumulative_executed_orders + 1,
+              order_settled_trade_units: 0,
+              order_unsettled_trade_units: 0,
             };
 
             const buyOrderDetails = await createOrder(
