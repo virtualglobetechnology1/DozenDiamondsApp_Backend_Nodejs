@@ -702,9 +702,11 @@ const updateLadder = async (req, res) => {
   }
 };
 const updateLadderImplementationStatus = async (req, res) => {
-  try {
-    const t = await Sequelize.transaction({ isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ });
+  const t = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
+  });
 
+  try {
     const userId = convertToUnits(req.params.id);
     const ladderId = convertToUnits(req.body.lad_id);
     const ladderStatus = req.body.lad_status;
@@ -751,10 +753,10 @@ const updateLadderImplementationStatus = async (req, res) => {
         transaction: t,
       });
     const ladderImplementationDetails =
-      await dd_ladders_implementation.findByPk(ladderId,
-         { raw: true ,
-          transaction: t,
-         });
+      await dd_ladders_implementation.findByPk(ladderId, {
+        raw: true,
+        transaction: t,
+      });
 
     console.log("ladderImplementationDetails", ladderImplementationDetails);
     const {
@@ -852,7 +854,7 @@ const updateLadderImplementationStatus = async (req, res) => {
     }
   } catch (error) {
     console.log("error", error);
-    if (t) await t.rollback();
+    await t.rollback();
     const userId = convertToUnits(req.params.id);
     await create_user_activity(
       "Error from updateLadderImplementationStatus function",
