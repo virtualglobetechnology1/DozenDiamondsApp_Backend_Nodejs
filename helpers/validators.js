@@ -54,8 +54,8 @@ const validatePhoneNumber = (mobileNo) => {
 };
 
 const checkEmailAndPhoneExistence = async (emailId, mobileNo) => {
-    const emailExist = await dd_registrations.findAll({ where: { reg_email: emailId } });
-    const phoneNumberExist = await dd_registrations.findAll({ where: { reg_mobile: mobileNo, reg_email_verify: true } });
+    const emailExist = await dd_registrations.findAll({ where: { reg_email: emailId ,account_deleted : false } });
+    const phoneNumberExist = await dd_registrations.findAll({ where: { reg_mobile: mobileNo, reg_email_verify: true ,account_deleted : false } });
 
     // console.log("emailExist", emailExist.length)
     if (emailExist.length > 0) return { message: "Email address already exists.", suggestion: "Please use a different email address or log in if this email is already associated with an existing account." };

@@ -703,6 +703,8 @@ const updateLadder = async (req, res) => {
 };
 const updateLadderImplementationStatus = async (req, res) => {
   try {
+    const t = await Sequelize.transaction({ isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ });
+
     const userId = convertToUnits(req.params.id);
     const ladderId = convertToUnits(req.body.lad_id);
     const ladderStatus = req.body.lad_status;
@@ -713,6 +715,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         lad_user_id: userId,
         isDeleteLadImp: false,
       },
+      transaction: t,
     });
 
     if (ladderDetails) {
@@ -745,9 +748,13 @@ const updateLadderImplementationStatus = async (req, res) => {
           lad_trading_mode: tradingMode,
           isDeleteLadImp: false,
         },
+        transaction: t,
       });
     const ladderImplementationDetails =
-      await dd_ladders_implementation.findByPk(ladderId, { raw: true });
+      await dd_ladders_implementation.findByPk(ladderId,
+         { raw: true ,
+          transaction: t,
+         });
 
     console.log("ladderImplementationDetails", ladderImplementationDetails);
     const {
@@ -760,6 +767,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         isAccountDetailsDeleted: false,
       },
       raw: true,
+      transaction: t,
     });
     const updateAccountData = {};
     if (ladderStatus === "INACTIVE") {
@@ -776,7 +784,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         account_user_id: userId,
         account_trading_mode: tradingMode,
       },
-      raw: true,
+      transaction: t,
     });
     //create Activity
     let type = "Ladder Update";
@@ -810,14 +818,16 @@ const updateLadderImplementationStatus = async (req, res) => {
         isDeleteLadImp: false,
       },
       raw: true,
+      transaction: t,
     });
 
     const userDetails = await dd_registrations.findOne({
       attributes: ["reg_trading_status"],
       where: { reg_id: userId },
       raw: true,
+      transaction: t,
     });
-
+    await t.commit();
     if (
       ladderStatus == "ACTIVE" &&
       laddersDetails.length > 1 &&
@@ -842,6 +852,7 @@ const updateLadderImplementationStatus = async (req, res) => {
     }
   } catch (error) {
     console.log("error", error);
+    if (t) await t.rollback();
     const userId = convertToUnits(req.params.id);
     await create_user_activity(
       "Error from updateLadderImplementationStatus function",

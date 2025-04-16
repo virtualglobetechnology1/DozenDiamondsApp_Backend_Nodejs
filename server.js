@@ -55,6 +55,7 @@ const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 const { getOrderFromRedis, orderQueue } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
+const healthApiRouter = require("./routes/v1/healthRouter");
 
 const port = process.env.PORT || 3000;
 
@@ -112,12 +113,13 @@ app.use("/api/v1", router);
 app.use("/user", userRoute);
 
 // added path of static health
-app.use("/health", router);
+app.use("/health", healthApiRouter);
 
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
 });
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
@@ -125,8 +127,8 @@ const limiter = rateLimit({
 });
 
 // app.use(limiter);
-app.use((req, res, next) => {
-  return res.status(429).send("Invalid Route");
+app.use((req, res) => {
+  res.status(404).json({ error: "Route not found" });
 });
 
 app.use(helmet());
