@@ -1,7 +1,11 @@
 const path = require("path");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { dd_registrations, dd_user_configurations } = require("../../util/associations");
-const { InternalServerError, errorResponse, successResponse } = require("../errorhandler/responseHandler");
+const {
+  InternalServerError,
+  errorResponse,
+  successResponse,
+} = require("../errorhandler/responseHandler");
 const fs = require("fs").promises;
 
 const appConfig = async (req, res) => {
@@ -23,7 +27,6 @@ const appConfig = async (req, res) => {
       ),
       req.url
     );
-  
   }
 };
 

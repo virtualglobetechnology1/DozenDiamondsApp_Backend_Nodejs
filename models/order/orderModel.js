@@ -181,6 +181,19 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0.0,
     },
+    order_settled_trade_units: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    order_unsettled_trade_units: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    order_lad_current_quantity: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
     order_lad_cash_left: {
       type: Sequelize.DECIMAL(15, 2),
       allowNull: false,
@@ -198,6 +211,11 @@ const dd_orders = sequelizeInstance.define(
     updatedAt: {
       type: DataTypes.DATE,
       allowNull: DataTypes.NOW,
+    },
+    cumulative_cash_gain: {
+      type: DataTypes.DECIMAL(13, 2),
+      allowNull: false,
+      defaultValue: 0.0,
     },
   },
   {

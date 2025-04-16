@@ -104,10 +104,10 @@ const dd_registrations = sequelizeInstance.define(
       type: DataTypes.ENUM("BROKER", "ADMIN", ""),
       defaultValue: "USER",
     },
-    account_deleted:{
+    account_deleted: {
       type: DataTypes.TINYINT,
-      defaultValue: 0
-    }
+      defaultValue: 0,
+    },
   },
   {
     tableName: "dd_registrations",

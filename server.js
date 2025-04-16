@@ -76,7 +76,7 @@ const {
 const {
   initializeSocketsForOpenOrders,
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
-
+const { awsHealth } = require("./controllers/health/healthController");
 
 const port = process.env.PORT || 3000;
 
@@ -139,13 +139,13 @@ app.use((req, res, next) => {
 app.use("/api/v1", router);
 app.use("/user", userRoute);
 
-// added path of static health
-app.use("/health", router);
+app.use("/health", awsHealth);
 
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
 });
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
@@ -153,8 +153,8 @@ const limiter = rateLimit({
 });
 
 // app.use(limiter);
-app.use((req, res, next) => {
-  return res.status(429).send("Invalid Route");
+app.use((req, res) => {
+  res.status(404).json({ error: "Route not found" });
 });
 
 app.use(helmet());

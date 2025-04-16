@@ -513,7 +513,6 @@ const createPartialOrder = async function (req, res) {
       req.url
     );
   }
-
 };
 const downloadExecutedOrderCSV = async (req, res) => {
   try {

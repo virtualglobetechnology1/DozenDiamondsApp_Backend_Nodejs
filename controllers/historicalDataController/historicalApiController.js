@@ -1,5 +1,5 @@
+const { Readable } = require("stream");
 const fs = require("fs").promises;
-const fs0 = require("fs");
 const path = require("path");
 const os = require("os");
 const moment = require("moment");
@@ -9,7 +9,18 @@ const {
   NotFoundError,
   InternalServerError,
   errorResponse,
+  successResponse,
 } = require("../errorhandler/responseHandler");
+const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
+
+
+const s3 = new S3Client({
+  region: "ap-south-1", 
+  credentials: {
+    accessKeyId: "AKIA4RCAOEKKJ4EZMPOP",
+    secretAccessKey: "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",
+  },
+});
 
 async function csvToJsonRev(csvFilePath, reqData) {
   try {
@@ -17,66 +28,49 @@ async function csvToJsonRev(csvFilePath, reqData) {
     let requestedData = reqData;
     monthframe = reqData.monthframe;
 
-    // requestedData.endDate = await addEndDate(reqData.date, reqData.monthframe)
+    const stream = Readable.from(csvFilePath);
 
-    const readStream = fs0.createReadStream(csvFilePath);
-
-    // Pipe CSV parser to read stream
-    readStream.pipe(csv()).on("data", (row) => {
-      let tempObj = {};
-      tempObj.Ticker = row.Ticker;
-      const parsedDate = moment(row.Date, "YYYYMMDD");
-      const formattedDate = parsedDate.format("YYYY-MM-DD");
-      tempObj.Date = parsedDate;
-      tempObj.Close = row.Close;
-      tempObj.Time = row.Time;
-      jsonArray.push(tempObj);
-    });
-
-    // Wait for the 'end' event to ensure all data is processed
     await new Promise((resolve, reject) => {
-      readStream.on("end", resolve);
-      readStream.on("error", reject);
+      stream
+        .pipe(csv())
+        .on("data", (row) => {
+          try {
+            const tempObj = {};
+            tempObj.Ticker = row.Ticker;
+            const parsedDate = moment(row.Date, "YYYYMMDD");
+            tempObj.Date = parsedDate;
+            tempObj.Close = row.Close;
+            tempObj.Time = row.Time;
+            jsonArray.push(tempObj);
+          } catch (innerErr) {
+            console.error("Row parsing error:", innerErr);
+          }
+        })
+        .on("end", resolve)
+        .on("error", reject);
     });
-    // Process each row and push it to jsonArray
+   
+    const startDate = moment(); // Now
+    const endDate = startDate.clone().subtract(monthframe, "months");
+   
 
-    //apply filter  // Parse start and end dates from requestedFilters
-    let startDate = moment(); // Current date
-    let endDate = startDate.clone().subtract(monthframe, "months");
-
-    // startDate = startDate.format("YYYY-MM-DD")
-    // endDate = endDate.format("YYYY-MM-DD")
-
-    // console.log(startDate)
-    // console.log(endDate)
-
-    // console.log(jsonArray)
-    let finalResult = [];
-    jsonArray.forEach((row) => {
-      const rowDate = moment(row.Date, "YYYY-MM-DD");
-      // console.log(rowDate)
+       const finalResult = jsonArray.filter((row) => {
+      const rowDate = moment(row.Date);
       if (rowDate.isBetween(endDate, startDate, null, "[]")) {
-        row.Date = row.Date.format("YYYY-MM-DD");
-        finalResult.push(row);
+        row.Date = rowDate.format("YYYY-MM-DD");
+        return true;
       }
+      return false;
     });
-
-    // console.log(startDate, endDate)
-
-    //befor converting to JSON String add filters
-
-    // const filterArrayResult = await historicalDataFilters(jsonArray, reqData)
-
-    // Convert jsonArray to JSON string
-    const jsonString = JSON.stringify(finalResult, null, 4);
-
-    // Return JSON string
-    return jsonString;
+    return JSON.stringify(finalResult, null, 4);
   } catch (err) {
     console.error("Error:", err);
     throw err; // Re-throw the error to handle it outside this function
   }
 }
+
+
+
 const getHistoricalDataByticker = async (req, res) => {
   try {
     let data = req.body;
@@ -103,48 +97,61 @@ const getHistoricalDataByticker = async (req, res) => {
         req.url
       );
     }
+    const symbolName = data.symbolName.toUpperCase();
+    const bucketName = "dd-historical-data";
+    const objectKey = `EQ-2023/${symbolName}.csv`;
 
-    const symbolName = data.symbolName;
+    const getS3CsvData = async () => {
+      try {
+        const command = new GetObjectCommand({
+          Bucket: bucketName,
+          Key: objectKey,
+        });
 
-    symbolName.toUpperCase();
+        const response = await s3.send(command);
 
-    const downloadsFolderPath = path.join(
-      "/home/ubuntu/",
-      "HistoricalData",
-      "EQ-2023",
-      `${symbolName}.csv`
-    );
-    let csvFilePath = downloadsFolderPath;
-    const jsonString = await csvToJsonRev(csvFilePath, data);
+        const streamToString = async (stream) => {
+          return new Promise((resolve, reject) => {
+            const chunks = [];
+            stream.on("data", (chunk) => chunks.push(chunk));
+            stream.on("error", reject);
+            stream.on("end", () => resolve(Buffer.concat(chunks).toString("utf-8")));
+          });
+        };
 
-    //add filters
+        return await streamToString(response.Body);
+      } catch (err) {
+        if (err.name === "NoSuchKey") {
+          throw new NotFoundError(
+            "Symbol Not Found",
+            404,
+            `The file for symbol ${symbolName} was not found in S3.`,
+            "Please check if the symbol is correct or contact support."
+          );
+        }
+        throw err;
+      }
+    };
+    
+    const csvString = await getS3CsvData();
+    const filteredData = await csvToJsonRev(csvString, data);
+    
     return successResponse(
       res,
+      200,
+      "Request successful",
       {
-        totalCount: JSON.parse(jsonString).length,
-        data: JSON.parse(jsonString),
+        totalCount: filteredData.length,
+        data: JSON.parse(filteredData),
         suggestion:
           "Ensure to provide valid symbol, date, and month parameters for accurate results.",
         description:
-          "This API endpoint retrieves filtered data based on symbol, date, and month parameters.",
-      },
-      200
+          "This API endpoint retrieves filtered data based on symbol, date, and month parameters from S3.",
+      }
     );
-  } catch (err) {
-    console.log(err);
+   
+  } catch (error) {
 
-    if (err.code === "ENOENT") {
-      return errorResponse(
-        res,
-        new NotFoundError(
-          "Symbol Not Found",
-          404,
-          "The symbol name is not found.",
-          "Ensure that the symbol name is correct or contact support for assistance."
-        ),
-        req.url
-      );
-    }
     return errorResponse(
       res,
       new InternalServerError(
@@ -154,6 +161,8 @@ const getHistoricalDataByticker = async (req, res) => {
       ),
       req.url
     );
+
+    
   }
 };
 module.exports = { getHistoricalDataByticker };
