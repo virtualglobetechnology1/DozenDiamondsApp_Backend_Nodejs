@@ -55,7 +55,7 @@ const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 const { getOrderFromRedis, orderQueue } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
-const healthApiRouter = require("./routes/v1/healthRouter");
+const { awsHealth } = require("./controllers/health/healthController");
 
 const port = process.env.PORT || 3000;
 
@@ -112,8 +112,7 @@ app.use((req, res, next) => {
 app.use("/api/v1", router);
 app.use("/user", userRoute);
 
-// added path of static health
-app.use("/health", healthApiRouter);
+app.use("/health", awsHealth);
 
 app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
