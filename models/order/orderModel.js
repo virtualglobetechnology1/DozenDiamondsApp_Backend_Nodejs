@@ -183,11 +183,13 @@ const dd_orders = sequelizeInstance.define(
     },
     order_settled_trade_units: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
+      defaultValue: null,
     },
     order_unsettled_trade_units: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
+      defaultValue: null,
     },
     order_lad_current_quantity: {
       type: DataTypes.INTEGER,

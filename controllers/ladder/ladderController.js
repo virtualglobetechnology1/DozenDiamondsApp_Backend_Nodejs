@@ -708,7 +708,7 @@ const updateLadder = async (req, res) => {
 };
 const updateLadderImplementationStatus = async (req, res) => {
   try {
-    const t = await Sequelize.transaction({ isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ });
+    const t = await sequelizeInstance.transaction({ isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ });
 
     const userId = convertToUnits(req.params.id);
     const ladderId = convertToUnits(req.body.lad_id);
