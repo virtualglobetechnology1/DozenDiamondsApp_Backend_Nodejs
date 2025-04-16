@@ -155,13 +155,13 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       console.log(orderDetails, "here is the orderDetails");
       createOrderList.push(orderDetails.dataValues);
       orderObject.order_id = orderDetails.dataValues.order_id;
-      // if (isInitialBuy) {
-      //   console.log("Adding order to queue for processing...", orderQueue);
-      //   await orderQueue.add(orderObject, {
-      //     delay: 120000,
-      //     removeOnComplete: true,
-      //   });
-      // }
+      if (isInitialBuy) {
+        console.log("Adding order to queue for processing...", orderQueue);
+        await orderQueue.add(orderObject, {
+          delay: 120000,
+          removeOnComplete: true,
+        });
+      }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
       await updateCountFieldsInAccountTbl(
