@@ -155,13 +155,13 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       console.log(orderDetails, "here is the orderDetails");
       createOrderList.push(orderDetails.dataValues);
       orderObject.order_id = orderDetails.dataValues.order_id;
-      if (isInitialBuy) {
-        console.log("Adding order to queue for processing...", orderQueue);
-        await orderQueue.add(orderObject, {
-          delay: 120000,
-          removeOnComplete: true,
-        });
-      }
+      // if (isInitialBuy) {
+      //   console.log("Adding order to queue for processing...", orderQueue);
+      //   await orderQueue.add(orderObject, {
+      //     delay: 120000,
+      //     removeOnComplete: true,
+      //   });
+      // }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
       await updateCountFieldsInAccountTbl(
@@ -175,12 +175,8 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         createOrderList,
       };
     }
-
-    // Commit transaction if no duplicate was found
   } catch (error) {
     console.log(error);
-
-    // Rollback the transaction if we created it
 
     throw error;
   }
@@ -338,7 +334,7 @@ const handleLimitOrders = async (
       cumulative_executed_orders:
         orderDetails.cumulative_executed_orders + 1 || 0,
       order_settled_trade_units: 0,
-      order_unsettled_trade_units: 2,
+      order_unsettled_trade_units: 0,
     };
     console.log("here the buy order is being created");
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -530,6 +526,9 @@ const updateOrderStatusParameters = async (
   orderCashGain,
   orderExecutionPrice,
   orderLadderCurrentQuantity = 0,
+  totalTradeUnits = 0,
+  orderUnsettledUnits = 0,
+  otTradeUnits = 0,
   res
 ) => {
   try {
@@ -558,7 +557,16 @@ const updateOrderStatusParameters = async (
     if (orderExecutionPrice !== null && orderExecutionPrice !== undefined) {
       updateData.order_execution_price = orderExecutionPrice;
     }
-
+    console.log(
+      "here is the trade units: ",
+      totalTradeUnits,
+      orderUnsettledUnits,
+      orderClosedUnits,
+      otTradeUnits
+    );
+    // does not work when the price is going down, check TODO
+    updateData.order_settled_trade_units = totalTradeUnits - otTradeUnits;
+    updateData.order_unsettled_trade_units = otTradeUnits + orderClosedUnits;
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
@@ -3466,7 +3474,7 @@ const executeOrderForSimulation = async (
             null,
             res
           );
-          await updateOrdersTradeRelationParameters(
+          const orderTradeData = await updateOrdersTradeRelationParameters(
             orderObject.order_id,
             null,
             orderObject.order_ladder_id,
@@ -3481,6 +3489,9 @@ const executeOrderForSimulation = async (
             cashGain,
             brokerOrderDetails.executedPrice,
             orderObject.order_lad_current_quantity,
+            orderTradeData.trade_total_units, //unsettedUnits
+            orderTradeData.ot_order_closed_units,
+            orderTradeData.ot_trade_units, //settledUnits
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -3806,7 +3817,7 @@ const executeOrderForSimulation = async (
             null,
             res
           );
-          await updateOrdersTradeRelationParameters(
+          const orderTradeData = await updateOrdersTradeRelationParameters(
             orderObject.order_id,
             null,
             orderObject.order_ladder_id,
@@ -3820,8 +3831,10 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
-
             orderObject.order_lad_current_quantity,
+            orderTradeData.trade_total_units, //unsettedUnits
+            orderTradeData.ot_order_closed_units,
+            orderTradeData.ot_trade_units,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -4273,7 +4286,7 @@ const executeOrderForSimulation = async (
             totalRealizedProfit,
             res
           );
-          await updateOrdersTradeRelationParameters(
+          const orderTradeData = await updateOrdersTradeRelationParameters(
             orderObject.order_id,
             null,
             orderObject.order_ladder_id,
@@ -4287,8 +4300,10 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
-
             orderObject.order_lad_current_quantity,
+            orderTradeData.trade_total_units, //total trade units
+            orderTradeData.ot_order_closed_units,
+            orderTradeData.ot_trade_units,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
