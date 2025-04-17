@@ -141,7 +141,7 @@ const getHistoricalDataByticker = async (req, res) => {
         "Ensure to provide valid symbol, date, and month parameters for accurate results.",
       description:
         "This API endpoint retrieves filtered data based on symbol, date, and month parameters from S3.",
-      totalCount: filteredData.length,
+      totalCount: JSON.parse(filteredData).length,
       data: JSON.parse(filteredData),
     });
     // return successResponse(
