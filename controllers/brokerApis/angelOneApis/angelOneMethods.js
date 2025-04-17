@@ -188,7 +188,7 @@ const angelOneFundsAndMarginsMethod = async (req, next, broker_other_details, br
         });
 
         const data = await response.json();
-        console.log("data_________ from margin", data)
+        // console.log("data_________ from margin", data)
         if (data?.status) {
             const { data: brokerData } = data
             const ladderDetails = await dd_ladders_implementation.findAll({

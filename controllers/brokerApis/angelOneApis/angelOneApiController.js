@@ -60,7 +60,7 @@ const angelOneCustomerLogin = async (req, res) => {
                     }
                 })
                 const isBrokerIdUpdated = await dd_user_configurations.update({ broker_id: brokerDetail.dataValues?.broker_id }, { where: { reg_id: userId } })
-               await notificationsQueue.add(
+               await notificationQueue.add(
                     `notification:${userId}`,
                     { delay: 20 * 60 * 60 * 1000  },
                     
