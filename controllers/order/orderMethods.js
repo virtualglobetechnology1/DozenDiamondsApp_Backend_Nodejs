@@ -91,7 +91,7 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 const {
   fetchAllClosedOrderTrades,
 } = require("../orderTrade/orderTradeController.js");
-const { updateOrderRelationParameters } = require("./orderUpdateMethods.js");
+const { updateOrderRelationParameters, checkOrderStatusParameter } = require("./orderUpdateMethods.js");
 const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
 
@@ -558,7 +558,9 @@ const updateOrderStatusParameters = async (
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
+
     await updateExecutedOrderCountOfLadder(orderId);
+    checkOrderStatusParameter(orderId)
     console.log("isOrderStatusParameters==", isOrderStatusParameters);
   } catch (error) {
     console.log("error", error);
