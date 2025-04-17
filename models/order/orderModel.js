@@ -152,10 +152,15 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: null,
     },
+    // total cash gain
     cumulative_cash_gain: {
       type: DataTypes.DECIMAL(13, 2),
       allowNull: false,
-      defaultValue: 0.0,
+    },
+    // unsold stocks cash gain
+    order_lad_unsold_stocks_cash_gain: {
+      type: DataTypes.DECIMAL(13, 2),
+      allowNull: false,
     },
     order_settled_trade_units: {
       type: DataTypes.INTEGER,
