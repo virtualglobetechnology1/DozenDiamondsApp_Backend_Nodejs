@@ -372,7 +372,7 @@ const updatePositionLastExecutionPrice = async (
         { postn_last_executed_price: orderExecutionPrice },
         {
           where: {
-            ppostn_ticker: tickerData.order_stock_name,
+            postn_ticker: tickerData.order_stock_name,
             postn_user_id: tickerData.order_user_id,
             isDeletedPosition: false,
           },
