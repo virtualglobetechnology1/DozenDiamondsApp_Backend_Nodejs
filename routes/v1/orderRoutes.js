@@ -4,6 +4,7 @@ const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 const {
+  getAllOpenOrderForFrontendPostMethod,
   getAllOpenOrderForFrontend,
   getAllCashHoldingOpenOrderForFrontend,
   fetchAllClosedOrder,
@@ -20,6 +21,11 @@ orderRouter.use(
   isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode
+);
+
+orderRouter.post(
+  "/user/:id/order/fetch-all",
+  getAllOpenOrderForFrontendPostMethod
 );
 
 orderRouter.get("/user/:id/order/fetch-all", getAllOpenOrderForFrontend);

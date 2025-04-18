@@ -5048,18 +5048,33 @@ const handleOrderExecution = async () => {
   }
 };
 
-const fetchAllOpenOrder = async (userId, tradingMode, tickerId) => {
+const fetchAllOpenOrder = async (userId, tradingMode, tickerName) => {
   try {
-    const orderList = await dd_orders.findAll({
-      where: {
-        order_user_id: userId,
-        order_status: "OPEN",
-        order_trading_mode: tradingMode,
-        isDeletedOrders: false,
-        order_follow_up: { [Op.ne]: "Cash_holding_order" },
-      },
-      raw: true,
-    });
+    let orderList;
+    if (tickerName === null) {
+      orderList = await dd_orders.findAll({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          isDeletedOrders: false,
+          order_follow_up: { [Op.ne]: "Cash_holding_order" },
+        },
+        raw: true,
+      });
+    } else {
+      orderList = await dd_orders.findAll({
+        where: {
+          order_stock_name: tickerName,
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          isDeletedOrders: false,
+          order_follow_up: { [Op.ne]: "Cash_holding_order" },
+        },
+        raw: true,
+      });
+    }
     return { orderList: orderList };
   } catch (error) {
     throw error;
