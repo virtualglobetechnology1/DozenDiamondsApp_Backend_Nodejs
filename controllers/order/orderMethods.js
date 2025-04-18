@@ -573,6 +573,9 @@ const updateOrderStatusParameters = async (
       otTradeUnits
     );
     // does not work when the price is going down, check TODO
+    // solved the issue
+    const time = Date.now();
+    updateData.order_execution_time = time;
     console.log("== Debug Info ==");
     console.log("totalTradeUnits:", totalTradeUnits);
     console.log("otTradeUnits:", otTradeUnits);
@@ -834,8 +837,9 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
               null,
               res
             );
+            const time = Date.now();
             await dd_orders.update(
-              { order_status: "CLOSED" },
+              { order_status: "CLOSED", order_execution_time: time },
               { where: { order: sellOrder.order_id } }
             );
 
@@ -976,9 +980,9 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             null,
             res
           );
-
+          const time = Date.now();
           await dd_orders.update(
-            { order_status: "CLOSED" },
+            { order_status: "CLOSED", order_execution_time: time },
             { where: { order_id: orderObject.order_id } }
           );
 
