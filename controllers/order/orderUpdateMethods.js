@@ -114,36 +114,36 @@ const sendEmailToContact = async (data, emailSubject, selectedTemplate = "", att
         console.error("❌ Error sending email:", err);
     }
 };
-// const updateOrderRelationParameters = async (orderId, positionId, res) => {
-//     try {
-//         console.log(orderId, positionId)
-//         const updateData = {};
+const updateOrderRelationParameters = async (orderId, positionId, res) => {
+    try {
+        console.log(orderId, positionId)
+        const updateData = {};
 
-//         if (positionId !== null && positionId !== undefined) {
-//             updateData.order_position_id = positionId;
-//         }
+        if (positionId !== null && positionId !== undefined) {
+            updateData.order_position_id = positionId;
+        }
 
-//         //find order cash gain
-//         // const orderDetails = await dd_orders.findOne({ where: { order_id: orderId }, raw: true })
-//         // const newOrderRealizeProfit = orderDetails.order_realized_profit + orderRealizedProfit
-//         // const newOrderExtraCashGenerated = orderDetails.order_extra_cash_generated + orderExtraCashGenerated
-//         //update
+        //find order cash gain
+        // const orderDetails = await dd_orders.findOne({ where: { order_id: orderId }, raw: true })
+        // const newOrderRealizeProfit = orderDetails.order_realized_profit + orderRealizedProfit
+        // const newOrderExtraCashGenerated = orderDetails.order_extra_cash_generated + orderExtraCashGenerated
+        //update
 
-//         const isOrderRelationParameters = await dd_orders.update(updateData, { where: { order_id: orderId } })
-//         console.log('isOrderRelationParameters', isOrderRelationParameters)
-//     } catch (error) {
-//         console.log("error", error)
-//         return errorResponse(
-//             res,
-//             new InternalServerError(
-//                 error.message,
-//                 500,
-//                 "An unexpected error occurred while updating order relation parameters in Trading Mode."
-//             ),
-//             req.url
-//         );
-//     }
-// }
+        const isOrderRelationParameters = await dd_orders.update(updateData, { where: { order_id: orderId } })
+        console.log('isOrderRelationParameters', isOrderRelationParameters)
+    } catch (error) {
+        console.log("error", error)
+        return errorResponse(
+            res,
+            new InternalServerError(
+                error.message,
+                500,
+                "An unexpected error occurred while updating order relation parameters in Trading Mode."
+            ),
+            req.url
+        );
+    }
+}
 
 
 // const checkOrderStatusParameter = async (orderId) => {
@@ -677,7 +677,7 @@ const checkOrderStatusUnsoldCashGain = async(orderId) =>{
         console.error("Error in checkOrderStatusUnsoldCashGain:", error);
         throw error;
     }
-}
-// module.exports = { updateOrderRelationParameters, checkOrderStatusParameter, checkOrderRealizedProfit , checkOrderStatusCashLeft , checkOrderStatusCashNeeded ,checkOrderStatusUnsoldCashGain }
+} 
 
-checkOrderStatusUnsoldCashGain(86611)
+module.exports = { updateOrderRelationParameters ,checkOrderStatusExtraaCashGenerated, checkOrderRealizedProfit , checkOrderStatusCashLeft , checkOrderStatusCashNeeded ,checkOrderStatusUnsoldCashGain }
+
