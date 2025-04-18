@@ -5051,7 +5051,7 @@ const handleOrderExecution = async () => {
 const fetchAllOpenOrder = async (userId, tradingMode, tickerName) => {
   try {
     let orderList;
-    if (tickerName === null) {
+    if (tickerName == null) {
       orderList = await dd_orders.findAll({
         where: {
           order_user_id: userId,
