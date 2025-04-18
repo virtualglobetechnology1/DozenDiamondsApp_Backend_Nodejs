@@ -173,7 +173,7 @@ const fetchAllActiveLadder = async (userId, tradingMode) => {
     console.log("allActiveladderList", allActiveladderList);
     return allActiveladderList;
   } catch (error) {
-    return error;
+    throw error;
   }
 };
 const fetchOnlyAllActiveLadder = async (userId, tradingMode) => {
