@@ -1,7 +1,10 @@
 const { error } = require("winston");
 const { dd_registrations } = require("../models/user/registrationModel");
-const { errorResponse, UnauthorizedError, InternalServerError } = require("./errorhandler/responseHandler");
-
+const {
+  errorResponse,
+  UnauthorizedError,
+  InternalServerError,
+} = require("./errorhandler/responseHandler");
 
 const isAuthenticated = async (req, res, next) => {
   try {
@@ -17,7 +20,9 @@ const isAuthenticated = async (req, res, next) => {
         if (!isRegisterUser) {
           return errorResponse(
             res,
-            new UnauthorizedError("Authentication required", 401, 
+            new UnauthorizedError(
+              "Authentication required",
+              401,
               "User must be authenticated to access this resource."
             ),
             req.url
@@ -40,7 +45,9 @@ const isAuthenticated = async (req, res, next) => {
     console.error(error);
     return errorResponse(
       res,
-      new InternalServerError("Server error", 500, 
+      new InternalServerError(
+        "Server error",
+        500,
         "An unexpected error occurred while processing the request."
       ),
       req.url
