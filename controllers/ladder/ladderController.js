@@ -424,6 +424,108 @@ const saveLadderDefinition = async (req, res, next) => {
     );
   }
 };
+const getImplementedLaddersPostMethod = async (req, res) => {
+  try {
+    const tickerName = req.body.ticker_name;
+    console.log("here is the ticker_name", tickerName);
+    const userId = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    let ladderDetails = {};
+    if (tickerName == null) {
+      ladderDetails = await dd_ladders_implementation.findAll({
+        attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
+        where: {
+          lad_user_id: userId,
+          lad_deleted: 0,
+          lad_trading_mode: tradingMode,
+          isDeleteLadImp: false,
+        },
+        raw: true,
+      });
+    } else {
+      ladderDetails = await dd_ladders_implementation.findAll({
+        attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
+        where: {
+          lad_user_id: userId,
+          lad_deleted: 0,
+          lad_trading_mode: tradingMode,
+          isDeleteLadImp: false,
+          lad_ticker: tickerName,
+        },
+        raw: true,
+      });
+    }
+
+    console.log("ladderDetails", ladderDetails);
+
+    for (let ladder of ladderDetails) {
+      ladder.amount_already_recovered = parseFloat(
+        ladder.amount_already_recovered
+      );
+      let orderList = await dd_orders.findAll({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          order_ladder_id: ladder.lad_id,
+          isDeletedOrders: false,
+        },
+        raw: true,
+      });
+      if (orderList.length === 0) {
+        orderList = await dd_orders.findAll({
+          where: {
+            order_user_id: userId,
+            order_status: "OPEN",
+            order_trading_mode: tradingMode,
+            order_position_id: ladder.lad_position_id,
+            isDeletedOrders: false,
+          },
+          raw: true,
+        });
+      }
+      let isNoFollowUp = true;
+      if (orderList.length === 0) {
+        isNoFollowUp = false;
+      }
+      for (let order of orderList) {
+        if (order.order_follow_up == "Buy&Sell") {
+          isNoFollowUp = false;
+        }
+      }
+      if (isNoFollowUp) {
+        ladder.order_follow_up = "NO_FOLLOW_UP";
+      } else {
+        ladder.order_follow_up = "Buy&Sell";
+      }
+    }
+    const transformedData = await transformedLadderData(ladderDetails);
+    const finalData = Object.values(transformedData);
+    await successResponse(res, 200, "Ladder fetched successfully", finalData);
+  } catch (error) {
+    console.log(error);
+    const userId = convertToUnits(req.params.id);
+    await create_user_activity(
+      "Error from getImplementedLadders function",
+      userId,
+      null,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null,
+      res
+    );
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Ladders."
+      ),
+      req.url
+    );
+  }
+};
 
 const getImplementedLadders = async (req, res) => {
   try {
@@ -702,9 +804,11 @@ const updateLadder = async (req, res) => {
   }
 };
 const updateLadderImplementationStatus = async (req, res) => {
-  try {
-    const t = await Sequelize.transaction({ isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ });
+  const t = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
+  });
 
+  try {
     const userId = convertToUnits(req.params.id);
     const ladderId = convertToUnits(req.body.lad_id);
     const ladderStatus = req.body.lad_status;
@@ -751,10 +855,10 @@ const updateLadderImplementationStatus = async (req, res) => {
         transaction: t,
       });
     const ladderImplementationDetails =
-      await dd_ladders_implementation.findByPk(ladderId,
-         { raw: true ,
-          transaction: t,
-         });
+      await dd_ladders_implementation.findByPk(ladderId, {
+        raw: true,
+        transaction: t,
+      });
 
     console.log("ladderImplementationDetails", ladderImplementationDetails);
     const {
@@ -852,7 +956,7 @@ const updateLadderImplementationStatus = async (req, res) => {
     }
   } catch (error) {
     console.log("error", error);
-    if (t) await t.rollback();
+    await t.rollback();
     const userId = convertToUnits(req.params.id);
     await create_user_activity(
       "Error from updateLadderImplementationStatus function",
@@ -3657,6 +3761,7 @@ const resetLadder = async (req, res) => {
 };
 
 module.exports = {
+  getImplementedLaddersPostMethod,
   getIndividualLadderDetails,
   getLadderdefinition,
   saveLadderDefinition,

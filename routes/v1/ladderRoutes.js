@@ -34,6 +34,7 @@ const {
   downloadLadderCsv,
   getIndividualLadderDetails,
   resetLadder,
+  getImplementedLaddersPostMethod,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -46,8 +47,6 @@ const {
 const {
   successResponse,
 } = require("../../controllers/errorhandler/responseHandler");
-
-
 
 ladderRouter.use("/user/:id/", auth, isAuthenticated);
 
@@ -68,6 +67,14 @@ ladderRouter.post(
   checkCurrentTradingMode,
   mergeLadders
 );
+
+ladderRouter.post(
+  "/user/:id/ladder-implementation/fetch",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  getImplementedLaddersPostMethod
+);
+
 ladderRouter.get(
   "/user/:id/ladder-implementation/fetch",
   validateTradingIsEnable,

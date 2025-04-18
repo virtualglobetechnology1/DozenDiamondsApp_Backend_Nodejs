@@ -23,6 +23,35 @@ const {
 } = require("./orderMethods");
 const { customCsvFunction } = require("../analytics/analyticsMethods");
 
+const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
+  try {
+    const tickerName = req.body.ticker_name;
+    const userId = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    const orderList = await fetchAllOpenOrder(userId, tradingMode, tickerName);
+    for (let order of orderList.orderList) {
+      //find current price and store in order object
+
+      order.current_price = await getCurrentPrice(
+        order.order_ticker_id,
+        userId,
+        tradingMode
+      );
+    }
+    successResponse(res, 200, "Success", orderList.orderList);
+  } catch (error) {
+    console.log("fetchAllOrder", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching open orders."
+      ),
+      req.url
+    );
+  }
+};
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -465,6 +494,7 @@ const downloadExecutedOrderCSV = async (req, res) => {
 };
 module.exports = {
   fetchAllClosedOrder,
+  getAllOpenOrderForFrontendPostMethod,
   getAllOpenOrderForFrontend,
   fetchAllCanceledOrder,
   downloadOrdersCsv,

@@ -104,6 +104,7 @@ const createOrUpdatePosition = async (
 
       const positionAvgPurchasePrice = -(cashGain / orderUnits);
       //create position in db
+      console.log("here is the order_execution_price: ", orderDetails);
 
       const recentRun = await dd_recent_run.findOne({
         where: {
@@ -131,6 +132,7 @@ const createOrUpdatePosition = async (
         postn_extra_cash_generated: totalExtraCashGenerated,
         postn_unsold_stock_cash_gain: cashGain,
         recent_run: recentRun?.dataValues?.recent_run_id,
+        postn_last_executed_price: 0,
       };
       const positionDetails = await dd_positions.create(postionObject);
 
@@ -355,8 +357,36 @@ const updateUnsoldCashGainOfAllPosition = async () => {
   }
 };
 
+const updatePositionLastExecutionPrice = async (
+  orderId,
+  orderExecutionPrice
+) => {
+  try {
+    const tickerData = await dd_orders.findOne({
+      attributes: ["order_stock_name", "order_user_id"],
+      where: { order_id: orderId },
+      raw: true,
+    });
+    if (tickerData != null) {
+      const updated = await dd_positions.update(
+        { postn_last_executed_price: orderExecutionPrice },
+        {
+          where: {
+            postn_ticker: tickerData.order_stock_name,
+            postn_user_id: tickerData.order_user_id,
+            isDeletedPosition: false,
+          },
+        }
+      );
+    }
+  } catch (err) {
+    console.log("Error in the updatePositionLastExecutedPrice: ", err);
+    throw err;
+  }
+};
 module.exports = {
   createOrUpdatePosition,
   getPositionValueRequiredParameterList,
+  updatePositionLastExecutionPrice,
   getMarketPrice,
 };
