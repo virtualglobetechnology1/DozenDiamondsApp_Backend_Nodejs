@@ -230,7 +230,7 @@ const downloadOrdersCsv = async (req, res) => {
       filterOpenOrders.push(tempObj);
     }
 
-    console.log(filterOpenOrders);
+    // console.log(filterOpenOrders);
 
     const userDetails = await dd_registrations.findOne({
       where: { reg_id: parseInt(req.params.id) },
@@ -424,7 +424,8 @@ const downloadExecutedOrderCSV = async (req, res) => {
     const user_id = convertToUnits(req.params.id);
 
     const { lad_id, stock_name } = req.body;
-
+    const admin_id = req?.body?.admin_id;
+    
     if (!lad_id || !stock_name) {
       throw new BadRequestError("lad_id or stock_name required..");
     }
@@ -453,7 +454,9 @@ const downloadExecutedOrderCSV = async (req, res) => {
 
     const finalResult = responseData;
     const csv_name = `${stock_name} CSV`;
-    await customCsvFunction(finalResult, user_id, csv_name, res);
+
+
+    await customCsvFunction(finalResult, admin_id ? admin_id : user_id, csv_name, res);
     return successResponse(
       res,
       200,
