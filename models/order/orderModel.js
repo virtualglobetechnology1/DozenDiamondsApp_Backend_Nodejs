@@ -180,6 +180,11 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0.0,
     },
+    order_execution_time: {
+      type: DataTypes.DATE,
+      allowNull: true, 
+      defaultValue: null,
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: DataTypes.NOW,
