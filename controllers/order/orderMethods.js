@@ -271,6 +271,7 @@ const handleLimitOrders = async (
         orderDetails.cumulative_executed_orders + 1 || 0,
       order_settled_trade_units: 0,
       order_unsettled_trade_units: 0,
+      order_lad_unsold_stocks_cash_gain: 0.0,
     };
     console.log("here the sell order is being created");
     const sellOrderDetails = await createOrder(
@@ -339,6 +340,7 @@ const handleLimitOrders = async (
         orderDetails.cumulative_executed_orders + 1 || 0,
       order_settled_trade_units: 0,
       order_unsettled_trade_units: 0,
+      order_lad_unsold_stocks_cash_gain: 0.0,
     };
     console.log("here the buy order is being created");
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -383,6 +385,7 @@ const handleLimitOrders = async (
         order_follow_up: "Cash_holding_order",
         cumulative_executed_orders:
           orderDetails.cumulative_executed_orders + 1 || 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
       };
 
       const buyholdingorderDetails = await createOrder(
@@ -533,7 +536,8 @@ const updateOrderStatusParameters = async (
   totalTradeUnits = 0,
   orderUnsettledUnits = 0,
   otTradeUnits = 0,
-  res
+  res,
+  isInitialBuy = false
 ) => {
   try {
     console.log(
@@ -569,8 +573,29 @@ const updateOrderStatusParameters = async (
       otTradeUnits
     );
     // does not work when the price is going down, check TODO
-    updateData.order_settled_trade_units = totalTradeUnits - otTradeUnits;
+    console.log("== Debug Info ==");
+    console.log("totalTradeUnits:", totalTradeUnits);
+    console.log("otTradeUnits:", otTradeUnits);
+    console.log("orderClosedUnits:", orderClosedUnits);
+    updateData.order_settled_trade_units = 0;
+    if (isInitialBuy) {
+      updateData.order_settled_trade_units = totalTradeUnits - otTradeUnits;
+    } else {
+      updateData.order_settled_trade_units =
+        totalTradeUnits - otTradeUnits - orderClosedUnits;
+    }
     updateData.order_unsettled_trade_units = otTradeUnits + orderClosedUnits;
+
+    console.log(
+      "Calculated order_settled_trade_units:",
+      updateData.order_settled_trade_units
+    );
+    console.log(
+      "Calculated order_unsettled_trade_units:",
+      updateData.order_unsettled_trade_units
+    );
+    console.log("================");
+    // updateData.order_lad_unsold_stocks_cash_gain = ;
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
@@ -3498,7 +3523,8 @@ const executeOrderForSimulation = async (
             orderTradeData.trade_total_units, //unsettedUnits
             orderTradeData.ot_order_closed_units,
             orderTradeData.ot_trade_units, //settledUnits
-            res
+            res,
+            isInitialBuy //true
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
           await updateOrderPerformanceParameters(
@@ -4969,6 +4995,7 @@ const executeOrderForSimulation = async (
                 orderObject.cumulative_executed_orders + 1,
               order_settled_trade_units: 0,
               order_unsettled_trade_units: 0,
+              order_lad_unsold_stocks_cash_gain: 0.0,
             };
 
             const buyOrderDetails = await createOrder(

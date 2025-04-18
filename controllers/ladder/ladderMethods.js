@@ -296,6 +296,7 @@ const handleStartTradingMode = async (
         cumulative_executed_orders: 0,
         order_settled_trade_units: 0,
         order_unsettled_trade_units: 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
       };
 
       const checkTickerPrice = await dd_stock.findOne({
