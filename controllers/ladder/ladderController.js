@@ -2162,8 +2162,14 @@ const updateLadderStepSize = async (req, res) => {
           [Op.or]: [{ order_type: "BUY" }, { order_type: "SELL" }],
         },
       });
-
+      let buyOrder;
+      let sellOrder;
       for (let order of previousOrders) {
+        if (order.order_type) {
+          buyOrder = order;
+        } else {
+          sellOrder = order;
+        }
         await cancelSimulatedOrder(order.order_id, res);
       }
 
@@ -2199,6 +2205,9 @@ const updateLadderStepSize = async (req, res) => {
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
         previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+        cumulative_executed_orders: sellOrder.cumulative_executed_orders,
+        order_lad_unsold_stocks_cash_gain:
+          sellOrder.order_lad_unsold_stocks_cash_gain,
       };
 
       const sellOrderDetails = await createOrder(
@@ -2241,6 +2250,9 @@ const updateLadderStepSize = async (req, res) => {
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
         previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+        cumulative_executed_orders: buyOrder.cumulative_executed_orders,
+        order_lad_unsold_stocks_cash_gain:
+          buyOrder.order_lad_unsold_stocks_cash_gain,
       };
 
       const buyorderDetails = await createOrder(
