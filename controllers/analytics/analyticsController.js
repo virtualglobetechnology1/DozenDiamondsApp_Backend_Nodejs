@@ -96,7 +96,11 @@ const getProfitVsPriceOrders = async (req, res) => {
       });
     }
 
-    return successResponse(res, 200, "Profit vs Price graph data retrieved successfully",  responseData,
+    return successResponse(
+      res,
+      200,
+      "Profit vs Price graph data retrieved successfully",
+      responseData
     );
   } catch (error) {
     return errorResponse(
@@ -300,8 +304,11 @@ const getAverageCostVsPrice = async (req, res) => {
         number_of_stocks: convertToCurrency(cumulativeClosedUnits),
       });
     }
-    return successResponse(res, 200, "Average cost vs Price graph data retrieved successfully",
-    responseData,
+    return successResponse(
+      res,
+      200,
+      "Average cost vs Price graph data retrieved successfully",
+      responseData
     );
   } catch (error) {
     return errorResponse(
@@ -906,10 +913,9 @@ const getUnsettledClosedBuys = async (req, res) => {
       res,
       200,
       "Unsettled (Table) Closest buys data retrieved successfully",
-      responseData, 
-      { total }     
+      responseData,
+      { total }
     );
-    
   } catch (error) {
     return errorResponse(
       res,
@@ -1065,9 +1071,12 @@ const getSettledClosedBuys = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return successResponse(res, 200, "Settled (Table) Closest buys data retrieved successfully",
-      responseData, 
-      {total},
+    return successResponse(
+      res,
+      200,
+      "Settled (Table) Closest buys data retrieved successfully",
+      responseData,
+      { total }
     );
   } catch (error) {
     return errorResponse(
@@ -1223,9 +1232,12 @@ const getUnsettledRecentBuys = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return successResponse(res, 200, "Unsettled (Table) Recent buys data retrieved successfully", 
-       responseData,
-      {total},
+    return successResponse(
+      res,
+      200,
+      "Unsettled (Table) Recent buys data retrieved successfully",
+      responseData,
+      { total }
     );
   } catch (error) {
     return errorResponse(
@@ -1488,10 +1500,13 @@ const getAllTrade = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return successResponse(res, 200, "All Trade (Table) data retrieved successfully",   responseData,
-      {total},
+    return successResponse(
+      res,
+      200,
+      "All Trade (Table) data retrieved successfully",
+      responseData,
+      { total }
     );
-    
   } catch (error) {
     return errorResponse(
       res,
@@ -1597,8 +1612,11 @@ const getAlphaVsPrice = async (req, res) => {
       return order;
     });
 
-    return successResponse(res, 200, "Alpha vs Price graph data retrieved successfully", 
-       responseData,
+    return successResponse(
+      res,
+      200,
+      "Alpha vs Price graph data retrieved successfully",
+      responseData
     );
   } catch (error) {
     return errorResponse(
@@ -1723,8 +1741,11 @@ const getAlphaGainVsPrice = async (req, res) => {
       return order;
     });
 
-    return successResponse(res, 200, "Alpha Gain vs Price graph data retrieved successfully", 
-       responseData,
+    return successResponse(
+      res,
+      200,
+      "Alpha Gain vs Price graph data retrieved successfully",
+      responseData
     );
   } catch (error) {
     return errorResponse(
@@ -1771,17 +1792,15 @@ const fetchUserVisitedTicker = async (req, res) => {
     const visitedTickers = [...new Set(sSList.map((ss) => ss.lad_ticker))];
     console.log("visitedTickers", visitedTickers);
     if (sSList.length <= 0) {
-      return successResponse(
-        res,
-        200,
-        "No Visited Stocks Found",
-        {
-          data: visitedTickers,
-        }
-      );
+      return successResponse(res, 200, "No Visited Stocks Found", {
+        data: visitedTickers,
+      });
     }
-    return successResponse(res, 200, "Visited stocks retrieved successfully", 
-    visitedTickers,
+    return successResponse(
+      res,
+      200,
+      "Visited stocks retrieved successfully",
+      visitedTickers
     );
   } catch (error) {
     console.log("error_______", error);
@@ -1794,7 +1813,6 @@ const fetchUserVisitedTicker = async (req, res) => {
       ),
       req.url
     );
-   
   }
 };
 
@@ -1896,12 +1914,17 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     const csv_name = "Profit Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return successResponse(res, 200, "The profit vs price CSV file has been generated and sent to your email.", {
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+    return successResponse(
+      res,
+      200,
+      "The profit vs price CSV file has been generated and sent to your email.",
+      {
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -1985,12 +2008,17 @@ const downloadExtraCashVsPrice = async (req, res) => {
     const csv_name = "Extra Cash Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return successResponse(res, 200, "The extra cash vs price CSV file has been generated and sent to your email.", {
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+    return successResponse(
+      res,
+      200,
+      "The extra cash vs price CSV file has been generated and sent to your email.",
+      {
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -2333,8 +2361,8 @@ const downloadPriceVsValue = async (req, res) => {
       ),
       req.url
     );
+  }
 };
-}
 
 const downloadNumberOfStocksVsValue = async (req, res) => {
   try {
@@ -2657,10 +2685,15 @@ const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "DifferentialSellingPrice Vs OpenOrderPrice";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return successResponse(res, 200, "The differential selling price vs open order price CSV file has been generated and sent to your email.", {
-      description: "Graph data fetched successfully",
-      suggestion: "No further action required",
-    });
+    return successResponse(
+      res,
+      200,
+      "The differential selling price vs open order price CSV file has been generated and sent to your email.",
+      {
+        description: "Graph data fetched successfully",
+        suggestion: "No further action required",
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -2787,13 +2820,17 @@ const downloadUnsettledClosedBuys = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Unsettled (Table) Closest buys";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-    return successResponse(res, 200, "Unsettled (Table) Closest buys data retrieved successfully", {
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
-    
+    return successResponse(
+      res,
+      200,
+      "Unsettled (Table) Closest buys data retrieved successfully",
+      {
+        success: {
+          description: "Data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -2924,8 +2961,12 @@ const downloadSettledClosedBuys = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Settled (Table) Closest buys";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-   
-    return successResponse(res, 200, "Settled (Table) Closest buys data retrieved successfully");
+
+    return successResponse(
+      res,
+      200,
+      "Settled (Table) Closest buys data retrieved successfully"
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -3076,13 +3117,18 @@ const downloadUnsettledRecentBuys = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Unsettled (Table) Recent buys";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-   
-    return successResponse(res, 200, "Unsettled (Table) Recent buys data retrieved successfully", {
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
+
+    return successResponse(
+      res,
+      200,
+      "Unsettled (Table) Recent buys data retrieved successfully",
+      {
+        success: {
+          description: "Data fetched successfully",
+          suggestion: "No further action required",
+        },
       }
-    });
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -3216,15 +3262,19 @@ const downloadSettledRecentBuys = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Settled (Table) Recent buys";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-   
 
-    return successResponse(res, 200, "Settled (Table) Recent buys data retrieved successfully", {
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: visitedTickers,
-    });
+    return successResponse(
+      res,
+      200,
+      "Settled (Table) Recent buys data retrieved successfully",
+      {
+        success: {
+          description: "Data fetched successfully",
+          suggestion: "No further action required",
+        },
+        data: visitedTickers,
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -3235,7 +3285,6 @@ const downloadSettledRecentBuys = async (req, res) => {
       ),
       req.url
     );
-   
   }
 };
 const downloadAllTrade = async (req, res) => {
@@ -3304,13 +3353,18 @@ const downloadAllTrade = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "All Trade (Table)";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-   
-    return successResponse(res, 200, "All Trade (Table) data retrieved successfully", {
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+
+    return successResponse(
+      res,
+      200,
+      "All Trade (Table) data retrieved successfully",
+      {
+        success: {
+          description: "Data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -3418,14 +3472,18 @@ const downloadPriceVsAlpha = async (req, res) => {
     const finalResult = responseData;
     const csv_name = "Alpha vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
-   
 
-    return successResponse(res, 200, "Alpha vs Price graph data retrieved successfully", {
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+    return successResponse(
+      res,
+      200,
+      "Alpha vs Price graph data retrieved successfully",
+      {
+        success: {
+          description: "Data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -3561,13 +3619,17 @@ const downloadAlphaGainVsPrice = async (req, res) => {
     const csv_name = "Alpha Gain vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return successResponse(res, 200, "Alpha Gain vs Price graph data retrieved successfully", {
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
-
+    return successResponse(
+      res,
+      200,
+      "Alpha Gain vs Price graph data retrieved successfully",
+      {
+        success: {
+          description: "Data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
