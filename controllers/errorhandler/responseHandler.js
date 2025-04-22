@@ -27,7 +27,8 @@ const successResponse = (
   res,
   statusCode = 200,
   message = "Request successful",
-  data = {}
+  data = {},
+  extras = {}
 ) => {
   // Ensure res is a valid response object
   if (
@@ -66,6 +67,7 @@ const successResponse = (
       status: true,
       message,
       data,
+      ...extras,
     });
   } catch (error) {
     console.error("Error while sending success response:", error.message);

@@ -96,9 +96,8 @@ const getProfitVsPriceOrders = async (req, res) => {
       });
     }
 
-    return successResponse(res, 200, "Profit vs Price graph data retrieved successfully", {
-      data: responseData,
-    });
+    return successResponse(res, 200, "Profit vs Price graph data retrieved successfully",  responseData,
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -196,13 +195,7 @@ const getExtraCashVsPrice = async (req, res) => {
       res,
       200,
       "Extra cash vs Price graph data retrieved successfully",
-      {
-        success: {
-          description: "Graph data fetched successfully",
-          suggestion: "No further action required",
-        },
-        data: responseData,
-      }
+      responseData
     );
   } catch (error) {
     return errorResponse(
@@ -307,11 +300,9 @@ const getAverageCostVsPrice = async (req, res) => {
         number_of_stocks: convertToCurrency(cumulativeClosedUnits),
       });
     }
-    return successResponse(res, 200, "Average cost vs Price graph data retrieved successfully", {
-      description: "Graph data fetched successfully",
-      suggestion: "No further action required",
-      data: responseData,
-    });
+    return successResponse(res, 200, "Average cost vs Price graph data retrieved successfully",
+    responseData,
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -658,13 +649,7 @@ const getPriceVsLaddersValue = async (req, res) => {
       res,
       200,
       "Price vs Ladders value graph data retrieved successfully",
-      {
-        success: {
-          description: "Graph data fetched successfully",
-          suggestion: "No further action required",
-        },
-        data: responseData,
-      }
+      responseData
     );
   } catch (error) {
     return errorResponse(
@@ -767,13 +752,7 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
       res,
       200,
       "Differential Selling Price vs Open Order Price graph data retrieved successfully",
-      {
-        success: {
-          description: "Graph data fetched successfully",
-          suggestion: "No further action required",
-        },
-        data: responseData,
-      }
+      responseData
     );
   } catch (error) {
     return errorResponse(
@@ -923,15 +902,14 @@ const getUnsettledClosedBuys = async (req, res) => {
       net_stock_bought: net_stock_bought ? net_stock_bought : 0,
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
-
-    return successResponse(res, 200, "Unsettled (Table) Closest buys data retrieved successfully", {
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: responseData,
-      total: total,
-    });
+    return successResponse(
+      res,
+      200,
+      "Unsettled (Table) Closest buys data retrieved successfully",
+      responseData, 
+      { total }     
+    );
+    
   } catch (error) {
     return errorResponse(
       res,
@@ -1087,10 +1065,10 @@ const getSettledClosedBuys = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return successResponse(res, 200, "Settled (Table) Closest buys data retrieved successfully", {
-      data: responseData,
-      total: total,
-    });
+    return successResponse(res, 200, "Settled (Table) Closest buys data retrieved successfully",
+      responseData, 
+      {total},
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -1245,14 +1223,10 @@ const getUnsettledRecentBuys = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return successResponse(res, 200, "Unsettled (Table) Recent buys data retrieved successfully", {
-      success: {
-        description: "Data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: responseData,
-      total: total,
-    });
+    return successResponse(res, 200, "Unsettled (Table) Recent buys data retrieved successfully", 
+       responseData,
+      {total},
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -1514,10 +1488,10 @@ const getAllTrade = async (req, res) => {
       net_stock_sold: net_stock_sold ? net_stock_sold : 0,
     };
 
-    return successResponse(res, 200, "All Trade (Table) data retrieved successfully", {
-      data: responseData,
-      total: total,
-    });
+    return successResponse(res, 200, "All Trade (Table) data retrieved successfully",   responseData,
+      {total},
+    );
+    
   } catch (error) {
     return errorResponse(
       res,
@@ -1623,9 +1597,9 @@ const getAlphaVsPrice = async (req, res) => {
       return order;
     });
 
-    return successResponse(res, 200, "Alpha vs Price graph data retrieved successfully", {
-      data: responseData,
-    });
+    return successResponse(res, 200, "Alpha vs Price graph data retrieved successfully", 
+       responseData,
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -1749,9 +1723,9 @@ const getAlphaGainVsPrice = async (req, res) => {
       return order;
     });
 
-    return successResponse(res, 200, "Alpha Gain vs Price graph data retrieved successfully", {
-      data: responseData,
-    });
+    return successResponse(res, 200, "Alpha Gain vs Price graph data retrieved successfully", 
+       responseData,
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -1806,13 +1780,9 @@ const fetchUserVisitedTicker = async (req, res) => {
         }
       );
     }
-    return successResponse(res, 200, "Visited stocks retrieved successfully", {
-      success: {
-        description: "Visited data fetched successfully",
-        suggestion: "No further action required",
-      },
-      data: visitedTickers,
-    });
+    return successResponse(res, 200, "Visited stocks retrieved successfully", 
+    visitedTickers,
+    );
   } catch (error) {
     console.log("error_______", error);
     return errorResponse(
