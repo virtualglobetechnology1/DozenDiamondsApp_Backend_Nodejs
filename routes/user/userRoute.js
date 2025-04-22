@@ -31,6 +31,7 @@ const { generateToken } = require("../../auth/jwtJweEncryption");
 const {
   getComponentStatus,
 } = require("../../controllers/componentStatus/component");
+const { AddQuestions, getQuestions, addUserQuestionResponse, getUserResponse } = require("../../controllers/user/webinarQuestion");
 
 const logInLimiter = rateLimit({
   windowMs: 2 * 60 * 1000,
@@ -85,5 +86,13 @@ userRoute.get("/jwt-test", generateToken);
 userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 
 userRoute.put("/:id/update-account-status", auth, accountDelete);
+
+userRoute.post("/questions",AddQuestions);
+
+userRoute.get("/getQuestions", getQuestions);
+
+userRoute.post("/:id/responseQuestions",  addUserQuestionResponse);
+
+userRoute.get("/:id/getUserResponse", getUserResponse);
 
 module.exports = { userRoute };
