@@ -15,34 +15,14 @@ const { dd_user_response_questions } = require("../../models/questions/userrespo
 const AddQuestions = async (req, res) => {
     try {
        
-
-    
-          const questions = req.body.questions; // Array of question objects
+         const { question_test ,options, correct_option_index ,question_type} = req.body;
          
-          
-          const insertedQuestions = await Promise.all(
-            questions.map(async (q) => {
-                console.log(typeof q.correct_option_index,"24");
-                
-              const query = `
-                INSERT INTO dd_questions (question_test, options, correct_option_index)
-                VALUES (?, ?, ?)
-              `;
-              const replacements = [
-                q.question_test,
-                JSON.stringify(q.options),
-                typeof q.correct_option_index === 'number' ? q.correct_option_index : 0
-              ];
-      
-      
-                await sequelizeInstance.query(query, {
-                replacements
-              });
-                // return inserted question object
-            })
-          );
-    res.status(200).json({ success: true, data: insertedQuestions });
+          const insertedQuestions = await dd_questions.create({ question_test ,options, correct_option_index,question_type});
+
+   return successResponse(res, 201, "Questions Added Successfully", insertedQuestions);
+
     } catch (error) {
+    
         console.error('Error inserting questions:', error);
         res.status(500).json({
           success: false,
@@ -50,6 +30,9 @@ const AddQuestions = async (req, res) => {
         });
     }
 }
+
+
+
 
 const getQuestions = async (req, res) => {
     try {
@@ -95,8 +78,24 @@ const addUserQuestionResponse = async (req, res) => {
           });
         })
       );
-  
-      return successResponse(res, 200, "User responses inserted successfully.", insertedResponses);
+      const correctCount = await dd_user_response_questions.count({
+        where: {
+          user_id: userId,
+          correct_option_index: 1,
+        },
+      });
+
+      const InCorrectCount = await dd_user_response_questions.count({
+        where: {
+          user_id: userId,
+          correct_option_index: 0,
+        },
+      });
+
+      return successResponse(res, 200, "User responses inserted successfully.",  {
+        correctAnswers: correctCount ,
+        incorrect_answers: InCorrectCount,
+        status: correctCount >= 12 ? "Passed" : "Failed"});
 
       } catch (error) {
         console.error('Error inserting user responses:', error);
@@ -115,15 +114,44 @@ const getUserResponse = async (req, res) => {
             },
           });
 
+          const InCorrectCount = await dd_user_response_questions.count({
+            where: {
+              user_id: userId,
+              correct_option_index: 0,
+            },
+          });
+
+
+
           console.log(correctCount,"correctCount");
           
       
           return successResponse(res, 200, "User responses fetched successfully.", {
-            correctAnswers: correctCount,
+            correct_answers: correctCount,
+            incorrect_answers: InCorrectCount,
+            status: correctCount >= 12 ? "Passed" : "Failed"
           });
-       
     } catch (error) {
         console.error('Error inserting user responses:', error);
+        return errorResponse(res, new InternalServerError(error.message));
+    }
+}
+
+const deleteQuestions = async (req, res) => {
+    try {
+        const questionId = req.params.id;
+        if (!questionId) {
+            return errorResponse(res, new BadRequestError("Question ID is required."));
+        }
+
+        const question = await dd_questions.findByPk(questionId);
+        if (!question) {
+            return errorResponse(res, new NotFoundError("Question not found."));
+        }
+        await dd_questions.update({ deletedquestion: true }, ({ where: { ques_id: questionId } }));
+        return successResponse(res, 200, "Question deleted successfully.");
+    } catch (error) {
+        console.error('Error deleting question:', error);
         return errorResponse(res, new InternalServerError(error.message));
     }
 }
@@ -131,5 +159,5 @@ module.exports = {
     AddQuestions,
     getQuestions,
     addUserQuestionResponse,
-    getUserResponse
-}
+    getUserResponse,
+    deleteQuestions}
