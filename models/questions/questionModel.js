@@ -24,6 +24,11 @@ const dd_questions = sequelizeInstance.define('dd_questions', {
     correct_option_index:{
         type: DataTypes.INTEGER,
         allowNull: false
+    },
+    deletequestion: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
     }
    
 }, {

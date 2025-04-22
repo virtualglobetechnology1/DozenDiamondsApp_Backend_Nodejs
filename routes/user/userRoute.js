@@ -31,7 +31,7 @@ const { generateToken } = require("../../auth/jwtJweEncryption");
 const {
   getComponentStatus,
 } = require("../../controllers/componentStatus/component");
-const { AddQuestions, getQuestions, addUserQuestionResponse, getUserResponse } = require("../../controllers/user/webinarQuestion");
+const { AddQuestions, getQuestions, addUserQuestionResponse, getUserResponse, deleteQuestions } = require("../../controllers/user/webinarQuestion");
 
 const logInLimiter = rateLimit({
   windowMs: 2 * 60 * 1000,
@@ -94,5 +94,7 @@ userRoute.get("/getQuestions", getQuestions);
 userRoute.post("/:id/responseQuestions",  addUserQuestionResponse);
 
 userRoute.get("/:id/getUserResponse", getUserResponse);
+
+userRoute.post("/:id/deleteQuestions", deleteQuestions);
 
 module.exports = { userRoute };
