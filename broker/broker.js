@@ -50,6 +50,13 @@ class BrokerInterface {
   async getPosition(userId) {
     throw new Error("Method not implemented");
   }
+
+  async getLatestPrice(tickerId) {
+    throw new Error("Method not implemented");
+  }
+  async getMarketData(tickerId) {
+    throw new Error("Method not implemented");
+  }
 }
 
 module.exports = {

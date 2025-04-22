@@ -485,6 +485,41 @@ const createAngelOnePlaceOrderObject = (orderObject, options = {}) => {
     return placeOrderObject;
 }
 
+const getAngelOneLiveMarketData = async (req_body, user_id) => {
+    try {
+        const userID = user_id;
+        const { mode, exchangeTokens } = req_body;
+
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_LIVE_MARKET_DATA_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const requestBody = {
+            mode: mode,
+            exchangeTokens : exchangeTokens
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+
+        const responseData = await response.json();
+        if (responseData.status) {
+            return responseData.data.fetched[0];
+        } else {
+            throw new BadRequestError(responseData.message);
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
 
 const cancelOrderAndOrderTradesFromDb = async (order_id) => {
     await dd_orders_trades.update(
@@ -810,7 +845,7 @@ const getAngelOneLTPData = async (requestData, userId) => {
         }
 
         const responseData = await response.json();
-        console.log(responseData);
+        // console.log(responseData);
 
         if (responseData?.message == "SUCCESS") {
             return responseData.data;
@@ -845,5 +880,6 @@ module.exports = {
     getAngelOneLTPData,
     angelOneListRuleMethod,
     angelOneModifyRuleMethod,
-    cancelOrderAndOrderTradesFromDb
+    cancelOrderAndOrderTradesFromDb,
+    getAngelOneLiveMarketData
 }

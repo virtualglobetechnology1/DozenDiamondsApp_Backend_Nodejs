@@ -1,6 +1,6 @@
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_user_configurations } = require("../../../util/associations");
-const { errorResponse, successResponse, BadRequestError, NotFoundError } = require("../../errorhandler/responseHandler");
+const { errorResponse, successResponse, BadRequestError, NotFoundError, InternalServerError } = require("../../errorhandler/responseHandler");
 const { convertToUnits } = require("../../reuse/conversion");
 const fetch = require('node-fetch');
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
@@ -86,37 +86,40 @@ const angelOneCustomerLogin = async (req, res) => {
                 );
                 // my-notification-queue
                 // console.log("NotificationQueue",notificationQueue)
-               
-                const job  =  await notificationQueue.add( {userId}, {delay: 20 * 60 * 60 * 1000  });
+
+                const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
             }
             return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
         } else {
-            return errorResponse(res, 400, data?.data, data?.status?.data)
+            throw new BadRequestError(data?.data);
+            // return errorResponse(res, 400, data?.data, data?.status?.data)
         }
     }
-    catch (err) {
-        console.log(err);
-        return errorResponse(res, 500, "Internal Server Error", {
-            code: "SERVER_ERROR",
-            description: "An unexpected error occurred on the server.",
-            suggestion:
-                "Please try again later or contact support if the issue persists.",
-        }, err.message)
-
+    catch (error) {
+        console.log(error);
+        return errorResponse(
+            res,
+            new InternalServerError(
+                error.message,
+                500,
+                "Failed to login broker account."
+            ),
+            req.url
+        );
     }
 }
 
 const angelOneCustomerReLogin = async (req, res) => {
-    try{
-    const userId = convertToUnits(req.params.id)
-        const {  totp } = req.body;
+    try {
+        const userId = convertToUnits(req.params.id)
+        const { totp } = req.body;
         const url = ANGEL_ONE_CUSTOMER_LOGIN_URL;
         const headers = {
             "Accept": "*/*",
             "Content-Type": "application/x-www-form-urlencoded",
             "Cookie": ANGEL_ONE_COOKIE.STRING
         }
-        const isBrokerIdPresent = await dd_broker.findOne({attributes: ['broker_api_credentials'],where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })
+        const isBrokerIdPresent = await dd_broker.findOne({ attributes: ['broker_api_credentials'], where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })
         const requestBody = new URLSearchParams();
         requestBody.append('client_code', isBrokerIdPresent?.broker_api_credentials?.client_code);
         requestBody.append('password', isBrokerIdPresent?.broker_api_credentials?.password);
@@ -742,7 +745,6 @@ const getAngelOneLiveMarketData = async (req, res) => {
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
         const token = accessToken?.broker_other_details?.jwtToken
         const apiKey = accessToken?.broker_api_credentials?.api_key;
-        console.log("token", token, apiKey);
         const url = ANGEL_ONE_LIVE_MARKET_DATA_URL;
         const headers = ANGEL_ONE_HEADER(token, apiKey);
 
@@ -759,23 +761,26 @@ const getAngelOneLiveMarketData = async (req, res) => {
         });
 
 
-        // const data = await response.json();
-        console.log(response, '734');
-        return response;
-        // if (data?.message == "SUCCESS") {
-        //     return successResponse(res, 200, "Success", data)
-        // } else {
-        //     return errorResponse(res, 400, data?.message, data?.status)
-        // }
-
+        const responseData = await response.json();
+        // return successResponse(res, 200, "Success", responseData);
+        // console.log("responseData___",responseData.data.fetched[0]);
+        
+        if (responseData.status) {
+            return successResponse(res, 200, "Success", responseData);
+        } else {
+            throw new BadRequestError(responseData.message);
+        }
     } catch (error) {
-        console.log(error, '743');
-        return errorResponse(res, 500, "Internal Server Error", {
-            code: "SERVER_ERROR",
-            description: "An unexpected error occurred on the server.",
-            suggestion:
-                "Please try again later or contact support if the issue persists.",
-        });
+        return errorResponse(
+            res,
+            new InternalServerError(
+                error.message,
+                500,
+                "Something went wrong in getAngelOneLiveMarketData"
+            ),
+            req.url
+        );
+        
     }
 
 
@@ -1063,5 +1068,5 @@ module.exports = {
     getAngelOneCustomerPortfolioGetAllHoldings, getAngelOneCustomerPortfolioGetPosition, angelOneCustomerProfile,
     convertPositionAngelOneCustomerPortfolio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneFundsAndMargins, angelOneLogout,
     angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneCreateRule, angelOneRuleDetails, angelOneCancelRule, angelOneRuleList,
-    handleAngelOneOrderStatusWS, getAngelOnePreviousDayCloseTickerPrice,angelOneCustomerReLogin
+    handleAngelOneOrderStatusWS, getAngelOnePreviousDayCloseTickerPrice, angelOneCustomerReLogin
 };

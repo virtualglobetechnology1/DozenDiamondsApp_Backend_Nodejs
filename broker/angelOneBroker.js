@@ -1,5 +1,6 @@
 // const BrokerInterface = require("./BrokerInterface");
-const { angelOnePlaceOrder, angelOneIndividualOrderStatus, angelOneCancelRuleMethod, angelOneCancelOrder, angelOneCreateRuleMethod, angelOneListRuleMethod } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { angelOnePlaceOrder, angelOneIndividualOrderStatus, angelOneCancelRuleMethod, angelOneCancelOrder, angelOneCreateRuleMethod, angelOneListRuleMethod, getAngelOneLTPData, getAngelOneLiveMarketData } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 // const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
 // const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { BrokerInterface } = require("./broker");
@@ -83,6 +84,36 @@ class AngelOneBroker extends BrokerInterface {
     // Call Angel One API
     console.log("Checking position with Angel One", userId);
   }
+
+  async getLatestPrice(ticker_id) {
+    try {
+      const stockDetails = await dd_ticker_list.findOne({ where: { ticker_id: ticker_id }, raw: true });
+      const req_body = {
+        exchange: stockDetails?.ticker_exchange,
+        tradingsymbol: stockDetails?.ticker_exchange,
+        symboltoken: stockDetails?.ticker_security_code
+      }
+      return await getAngelOneLTPData(req_body, this.userId);
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getMarketData(ticker_id) {
+    try {
+      const stockDetails = await dd_ticker_list.findOne({ where: { ticker_id: ticker_id }, raw: true });
+      const { ticker_exchange: exchange, ticker_security_code: symboltoken } = stockDetails;
+      const req_body = {
+        exchangeTokens: {
+          [exchange]: [symboltoken]
+        }
+      }
+      return await getAngelOneLiveMarketData(req_body, this.userId);
+    } catch (error) {
+      throw error;
+    }
+  }
+
 }
 
 const createPlaceOrderObject = (orderObject, options = {}) => {

@@ -68,6 +68,23 @@ class TradingService {
   async checkPosition(userId) {
     return this.broker.checkPosition(userId);
   }
+
+  async getLatestPrice(tickerId) {
+    try {
+      return this.broker.getLatestPrice(tickerId);
+    } catch (error) {
+      throw error;
+    }
+  }
+  async getMarketData(tickerId) {
+    try {
+      return this.broker.getMarketData(tickerId);
+    } catch (error) {
+      throw error;
+    }
+  }
+
+
 }
 
 module.exports = TradingService;
