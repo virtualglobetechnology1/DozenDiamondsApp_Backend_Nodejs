@@ -13,7 +13,12 @@ const {
   errorResponse,
   successResponse,
 } = require("../errorhandler/responseHandler");
-const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
+const {
+  S3Client,
+  GetObjectCommand,
+  HeadObjectCommand,
+} = require("@aws-sdk/client-s3");
+const { getAvailableSymbols } = require("../../services/s3SymbolCache");
 
 const s3 = new S3Client({
   region: process.env.AWS_REGION,
@@ -68,6 +73,58 @@ async function csvToJsonRev(csvFilePath, reqData) {
     throw err; // Re-throw the error to handle it outside this function
   }
 }
+
+const getHistoricalDataBytickerCheck = async (req, res) => {
+  try {
+    const data = req.body;
+
+    if (!data.symbolName) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "symbolName is a required field.",
+          400,
+          "Please include the 'symbolName' in your request and try again."
+        )
+      );
+    }
+
+    const symbolName = data.symbolName.toUpperCase();
+    const availableSymbols = getAvailableSymbols();
+
+    if (availableSymbols.has(symbolName)) {
+      return successResponse(res, {
+        message: `Data for symbol ${symbolName} is available.`,
+        available: true,
+      });
+    } else {
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "Symbol Not Found",
+          404,
+          `The symbol name is not found.`,
+          "Please check if the symbol is correct or contact support."
+        ),
+        req.url
+      );
+    }
+  } catch (error) {
+    console.log("Error in getHistoricalDataBytickerCheck:", error);
+    if (error.code) {
+      return errorResponse(res, error, req.url);
+    }
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred while checking data availability.",
+        500,
+        "Please try again later or contact support if the issue persists."
+      ),
+      req.url
+    );
+  }
+};
 
 const getHistoricalDataByticker = async (req, res) => {
   try {
@@ -144,19 +201,6 @@ const getHistoricalDataByticker = async (req, res) => {
       totalCount: JSON.parse(filteredData).length,
       data: JSON.parse(filteredData),
     });
-    // return successResponse(
-    //   res,
-    //   200,
-    //   "Request successful",
-    //   {
-    //     totalCount: filteredData.length,
-    //     data: JSON.parse(filteredData),
-    //     suggestion:
-    //       "Ensure to provide valid symbol, date, and month parameters for accurate results.",
-    //     description:
-    //       "This API endpoint retrieves filtered data based on symbol, date, and month parameters from S3.",
-    //   }
-    // );
   } catch (error) {
     console.log("here is the error in get HistoricaldataByTicker", error);
     if (error.code) {
@@ -173,4 +217,4 @@ const getHistoricalDataByticker = async (req, res) => {
     );
   }
 };
-module.exports = { getHistoricalDataByticker };
+module.exports = { getHistoricalDataByticker, getHistoricalDataBytickerCheck };
