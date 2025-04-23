@@ -37,7 +37,7 @@ const angelOneCustomerLogin = async (req, res) => {
 
 
         const data = await response.json();
-        console.log("data", data);
+        // console.log("data__________", data);
 
         if (data?.status == "302") {
             const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })

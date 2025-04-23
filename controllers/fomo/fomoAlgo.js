@@ -14,6 +14,7 @@ const {
   executeOrderForSimulation,
   cancelGTTRealOrder,
   cancelRealOrder,
+  cancelSimulatedOrder,
 } = require("../order/orderMethods");
 const { convertToCurrency } = require("../reuse/conversion");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
@@ -119,10 +120,11 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
             await cancelRealOrder(order);
           }
         } else {
-          await dd_orders.update(
-            { order_status: "CANCELED" },
-            { where: { order_id: order.order_id }, raw: true, transaction }
-          );
+          await cancelSimulatedOrder(order_id, res);
+          // await dd_orders.update(
+          //   { order_status: "CANCELED" },
+          //   { where: { order_id: order.order_id }, raw: true, transaction }
+          // );
         }
 
         let buyOrderObject = {

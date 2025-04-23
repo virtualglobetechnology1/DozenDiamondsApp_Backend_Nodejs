@@ -163,10 +163,10 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       createOrderList.push(orderDetails.dataValues);
       if (isInitialBuy == true && orderObject.order_trading_mode == "REALTIME-PAPER") {
         console.log("Adding order to queue for processing...", orderQueue);
-        await orderQueue.add(orderObject, {
-          delay: 120000,
-          removeOnComplete: true,
-        });
+        // await orderQueue.add(orderObject, {
+        //   delay: 120000,
+        //   removeOnComplete: true,
+        // });
       }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
@@ -6125,7 +6125,8 @@ const cancelGTTRealOrder = async (orderToCancel) => {
 
 const createRealCashHoldingOrder = async (orderObject) => {
   try {
-
+    console.log("In cash holding order");
+    
     let duplicateOrderList = [];
     let createOrderList = [];
 

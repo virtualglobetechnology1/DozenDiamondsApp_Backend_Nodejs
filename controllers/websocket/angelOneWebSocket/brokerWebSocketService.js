@@ -110,7 +110,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             if (isInitialBuy == true) {
                 console.log("Adding order to queue for processing...");
                 // await orderQueue.add(orderObject, { delay: 120000 });
-                await orderQueue.add(orderObject, { delay: 1000 * 30 }); // 30 seconds delay
+                // await orderQueue.add(orderObject, { delay: 1000 * 30 }); // 30 seconds delay
             }
 
             await updateCountFieldsInAccountTbl(

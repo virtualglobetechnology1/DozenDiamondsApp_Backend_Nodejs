@@ -272,6 +272,8 @@ const handleStartTradingMode = async (
 
     for (const ladder of allActiveLadderList) {
       const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(convertToCurrency(ladder.lad_cash_needed), convertToCurrency(ladder.lad_initial_buy_price));
+      console.log("actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice",actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice);
+      
       let orderObject = {
         order_type: "BUY",
         order_status: "OPEN",
@@ -363,20 +365,21 @@ const handleStartTradingMode = async (
         //create entry in orders-trades tabel
         await createOrderTrades(orderTradeObject, tradingMode, res);
       }
-      //find all open order and send it to handle executeOrderForSimulation
-      const openOrderList = !isTradingActivated
-        ? await fetchAllOpenOrder(userId, tradingMode)
-        : await fetchAllOpenOrderOfLadder(
-          userId,
-          tradingMode,
-          ladder.lad_id,
-          ladder.lad_ticker_id,
-          res
-        );
-      const initialBuy = true;
+
 
       //send openOrder list to executeOrderForSimulation
       if (tradingMode !== "REAL") {
+        //find all open order and send it to handle executeOrderForSimulation
+        const openOrderList = !isTradingActivated
+          ? await fetchAllOpenOrder(userId, tradingMode)
+          : await fetchAllOpenOrderOfLadder(
+            userId,
+            tradingMode,
+            ladder.lad_id,
+            ladder.lad_ticker_id,
+            res
+          );
+        const initialBuy = true;
         console.log("openOrderList_____________________", openOrderList)
 
         await executeOrderForSimulation(
