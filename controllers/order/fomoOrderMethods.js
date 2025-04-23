@@ -1305,7 +1305,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         });
 
         await create_user_activity(
-          `${orderDetails.order_stock_name} BUY Order Executed.`,
+          `${orderObject.order_id} ${orderDetails.order_stock_name} BUY Order Executed.`,
           order.userId,
           orderObject.order_ladder_id,
           jsonData,
@@ -1319,6 +1319,15 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         const cashGain = await calculateCashGain(
           brokerOrderDetails.executedUnits,
           brokerOrderDetails.executedPrice
+        );
+
+        await updateOrderStatusParameters(
+          orderObject.order_id,
+          "CLOSED",
+          brokerOrderDetails.executedUnits,
+          cashGain,
+          brokerOrderDetails.executedPrice,
+          res
         );
 
         await create_user_activity(
@@ -1369,15 +1378,6 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
           null,
           orderObject.order_ladder_id,
           null,
-          res
-        );
-
-        await updateOrderStatusParameters(
-          orderObject.order_id,
-          "CLOSED",
-          brokerOrderDetails.executedUnits,
-          cashGain,
-          brokerOrderDetails.executedPrice,
           res
         );
         await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -1638,7 +1638,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
           raw: true,
         });
         await create_user_activity(
-          `${orderDetails.order_stock_name} Sell Order Executed.`,
+          `${orderObject.order_id} ${orderDetails.order_stock_name} Sell Order Executed.`,
           order.userId,
           orderObject.order_ladder_id,
           jsonData,
@@ -1652,6 +1652,15 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         const cashGain = await calculateCashGain(
           brokerOrderDetails.executedUnits,
           brokerOrderDetails.executedPrice
+        );
+
+        await updateOrderStatusParameters(
+          orderObject.order_id,
+          "CLOSED",
+          brokerOrderDetails.executedUnits,
+          cashGain,
+          brokerOrderDetails.executedPrice,
+          res
         );
 
         await create_user_activity(
@@ -1722,14 +1731,6 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
           res
         );
 
-        await updateOrderStatusParameters(
-          orderObject.order_id,
-          "CLOSED",
-          brokerOrderDetails.executedUnits,
-          cashGain,
-          brokerOrderDetails.executedPrice,
-          res
-        );
         await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
         await updateOrderPerformanceParameters(
           orderObject.order_id,

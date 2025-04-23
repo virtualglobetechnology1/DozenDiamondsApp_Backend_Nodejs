@@ -423,14 +423,10 @@ const executeOrderForRealTrading = async (
             order_status: order_status
         };
 
-
         console.log("orderObject in executeOrderForRealTrading", orderObject)
 
         const ladderDetails = await dd_ladders_implementation.findByPk(
-            orderObject.order_ladder_id,
-            {
-                raw: true,
-            }
+            orderObject.order_ladder_id, { raw: true }
         );
 
         let brokerOrderDetails = await realTradingBroker(order);
@@ -541,7 +537,7 @@ const executeOrderForRealTrading = async (
                 jsonData.buyQuantity = order.units;
 
                 await create_user_activity(
-                    `${orderObject.order_stock_name} BUY Order Executed.`,
+                    `${orderObject.order_id} ${orderObject.order_stock_name} BUY Order Executed.`,
                     order.userId,
                     orderObject.order_ladder_id,
                     jsonData,
@@ -554,6 +550,15 @@ const executeOrderForRealTrading = async (
                 const cashGain = await calculateCashGain(
                     brokerOrderDetails.executedUnits,
                     brokerOrderDetails.executedPrice
+                );
+
+                await updateOrderStatusParameters(
+                    orderObject.order_id,
+                    "CLOSED",
+                    brokerOrderDetails.executedUnits,
+                    cashGain,
+                    brokerOrderDetails.executedPrice,
+                    res
                 );
 
                 await create_user_activity(
@@ -603,14 +608,6 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                await updateOrderStatusParameters(
-                    orderObject.order_id,
-                    "CLOSED",
-                    brokerOrderDetails.executedUnits,
-                    cashGain,
-                    brokerOrderDetails.executedPrice,
-                    res
-                );
                 await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
                 await updateOrderPerformanceParameters(
                     orderObject.order_id,
@@ -858,7 +855,7 @@ const executeOrderForRealTrading = async (
                 jsonData.buyQuantity = order.units;
 
                 await create_user_activity(
-                    `${orderObject.order_stock_name} BUY Order Executed.`,
+                    `${orderObject.order_id} ${orderObject.order_stock_name} BUY Order Executed.`,
                     order.userId,
                     orderObject.order_ladder_id,
                     jsonData,
@@ -873,6 +870,15 @@ const executeOrderForRealTrading = async (
                 const cashGain = await calculateCashGain(
                     brokerOrderDetails.executedUnits,
                     brokerOrderDetails.executedPrice
+                );
+
+                await updateOrderStatusParameters(
+                    orderObject.order_id,
+                    "CLOSED",
+                    brokerOrderDetails.executedUnits,
+                    cashGain,
+                    brokerOrderDetails.executedPrice,
+                    res
                 );
 
                 await create_user_activity(
@@ -926,14 +932,6 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                await updateOrderStatusParameters(
-                    orderObject.order_id,
-                    "CLOSED",
-                    brokerOrderDetails.executedUnits,
-                    cashGain,
-                    brokerOrderDetails.executedPrice,
-                    res
-                );
                 await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
                 await updateOrderPerformanceParameters(
                     orderObject.order_id,
@@ -1267,7 +1265,7 @@ const executeOrderForRealTrading = async (
                 ).toFixed(2));
 
                 await create_user_activity(
-                    `${orderObject.order_stock_name} Sell Order Executed.`,
+                    `${orderObject.order_id} ${orderObject.order_stock_name} Sell Order Executed.`,
                     order.userId,
                     orderObject.order_ladder_id,
                     jsonData,
@@ -1280,6 +1278,15 @@ const executeOrderForRealTrading = async (
                 const cashGain = await calculateCashGain(
                     brokerOrderDetails.executedUnits,
                     brokerOrderDetails.executedPrice
+                );
+
+                await updateOrderStatusParameters(
+                    orderObject.order_id,
+                    "CLOSED",
+                    brokerOrderDetails.executedUnits,
+                    cashGain,
+                    brokerOrderDetails.executedPrice,
+                    res
                 );
 
                 await create_user_activity(
@@ -1350,14 +1357,6 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                await updateOrderStatusParameters(
-                    orderObject.order_id,
-                    "CLOSED",
-                    brokerOrderDetails.executedUnits,
-                    cashGain,
-                    brokerOrderDetails.executedPrice,
-                    res
-                );
                 await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
                 await updateOrderPerformanceParameters(
                     orderObject.order_id,
@@ -1722,7 +1721,7 @@ const executeOrderForRealTrading = async (
                     jsonData.level = 1;
 
                     await create_user_activity(
-                        `${orderObject.order_stock_name} Sell Order Executed.`,
+                        `${orderObject.order_id} ${orderObject.order_stock_name} Sell Order Executed.`,
                         order.userId,
                         orderObject.order_ladder_id,
                         jsonData,

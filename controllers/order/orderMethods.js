@@ -909,7 +909,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       jsonData.sellQuantity = order.units;
 
       await create_user_activity(
-        `${orderObject.order_stock_name} SELL Order Executed.`,
+        `${orderObject.order_id} ${orderObject.order_stock_name} SELL Order Executed.`,
         order.userId,
         orderObject.order_ladder_id,
         jsonData,
@@ -1251,7 +1251,7 @@ const executeClosePositionSellOrderForRealTrading = async (
         jsonData.sellQuantity = order.units;
 
         await create_user_activity(
-          `${orderObject.order_stock_name} SELL Order Executed For Close Position, positionId: ${orderObject.order_position_id}.`,
+          `${orderObject.order_id} ${orderObject.order_stock_name} SELL Order Executed For Close Position, positionId: ${orderObject.order_position_id}.`,
           order.userId,
           null,
           jsonData,
@@ -2694,7 +2694,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       );
 
       await create_user_activity(
-        `${partialOrderDetails.order_stock_name} Partial Sell Order Executed.`,
+        `${orderObject.order_id} ${partialOrderDetails.order_stock_name} Partial Sell Order Executed.`,
         order.userId,
         partialOrderDetails.order_ladder_id,
         jsonData,
@@ -2707,6 +2707,15 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       const cashGain = await calculateCashGain(
         brokerOrderDetails.executedUnits,
         brokerOrderDetails.executedPrice
+      );
+
+      await updateOrderStatusParameters(
+        partialOrderDetails.order_id,
+        "CLOSED",
+        brokerOrderDetails.executedUnits,
+        cashGain,
+        brokerOrderDetails.executedPrice,
+        res
       );
 
       await create_user_activity(
@@ -2778,14 +2787,6 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      await updateOrderStatusParameters(
-        partialOrderDetails.order_id,
-        "CLOSED",
-        brokerOrderDetails.executedUnits,
-        cashGain,
-        brokerOrderDetails.executedPrice,
-        res
-      );
 
       await updateNumberOfTradesCountOfLadder(
         partialOrderDetails.order_ladder_id
@@ -2954,6 +2955,15 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         brokerOrderDetails.executedPrice
       );
 
+      await updateOrderStatusParameters(
+        partialOrderDetails.order_id,
+        "CLOSED",
+        brokerOrderDetails.executedUnits,
+        cashGain,
+        brokerOrderDetails.executedPrice,
+        res
+      );
+
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
         order.userId,
@@ -3006,14 +3016,6 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      await updateOrderStatusParameters(
-        partialOrderDetails.order_id,
-        "CLOSED",
-        brokerOrderDetails.executedUnits,
-        cashGain,
-        brokerOrderDetails.executedPrice,
-        res
-      );
       await updateNumberOfTradesCountOfLadder(
         partialOrderDetails.order_ladder_id
       );
@@ -3175,7 +3177,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     jsonData.ticketNumber = order.id;
     jsonData.buyQuantity = order.units;
     await create_user_activity(
-      `${orderObject.order_stock_name} Replicate BUY Order Executed.`,
+      `${orderObject.order_id} ${orderObject.order_stock_name} Replicate BUY Order Executed.`,
       order.userId,
       orderObject.order_ladder_id,
       jsonData,
@@ -3188,6 +3190,15 @@ const handleExecutionOfReplicateTradeOrder = async (
     const cashGain = await calculateCashGain(
       brokerOrderDetails.executedUnits,
       brokerOrderDetails.executedPrice
+    );
+
+    await updateOrderStatusParameters(
+      orderObject.order_id,
+      "CLOSED",
+      brokerOrderDetails.executedUnits,
+      cashGain,
+      brokerOrderDetails.executedPrice,
+      res
     );
 
     await create_user_activity(
@@ -3241,14 +3252,6 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
-    await updateOrderStatusParameters(
-      orderObject.order_id,
-      "CLOSED",
-      brokerOrderDetails.executedUnits,
-      cashGain,
-      brokerOrderDetails.executedPrice,
-      res
-    );
     await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
     await updateOrderPerformanceParameters(
       orderObject.order_id,
@@ -3507,7 +3510,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       ).toFixed(2)
     );
     await create_user_activity(
-      `${orderObject.order_stock_name} Sell Order Executed.`,
+      `${orderObject.order_id} ${orderObject.order_stock_name} Sell Order Executed.`,
       order.userId,
       orderObject.order_ladder_id,
       jsonData,
@@ -3520,6 +3523,15 @@ const handleExecutionOfReplicateTradeOrder = async (
     const cashGain = await calculateCashGain(
       brokerOrderDetails.executedUnits,
       brokerOrderDetails.executedPrice
+    );
+
+    await updateOrderStatusParameters(
+      orderObject.order_id,
+      "CLOSED",
+      brokerOrderDetails.executedUnits,
+      cashGain,
+      brokerOrderDetails.executedPrice,
+      res
     );
 
     await create_user_activity(
@@ -3592,14 +3604,6 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
-    await updateOrderStatusParameters(
-      orderObject.order_id,
-      "CLOSED",
-      brokerOrderDetails.executedUnits,
-      cashGain,
-      brokerOrderDetails.executedPrice,
-      res
-    );
     await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
     await updateOrderPerformanceParameters(
       orderObject.order_id,
@@ -3763,7 +3767,7 @@ const handleExecutionOfReduceTradeOrder = async (
     ).toFixed(2)
   );
   await create_user_activity(
-    `${orderObject.order_stock_name} Reduce Sell Order Executed.`,
+    `${orderObject.order_id} ${orderObject.order_stock_name} Reduce Sell Order Executed.`,
     order.userId,
     orderObject.order_ladder_id,
     jsonData,
@@ -3777,6 +3781,15 @@ const handleExecutionOfReduceTradeOrder = async (
   const cashGain = await calculateCashGain(
     brokerOrderDetails.executedUnits,
     brokerOrderDetails.executedPrice
+  );
+
+  await updateOrderStatusParameters(
+    orderObject.order_id,
+    "CLOSED",
+    brokerOrderDetails.executedUnits,
+    cashGain,
+    brokerOrderDetails.executedPrice,
+    res
   );
 
   await create_user_activity(
@@ -3849,14 +3862,6 @@ const handleExecutionOfReduceTradeOrder = async (
     res
   );
 
-  await updateOrderStatusParameters(
-    orderObject.order_id,
-    "CLOSED",
-    brokerOrderDetails.executedUnits,
-    cashGain,
-    brokerOrderDetails.executedPrice,
-    res
-  );
   await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
   await updateOrderPerformanceParameters(
     orderObject.order_id,

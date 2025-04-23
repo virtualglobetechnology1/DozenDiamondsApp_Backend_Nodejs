@@ -104,6 +104,7 @@ class AngelOneBroker extends BrokerInterface {
       const stockDetails = await dd_ticker_list.findOne({ where: { ticker_id: ticker_id }, raw: true });
       const { ticker_exchange: exchange, ticker_security_code: symboltoken } = stockDetails;
       const req_body = {
+        mode: "FULL",
         exchangeTokens: {
           [exchange]: [symboltoken]
         }

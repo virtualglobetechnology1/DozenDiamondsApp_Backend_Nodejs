@@ -173,7 +173,7 @@ const dd_orders = sequelizeInstance.define(
     },
     cumulative_executed_orders: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
       defaultValue: null,
     },
     cumulative_cash_gain: {
