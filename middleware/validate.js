@@ -220,7 +220,7 @@ const validateAddFunds = async (req, res, next) => {
     errorResponse(res, 500);
   }
 };
-const validateAndSearchticker = async (req, res, next) => {
+const  validateAndSearchticker = async (req, res, next) => {
   try {
     console.log("inside ValidateSt");
     let input = querystring.unescape(req.query.ticker);
@@ -228,6 +228,18 @@ const validateAndSearchticker = async (req, res, next) => {
     let sector = req.query.sector;
     let country = req.query.country;
     let pageLimit = 50;
+
+    let whereConditions = {
+      ticker_issuer_name: { [Op.ne]: 'Nippon India Mutual Fund' },
+    };
+
+    if (sector) {
+      whereConditions.ticker_sector_name = sector;
+    }
+    if (country) {
+      whereConditions.ticker_country = country;
+    }
+
     let mySqlquery = {
       attributes: {
         exclude: [
@@ -248,14 +260,10 @@ const validateAndSearchticker = async (req, res, next) => {
       },
       limit: pageLimit,
       offset: pageNumber * pageLimit,
+      where: whereConditions,
     };
 
-    if (sector != "") {
-      mySqlquery.where = { ticker_sector_name: sector };
-    }
-    if (country != "") {
-      mySqlquery.where = { ticker_country: country };
-    }
+    
     let result = await dd_ticker_list.findAll(mySqlquery);
     if (input.trim().length == " ") {
       return successResponse(res, 200, "Success", result);
@@ -277,6 +285,7 @@ const validateAndSearchticker = async (req, res, next) => {
         limit: pageLimit,
         offset: pageNumber * pageLimit,
         where: {
+          ...whereConditions,
           [Op.or]: [
             { ticker_issuer_name: { [Op.like]: `${strendWith}` } },
             { ticker: { [Op.like]: `${strendWith}` } },
@@ -296,6 +305,7 @@ const validateAndSearchticker = async (req, res, next) => {
         limit: pageLimit,
         offset: pageNumber * pageLimit,
         where: {
+          ...whereConditions,
           [Op.or]: [
             { ticker: { [Op.like]: `${afterRmvDot + "_" + beforeRmvDot}%` } },
             {
@@ -319,7 +329,7 @@ const validateAndSearchticker = async (req, res, next) => {
   } catch (error) {
     console.log(error);
     return errorResponse(res,
-      new InternalServerError(err.message, 500, "An unexpected error occurred on the server."),
+      new InternalServerError(error.message, 500, "An unexpected error occurred on the server."),
       req.url
     );
   }

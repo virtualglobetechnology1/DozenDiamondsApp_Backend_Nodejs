@@ -1915,6 +1915,124 @@ const downloadProfitVsPriceCsv = async (req, res) => {
   }
 };
 
+
+const downloadNoOfStockVsPriceCsv = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+    const { stock_name, startDate, endDate } = req.body;
+
+    if (!user_id || !stock_name || !startDate || !endDate) {
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id
+    );
+    const cumulativeCashGain = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
+      0
+    );
+    const cumulativeClosedUnits = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
+
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id
+    );
+
+    if (!filteredOrders || filteredOrders.length === 0) {
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
+    }
+
+    let cumulative_cash_gain = 0;
+    let cumulative_units = 0;
+
+    const responseData = filteredOrders.map((order, index) => {
+      const orderCashGain = convertToCurrency(order.order_cash_gain);
+
+      console.log("here is the order cash gain for download ", orderCashGain);
+      const orderUnits = order.order_closed_units;
+      console.log("here is the order units for download ", orderUnits);
+      const price = convertToCurrency(order.order_open_price);
+      console.log("here is the price for download ", price);
+
+      cumulative_cash_gain += parseFloat(orderCashGain);
+      cumulative_units += orderUnits;
+      console.log(
+        "here is the price for cumulative_cash_gain ",
+        cumulative_cash_gain
+      );
+      console.log("here is the price for cumulative_units ", cumulative_units);
+      return {
+        trade_number: index + 1,
+        stock_name: order.order_stock_name,
+        price: price,
+        execution_price: convertToCurrency(order.order_execution_price),
+        Units: orderUnits,
+        type: order.order_type,
+        "cash gain": orderCashGain,
+        cumulative_cash_gain: cumulative_cash_gain,
+        cumulative_units: cumulative_units,
+        profit: cumulative_cash_gain + price * cumulative_units,
+      };
+    });
+
+    if (cumulativeCashGain > 0 || cumulativeClosedUnits > 0) {
+      responseData.unshift({
+        trade_number: 0,
+        stock_name: stock_name,
+        Units: cumulativeClosedUnits,
+        type: "Cumulative",
+        "cash gain": cumulativeCashGain,
+      });
+    }
+    const finalResult = responseData;
+    const csv_name = "No. of Stock Vs Price";
+    await customCsvFunction(finalResult, user_id, csv_name, res);
+
+    return successResponse(res, 200, "The No. of stock vs price CSV file has been generated and sent to your email.", {
+      success: {
+        description: "Graph data fetched successfully",
+        suggestion: "No further action required",
+      },
+    });
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while profit vs price CSV file graph data."
+      ),
+      req.url
+    );
+  }
+};
+
 const downloadExtraCashVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
@@ -3612,4 +3730,5 @@ module.exports = {
   downloadAllTrade,
   downloadPriceVsAlpha,
   downloadAlphaGainVsPrice,
+  downloadNoOfStockVsPriceCsv
 };
