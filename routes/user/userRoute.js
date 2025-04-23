@@ -87,14 +87,14 @@ userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 
 userRoute.put("/:id/update-account-status", auth, accountDelete);
 
-userRoute.post("/questions",AddQuestions);
+userRoute.post("/questions",auth,AddQuestions);
 
-userRoute.get("/getQuestions", getQuestions);
+userRoute.get("/getQuestions",auth, getQuestions);
 
-userRoute.post("/:id/responseQuestions",  addUserQuestionResponse);
+userRoute.post("/:id/responseQuestions", auth,  addUserQuestionResponse);
 
-userRoute.get("/:id/getUserResponse", getUserResponse);
+userRoute.get("/:id/getUserResponse",auth, getUserResponse);
 
-userRoute.post("/:id/deleteQuestions", deleteQuestions);
+userRoute.post("/:id/deleteQuestions",auth, deleteQuestions);
 
 module.exports = { userRoute };
