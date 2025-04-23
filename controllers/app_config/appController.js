@@ -13,7 +13,12 @@ const appConfig = async (req, res) => {
     const configData = await fs.readFile(configPath, "utf-8");
     const config = JSON.parse(configData);
 
-    return successResponse(res, 200, config);
+    return successResponse(
+      res,
+      200,
+      "SuccessFully sharing the app config",
+      config
+    );
   } catch (error) {
     console.error("Error sending app config:", error);
     return errorResponse(
