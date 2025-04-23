@@ -527,6 +527,15 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
       }
     });
 
+    if (ladderUpdateObject?.lad_status && ladderUpdateObject?.lad_status == "ACTIVE") {
+      const time_stamp = new Date();
+      ladderUpdateObject.lad_activate_time = time_stamp;
+    }
+    else if (ladderUpdateObject?.lad_status && ladderUpdateObject?.lad_status == "INACTIVE") {
+      const time_stamp = new Date();
+      ladderUpdateObject.lad_inactivate_time = time_stamp;
+    }
+
     // update the ladder data that you want to update
     const ladderUpdate = await dd_ladders_implementation.update(
       ladderUpdateObject,
