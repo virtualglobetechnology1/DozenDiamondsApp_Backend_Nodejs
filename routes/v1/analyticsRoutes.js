@@ -29,6 +29,7 @@ const {
   getAlphaGainVsPrice,
   downloadAlphaGainVsPrice,
   getAlphaVsPrice,
+  downloadNoOfStockVsPriceCsv,
 } = require("../../controllers/analytics/analyticsController");
 const express = require("express");
 const analyticsRoutes = express.Router();
@@ -105,6 +106,19 @@ analyticsRoutes.post(
   auth,
   downloadProfitVsPriceCsv
 );
+
+analyticsRoutes.post(
+  "/user/:id/analytics/NoOfStock-vs-price/downloadCsv",
+  auth,
+  downloadNoOfStockVsPriceCsv
+);
+
+
+analyticsRoutes.post(
+  "/user/:id/analytics/price-vs-alpha/downloadCsv",
+  auth,
+  downloadPriceVsAlpha
+)
 analyticsRoutes.post(
   "/user/:id/analytics/extraCash-vs-price/downloadCsv",
   auth,
