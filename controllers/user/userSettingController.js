@@ -93,18 +93,16 @@ const toggleTradingMode = async (req, res) => {
 
 const authenicationCSDLNSDL = async (req, res) => {
     try {
-
         const { nsdl_csdl_status } = req.body;
-        const tradingMode = req.current_trading_mode;
+        const tradingMode = "REAL";
+        // const tradingMode = req.current_trading_mode;
         console.log("nsdl_csdl_status", tradingMode);
 
-        const userId = convertToUnits(req.params.id);
-        const authStatus = await dd_broker.findOne({
-            where: {
-                reg_id: userId,
-                broker_name: "AngelOne"
-            }, raw: true
-        });
+        // const userId = convertToUnits(req.params.id);
+        const userId = convertToUnits(8259);
+        const authStatus = await dd_broker.findOne(
+            { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+        );
 
         const user = {
             broker: "AngelOne",
@@ -117,32 +115,36 @@ const authenicationCSDLNSDL = async (req, res) => {
                 attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
                 where: {
                     lad_user_id: userId,
-                    lad_deleted: 0,
+                    lad_trading_mode: "REAL",
                     lad_trading_mode: tradingMode,
                     isDeleteLadImp: false,
+                    lad_deleted: 0,
                 },
                 raw: true,
             });
 
+            console.log("ladderDetails", ladderDetails);
 
             if (ladderDetails.length > 0) {
-                await dd_broker.update({
-                    auth_status: "in-process",
-                }, {
-                    where: {
-                        reg_id: userId,
-                        broker_name: "AngelOne"
-                    }, raw: true
-                });
+                await dd_broker.update(
+                    { auth_status: "in-process" },
+                    { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+                );
 
+                // console.log("ladderDetails", ladderDetails);
+                // const currentPrice = await dd_stock.findOne({
+                //     where: { ticker_id: ladderDetails[0].lad_ticker_id, ticker_name: ladderDetails[0].lad_ticker },
+                //     raw: true 
+                // })
 
-                const currentPrice = await dd_stock.findOne({
-                    where: { ticker_id: ladderDetails[0].lad_ticker_id, ticker_name: ladderDetails[0].lad_ticker },
-                    raw: true
-                })
+                const ltp_data = await traTradingService.getMarketData(ladderDetails[0].lad_ticker_id);
+                // console.log("ltp_data", ltp_data.ltp);
+                // console.log("ltp_data", ltp_data.upperCircuit);
+                // console.log("ltp_data", ltp_data.lowerCircuit);
+                // return;
 
-                const currentPriceIncreased = (currentPrice?.previous_close * 1.099).toFixed(2);
-                console.log("currentPriceIncreased", currentPriceIncreased);
+                // const currentPriceIncreased = (currentPrice?.previous_close * 1.099).toFixed(2);
+                // console.log("currentPriceIncreased", currentPriceIncreased);
                 const sellOrderObject = {
                     order_type: "SELL",
                     order_status: "OPEN",
@@ -151,7 +153,7 @@ const authenicationCSDLNSDL = async (req, res) => {
                     order_position_id: ladderDetails[0].lad_position_id,
                     order_ladder_id: ladderDetails[0].lad_id,
                     order_automated: 1,
-                    order_open_price: currentPrice?.ticker_price,
+                    order_open_price: ltp_data.upperCircuit,
                     order_trading_mode: ladderDetails[0].lad_trading_mode,
                     order_units: -1,
                     order_closed_units: 0,
@@ -167,14 +169,10 @@ const authenicationCSDLNSDL = async (req, res) => {
 
                 const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: orderDetails.createOrderList[0]?.broker_uid });
                 if (orderDetailsRes?.status == "open" || orderDetailsRes?.orderstatus == "open") {
-                    const updatedBroker = await dd_broker.update({
-                        auth_status: "authorized",
-                    }, {
-                        where: {
-                            reg_id: userId,
-                            broker_name: "AngelOne"
-                        }, raw: true
-                    });
+                    const updatedBroker = await dd_broker.update(
+                        { auth_status: "authorized" },
+                        { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+                    );
                     if (orderDetails?.createOrderList.length > 0) {
                         if (orderDetails.createOrderList[0].broker_gtt_id) {
                             await cancelGTTRealOrder(orderDetails.createOrderList[0]);
@@ -185,25 +183,32 @@ const authenicationCSDLNSDL = async (req, res) => {
                     return successResponse(res, 200, "Broker Authorized", {
                         broker_status: "authorized"
                     })
+                } else {
+                    await dd_broker.update(
+                        { auth_status: "in-process" },
+                        { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+                    );
+                    return successResponse(res, 200, "Broker Not Authorized", { broker_status: "unauthorized" })
                 }
 
             }
             else {
-                await dd_broker.update({
-                    auth_status: "in-process",
-                }, {
-                    where: {
-                        reg_id: userId,
-                        broker_name: "AngelOne"
-                    }, raw: true
-                });
+                await dd_broker.update(
+                    { auth_status: "in-process" },
+                    { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+                );
 
-                const currentPrice = await dd_stock.findOne({
-                    where: { ticker_id: 10075, ticker_name: "SUZLON" },
-                    raw: true
-                })
+                // const currentPrice = await dd_stock.findOne({
+                //     where: { ticker_id: 10075, ticker_name: "SUZLON" },
+                //     raw: true
+                // })
 
-                const currentPriceIncreased = (currentPrice?.previous_close * 1.099).toFixed(2);
+                const ticker_id = 533239;
+
+                const ltp_data = await traTradingService.getMarketData(ticker_id);
+                // console.log("ltp_data", ltp_data);
+
+                // const currentPriceIncreased = (currentPrice?.previous_close * 1.099).toFixed(2);
 
                 const sellOrderObject = {
                     order_type: "SELL",
@@ -213,7 +218,7 @@ const authenicationCSDLNSDL = async (req, res) => {
                     order_position_id: null,
                     order_ladder_id: null,
                     order_automated: 1,
-                    order_open_price: currentPrice?.ticker_price,
+                    order_open_price: ltp_data.upperCircuit,
                     order_trading_mode: "REAL",
                     order_units: -1,
                     order_closed_units: 0,
@@ -228,14 +233,10 @@ const authenicationCSDLNSDL = async (req, res) => {
                 let orderDetails = await createRealTradingOrder(sellOrderObject, { productType: "INTRADAY" });
                 const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: orderDetails.createOrderList[0]?.broker_uid });
                 if (orderDetailsRes?.status == "open" || orderDetailsRes?.orderstatus == "open") {
-                    const updatedBroker = await dd_broker.update({
-                        auth_status: "authorized",
-                    }, {
-                        where: {
-                            reg_id: userId,
-                            broker_name: "AngelOne"
-                        }, raw: true
-                    });
+                    await dd_broker.update(
+                        { auth_status: "authorized" },
+                        { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+                    );
 
                     if (orderDetails?.createOrderList.length > 0) {
                         if (orderDetails.createOrderList[0].broker_gtt_id) {
@@ -244,9 +245,14 @@ const authenicationCSDLNSDL = async (req, res) => {
                             await cancelRealOrder(orderDetails.createOrderList[0]);
                         }
                     }
-                    return successResponse(res, 200, "Broker Authorized", {
-                        broker_status: "authorized"
-                    })
+                    return successResponse(res, 200, "Broker Authorized", { broker_status: "authorized" })
+                } else {
+                    await dd_broker.update(
+                        { auth_status: "not_authorized" },
+                        { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+                    );
+                    return successResponse(res, 200, "Broker Not Authorized", { broker_status: "unauthorized" })
+
                 }
             }
         }
