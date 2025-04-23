@@ -35,14 +35,19 @@ const AddQuestions = async (req, res) => {
 
 
 const getQuestions = async (req, res) => {
-    try {
-        const questions = await dd_questions.findAll({attributes: ['ques_id', 'question_test', 'options','question_type']},{raw: true});
-        return successResponse(res, 200, "Questions Fetched Successfully", questions);
-    } catch (error) {
-        console.error('Error fetching questions:', error);
-        return errorResponse(res, new InternalServerError(error.message));
-    }
-}
+  try {
+    const questions = await dd_questions.findAll({
+      attributes: ['ques_id', 'question_test', 'options', 'question_type'],
+      order: Sequelize.literal('RAND()'),
+      limit: 15,
+      raw: true
+    });
+    return successResponse(res, 200, "Questions Fetched Successfully", questions);
+  } catch (error) {
+    console.error('Error fetching questions:', error);
+    return errorResponse(res, new InternalServerError(error.message));
+  }
+};
 
 
 const addUserQuestionResponse = async (req, res) => {
