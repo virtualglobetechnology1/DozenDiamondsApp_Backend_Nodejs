@@ -34,82 +34,97 @@ const {
 const express = require("express");
 const analyticsRoutes = express.Router();
 const auth = require("../../auth");
+const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
 analyticsRoutes.post(
   "/user/:id/analytics/profitVsPrice",
   auth,
+  checkCurrentTradingMode,
   getProfitVsPriceOrders
 );
 
 analyticsRoutes.post(
   "/user/:id/analytics/extraCashVsPrice",
   auth,
+  checkCurrentTradingMode,
   getExtraCashVsPrice
 );
 analyticsRoutes.post(
   "/user/:id/analytics/getAverageCostVsPrice",
   auth,
+  checkCurrentTradingMode,
   getAverageCostVsPrice
 );
 analyticsRoutes.post(
   "/user/:id/analytics/getAverageCostVsNumberOfStocks",
   auth,
+  checkCurrentTradingMode,
   getAverageCostVsNumberOfStocks
 );
 
-analyticsRoutes.post("/user/:id/analytics/priceVsValue", auth, getPriceVsValue);
+analyticsRoutes.post("/user/:id/analytics/priceVsValue", auth, checkCurrentTradingMode, getPriceVsValue);
 analyticsRoutes.post(
   "/user/:id/analytics/price-vs-laddersValue",
   auth,
+  checkCurrentTradingMode,
   getPriceVsLaddersValue
 );
 analyticsRoutes.post(
   "/user/:id/analytics/differentialSellingPrice-vs-openOrderPrice",
   auth,
+  checkCurrentTradingMode,
   getDifferentialSellingPriceVsPrice
 );
 analyticsRoutes.post(
   "/user/:id/analytics/unsettled-closed-buys",
   auth,
+  checkCurrentTradingMode,
   getUnsettledClosedBuys
 );
 
 analyticsRoutes.post(
   "/user/:id/analytics/settled-closed-buys",
   auth,
+  checkCurrentTradingMode,
   getSettledClosedBuys
 );
 analyticsRoutes.post(
   "/user/:id/analytics/unsettled-recent-buys",
   auth,
+  checkCurrentTradingMode,
   getUnsettledRecentBuys
 );
 analyticsRoutes.post(
   "/user/:id/analytics/settled-recent-buys",
   auth,
+  checkCurrentTradingMode,
   getSettledRecentBuys
 );
-analyticsRoutes.post("/user/:id/analytics/all-trade", auth, getAllTrade);
+analyticsRoutes.post("/user/:id/analytics/all-trade", auth,checkCurrentTradingMode ,getAllTrade);
 analyticsRoutes.post(
   "/user/:id/analytics/price-vs-alpha",
   auth,
+  checkCurrentTradingMode,
   getAlphaVsPrice
 );
 analyticsRoutes.post(
   "/user/:id/analytics/alphaGain-vs-price",
   auth,
+  checkCurrentTradingMode,
   getAlphaGainVsPrice
 );
 
 analyticsRoutes.post(
   "/user/:id/analytics/profit-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadProfitVsPriceCsv
 );
 
 analyticsRoutes.post(
   "/user/:id/analytics/NoOfStock-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadNoOfStockVsPriceCsv
 );
 
@@ -117,77 +132,92 @@ analyticsRoutes.post(
 analyticsRoutes.post(
   "/user/:id/analytics/price-vs-alpha/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadPriceVsAlpha
 )
 analyticsRoutes.post(
   "/user/:id/analytics/extraCash-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadExtraCashVsPrice
 );
 analyticsRoutes.post(
   "/user/:id/analytics/averageCost-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadAverageCostVsPrice
 );
 analyticsRoutes.post(
   "/user/:id/analytics/averageCost-vs-numberOfStocks/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadAverageCostVsNumberOfStocks
 );
 analyticsRoutes.post(
   "/user/:id/analytics/stockValue-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadPriceVsValue
 );
 analyticsRoutes.post(
   "/user/:id/analytics/numberOfStocks-vs-stockValue/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadNumberOfStocksVsValue
 );
 
 analyticsRoutes.post(
   "/user/:id/analytics/laddersValue-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadPriceVsLaddersValue
 );
 analyticsRoutes.post(
   "/user/:id/analytics/differentialSelling-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadDifferentialSellingPriceVsPrice
 );
 analyticsRoutes.post(
   "/user/:id/analytics/unsettled-closed-buys/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadUnsettledClosedBuys
 );
 analyticsRoutes.post(
   "/user/:id/analytics/settled-closed-buys/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadSettledClosedBuys
 );
 analyticsRoutes.post(
   "/user/:id/analytics/unsettled-recent-buys/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadUnsettledRecentBuys
 );
 analyticsRoutes.post(
   "/user/:id/analytics/settled-recent-buys/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadSettledRecentBuys
 );
 analyticsRoutes.post(
   "/user/:id/analytics/all-trade/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadAllTrade
 );
 analyticsRoutes.post(
   "/user/:id/analytics/alpha-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadPriceVsAlpha
 );
 analyticsRoutes.post(
   "/user/:id/analytics/alphaGain-vs-price/downloadCsv",
   auth,
+  checkCurrentTradingMode,
   downloadAlphaGainVsPrice
 );
 

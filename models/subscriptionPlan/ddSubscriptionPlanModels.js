@@ -22,6 +22,11 @@ const dd_subscription_plans = sequelizeInstance.define(
             type: DataTypes.TEXT,
             allowNull: true,
         },
+        isDeletedSubscription:{
+            type: DataTypes.TINYINT,
+            allowNull: false,
+            defaultValue: false
+        }
     },
     {
         timestamps: true,
