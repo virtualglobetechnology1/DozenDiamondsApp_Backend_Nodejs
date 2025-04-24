@@ -76,12 +76,19 @@ const successResponse = (
   }
 
   try {
-    return res.status(statusCode).send({
-      status: true,
-      message,
-      data,
-      ...extras,
-    });
+    if (Object.keys(data).length === 0) {
+      return res.status(statusCode).send({
+        status: true,
+        message,
+      });
+    } else {
+      return res.status(statusCode).send({
+        status: true,
+        message,
+        data,
+        ...extras,
+      });
+    }
   } catch (error) {
     console.error("Error while sending success response:", error.message);
   }
