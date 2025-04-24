@@ -57,6 +57,14 @@ const addUserQuestionResponse = async (req, res) => {
 
       if (!Array.isArray(userResponse) || userResponse.length === 0) {
         return res.status(400).json({ message: "userResponse array is required and cannot be empty." });
+      } 
+
+      if (userId) {
+        await dd_user_response_questions.update(
+          { isDeletedResponse: true },
+          { where: { user_id: userId } }
+        );
+
       }
   
       const insertedResponses = await Promise.all(
@@ -87,6 +95,7 @@ const addUserQuestionResponse = async (req, res) => {
         where: {
           user_id: userId,
           correct_option_index: 1,
+          isDeletedResponse:0
         },
       });
 
@@ -94,8 +103,11 @@ const addUserQuestionResponse = async (req, res) => {
         where: {
           user_id: userId,
           correct_option_index: 0,
+          isDeletedResponse:0
         },
       });
+
+      console.log(correctCount,InCorrectCount,"correctCount");
 
       return successResponse(res, 200, "User responses inserted successfully.",  {
         correctAnswers: correctCount ,
