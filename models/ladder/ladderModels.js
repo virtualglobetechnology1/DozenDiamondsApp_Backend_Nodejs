@@ -271,6 +271,21 @@ const dd_ladders_implementation = sequelizeInstance.define(
       defaultValue: null,
       allowNull: true,
     },
+    lad_activate_time: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
+    lad_inactivate_time: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
+    lad_delete_time: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
   },
   {
     tableName: "dd_ladders_implementation",

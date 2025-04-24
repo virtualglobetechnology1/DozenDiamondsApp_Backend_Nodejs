@@ -896,9 +896,9 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                 await position.save();
               }
             }
-
+            const lad_inactivate_time = new Date();
             await dd_ladders_implementation.update(
-              { lad_deleted: 1, lad_status: "INACTIVE" },
+              { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
               { where: { lad_id: ladderDetails.lad_id } }
             );
 
@@ -1039,9 +1039,9 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
               await position.save();
             }
           }
-
+          const lad_inactivate_time = new Date();
           await dd_ladders_implementation.update(
-            { lad_deleted: 1, lad_status: "INACTIVE" },
+            { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
             { where: { lad_position_id: orderObject.order_position_id } }
           );
 
@@ -5027,8 +5027,9 @@ const executeOrderForSimulation = async (
 
             return { rejectedOrdersList: rejectedOrders };
           } else {
+            const lad_inactivate_time = new Date();
             await dd_ladders_implementation.update(
-              { lad_status: "INACTIVE" },
+              { lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time },
               { where: { lad_user_id: orderObject.order_user_id } }
             );
             return { rejectedOrdersList: rejectedOrders };

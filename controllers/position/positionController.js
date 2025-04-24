@@ -660,9 +660,9 @@ const closePosition = async (req, res) => {
         { postn_position_status: "CLOSED" },
         { where: { postn_id: postnId } }
       );
-
+      const lad_inactivate_time = new Date();
       await dd_ladders_implementation.update(
-        { lad_status: "INACTIVE", lad_deleted: 1 },
+        { lad_status: "INACTIVE", lad_deleted: 1, lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time  },
         {
           where: { lad_position_id: postnId },
         }
@@ -849,9 +849,9 @@ const ClosePositions = async (req, res) => {
           await position.save();
         }
       }
-
+      const lad_inactivate_time = new Date();
       await dd_ladders_implementation.update(
-        { lad_deleted: 1, lad_status: "INACTIVE" },
+        { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
         { where: { lad_position_id: postnId } }
       );
 
