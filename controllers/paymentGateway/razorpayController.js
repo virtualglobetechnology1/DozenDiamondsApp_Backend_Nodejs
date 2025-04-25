@@ -185,10 +185,8 @@ const createOneTimeOrder = async (req, res) => {
 };
 
 const getAllSubscriptionPlans = async (req, res) => {
-
     try {
-
-        const allSubscriptionPlanList = await dd_subscription_plans.findAll()
+        const allSubscriptionPlanList = await dd_subscription_plans.findAll({where: {isDeletedSubscription: 0}})
         return successResponse(res, 200, "Success", allSubscriptionPlanList)
     } catch (error) {
         console.log("error", error)
