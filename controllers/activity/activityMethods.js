@@ -82,7 +82,7 @@ const create_user_activity = async (
     data.act_title_color = act_title_color || "#4CAF50";
     data.act_level = act_level;
     data.recent_run = recentRun?.dataValues?.recent_run_id;
-
+    console.log("here is the data", data);
     let userActivityData = await dd_user_activity.create(data);
 
     // sendWhatsAppMessage("918600264697", {...data,username:userDetails.reg_username});
@@ -96,17 +96,15 @@ const create_user_activity = async (
     let result = userActivityData.get({ plain: true });
 
     result.createdAt = currentTime();
-    result.updatedAt = currentTime();
   } catch (error) {
-    console.log("error-inside activity methods", error.message);
+    console.log("error-inside activity methods", error);
     return errorResponse(
       res,
       new InternalServerError(
         error.message,
         500,
         "An unexpected error occurred while creating user activity."
-      ),
-      req.url
+      )
     );
   }
 };

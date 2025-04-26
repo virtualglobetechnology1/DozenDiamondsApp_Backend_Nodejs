@@ -73,7 +73,7 @@ const dd_user_activity = sequelizeInstance.define(
     },
   },
   {
-    timestamps: true,
+    timestamps: false,
     tableName: "dd_user_activity",
   }
 );
@@ -122,7 +122,7 @@ const dd_user_activity_auxiliary = sequelizeInstance.define(
     //   }
   },
   {
-    timestamps: true,
+    timestamps: false,
     tableName: "dd_user_activity_auxiliary",
   }
 );
