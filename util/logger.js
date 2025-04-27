@@ -1,31 +1,17 @@
-// utils/Logger.js
-const Log = require("../models/logModel");
+const fs = require("fs");
+const path = require("path");
 
-class Logger {
-  constructor(route = "", userId = null) {
-    this.route = route;
-    this.userId = userId;
-  }
+const logFilePath = path.join(__dirname, "../logs/sql-queries.log");
 
-  async info(message) {
-    await Log.create({
-      level: "info",
-      route: this.route,
-      userId: this.userId,
-      message: typeof message === "string" ? message : JSON.stringify(message),
-    });
-  }
+const customDataBaseQueryLogger = (query) => {
+  const timestamp = new Date().toISOString(); // ISO timestamp
+  const logMessage = `[${timestamp}] ${query}\n`;
 
-  async error(message) {
-    await Log.create({
-      level: "error",
-      route: this.route,
-      userId: this.userId,
-      message: typeof message === "string" ? message : JSON.stringify(message),
-    });
-  }
+  fs.appendFile(logFilePath, logMessage, (err) => {
+    if (err) {
+      console.error("Failed to write SQL log:", err);
+    }
+  });
+};
 
-  // Optional: Add warn, debug, etc. here
-}
-
-module.exports = Logger;
+module.exports = { customDataBaseQueryLogger };
