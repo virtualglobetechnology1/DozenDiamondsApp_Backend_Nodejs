@@ -52,6 +52,10 @@ async function fetchOrderDetailsByBrokerOrderId(brokerOrderId) {
     return dd_orders.findOne({ where: { broker_order_id: brokerOrderId }, raw: true });
 }
 
+async function fetchOrderDetailsByBrokerGttOrderId(broker_gtt_id) {
+    return dd_orders.findOne({ where: { broker_gtt_id: broker_gtt_id }, raw: true });
+}
+
 async function fetchLadderDetails(orderLadderId) {
     return dd_ladders_implementation.findByPk(orderLadderId, { raw: true });
 }
@@ -259,6 +263,7 @@ module.exports = {
     limitOrderToGtt,
     fetchGttOpenOrderList,
     fetchGttOpenOrderListByTickerIds,
+    fetchOrderDetailsByBrokerGttOrderId,
     userSockets,
     userSocketConnecting
 }

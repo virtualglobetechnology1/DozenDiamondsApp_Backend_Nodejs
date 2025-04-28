@@ -37,7 +37,7 @@ const angelOneCustomerLogin = async (req, res) => {
 
 
         const data = await response.json();
-        // console.log("data__________", data);
+        console.log("data__________", data);
 
         if (data?.status == "302") {
             const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })
@@ -60,11 +60,11 @@ const angelOneCustomerLogin = async (req, res) => {
                     }
                 })
                 const isBrokerIdUpdated = await dd_user_configurations.update({ broker_id: brokerDetail.dataValues?.broker_id }, { where: { reg_id: userId } })
-               await notificationQueue.add(
-                    `notification:${userId}`,
-                    { delay: 20 * 60 * 60 * 1000  },
+            //    await notificationQueue.add(
+            //         `notification:${userId}`,
+            //         { delay: 20 * 60 * 60 * 1000  },
                     
-                  );
+            //       );
             } else {
                 const updatedBrokerDetail = await dd_broker.update(
                     {
@@ -87,7 +87,7 @@ const angelOneCustomerLogin = async (req, res) => {
                 // my-notification-queue
                 // console.log("NotificationQueue",notificationQueue)
 
-                const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
+                // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
             }
             return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
         } else {
@@ -891,7 +891,12 @@ const angelOneRuleDetails = async (req, res) => {
         }
 
     } catch (error) {
-        return errorResponse(res, 500, error.message, error);
+        return errorResponse(
+            res,
+            new InternalServerError(error.message, 500, "An unexpected error occurred in angelOne rule details."),
+            req.url
+          );
+        // return errorResponse(res, 500, error.message, error);
     }
 }
 
