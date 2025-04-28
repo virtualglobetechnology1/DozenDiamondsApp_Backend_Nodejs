@@ -1,27 +1,40 @@
 const { errorLogger } = require("../logs/errorLogger");
 
-
 const errorResponse = (res, error, endPoint = "Unknown Endpoint") => {
-  const statusCode = error instanceof Error ? error.statusCode || 500 : 500;
-  const message = error instanceof Error ? error.message || "Internal Server Error" : "Internal Server Error";
-  const description = error instanceof Error ? error.description || "An unexpected error occurred." : "An unexpected error occurred.";
-  const suggestion = error instanceof Error ? error.suggestion || "Please try again later or contact support." : "Please try again later.";
-  
-  // Enhanced logging for better debugging
-  errorLogger.error(
-    `ENDPOINT: ${endPoint} | STATUS: ${statusCode} | ERROR: ${message} | TIME: ${new Date().toISOString()} | STACK: ${error.stack || JSON.stringify(error)}`
-  );
+  try {
+    const statusCode = error instanceof Error ? error.statusCode || 500 : 500;
+    const message =
+      error instanceof Error
+        ? error.message || "Internal Server Error"
+        : "Internal Server Error";
+    const description =
+      error instanceof Error
+        ? error.description || "An unexpected error occurred."
+        : "An unexpected error occurred.";
+    const suggestion =
+      error instanceof Error
+        ? error.suggestion || "Please try again later or contact support."
+        : "Please try again later.";
 
-  return res.status(statusCode).json({
-    status: false,
-    message,
-    error: {
-      description,
-      suggestion,
-    },
-  });
+    // Enhanced logging for better debugging
+    errorLogger.error(
+      `ENDPOINT: ${endPoint} | STATUS: ${statusCode} | ERROR: ${message} | TIME: ${new Date().toISOString()} | STACK: ${
+        error.stack || JSON.stringify(error)
+      }`
+    );
+
+    return res.status(statusCode).json({
+      status: false,
+      message,
+      error: {
+        description,
+        suggestion,
+      },
+    });
+  } catch (err) {
+    console.error("Error in the errorResponse: ", err);
+  }
 };
-
 
 const successResponse = (
   res,
@@ -63,29 +76,40 @@ const successResponse = (
   }
 
   try {
-    return res.status(statusCode).send({
-      status: true,
-      message,
-      data,
-      ...extras,
-    });
+    if (Object.keys(data).length === 0) {
+      return res.status(statusCode).send({
+        status: true,
+        message,
+      });
+    } else {
+      return res.status(statusCode).send({
+        status: true,
+        message,
+        data,
+        ...extras,
+      });
+    }
   } catch (error) {
     console.error("Error while sending success response:", error.message);
   }
 };
 
 class BadRequestError extends Error {
-  constructor(message, statusCode = 400,description) {
+  constructor(message, statusCode = 400, description) {
     super(message);
     this.name = "BadRequestError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description
+    this.description = description;
   }
 }
 
 class InternalServerError extends Error {
-  constructor(message = "Internal server error", statusCode = 500,description) {
+  constructor(
+    message = "Internal server error",
+    statusCode = 500,
+    description
+  ) {
     super(message);
     this.name = "InternalServerError";
     this.statusCode = statusCode;
@@ -95,7 +119,7 @@ class InternalServerError extends Error {
 }
 
 class NotFoundError extends Error {
-  constructor(message = "Resource not found", statusCode = 404,description) {
+  constructor(message = "Resource not found", statusCode = 404, description) {
     super(message);
     this.name = "NotFoundError";
     this.statusCode = statusCode;
@@ -131,5 +155,5 @@ module.exports = {
   InternalServerError,
   NotFoundError,
   ForbiddenError,
-  UnauthorizedError
+  UnauthorizedError,
 };

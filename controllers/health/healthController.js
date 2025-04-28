@@ -7,4 +7,12 @@ const healthApi = async (req, res) => {
     res.status(400).send("Error in ID");
   }
 };
-module.exports = { healthApi };
+
+const awsHealth = async (req, res) => {
+  try {
+    res.status(200).send({ message: "Server is healthy..." });
+  } catch (err) {
+    console.error("Here is the error in awsHealth: ", err);
+  }
+};
+module.exports = { healthApi, awsHealth };

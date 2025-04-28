@@ -1,20 +1,19 @@
 const { Sequelize } = require("sequelize");
-const dotenv = require("dotenv");
-dotenv.config();
+const dbConfig = require("../config/config");
 
 const sequelizeInstance = new Sequelize(
-  process.env.RDS_DATABASE_NAME,
-  process.env.RDS_DATABASE_ADMIN,
-  process.env.RDS_DATABASE_PASSWORD,
+  dbConfig.database,
+  dbConfig.username,
+  dbConfig.password,
   {
-    dialect: process.env.RDS_DATABASE_DIALECT,
-    host: process.env.RDS_DATABASE_HOST,
-    port: process.env.RDS_DATABASE_PORT,
+    dialect: dbConfig.dialect,
+    host: dbConfig.host,
+    port: 3306,
     pool: {
-      max: 30, // Maximum number of connections in the pool
-      min: 0, // Minimum number of connections in the pool
-      acquire: 60000, // Maximum time (ms) Sequelize will wait to acquire a connection
-      idle: 2000, // Maximum time (ms) a connection can be idle before being released
+      max: 30,
+      min: 0,
+      acquire: 60000,
+      idle: 2000,
     },
     timezone: "-05:30",
     logging: false,

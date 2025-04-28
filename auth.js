@@ -1,13 +1,14 @@
-
 const jwt = require("jsonwebtoken");
-const { errorResponse, ForbiddenError, UnauthorizedError } = require("./controllers/errorhandler/responseHandler");
+const {
+  errorResponse,
+  ForbiddenError,
+  UnauthorizedError,
+} = require("./controllers/errorhandler/responseHandler");
 const config = process.env;
 const verifyToken = (req, res, next) => {
-  const token =
-    req.body.token || req.query.token || req.headers.authorization;
+  const token = req.body.token || req.query.token || req.headers.authorization;
 
   if (!token) {
-
     return errorResponse(
       res,
       new ForbiddenError(

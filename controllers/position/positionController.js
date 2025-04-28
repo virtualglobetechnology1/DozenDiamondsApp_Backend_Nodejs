@@ -143,6 +143,93 @@ const fetchAllOpenPositions = async (req, res) => {
   }
 };
 
+const fetchAllOpenPositionsPostMethod = async (req, res) => {
+  try {
+    const tickerName = req.body.ticker_name;
+    const userId = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    let positionDetails = {};
+    if (tickerName == null) {
+      positionDetails = await dd_positions.findAll({
+        where: {
+          postn_user_id: userId,
+          postn_position_status: "OPEN",
+          postn_trading_mode: tradingMode,
+          isDeletedPosition: false,
+        },
+        raw: true,
+      });
+    } else {
+      positionDetails = await dd_positions.findAll({
+        where: {
+          postn_user_id: userId,
+          postn_position_status: "OPEN",
+          postn_trading_mode: tradingMode,
+          isDeletedPosition: false,
+          postn_ticker: tickerName,
+        },
+        raw: true,
+      });
+    }
+    for (let position of positionDetails) {
+      //find current price and store in order object
+      const orderList = await dd_orders.findAll({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          order_position_id: position.postn_id,
+          isDeletedOrders: false,
+        },
+        raw: true,
+      });
+
+      const activeOpenOrdersCount = await dd_orders.count({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          isDeletedOrders: false,
+          order_position_id: position.postn_id,
+        },
+        raw: true,
+      });
+
+      position.number_of_orders = convertToCurrency(activeOpenOrdersCount || 0);
+      let isNoFollowUp = true;
+      for (let order of orderList) {
+        if (order.order_follow_up == "Buy&Sell") {
+          isNoFollowUp = false;
+        } else if (order.order_ladder_id) {
+          isNoFollowUp = false;
+        }
+      }
+      if (isNoFollowUp) {
+        position.order_follow_up = "NO_FOLLOW_UP";
+      } else {
+        position.order_follow_up = "Buy&Sell";
+      }
+      position.current_price = await getCurrentPrice(
+        position.postn_ticker_id,
+        userId,
+        tradingMode
+      );
+    }
+
+    return successResponse(res, 200, "Success", positionDetails);
+  } catch (error) {
+    console.log(error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching Open All Positions."
+      ),
+      req.url
+    );
+  }
+};
 const closePosition = async (req, res) => {
   try {
     console.log("In close position___");
@@ -573,9 +660,9 @@ const closePosition = async (req, res) => {
         { postn_position_status: "CLOSED" },
         { where: { postn_id: postnId } }
       );
-
+      const lad_inactivate_time = new Date();
       await dd_ladders_implementation.update(
-        { lad_status: "INACTIVE", lad_deleted: 1 },
+        { lad_status: "INACTIVE", lad_deleted: 1, lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time  },
         {
           where: { lad_position_id: postnId },
         }
@@ -762,9 +849,9 @@ const ClosePositions = async (req, res) => {
           await position.save();
         }
       }
-
+      const lad_inactivate_time = new Date();
       await dd_ladders_implementation.update(
-        { lad_deleted: 1, lad_status: "INACTIVE" },
+        { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
         { where: { lad_position_id: postnId } }
       );
 
@@ -971,6 +1058,7 @@ const downloadPositionCsv = async (req, res) => {
 
 module.exports = {
   fetchAllOpenPositions,
+  fetchAllOpenPositionsPostMethod,
   closePosition,
   downloadPositionCsv,
   ClosePositions,

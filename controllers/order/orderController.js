@@ -23,6 +23,35 @@ const {
 } = require("./orderMethods");
 const { customCsvFunction } = require("../analytics/analyticsMethods");
 
+const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
+  try {
+    const tickerName = req.body.ticker_name;
+    const userId = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    const orderList = await fetchAllOpenOrder(userId, tradingMode, tickerName);
+    for (let order of orderList.orderList) {
+      //find current price and store in order object
+
+      order.current_price = await getCurrentPrice(
+        order.order_ticker_id,
+        userId,
+        tradingMode
+      );
+    }
+    successResponse(res, 200, "Success", orderList.orderList);
+  } catch (error) {
+    console.log("fetchAllOrder", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching open orders."
+      ),
+      req.url
+    );
+  }
+};
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -230,7 +259,7 @@ const downloadOrdersCsv = async (req, res) => {
       filterOpenOrders.push(tempObj);
     }
 
-    console.log(filterOpenOrders);
+    // console.log(filterOpenOrders);
 
     const userDetails = await dd_registrations.findOne({
       where: { reg_id: parseInt(req.params.id) },
@@ -424,7 +453,8 @@ const downloadExecutedOrderCSV = async (req, res) => {
     const user_id = convertToUnits(req.params.id);
 
     const { lad_id, stock_name } = req.body;
-
+    const admin_id = req?.body?.admin_id;
+    
     if (!lad_id || !stock_name) {
       throw new BadRequestError("lad_id or stock_name required..");
     }
@@ -453,7 +483,9 @@ const downloadExecutedOrderCSV = async (req, res) => {
 
     const finalResult = responseData;
     const csv_name = `${stock_name} CSV`;
-    await customCsvFunction(finalResult, user_id, csv_name, res);
+
+
+    await customCsvFunction(finalResult, admin_id ? admin_id : user_id, csv_name, res);
     return successResponse(
       res,
       200,
@@ -465,6 +497,7 @@ const downloadExecutedOrderCSV = async (req, res) => {
 };
 module.exports = {
   fetchAllClosedOrder,
+  getAllOpenOrderForFrontendPostMethod,
   getAllOpenOrderForFrontend,
   fetchAllCanceledOrder,
   downloadOrdersCsv,

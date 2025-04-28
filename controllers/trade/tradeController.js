@@ -31,6 +31,81 @@ const {
 } = require("../calculations/calculations");
 const { dd_registrations } = require("../../util/associations");
 
+const fetchAllUnsettledTradesPostMethod = async (req, res) => {
+  try {
+    const tickerName = req.body.ticker_name;
+    const userId = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    let tradeDetails = {};
+    if (tickerName == null) {
+      tradeDetails = await dd_trades.findAll({
+        where: {
+          trade_user_id: userId,
+          trade_status: "UNSETTLED",
+          trade_trading_mode: tradingMode,
+          isDeleteTrade: false,
+        },
+        raw: true,
+      });
+    } else {
+      tradeDetails = await dd_trades.findAll({
+        where: {
+          trade_user_id: userId,
+          trade_status: "UNSETTLED",
+          trade_trading_mode: tradingMode,
+          isDeleteTrade: false,
+        },
+        raw: true,
+      });
+    }
+
+    for (let trade of tradeDetails) {
+      let orderList = await dd_orders.findAll({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          order_ladder_id: trade.trade_ladder_id,
+          isDeletedOrders: false,
+        },
+      });
+      //find current price and store in order object
+      if (orderList.length === 0) {
+        orderList = await dd_orders.findAll({
+          where: {
+            order_user_id: userId,
+            order_status: "OPEN",
+            order_trading_mode: tradingMode,
+            order_position_id: trade.trade_position_id,
+            isDeletedOrders: false,
+          },
+        });
+      }
+      console.log("orderList -- ", orderList);
+      for (let order of orderList) {
+        trade.order_follow_up = order.order_follow_up;
+      }
+      trade.current_price = await getCurrentPrice(
+        trade.trade_ticker_id,
+        userId,
+        tradingMode
+      );
+    }
+    return successResponse(res, 200, "Success", tradeDetails);
+  } catch (error) {
+    console.log("error", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching All Unsettled Trades."
+      ),
+      req.url
+    );
+  }
+};
+
 const fetchAllUnsettledTrades = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -40,7 +115,7 @@ const fetchAllUnsettledTrades = async (req, res) => {
         trade_user_id: userId,
         trade_status: "UNSETTLED",
         trade_trading_mode: tradingMode,
-        isDeleteTrade: false
+        isDeleteTrade: false,
       },
       raw: true,
     });
@@ -52,7 +127,7 @@ const fetchAllUnsettledTrades = async (req, res) => {
           order_status: "OPEN",
           order_trading_mode: tradingMode,
           order_ladder_id: trade.trade_ladder_id,
-          isDeletedOrders: false
+          isDeletedOrders: false,
         },
       });
       //find current price and store in order object
@@ -63,7 +138,7 @@ const fetchAllUnsettledTrades = async (req, res) => {
             order_status: "OPEN",
             order_trading_mode: tradingMode,
             order_position_id: trade.trade_position_id,
-            isDeletedOrders: false
+            isDeletedOrders: false,
           },
         });
       }
@@ -115,7 +190,11 @@ const replicateTradeController = async function (req, res) {
     if (!trade) {
       return errorResponse(
         res,
-        new NotFoundError("Trade not found", 404, "The requested trade does not exist."),
+        new NotFoundError(
+          "Trade not found",
+          404,
+          "The requested trade does not exist."
+        ),
         req.url
       );
     }
@@ -157,7 +236,7 @@ const replicateTradeController = async function (req, res) {
       order_follow_up: "replicate_trade_no_follow_up",
       manual_order_trade_id: trade_id,
       follow_up_price: follow_up_price,
-      previous_ladder_order_id: null
+      previous_ladder_order_id: null,
     };
     const buyOrderDetails = await createOrder(
       buyOrderObject,
@@ -169,7 +248,7 @@ const replicateTradeController = async function (req, res) {
     jsonData = {};
     jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
     jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
-    
+
     await create_user_activity(
       `${buyOrderObject.order_stock_name} Replicate Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
       buyOrderObject.order_user_id,
@@ -187,7 +266,7 @@ const replicateTradeController = async function (req, res) {
         order_status: "OPEN",
         order_trading_mode: ladderDetails.lad_trading_mode,
         order_follow_up: "replicate_trade_no_follow_up",
-        isDeletedOrders: false
+        isDeletedOrders: false,
       },
       raw: true,
     });
@@ -211,7 +290,11 @@ const replicateTradeController = async function (req, res) {
     console.log("tradeResponse", error);
     return errorResponse(
       res,
-      new InternalServerError("Server error", 500, "Failed to create audit log."),
+      new InternalServerError(
+        "Server error",
+        500,
+        "Failed to create audit log."
+      ),
       req.url
     );
   }
@@ -240,7 +323,11 @@ const reduceTradeController = async function (req, res) {
     if (!trade) {
       return errorResponse(
         res,
-        new BadRequestError("Trade not found", 400, "The requested trade does not exist."),
+        new BadRequestError(
+          "Trade not found",
+          400,
+          "The requested trade does not exist."
+        ),
         req.url
       );
     }
@@ -283,7 +370,7 @@ const reduceTradeController = async function (req, res) {
       order_stock_name: trade.trade_ticker,
       order_follow_up: "reduce_trade_no_follow_up",
       manual_order_trade_id: trade_id,
-      previous_ladder_order_id: null
+      previous_ladder_order_id: null,
     };
 
     // create sell order
@@ -340,7 +427,6 @@ const reduceTradeController = async function (req, res) {
   }
 };
 
-
 const downloadTradeCsv = async (req, res) => {
   try {
     let tradeData = await dd_trades.findAll({
@@ -358,7 +444,7 @@ const downloadTradeCsv = async (req, res) => {
         "trade_ticker_id",
         "trade_ticker",
         "trade_unsettled_trade_units",
-        "trade_extra_cash_generated"
+        "trade_extra_cash_generated",
       ],
       where: {
         trade_user_id: req.params.id,
@@ -380,8 +466,7 @@ const downloadTradeCsv = async (req, res) => {
       );
     }
 
-    console.log(tradeData,"tradeData");
-    
+    console.log(tradeData, "tradeData");
 
     let filteredCsvTradeData = tradeData.map((trade, index) => ({
       No: index + 1,
@@ -393,7 +478,9 @@ const downloadTradeCsv = async (req, res) => {
       Trade_Total_Units: trade.trade_total_units,
       Trade_Execution_Price: trade.trade_execution_price,
       Trade_Cash_Gain: trade.trade_cash_gain ? trade.trade_cash_gain : "0.00",
-      Trade_Realized_Profit: trade.trade_realized_profit ? trade.trade_realized_profit : "0.00",
+      Trade_Realized_Profit: trade.trade_realized_profit
+        ? trade.trade_realized_profit
+        : "0.00",
       Trade_Unsettled_Units: trade.trade_unsettled_trade_units,
       Trade_Extra_Cash_Generated: trade.trade_extra_cash_generated,
     }));
@@ -404,69 +491,82 @@ const downloadTradeCsv = async (req, res) => {
     });
 
     if (!userDetails) {
-      return errorResponse(res, new NotFoundError("User not found", 404, "Please ensure that the user ID is correct or that the user exists. If you need assistance with creating a user or have any queries, please contact support."), req.url);
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "User not found",
+          404,
+          "Please ensure that the user ID is correct or that the user exists. If you need assistance with creating a user or have any queries, please contact support."
+        ),
+        req.url
+      );
     }
 
-       let emailSubject = "User-Open-Order-CSV";
-       let fileName = `${userDetails.reg_username}-Open-Order`;
-       let selectedTemplate = "analytics";
-       let userData = {
-        email: userDetails.reg_email,
-        name: userDetails.reg_username,
-        message: `A CSV document is attached containing user open order records.
+    let emailSubject = "User-Open-Order-CSV";
+    let fileName = `${userDetails.reg_username}-Open-Order`;
+    let selectedTemplate = "analytics";
+    let userData = {
+      email: userDetails.reg_email,
+      name: userDetails.reg_username,
+      message: `A CSV document is attached containing user open order records.
                   Thank you for choosing our services. If you have any questions or require further assistance, please do
                   not hesitate to contact us.`,
-      };
-       if (filteredCsvTradeData.length == 0) {
-         return errorResponse(res, 
-          new BadRequestError("No order data found",400,"We could not find any order data matching your request."),
-          req.url
-         )
-       }
-       const otherAttachments = [
-        {
-          filename: "csvLogo.png",
-          path: global.__basedir + "/assets/csvLogo.png",
-          cid: "csvLogo@123",
-        },
-      ];
-       nodemailer.nodemailer(
-        filteredCsvTradeData,
-         emailSubject,
-         userData,
-         fileName,
-         selectedTemplate,
-         otherAttachments
-       );
-   
-       return successResponse(
-         res,
-         200,
-         "The Trade CSV file has been generated and sent to your email.",
-         {
-           description:
-             "The CSV file containing your requested Trade data has been successfully created and emailed to you.",
-           suggestion:
-             "Please check your email to download and review the CSV file.",
-         }
-       );
-     } catch (err) {
-       return errorResponse(
-         res,
-         new InternalServerError(
-           "An unexpected error occurred on the server.",
-           500,
-           "Failed to download CSV file."
-         ),
-         req.url
-       );
-     }
-};
+    };
+    if (filteredCsvTradeData.length == 0) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "No order data found",
+          400,
+          "We could not find any order data matching your request."
+        ),
+        req.url
+      );
+    }
+    const otherAttachments = [
+      {
+        filename: "csvLogo.png",
+        path: global.__basedir + "/assets/csvLogo.png",
+        cid: "csvLogo@123",
+      },
+    ];
+    nodemailer.nodemailer(
+      filteredCsvTradeData,
+      emailSubject,
+      userData,
+      fileName,
+      selectedTemplate,
+      otherAttachments
+    );
 
+    return successResponse(
+      res,
+      200,
+      "The Trade CSV file has been generated and sent to your email.",
+      {
+        description:
+          "The CSV file containing your requested Trade data has been successfully created and emailed to you.",
+        suggestion:
+          "Please check your email to download and review the CSV file.",
+      }
+    );
+  } catch (err) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred on the server.",
+        500,
+        "Failed to download CSV file."
+      ),
+      req.url
+    );
+  }
+};
 
 module.exports = {
   fetchAllUnsettledTrades,
   replicateTradeController,
   reduceTradeController,
-  downloadTradeCsv
+  downloadTradeCsv,
+  fetchAllUnsettledTradesPostMethod,
 };

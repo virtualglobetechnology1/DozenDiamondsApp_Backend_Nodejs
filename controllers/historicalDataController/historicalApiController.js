@@ -4,6 +4,8 @@ const path = require("path");
 const os = require("os");
 const moment = require("moment");
 const csv = require("csv-parser");
+const dotenv = require("dotenv");
+dotenv.config();
 const {
   BadRequestError,
   NotFoundError,
@@ -11,14 +13,18 @@ const {
   errorResponse,
   successResponse,
 } = require("../errorhandler/responseHandler");
-const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
-
+const {
+  S3Client,
+  GetObjectCommand,
+  HeadObjectCommand,
+} = require("@aws-sdk/client-s3");
+const { getAvailableSymbols } = require("../../services/s3SymbolCache");
 
 const s3 = new S3Client({
-  region: "ap-south-1", 
+  region: process.env.AWS_REGION,
   credentials: {
-    accessKeyId: "AKIA4RCAOEKKJ4EZMPOP",
-    secretAccessKey: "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",
+    accessKeyId: process.env.S3_ACCESS_KEY,
+    secretAccessKey: process.env.S3_SECRET_KEY,
   },
 });
 
@@ -49,12 +55,11 @@ async function csvToJsonRev(csvFilePath, reqData) {
         .on("end", resolve)
         .on("error", reject);
     });
-   
+
     const startDate = moment(); // Now
     const endDate = startDate.clone().subtract(monthframe, "months");
-   
 
-       const finalResult = jsonArray.filter((row) => {
+    const finalResult = jsonArray.filter((row) => {
       const rowDate = moment(row.Date);
       if (rowDate.isBetween(endDate, startDate, null, "[]")) {
         row.Date = rowDate.format("YYYY-MM-DD");
@@ -69,7 +74,57 @@ async function csvToJsonRev(csvFilePath, reqData) {
   }
 }
 
+const getHistoricalDataBytickerCheck = async (req, res) => {
+  try {
+    const data = req.body;
 
+    if (!data.symbolName) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "symbolName is a required field.",
+          400,
+          "Please include the 'symbolName' in your request and try again."
+        )
+      );
+    }
+
+    const symbolName = data.symbolName.toUpperCase();
+    const availableSymbols = getAvailableSymbols();
+
+    if (availableSymbols.has(symbolName)) {
+      return res.status(200).send({
+        status: true,
+        message: `Data for symbol ${symbolName} is available.`,
+      });
+    } else {
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "Symbol Not Found",
+          404,
+          `The symbol name is not found.`,
+          "Please check if the symbol is correct or contact support."
+        ),
+        req.url
+      );
+    }
+  } catch (error) {
+    console.log("Error in getHistoricalDataBytickerCheck:", error);
+    if (error.code) {
+      return errorResponse(res, error, req.url);
+    }
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred while checking data availability.",
+        500,
+        "Please try again later or contact support if the issue persists."
+      ),
+      req.url
+    );
+  }
+};
 
 const getHistoricalDataByticker = async (req, res) => {
   try {
@@ -115,7 +170,9 @@ const getHistoricalDataByticker = async (req, res) => {
             const chunks = [];
             stream.on("data", (chunk) => chunks.push(chunk));
             stream.on("error", reject);
-            stream.on("end", () => resolve(Buffer.concat(chunks).toString("utf-8")));
+            stream.on("end", () =>
+              resolve(Buffer.concat(chunks).toString("utf-8"))
+            );
           });
         };
 
@@ -125,41 +182,30 @@ const getHistoricalDataByticker = async (req, res) => {
           throw new NotFoundError(
             "Symbol Not Found",
             404,
-            `The file for symbol ${symbolName} was not found in S3.`,
+            `The symbol name is not found.`,
             "Please check if the symbol is correct or contact support."
           );
         }
         throw err;
       }
     };
-    
+
     const csvString = await getS3CsvData();
     const filteredData = await csvToJsonRev(csvString, data);
-      return res.status(200).send({
-        message: "Request successful",
-        suggestion:
-          "Ensure to provide valid symbol, date, and month parameters for accurate results.",
-        description:
-          "This API endpoint retrieves filtered data based on symbol, date, and month parameters from S3.",
-        totalCount: filteredData.length,
-        data: JSON.parse(filteredData),
-      })
-    // return successResponse(
-    //   res,  
-    //   200,
-    //   "Request successful",
-    //   {
-    //     totalCount: filteredData.length,
-    //     data: JSON.parse(filteredData),
-    //     suggestion:
-    //       "Ensure to provide valid symbol, date, and month parameters for accurate results.",
-    //     description:
-    //       "This API endpoint retrieves filtered data based on symbol, date, and month parameters from S3.",
-    //   }
-    // );
-   
+    return res.status(200).send({
+      message: "Request successful",
+      suggestion:
+        "Ensure to provide valid symbol, date, and month parameters for accurate results.",
+      description:
+        "This API endpoint retrieves filtered data based on symbol, date, and month parameters from S3.",
+      totalCount: JSON.parse(filteredData).length,
+      data: JSON.parse(filteredData),
+    });
   } catch (error) {
-
+    console.log("here is the error in get HistoricaldataByTicker", error);
+    if (error.code) {
+      return errorResponse(res, error, req.url);
+    }
     return errorResponse(
       res,
       new InternalServerError(
@@ -169,8 +215,6 @@ const getHistoricalDataByticker = async (req, res) => {
       ),
       req.url
     );
-
-    
   }
 };
-module.exports = { getHistoricalDataByticker };
+module.exports = { getHistoricalDataByticker, getHistoricalDataBytickerCheck };

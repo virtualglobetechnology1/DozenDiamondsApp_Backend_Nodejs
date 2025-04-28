@@ -19,6 +19,7 @@ const { convertToCurrency, convertToUnits } = require("../reuse/conversion.js");
 const {
   createOrUpdatePosition,
   getPositionValueRequiredParameterList,
+  updatePositionLastExecutionPrice,
 } = require("../position/positionMethods");
 const { updateCountFieldsInAccountTbl } = require("../account/accountMethods");
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
@@ -91,7 +92,10 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 const {
   fetchAllClosedOrderTrades,
 } = require("../orderTrade/orderTradeController.js");
-const { updateOrderRelationParameters, checkOrderStatusParameter } = require("./orderUpdateMethods.js");
+const {
+  updateOrderRelationParameters,
+  checkOrderStatusParameter,
+} = require("./orderUpdateMethods.js");
 const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
 
@@ -155,13 +159,13 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       console.log(orderDetails, "here is the orderDetails");
       createOrderList.push(orderDetails.dataValues);
       orderObject.order_id = orderDetails.dataValues.order_id;
-      if (isInitialBuy) {
-        console.log("Adding order to queue for processing...", orderQueue);
-        await orderQueue.add(orderObject, {
-          delay: 120000,
-          removeOnComplete: true,
-        });
-      }
+      // if (isInitialBuy) {
+      //   console.log("Adding order to queue for processing...", orderQueue);
+      //   await orderQueue.add(orderObject, {
+      //     delay: 120000,
+      //     removeOnComplete: true,
+      //   });
+      // }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
       await updateCountFieldsInAccountTbl(
@@ -175,12 +179,8 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         createOrderList,
       };
     }
-
-    // Commit transaction if no duplicate was found
   } catch (error) {
     console.log(error);
-
-    // Rollback the transaction if we created it
 
     throw error;
   }
@@ -210,7 +210,11 @@ const updateOpenOrderCountOfLadder = async (ladderId) => {
   try {
     const openOrders = await dd_orders.findAll({
       attributes: ["order_id"],
-      where: { order_status: "OPEN", order_ladder_id: ladderId },
+      where: {
+        order_status: "OPEN",
+        order_follow_up: "Buy&Sell",
+        order_ladder_id: ladderId,
+      },
     });
     const countOfOpenOrders = openOrders.length;
 
@@ -265,6 +269,9 @@ const handleLimitOrders = async (
       previous_ladder_order_id: orderId,
       cumulative_executed_orders:
         orderDetails.cumulative_executed_orders + 1 || 0,
+      order_settled_trade_units: 0,
+      order_unsettled_trade_units: 0,
+      order_lad_unsold_stocks_cash_gain: 0.0,
     };
     console.log("here the sell order is being created");
     const sellOrderDetails = await createOrder(
@@ -331,6 +338,9 @@ const handleLimitOrders = async (
       previous_ladder_order_id: orderId,
       cumulative_executed_orders:
         orderDetails.cumulative_executed_orders + 1 || 0,
+      order_settled_trade_units: 0,
+      order_unsettled_trade_units: 0,
+      order_lad_unsold_stocks_cash_gain: 0.0,
     };
     console.log("here the buy order is being created");
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -354,7 +364,6 @@ const handleLimitOrders = async (
         },
         { raw: true }
       );
-
       let buyholdingOrderObject = {
         order_type: "BUY",
         order_status: "OPEN",
@@ -376,6 +385,7 @@ const handleLimitOrders = async (
         order_follow_up: "Cash_holding_order",
         cumulative_executed_orders:
           orderDetails.cumulative_executed_orders + 1 || 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
       };
 
       const buyholdingorderDetails = await createOrder(
@@ -383,6 +393,7 @@ const handleLimitOrders = async (
         orderDetails.order_trading_mode
       );
     }
+
     const buyorderDetails = await createOrder(
       buyOrderObject,
       orderDetails.order_trading_mode
@@ -521,7 +532,12 @@ const updateOrderStatusParameters = async (
   orderClosedUnits,
   orderCashGain,
   orderExecutionPrice,
-  res
+  orderLadderCurrentQuantity = 0,
+  totalTradeUnits = 0,
+  orderUnsettledUnits = 0,
+  otTradeUnits = 0,
+  res,
+  isInitialBuy = false
 ) => {
   try {
     console.log(
@@ -530,6 +546,7 @@ const updateOrderStatusParameters = async (
       orderStatus,
       orderClosedUnits,
       orderCashGain,
+      orderLadderCurrentQuantity,
       orderExecutionPrice
     );
     const updateData = {};
@@ -539,6 +556,8 @@ const updateOrderStatusParameters = async (
     }
     if (orderClosedUnits !== null && orderClosedUnits !== undefined) {
       updateData.order_closed_units = orderClosedUnits;
+      updateData.order_lad_current_quantity =
+        orderLadderCurrentQuantity + orderClosedUnits;
     }
     if (orderCashGain !== null && orderCashGain !== undefined) {
       updateData.order_cash_gain = orderCashGain;
@@ -546,13 +565,46 @@ const updateOrderStatusParameters = async (
     if (orderExecutionPrice !== null && orderExecutionPrice !== undefined) {
       updateData.order_execution_price = orderExecutionPrice;
     }
+    console.log(
+      "here is the trade units: ",
+      totalTradeUnits,
+      orderUnsettledUnits,
+      orderClosedUnits,
+      otTradeUnits
+    );
+    // does not work when the price is going down, check TODO
+    // solved the issue
+    const time = Date.now();
+    updateData.order_execution_time = time;
+    console.log("== Debug Info ==");
+    console.log("totalTradeUnits:", totalTradeUnits);
+    console.log("otTradeUnits:", otTradeUnits);
+    console.log("orderClosedUnits:", orderClosedUnits);
+    updateData.order_settled_trade_units = 0;
+    if (isInitialBuy) {
+      updateData.order_settled_trade_units = totalTradeUnits - otTradeUnits;
+    } else {
+      updateData.order_settled_trade_units =
+        totalTradeUnits - otTradeUnits - orderClosedUnits;
+    }
+    updateData.order_unsettled_trade_units = otTradeUnits + orderClosedUnits;
 
+    console.log(
+      "Calculated order_settled_trade_units:",
+      updateData.order_settled_trade_units
+    );
+    console.log(
+      "Calculated order_unsettled_trade_units:",
+      updateData.order_unsettled_trade_units
+    );
+    console.log("================");
+    // updateData.order_lad_unsold_stocks_cash_gain = ;
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
-
+    await updatePositionLastExecutionPrice(orderId, orderExecutionPrice);
     await updateExecutedOrderCountOfLadder(orderId);
-    checkOrderStatusParameter(orderId)
+    // checkOrderStatusParameter(orderId)
     console.log("isOrderStatusParameters==", isOrderStatusParameters);
   } catch (error) {
     console.log("error", error);
@@ -785,8 +837,9 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
               null,
               res
             );
+            const time = Date.now();
             await dd_orders.update(
-              { order_status: "CLOSED" },
+              { order_status: "CLOSED", order_execution_time: time },
               { where: { order: sellOrder.order_id } }
             );
 
@@ -843,9 +896,9 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                 await position.save();
               }
             }
-
+            const lad_inactivate_time = new Date();
             await dd_ladders_implementation.update(
-              { lad_deleted: 1, lad_status: "INACTIVE" },
+              { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
               { where: { lad_id: ladderDetails.lad_id } }
             );
 
@@ -927,9 +980,9 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             null,
             res
           );
-
+          const time = Date.now();
           await dd_orders.update(
-            { order_status: "CLOSED" },
+            { order_status: "CLOSED", order_execution_time: time },
             { where: { order_id: orderObject.order_id } }
           );
 
@@ -986,9 +1039,9 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
               await position.save();
             }
           }
-
+          const lad_inactivate_time = new Date();
           await dd_ladders_implementation.update(
-            { lad_deleted: 1, lad_status: "INACTIVE" },
+            { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
             { where: { lad_position_id: orderObject.order_position_id } }
           );
 
@@ -3456,7 +3509,7 @@ const executeOrderForSimulation = async (
             null,
             res
           );
-          await updateOrdersTradeRelationParameters(
+          const orderTradeData = await updateOrdersTradeRelationParameters(
             orderObject.order_id,
             null,
             orderObject.order_ladder_id,
@@ -3470,7 +3523,12 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
-            res
+            orderObject.order_lad_current_quantity,
+            orderTradeData.trade_total_units, //unsettedUnits
+            orderTradeData.ot_order_closed_units,
+            orderTradeData.ot_trade_units, //settledUnits
+            res,
+            isInitialBuy //true
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
           await updateOrderPerformanceParameters(
@@ -3795,7 +3853,7 @@ const executeOrderForSimulation = async (
             null,
             res
           );
-          await updateOrdersTradeRelationParameters(
+          const orderTradeData = await updateOrdersTradeRelationParameters(
             orderObject.order_id,
             null,
             orderObject.order_ladder_id,
@@ -3809,6 +3867,10 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
+            orderObject.order_lad_current_quantity,
+            orderTradeData.trade_total_units, //unsettedUnits
+            orderTradeData.ot_order_closed_units,
+            orderTradeData.ot_trade_units,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -4260,7 +4322,7 @@ const executeOrderForSimulation = async (
             totalRealizedProfit,
             res
           );
-          await updateOrdersTradeRelationParameters(
+          const orderTradeData = await updateOrdersTradeRelationParameters(
             orderObject.order_id,
             null,
             orderObject.order_ladder_id,
@@ -4274,6 +4336,10 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
+            orderObject.order_lad_current_quantity,
+            orderTradeData.trade_total_units, //total trade units
+            orderTradeData.ot_order_closed_units,
+            orderTradeData.ot_trade_units,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -4738,6 +4804,8 @@ const executeOrderForSimulation = async (
               brokerOrderDetails.executedUnits,
               cashGain,
               brokerOrderDetails.executedPrice,
+
+              orderObject.order_lad_current_quantity,
               res
             );
             await updateNumberOfTradesCountOfLadder(
@@ -4929,6 +4997,9 @@ const executeOrderForSimulation = async (
               previous_ladder_order_id: orderObject.order_id,
               cumulative_executed_orders:
                 orderObject.cumulative_executed_orders + 1,
+              order_settled_trade_units: 0,
+              order_unsettled_trade_units: 0,
+              order_lad_unsold_stocks_cash_gain: 0.0,
             };
 
             const buyOrderDetails = await createOrder(
@@ -4956,8 +5027,9 @@ const executeOrderForSimulation = async (
 
             return { rejectedOrdersList: rejectedOrders };
           } else {
+            const lad_inactivate_time = new Date();
             await dd_ladders_implementation.update(
-              { lad_status: "INACTIVE" },
+              { lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time },
               { where: { lad_user_id: orderObject.order_user_id } }
             );
             return { rejectedOrdersList: rejectedOrders };
@@ -4981,29 +5053,36 @@ const handleOrderExecution = async () => {
   }
 };
 
-const fetchAllOpenOrder = async (userId, tradingMode, tickerId) => {
+const fetchAllOpenOrder = async (userId, tradingMode, tickerName) => {
   try {
-    const orderList = await dd_orders.findAll({
-      where: {
-        order_user_id: userId,
-        order_status: "OPEN",
-        order_trading_mode: tradingMode,
-        isDeletedOrders: false,
-        order_follow_up: { [Op.ne]: "Cash_holding_order" },
-      },
-      raw: true,
-    });
+    let orderList;
+    if (tickerName == null) {
+      orderList = await dd_orders.findAll({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          isDeletedOrders: false,
+          order_follow_up: { [Op.ne]: "Cash_holding_order" },
+        },
+        raw: true,
+      });
+    } else {
+      orderList = await dd_orders.findAll({
+        where: {
+          order_stock_name: tickerName,
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          isDeletedOrders: false,
+          order_follow_up: { [Op.ne]: "Cash_holding_order" },
+        },
+        raw: true,
+      });
+    }
     return { orderList: orderList };
   } catch (error) {
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while fetching open orders."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
 
