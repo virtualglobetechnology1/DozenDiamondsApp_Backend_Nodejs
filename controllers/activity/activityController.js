@@ -294,4 +294,47 @@ const fetchAllActivityList = async (req, res) => {
   }
 };
 
-module.exports = { fetchAllActivityList, downloadActivityCsv };
+const getActivityByDate = async (req, res) => {
+  try {
+    const userId = req.body?.userId;
+    const startDate = req.body?.startDate;
+    const endDate = req.body?.endDate;
+    const act_lad_id = req.body?.act_lad_id;
+
+    if (!startDate || !endDate || !userId) {
+      throw new BadRequestError("missing userId, startDate or endDate.");
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const userActivity = await dd_user_activity.findAll({
+      attributes: ["act_message_title", "act_message_subtitle", "createdAt"],
+      where: {
+        act_user_id: userId,
+        act_lad_id: act_lad_id
+        // createdAt: {
+        //   [Op.gte]: start,
+        //   // [Op.lte]: end
+        // },
+
+      },
+      raw: true
+    })
+
+    return successResponse(res, 200, "Success", userActivity);
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching All Activity List."
+      ),
+      req.url
+    );
+
+  }
+};
+
+module.exports = { fetchAllActivityList, downloadActivityCsv, getActivityByDate };
