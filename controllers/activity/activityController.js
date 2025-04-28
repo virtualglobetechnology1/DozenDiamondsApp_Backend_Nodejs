@@ -312,11 +312,11 @@ const getActivityByDate = async (req, res) => {
       attributes: ["act_message_title", "act_message_subtitle", "createdAt"],
       where: {
         act_user_id: userId,
-        act_lad_id: act_lad_id
-        // createdAt: {
-        //   [Op.gte]: start,
-        //   // [Op.lte]: end
-        // },
+        // act_lad_id: act_lad_id
+        createdAt: {
+          [Op.gte]: start,
+          [Op.lte]: end
+        },
 
       },
       raw: true
