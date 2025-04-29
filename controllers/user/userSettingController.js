@@ -8,6 +8,7 @@ const {
   successResponse,
   NotFoundError,
   BadRequestError,
+  InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../reuse/conversion");
 
@@ -74,15 +75,33 @@ const toggleTradingMode = async (req, res) => {
         { where: { account_user_id: userId }, raw: true }
       );
     }
+  
+    let isQuestionSolvedInRealTrade = null;
+    if (tradingMode === "REAL") {
+      const userConfiguration = await dd_user_configurations.findOne({
+        where: { reg_id: userId },
+        attributes: ['isQuestionSolvedInRealTrade'],  
+        raw: true,
+      });
 
-    return successResponse(res, 200, "Trading mode updated successfully", {
+      isQuestionSolvedInRealTrade = userConfiguration?.isQuestionSolvedInRealTrade || false;
+    }
+
+   
+    const responseData = {
       trading_mode: tradingMode,
-    });
+    };
+
+    if (tradingMode === "REAL") {
+      responseData.isQuestionSolvedInRealTrade = isQuestionSolvedInRealTrade;
+    }
+
+    return successResponse(res, 200, "Trading mode updated successfully", responseData);
   } catch (error) {
     console.log(error);
     return errorResponse(
       res,
-      new InternalServerError(
+      new InternalServerError (
         error.message,
         500,
         "Something went wrong while updating trading mode"

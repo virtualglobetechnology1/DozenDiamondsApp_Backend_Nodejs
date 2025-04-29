@@ -21,6 +21,11 @@ const dd_user_configurations = sequelizeInstance.define('dd_user_configurations'
         type: DataTypes.ENUM('SIMULATION-PAPER', 'REALTIME-PAPER', 'REAL'),
         defaultValue: "SIMULATION-PAPER"
     },
+    isQuestionSolvedInRealTrade: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+      },
     broker_id: {
         type: DataTypes.INTEGER,
         allowNull: true

@@ -10,6 +10,7 @@ const { Sequelize ,QueryTypes  } = require('sequelize');
 const { dd_questions } = require('../../models/questions/questionModel');
 const { sequelizeInstance } = require("../../util/database.js");
 const { dd_user_response_questions } = require("../../models/questions/userresponsequestionModel.js");
+const { dd_user_configurations } = require("../../util/associations.js");
 
 
 const AddQuestions = async (req, res) => {
@@ -107,7 +108,20 @@ const addUserQuestionResponse = async (req, res) => {
         },
       });
 
-      console.log(correctCount,InCorrectCount,"correctCount");
+      if (correctCount >= 12) {
+        const userConfiguration = await dd_user_configurations.findOne({
+          where: { reg_id: userId },
+          attributes: ['trading_mode'],
+          raw: true
+        });
+  
+        if (userConfiguration && userConfiguration.trading_mode === "REAL") {
+          await dd_user_configurations.update(
+            { isQuestionSolvedInRealTrade: true },
+            { where: { reg_id: userId } }
+          );
+        }
+      }
 
       return successResponse(res, 200, "User responses inserted successfully.",  {
         correctAnswers: correctCount ,
