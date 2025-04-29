@@ -90,3 +90,25 @@ async function processTickers() {
 }
 
 processTickers();
+
+
+// const crypto = require('crypto');
+
+// const secret = "jcEo2iDzKAY9vRyLm3u9ITjF"; // your webhook secret
+
+// const payload = JSON.stringify({
+//   event: "subscription.charged",
+//   payload: {
+//     subscription: {
+//       entity: {
+//         id: "sub_HK93dfgds45"
+//       }
+//     }
+//   }
+// });
+
+// const signature = crypto.createHmac('sha256', secret)
+//   .update(payload)
+//   .digest('hex');
+
+// console.log("Signature:", signature);

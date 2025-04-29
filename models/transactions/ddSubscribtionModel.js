@@ -24,8 +24,8 @@ const dd_subscriptions = sequelizeInstance.define('dd_subscriptions', {
         allowNull: false,
     },
     status: {
-        type: DataTypes.ENUM('active', 'inactive', 'cancelled'),
-        defaultValue: 'active',
+        type: DataTypes.STRING,
+        allowNull: false,
     },
     payment_issue_flag: {
         type: DataTypes.BOOLEAN,

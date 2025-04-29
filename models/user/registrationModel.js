@@ -32,6 +32,11 @@ const dd_registrations = sequelizeInstance.define(
       allowNull: false,
       defaultValue: "",
     },
+    dob:{
+       type:DataTypes.DATE,
+       allowNull:true,
+       defaultValue:null
+    },
     reg_status: {
       type: DataTypes.ENUM("ACTIVE", "INACTIVE"),
       defaultValue: "ACTIVE",

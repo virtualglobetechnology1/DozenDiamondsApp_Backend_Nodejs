@@ -1,0 +1,95 @@
+const { dd_registrations } = require("../../util/associations");
+const {
+  successResponse,
+  errorResponse,
+  BadRequestError,
+  InternalServerError,
+} = require("../errorhandler/responseHandler");
+
+
+
+const getUserDetails = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userDetails = await dd_registrations.findOne({
+      attributes: ["reg_id", "reg_email", "reg_username",  "reg_mobile", "reg_user_city", "reg_country"],
+      where: { reg_id: id },
+    });
+
+    if (!userDetails) {
+      return errorResponse(
+        res,
+        new BadRequestError("User doesn't exist", 400, ""),
+        req.url
+      );
+    }
+
+    return successResponse(res, 200, "User details", userDetails);
+  } catch (error) {
+    console.log("error", error);
+
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred on the server.",
+        500,
+        "Please try again later or contact support if the issue persists."
+      ),
+      req.url
+    );
+  } 
+};
+
+const updateUserDetails = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reg_username ,dob , reg_mobile ,reg_user_city, reg_country} = req.body
+    const userDetails = await dd_registrations.findOne({
+      where: {reg_id: id },
+    });
+    if (!userDetails) {
+      return errorResponse(
+        res,
+        new BadRequestError("User doesn't exist", 400, ""),
+        req.url
+      );
+    }
+
+    const updateFields = {};
+
+  // Only update the fields that are provided
+  if (reg_username) updateFields.reg_username = reg_username;
+  if (dob) updateFields.dob = dob;
+  if (reg_mobile) updateFields.reg_mobile = reg_mobile;
+  if (reg_user_city) updateFields.reg_user_city = reg_user_city;
+  if (reg_country) updateFields.reg_country = reg_country;
+
+  // If there are any fields to update, proceed with the update query
+  if (Object.keys(updateFields).length > 0) {
+    await dd_registrations.update(updateFields, {
+      where: { reg_id: id },
+    });
+  }
+
+  const updatedUserDetails = await dd_registrations.findOne({
+    where: { reg_id: id },
+  });
+
+  return successResponse(res, 200, "User details updated successfully", updatedUserDetails);
+  } catch (error) {
+    console.log("error", error);
+
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred on the server.",
+        500,
+        "Please try again later or contact support if the issue persists."
+      ),
+      req.url
+    );
+  }
+      
+};
+
+module.exports = { getUserDetails ,updateUserDetails };
