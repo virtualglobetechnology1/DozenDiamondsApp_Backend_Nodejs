@@ -15,6 +15,7 @@ const {
   validateMpin,
   googleAuthenication,
   handleGoogleAuthentication,
+  registerWebUser,
 } = require("../../controllers/user/loginController");
 
 const {
@@ -31,7 +32,13 @@ const { generateToken } = require("../../auth/jwtJweEncryption");
 const {
   getComponentStatus,
 } = require("../../controllers/componentStatus/component");
-const { AddQuestions, getQuestions, addUserQuestionResponse, getUserResponse, deleteQuestions } = require("../../controllers/user/webinarQuestion");
+const {
+  AddQuestions,
+  getQuestions,
+  addUserQuestionResponse,
+  getUserResponse,
+  deleteQuestions,
+} = require("../../controllers/user/webinarQuestion");
 
 const logInLimiter = rateLimit({
   windowMs: 2 * 60 * 1000,
@@ -45,6 +52,8 @@ const emailLimiter = rateLimit({
 userRoute.post("/generateToken", generateToken);
 
 userRoute.post("/register", logInLimiter, auth, registerUser);
+
+userRoute.post("/web-register", logInLimiter, auth, registerWebUser);
 
 userRoute.post("/login", logInLimiter, auth, userLogin);
 
@@ -87,14 +96,14 @@ userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 
 userRoute.put("/:id/update-account-status", auth, accountDelete);
 
-userRoute.post("/questions",auth,AddQuestions);
+userRoute.post("/questions", auth, AddQuestions);
 
-userRoute.get("/getQuestions",auth, getQuestions);
+userRoute.get("/getQuestions", auth, getQuestions);
 
-userRoute.post("/:id/responseQuestions", auth,  addUserQuestionResponse);
+userRoute.post("/:id/responseQuestions", auth, addUserQuestionResponse);
 
-userRoute.get("/:id/getUserResponse",auth, getUserResponse);
+userRoute.get("/:id/getUserResponse", auth, getUserResponse);
 
-userRoute.post("/:id/deleteQuestions",auth, deleteQuestions);
+userRoute.post("/:id/deleteQuestions", auth, deleteQuestions);
 
 module.exports = { userRoute };

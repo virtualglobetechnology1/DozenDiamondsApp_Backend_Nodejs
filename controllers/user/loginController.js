@@ -40,6 +40,108 @@ const client = new OAuth2Client(
 );
 
 dotenv.config();
+const registerWebUser = async (req, res) => {
+  const transaction = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
+  });
+
+  try {
+    const {
+      reg_username,
+      reg_email,
+      dob,
+      reg_user_city,
+      reg_mobile,
+      reg_create_app_account,
+      reg_usr_ip_address,
+      reg_password,
+      country,
+      region,
+      city,
+      zip,
+    } = req.body;
+
+    if (!reg_username || !reg_email || !dob || !reg_mobile || !reg_password) {
+      await transaction.rollback();
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Missing fields",
+          400,
+          "Please fill all required fields."
+        ),
+        req.url
+      );
+    }
+
+    // Check if user already exists
+    const existingUser = await dd_registrations.findOne({
+      where: { reg_email },
+      transaction,
+    });
+
+    if (existingUser) {
+      await transaction.rollback();
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Email Exists",
+          400,
+          "User with this email already exists."
+        ),
+        req.url
+      );
+    }
+
+    // Create user first (empty password for now)
+    const newUser = await dd_registrations.create(
+      {
+        reg_username,
+        reg_email,
+        dob,
+        reg_user_city,
+        reg_mobile,
+        reg_create_app_account,
+        reg_usr_ip_address,
+        reg_password: "",
+        country,
+        region,
+        city,
+        zip,
+        reg_status: "ACTIVE",
+      },
+      { transaction }
+    );
+
+    const userId = newUser.reg_id;
+
+    // Hash password with userId
+    const concatenatedPassword = reg_password + userId;
+    const hashedPassword = await bcrypt.hash(concatenatedPassword, 10);
+
+    // Update password
+    await dd_registrations.update(
+      { reg_password: hashedPassword },
+      { where: { reg_id: userId }, transaction }
+    );
+
+    await transaction.commit();
+
+    return successResponse(
+      res,
+      201,
+      "Web User has been successfully registered."
+    );
+  } catch (error) {
+    console.error("Error in registerWebUser:", error.message);
+    await transaction.rollback();
+    return errorResponse(
+      res,
+      new InternalServerError(error.message, 500, error.suggestion),
+      req.url
+    );
+  }
+};
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction({
@@ -897,5 +999,6 @@ module.exports = {
   registerUser,
   generateMpin,
   validateMpin,
+  registerWebUser,
   handleGoogleAuthentication,
 };

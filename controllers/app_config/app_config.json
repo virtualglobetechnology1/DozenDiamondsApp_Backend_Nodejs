@@ -55,10 +55,10 @@
     "build_number": 1001
   },
   "android_force_update": false,
-  "android_build_number": 27,
+  "android_build_number": 42,
   "android_update_url": "https://play.google.com/store/apps/details?id=com.dozen_diamonds.kosh&hl=en_IN",
   "ios_force_update": false,
-  "ios_build_number": 28,
+  "ios_build_number": 46,
   "ios_update_url": "https://apps.apple.com/in/app/dozen-diamonds-kosh/id6739197055",
   "welcome_screens_data": [
     {
