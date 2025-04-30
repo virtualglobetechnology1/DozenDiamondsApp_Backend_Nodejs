@@ -30,14 +30,22 @@ const generateToken = async (req, res) => {
     } else {
       return errorResponse(
         res,
-        new BadRequestError("Invalid client ID & secret key", 400, "Authentication failed."),
+        new BadRequestError(
+          "Invalid client ID & secret key",
+          400,
+          "Authentication failed."
+        ),
         req.url
       );
     }
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError(error.message, 500, "An unexpected error occurred."),
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred."
+      ),
       req.url
     );
   }
@@ -48,10 +56,10 @@ const generateWebToken = async (req, res) => {
     let clientID = req.body.clientID;
     let secretKey = req.body.secretKey;
     if (
-      clientID == process.env.CLIENT_ID &&
-      secretKey == process.env.JWT_SECRET_KEY
+      clientID == process.env.CLIENT_ID_WEB &&
+      secretKey == process.env.JWT_SECRET_KEY_WEB
     ) {
-      let jwtSecretKey = process.env.JWT_SECRET_KEY;
+      let jwtSecretKey = process.env.JWT_SECRET_KEY_WEB;
       let data = {
         time: Date(),
       };
@@ -66,14 +74,22 @@ const generateWebToken = async (req, res) => {
     } else {
       return errorResponse(
         res,
-        new BadRequestError("Invalid client ID & secret key", 400, "Authentication failed."),
+        new BadRequestError(
+          "Invalid client ID & secret key",
+          400,
+          "Authentication failed."
+        ),
         req.url
       );
     }
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError(error.message, 500, "An unexpected error occurred."),
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred."
+      ),
       req.url
     );
   }
