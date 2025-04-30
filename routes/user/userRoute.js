@@ -26,7 +26,7 @@ const {
   accountDelete,
 } = require("../../controllers/user/forgotPassword");
 
-const { generateToken } = require("../../auth/jwtJweEncryption");
+const { generateToken, generateWebToken } = require("../../auth/jwtJweEncryption");
 
 const {
   getComponentStatus,
@@ -43,6 +43,7 @@ const emailLimiter = rateLimit({
 });
 
 userRoute.post("/generateToken", generateToken);
+userRoute.post("/generateWebToken", generateWebToken);
 
 userRoute.post("/register", logInLimiter, auth, registerUser);
 

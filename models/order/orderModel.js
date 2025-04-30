@@ -203,6 +203,11 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0.0,
     },
+    status_changed_time: {
+      type: DataTypes.DATE,
+      allowNull: true, 
+      defaultValue: null,
+    },
   },
   {
     tableName: "dd_orders",

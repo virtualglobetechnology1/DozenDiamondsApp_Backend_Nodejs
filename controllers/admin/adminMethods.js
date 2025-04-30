@@ -1,10 +1,14 @@
+const { connect } = require("socket.io-client");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels.js");
 const { dd_orders } = require("../../models/order/orderModel.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
+const { dd_trades } = require("../../models/trade/tradeModels.js");
 const { dd_registrations } = require("../../util/associations.js");
 const { errorResponse } = require("../errorhandler/responseHandler.js");
 const { nodemailerAttachMultipleTbls } = require("../nodemailer.js");
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion.js");
+const { Op } = require("sequelize");
 
 const customCsvFunctionForBackupUsersTbl = async (finalResult, userID, csv_name, res) => {
   try {
@@ -90,34 +94,44 @@ const extraCashGenerator = async (lad_id) => {
   try {
     // Fetch ladders for the current user
     const ladder = await dd_ladders_implementation.findOne({
-      attributes: [
-        "lad_last_trade_order_price",
-        "lad_step_size",
-        "lad_default_buy_sell_quantity",
-        "lad_id",
-      ],
+      // attributes: [
+      //   "lad_last_trade_order_price",
+      //   "lad_step_size",
+      //   "lad_default_buy_sell_quantity",
+      //   "lad_id",
+      // ],
       where: { lad_id: lad_id },
       raw: true,
     });
 
     // Fetch orders related to the current ladder
     const orderDetails = await dd_orders.findAll({
-      attributes: [
-        "order_open_price",
-        "order_id",
-        "order_user_id",
-        "order_cash_gain",
-      ],
       where: { order_status: "CLOSED", order_ladder_id: ladder.lad_id, isDeletedOrders: false },
       raw: true,
     });
 
+
+    let cumulative_executed_orders = 0;
+    let order_extra_cash_generated = 0;
+    let cumulative_cash_gain = 0;
+    let lad_current_quantity = 0;
+    let lad_recent_order_id = 0;
+    let lad_cash_needed = 0;
+    let lad_cash_left = 0;
+    let lad_last_trade_order_price = 0;
+
+
+
     if (orderDetails.length > 1) {
       let totalExtraCashGenerated = 0;
-
       let previousOrderPrice = orderDetails[0].order_open_price;
       let i = 0;
       for (const order of orderDetails) {
+        lad_current_quantity += convertToUnits(order.order_closed_units);
+        lad_recent_order_id = order.order_id;
+        cumulative_cash_gain += Number(order.order_cash_gain);
+        cumulative_executed_orders++;
+        lad_last_trade_order_price = order.order_open_price;
         if (i == 0) {
           i++;
           continue;
@@ -146,10 +160,22 @@ const extraCashGenerator = async (lad_id) => {
         // console.log("cashNeededOfPreviousOrder, cashNeededForCurrentOrder,cashGainForCurrentOrder", cashNeededOfPreviousOrder, cashNeededForCurrentOrder, cashGainForCurrentOrder);
         // console.log("extraCashGeneratedForCurrentOrder order.order_id", extraCashGeneratedForCurrentOrder, order.order_id);
         // console.log("____________________________________________");
+        order_extra_cash_generated += (convertToCurrency(extraCashGeneratedForCurrentOrder.toFixed(2)));
+        lad_cash_needed = cashNeededForCurrentOrder;
+        // console.log("cashNeededForCurrentOrder", cashNeededForCurrentOrder);
+
+        // cumulative_cash_gain += Number(order.order_cash_gain);
 
 
-
-        await dd_orders.update({ order_extra_cash_generated: extraCashGeneratedForCurrentOrder }, { where: { order_id: order.order_id } });
+        await dd_orders.update(
+          {
+            order_extra_cash_generated: extraCashGeneratedForCurrentOrder,
+            cumulative_extra_cash_generated_in_ladder: order_extra_cash_generated,
+            cumulative_executed_orders: cumulative_executed_orders,
+            cumulative_cash_gain: cumulative_cash_gain,
+          },
+          { where: { order_id: order.order_id } }
+        );
 
         if (extraCashGeneratedForCurrentOrder < 0) {
           extraCashGeneratedForCurrentOrder = 0;
@@ -168,8 +194,28 @@ const extraCashGenerator = async (lad_id) => {
         }: ${totalExtraCashGenerated.toFixed(2)}`
       );
 
+
+      lad_cash_left = convertToCurrency(ladder.lad_cash_allocated) - convertToCurrency(lad_cash_needed);
+
+      // console.log("totalExtraCashGenerated",totalExtraCashGenerated);
+      // console.log("cumulative_cash_gain",cumulative_cash_gain);
+      // console.log("cumulative_executed_orders",cumulative_executed_orders);
+      // console.log("lad_current_quantity",lad_current_quantity);
+      // console.log("lad_recent_order_id",lad_recent_order_id);
+      // console.log("lad_cash_left",lad_cash_left);
+      // console.log("lad_cash_needed",lad_cash_needed);
+      // console.log("lad_last_trade_order_price",lad_last_trade_order_price);
       const [updatedRowCount] = await dd_ladders_implementation.update(
-        { lad_extra_cash_generated: totalExtraCashGenerated.toFixed(2) },
+        {
+          lad_extra_cash_generated: totalExtraCashGenerated.toFixed(2),
+          lad_cash_gain: cumulative_cash_gain.toFixed(2),
+          lad_executed_orders: cumulative_executed_orders,
+          lad_current_quantity: lad_current_quantity,
+          lad_recent_order_id: lad_recent_order_id,
+          lad_cash_left: lad_cash_left,
+          lad_cash_needed: lad_cash_needed,
+          lad_last_trade_order_price: lad_last_trade_order_price
+        },
         { where: { lad_id: ladder.lad_id } }
       );
 
