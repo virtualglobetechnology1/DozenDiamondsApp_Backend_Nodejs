@@ -6,13 +6,18 @@ const {
   InternalServerError,
 } = require("../errorhandler/responseHandler");
 
-
-
 const getUserDetails = async (req, res) => {
   try {
     const { id } = req.params;
     const userDetails = await dd_registrations.findOne({
-      attributes: ["reg_id", "reg_email", "reg_username",  "reg_mobile", "reg_user_city", "reg_country"],
+      attributes: [
+        "reg_id",
+        "reg_email",
+        "reg_username",
+        "reg_mobile",
+        "reg_user_city",
+        "reg_country",
+      ],
       where: { reg_id: id },
     });
 
@@ -37,15 +42,16 @@ const getUserDetails = async (req, res) => {
       ),
       req.url
     );
-  } 
+  }
 };
 
 const updateUserDetails = async (req, res) => {
   try {
     const { id } = req.params;
-    const { reg_username ,dob , reg_mobile ,reg_user_city, reg_country} = req.body
+    const { reg_username, dob, reg_mobile, reg_user_city, reg_country } =
+      req.body;
     const userDetails = await dd_registrations.findOne({
-      where: {reg_id: id },
+      where: { reg_id: id },
     });
     if (!userDetails) {
       return errorResponse(
@@ -57,25 +63,28 @@ const updateUserDetails = async (req, res) => {
 
     const updateFields = {};
 
-  // Only update the fields that are provided
-  if (reg_username) updateFields.reg_username = reg_username;
-  if (dob) updateFields.dob = dob;
-  if (reg_mobile) updateFields.reg_mobile = reg_mobile;
-  if (reg_user_city) updateFields.reg_user_city = reg_user_city;
-  if (reg_country) updateFields.reg_country = reg_country;
+    if (reg_username) updateFields.reg_username = reg_username;
+    if (dob) updateFields.dob = dob;
+    if (reg_mobile) updateFields.reg_mobile = reg_mobile;
+    if (reg_user_city) updateFields.reg_user_city = reg_user_city;
+    if (reg_country) updateFields.reg_country = reg_country;
 
-  // If there are any fields to update, proceed with the update query
-  if (Object.keys(updateFields).length > 0) {
-    await dd_registrations.update(updateFields, {
+    if (Object.keys(updateFields).length > 0) {
+      await dd_registrations.update(updateFields, {
+        where: { reg_id: id },
+      });
+    }
+
+    const updatedUserDetails = await dd_registrations.findOne({
       where: { reg_id: id },
     });
-  }
 
-  const updatedUserDetails = await dd_registrations.findOne({
-    where: { reg_id: id },
-  });
-
-  return successResponse(res, 200, "User details updated successfully", updatedUserDetails);
+    return successResponse(
+      res,
+      200,
+      "User details updated successfully",
+      updatedUserDetails
+    );
   } catch (error) {
     console.log("error", error);
 
@@ -89,7 +98,6 @@ const updateUserDetails = async (req, res) => {
       req.url
     );
   }
-      
 };
 
-module.exports = { getUserDetails ,updateUserDetails };
+module.exports = { getUserDetails, updateUserDetails };
