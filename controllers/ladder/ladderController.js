@@ -1,6 +1,7 @@
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
+
 const {
   createLadderName,
   transformedLadderData,
@@ -120,6 +121,7 @@ const {
 const {
   calculateLadderParameters,
 } = require("../resetAccount/resetAccountMethod");
+const { addOrderInRedisOrderBook } = require("../order/orderBookRedis");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -1754,7 +1756,15 @@ const mergeLadders = async (req, res) => {
       order_follow_up: "Buy&Sell",
     };
     const result = await dd_orders.create(orderData);
-
+    if (tradingMode == "REALTIME-PAPER") {
+      await addOrderInRedisOrderBook(
+        orderData.order_stock_name,
+        orderData.order_exchange,
+        orderData.order_open_price,
+        result.order_id,
+        "sell"
+      );
+    }
     await dd_orders.update(
       { recent_run: recentRun?.dataValues?.recent_run_id },
       {
@@ -1786,7 +1796,15 @@ const mergeLadders = async (req, res) => {
       order_follow_up: "Buy&Sell",
     };
     const results = await dd_orders.create(orderData);
-
+    if (tradingMode == "REALTIME-PAPER") {
+      await addOrderInRedisOrderBook(
+        orderData.order_stock_name,
+        orderData.order_exchange,
+        orderData.order_open_price,
+        result.order_id,
+        "buy"
+      );
+    }
     await dd_orders.update(
       { recent_run: recentRun?.dataValues?.recent_run_id },
       {
