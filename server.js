@@ -50,13 +50,14 @@ const {
   addDeviceLog,
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
-const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 
 const { getOrderFromRedis, orderQueue } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { awsHealth } = require("./controllers/health/healthController");
-const { dd_subscriptions } = require("./models/transactions/ddSubscribtionModel");
+const {
+  dd_subscriptions,
+} = require("./models/transactions/ddSubscribtionModel");
 
 const port = process.env.PORT || 3000;
 
@@ -126,8 +127,6 @@ const limiter = rateLimit({
   message: "Too Many Requests",
 });
 
-
-
 // app.use(limiter);
 
 app.use(helmet());
@@ -144,70 +143,78 @@ app.use(
     extended: true,
   })
 );
-app.post("/webhook",async (req, res) => {
+app.post("/webhook", async (req, res) => {
   // const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   console.log("is this weebhook called");
-  const crypto = require('crypto');
-  const shasum = crypto.createHmac('sha256', "jcEo2iDzKAY9vRyLm3u9ITjF");
+  const crypto = require("crypto");
+  const shasum = crypto.createHmac("sha256", "jcEo2iDzKAY9vRyLm3u9ITjF");
   shasum.update(JSON.stringify(req.body));
-  const signature = shasum.digest('hex'); 
- console.log("signature", signature);
-  if (signature === req.headers['x-razorpay-signature']) {
-      const { event, payload } = req.body;
-          console.log("event", event,payload);
-          
-      // Handle subscription status updates
-      switch (event) {
-        case 'subscription.created':
-          const subscriptionCreated = payload.subscription.entity;
-          const subscriptionIdCreated = subscriptionCreated.id;
-         
-  
-            console.log("subsciption.created",subscriptionCreated)
-          await dd_subscriptions.update({status:"created"},{
-            where:{
-              razorpay_subscription_id:subscriptionIdCreated
-            },
-          },{raw:true})
-          break;
-  
-        case 'subscription.paid':
-          const subscriptionPaid = payload.subscription.entity;
-         
-        
-          console.log("subsciption.created",subscriptionPaid)
-          // Update the subscription status to 'paid' in the database
-          await dd_subscriptions.update({status:"Paid"},{
-            where:{
-              razorpay_subscription_id:payload.subscription.entity.id
-            },
-          },{raw:true})
-  
-          break;
-  
-        case 'subscription.failed':
-          const subscriptionFailed = payload.subscription.entity;
-         
-          console.log("subsciption.created",subscriptionFailed)
-          // Update the subscription status to 'failed' in the database
-        
-  
-            await dd_subscriptions.update({status:"Failed"},{
-              where:{
-                razorpay_subscription_id:payload.subscription.entity.id
-              },
-            },{raw:true})
-          break;
-  
-        default:
-          console.log("Unhandled event:", event);
-          break;
-      }
-  
+  const signature = shasum.digest("hex");
+  console.log("signature", signature);
+  if (signature === req.headers["x-razorpay-signature"]) {
+    const { event, payload } = req.body;
+    console.log("event", event, payload);
 
-      return res.status(500).send({ status:true });
+    // Handle subscription status updates
+    switch (event) {
+      case "subscription.created":
+        const subscriptionCreated = payload.subscription.entity;
+        const subscriptionIdCreated = subscriptionCreated.id;
+
+        console.log("subsciption.created", subscriptionCreated);
+        await dd_subscriptions.update(
+          { status: "created" },
+          {
+            where: {
+              razorpay_subscription_id: subscriptionIdCreated,
+            },
+          },
+          { raw: true }
+        );
+        break;
+
+      case "subscription.paid":
+        const subscriptionPaid = payload.subscription.entity;
+
+        console.log("subsciption.created", subscriptionPaid);
+        // Update the subscription status to 'paid' in the database
+        await dd_subscriptions.update(
+          { status: "Paid" },
+          {
+            where: {
+              razorpay_subscription_id: payload.subscription.entity.id,
+            },
+          },
+          { raw: true }
+        );
+
+        break;
+
+      case "subscription.failed":
+        const subscriptionFailed = payload.subscription.entity;
+
+        console.log("subsciption.created", subscriptionFailed);
+        // Update the subscription status to 'failed' in the database
+
+        await dd_subscriptions.update(
+          { status: "Failed" },
+          {
+            where: {
+              razorpay_subscription_id: payload.subscription.entity.id,
+            },
+          },
+          { raw: true }
+        );
+        break;
+
+      default:
+        console.log("Unhandled event:", event);
+        break;
+    }
+
+    return res.status(500).send({ status: true });
   } else {
-      res.status(400).send('Invalid signature');
+    res.status(400).send("Invalid signature");
   }
 });
 
