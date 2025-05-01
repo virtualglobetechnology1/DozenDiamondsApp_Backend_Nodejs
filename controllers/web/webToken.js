@@ -2,8 +2,9 @@ const jwt = require("jsonwebtoken");
 const {
   errorResponse,
   ForbiddenError,
-  UnauthorizedError,
-} = require("./controllers/errorhandler/responseHandler");
+} = require("../errorhandler/responseHandler");
+const { UnauthorizedError } = require("socketio-jwt");
+
 const config = process.env;
 const verifyWebToken = (req, res, next) => {
   const token = req.body.token || req.query.token || req.headers.authorization;
@@ -21,9 +22,10 @@ const verifyWebToken = (req, res, next) => {
     );
   }
   try {
-    const decoded = jwt.verify(token, config.JWT_SECRET_WEB_KEY);
+    const decoded = jwt.verify(token, config.JWT_SECRET_KEY_WEB);
     req.user = decoded;
   } catch (err) {
+    console.log("here is the error from the catch: ", err);
     return errorResponse(
       res,
       new UnauthorizedError(

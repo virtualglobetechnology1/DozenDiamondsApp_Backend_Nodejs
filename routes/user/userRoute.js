@@ -1,5 +1,6 @@
 const express = require("express");
 const userRoute = express.Router();
+const auth = require("../../auth");
 const { rateLimit } = require("express-rate-limit");
 const {
   resetPassValidator,
@@ -40,6 +41,7 @@ const {
   getUserResponse,
   deleteQuestions,
 } = require("../../controllers/user/webinarQuestion");
+const verifyWebToken = require("../../controllers/web/webToken");
 
 const logInLimiter = rateLimit({
   windowMs: 2 * 60 * 1000,
@@ -56,7 +58,7 @@ userRoute.post("/generateWebToken", generateWebToken);
 
 userRoute.post("/register", logInLimiter, auth, registerUser);
 
-userRoute.post("/web-register", logInLimiter, auth, registerWebUser);
+userRoute.post("/web-register", logInLimiter, verifyWebToken, registerWebUser);
 
 userRoute.post("/login", logInLimiter, auth, userLogin);
 
