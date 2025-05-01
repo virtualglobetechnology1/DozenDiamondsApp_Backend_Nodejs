@@ -8,10 +8,13 @@ const {
   razorpayVerifyOrder,
   createOneTimeOrder,
   getAllSubscriptionPlans,
+  createPlanSubscription,
+  getRazorPayPlaneDetails,
 } = require("../../controllers/paymentGateway/razorpayController");
 const {
   getPlanDetails,
   createSubscriptionPlan,
+  verfiysubscribeUser,
 } = require("../../controllers/paymentGateway/razorpayMethods");
 const {
   razorpayWebHook,
@@ -42,6 +45,13 @@ subscriptionRoutes.get(
   isAuthenticated,
   getAllSubscriptionPlans
 );
+
+subscriptionRoutes.post(
+  "/user/:id/verfiysubscribe",
+  auth,
+  isAuthenticated,
+  verfiysubscribeUser
+);
 subscriptionRoutes.post(
   "/user/:id/create-order",
   auth,
@@ -58,5 +68,11 @@ subscriptionRoutes.post(
 
 // subscriptionRoutes.post("/user/:id/create-order", createOneTimeOrder)
 subscriptionRoutes.post("/webhook", razorpayWebHook);
+
+subscriptionRoutes.post("/createPlan",createPlanSubscription) 
+
+subscriptionRoutes.post("/getPlanDetails",getRazorPayPlaneDetails)
+
+
 
 module.exports = subscriptionRoutes;

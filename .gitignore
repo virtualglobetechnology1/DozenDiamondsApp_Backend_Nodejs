@@ -2,5 +2,3 @@
 .env
 **/*.log
 smart-api-token.txt
-/config/config.json
-taskList.md

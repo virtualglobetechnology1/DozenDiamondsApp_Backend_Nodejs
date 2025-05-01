@@ -235,12 +235,19 @@ const createOrUpdatePosition = async (
         offset: 1,
         raw: true,
       });
-      const newCumulative_cash_gain =
-        findLatestOrder.cumulative_cash_gain + cashGain;
-      await dd_orders.update(
-        { cumulative_cash_gain: newCumulative_cash_gain },
-        { where: { order_id: orderDetails.order_id } }
+      console.log(
+        "here is the latestOrder for the ladder id: ",
+        findLatestOrder,
+        orderDetails
       );
+      if (findLatestOrder != null) {
+        const newCumulative_cash_gain =
+          findLatestOrder.cumulative_cash_gain + cashGain;
+        await dd_orders.update(
+          { cumulative_cash_gain: newCumulative_cash_gain },
+          { where: { order_id: orderDetails.order_id } }
+        );
+      }
 
       await create_user_activity(
         `Position updated for ladder ${ladderDetails.lad_id}`,

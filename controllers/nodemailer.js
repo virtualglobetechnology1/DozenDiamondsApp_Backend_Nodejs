@@ -427,11 +427,7 @@ module.exports.nodemailerAttachMultipleTbls = async (
     const mailOptions = {
       from: "social.media@dozendiamonds.com",
       // to: [userDetails.email, "harshal.maheshram@dozendiamonds.com"],
-      to: [
-        "prateek.aggarwal@dozendiamonds.com",
-        "saif.rahman@dozendiamonds.com",
-        "harshal.maheshram@dozendiamonds.com",
-      ],
+      to: ["harshal.maheshram@dozendiamonds.com"],
       subject: emailSubject,
       attachments,
       template: selectedTemplate,

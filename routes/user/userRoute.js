@@ -1,8 +1,6 @@
 const express = require("express");
 const userRoute = express.Router();
-const auth = require("../../auth");
 const { rateLimit } = require("express-rate-limit");
-
 const {
   resetPassValidator,
   forgetPassWordValidator,
@@ -27,7 +25,10 @@ const {
   accountDelete,
 } = require("../../controllers/user/forgotPassword");
 
-const { generateToken } = require("../../auth/jwtJweEncryption");
+const {
+  generateToken,
+  generateWebToken,
+} = require("../../auth/jwtJweEncryption");
 
 const {
   getComponentStatus,
@@ -50,6 +51,8 @@ const emailLimiter = rateLimit({
 });
 
 userRoute.post("/generateToken", generateToken);
+
+userRoute.post("/generateWebToken", generateWebToken);
 
 userRoute.post("/register", logInLimiter, auth, registerUser);
 
@@ -97,7 +100,9 @@ userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 userRoute.put("/:id/update-account-status", auth, accountDelete);
 
 userRoute.post("/questions", auth, AddQuestions);
+userRoute.post("/questions", AddQuestions);
 
+userRoute.get("/getQuestions", getQuestions);
 userRoute.get("/getQuestions", auth, getQuestions);
 
 userRoute.post("/:id/responseQuestions", auth, addUserQuestionResponse);
