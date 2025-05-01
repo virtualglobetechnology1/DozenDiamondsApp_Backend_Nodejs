@@ -265,7 +265,8 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
             where: {
                 order_status: "OPEN",
                 order_original_id: orderObject.order_original_id,
-                broker_gtt_id: { [Op.ne]: null }
+                broker_gtt_id: { [Op.ne]: null },
+                order_follow_up: "Buy&Sell"
             },
             raw: true
         })
