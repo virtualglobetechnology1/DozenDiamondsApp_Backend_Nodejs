@@ -39,6 +39,7 @@ const getQuestions = async (req, res) => {
   try {
     const questions = await dd_questions.findAll({
       attributes: ['ques_id', 'question_test', 'options', 'question_type'],
+      where: { deletequestion: false },
       order: Sequelize.literal('RAND()'),
       limit: 15,
       raw: true
