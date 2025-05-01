@@ -25,6 +25,7 @@ const {
 
 module.exports = {
   checkCsvStatus: async (userId) => {
+    try{
     const isAbleToSendPositionCsv = await dd_positions.findAll({
       where: {
         postn_user_id: userId,
@@ -37,6 +38,7 @@ module.exports = {
       where: { lad_user_id: userId, lad_deleted: 0, isDeleteLadImp: false },
       raw: true,
     });
+
     const isAbleToSendtradeCsv = await dd_trades.findAll({
       where: {
         trade_user_id: userId,
@@ -45,7 +47,6 @@ module.exports = {
       },
       raw: true,
     });
-
     const isAbleToSendOpenBuyOrdersCsv = await dd_orders.findAll({
       where: {
         order_user_id: userId,
@@ -58,6 +59,8 @@ module.exports = {
       where: { act_user_id: userId, isDeleteUserActivity: false },
       raw: true,
     });
+
+    console.log("isAbleToSendActivityCsv",isAbleToSendActivityCsv)
     return {
       isAbleToSendCsv: {
         position: isAbleToSendPositionCsv.length == 0 ? false : true,
@@ -67,6 +70,10 @@ module.exports = {
         activity: isAbleToSendActivityCsv.length == 0 ? false : true,
       },
     };
+  }catch(err){
+    console.log(err);
+    throw err;
+  }
   },
   checkTradingMode: async (userId) => {
     try {

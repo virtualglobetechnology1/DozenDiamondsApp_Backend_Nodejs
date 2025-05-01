@@ -9,8 +9,10 @@ const { convertToUnits } = require('../reuse/conversion');
 // });
 
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_q7aB5O2oetukBz',
-    key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+    // key_id: 'rzp_test_q7aB5O2oetukBz',
+    key_id:'rzp_live_obtwaSdefyy35Y',
+    key_secret:'9eCjO00YKFqG7TDiIwWcVGrc',
+    // key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
 });
 
 const getPlanDetails = async (planId) => {
@@ -54,11 +56,11 @@ const createSubscriptionPlan = async (req, res) => {
     try {
         const userId = convertToUnits(req.params.id)
         const planId = req.body.plan_id
-
+             console.log(planId,userId)
         // Create a Razorpay subscription
         const subscription = await razorpay.subscriptions.create({
             plan_id: planId,
-            total_count: 12, 
+            total_count: 5, 
             customer_notify: 1,
             notes: {
                 customer_id: userId,    // Store customer ID (userId) in Razorpay notes
@@ -101,7 +103,7 @@ const verfiysubscribeUser = async(req,res) =>{
           }
 
           const subscription = await razorpay.subscriptions.fetch(subscriptionId);
-
+       console.log(subscription,"subscription")
           await dd_subscriptions.update({ status: subscription.status }, {
             where: {
               razorpay_subscription_id: subscriptionId,
@@ -109,10 +111,10 @@ const verfiysubscribeUser = async(req,res) =>{
             }
           });
 
-          return res.json({ status: "success", message: "Subscription details updated successfully" });
+          return successResponse(res, 200, 'Subscription created successfully:', subscription);
     } catch (error) {
         console.error(error);
-        return errorResponse(res, new InternalServerError('Subscription creation failed'), req.url);
+        return errorResponse(res, new InternalServerError('Subscription creation failed' ,500 ,'Subscription creation failed'), req.url);
     }
 }
 

@@ -772,7 +772,7 @@ const validateMpin = async (req, res) => {
           new BadRequestError(
             "Invalid M-PIN",
             400,
-            "Invalid M-PIN. Please provide the correct M-PIN."
+            "Please provide the correct M-PIN."
           ),
           req.url
         );
