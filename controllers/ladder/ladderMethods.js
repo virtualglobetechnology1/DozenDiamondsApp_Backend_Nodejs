@@ -546,10 +546,10 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
 
     // after successfull updation of ladder return from the function
     if (ladderUpdate) {
-      let type = `Open Order`;
+      let type = `Ladder Update`;
       let jsonData = {};
-      jsonData.buy_entry = convertToCurrency(ladder.order_open_price);
-      jsonData.buyQuantity = convertToUnits(ladder.order_units);
+      // jsonData.buy_entry = convertToCurrency(ladder.order_open_price);
+      // jsonData.buyQuantity = convertToUnits(ladder.order_units);
       await create_user_activity(
         `${ladder.lad_ticker} ${ladder.lad_name} Updated`,
         ladderUserId,
