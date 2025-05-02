@@ -38,6 +38,11 @@ const dd_user_response_questions = sequelizeInstance.define('dd_user_question_re
         type: DataTypes.DATE,
         allowNull: false,
         defaultValue: DataTypes.NOW
+      },
+      isDeletedResponse:{
+        type: DataTypes.TINYINT(1),
+        allowNull: false,
+        defaultValue: false
       }
       
 }, {

@@ -98,7 +98,13 @@ const {
 } = require("./orderUpdateMethods.js");
 const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
+const {
+  addOrderInRedisOrderBook,
+  removeOrderFromRedisOrderBook,
+} = require("./orderBookRedis.js");
 
+//order_lad_cash_left
+//order_lad_cash_cashneeded
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
   try {
     console.log("orderObject from createOrder", orderObject);
@@ -129,8 +135,8 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
       const isGreaterthan250 = orderObject.order_open_price >= 250;
+      const orderIsBuy = orderObject.order_type == "BUY";
       if (isGreaterthan250) {
-        const orderIsBuy = orderObject.order_type == "BUY";
         let difference = orderIsBuy
           ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
           : (
@@ -155,17 +161,26 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         }
       }
       const orderDetails = await dd_orders.create(orderObject);
+      // if (tradingMode == "REALTIME-PAPER") {
+      await addOrderInRedisOrderBook(
+        orderObject.order_stock_name,
+        orderObject.order_exchange,
+        orderObject.order_open_price,
+        orderDetails.order_id,
+        orderIsBuy ? "buy" : "sell"
+      );
 
+      // }
       console.log(orderDetails, "here is the orderDetails");
       createOrderList.push(orderDetails.dataValues);
       orderObject.order_id = orderDetails.dataValues.order_id;
-      // if (isInitialBuy) {
-      //   console.log("Adding order to queue for processing...", orderQueue);
-      //   await orderQueue.add(orderObject, {
-      //     delay: 120000,
-      //     removeOnComplete: true,
-      //   });
-      // }
+      if (isInitialBuy) {
+        console.log("Adding order to queue for processing...", orderQueue);
+        await orderQueue.add(orderObject, {
+          delay: 120000,
+          removeOnComplete: true,
+        });
+      }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
       await updateCountFieldsInAccountTbl(
@@ -599,6 +614,7 @@ const updateOrderStatusParameters = async (
     );
     console.log("================");
     // updateData.order_lad_unsold_stocks_cash_gain = ;
+    await removeOrderFromRedisOrderBook(orderId);
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
@@ -898,7 +914,12 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
             }
             const lad_inactivate_time = new Date();
             await dd_ladders_implementation.update(
-              { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
+              {
+                lad_deleted: 1,
+                lad_status: "INACTIVE",
+                lad_inactivate_time: lad_inactivate_time,
+                lad_delete_time: lad_inactivate_time,
+              },
               { where: { lad_id: ladderDetails.lad_id } }
             );
 
@@ -1041,7 +1062,12 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
           }
           const lad_inactivate_time = new Date();
           await dd_ladders_implementation.update(
-            { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
+            {
+              lad_deleted: 1,
+              lad_status: "INACTIVE",
+              lad_inactivate_time: lad_inactivate_time,
+              lad_delete_time: lad_inactivate_time,
+            },
             { where: { lad_position_id: orderObject.order_position_id } }
           );
 
@@ -5029,7 +5055,10 @@ const executeOrderForSimulation = async (
           } else {
             const lad_inactivate_time = new Date();
             await dd_ladders_implementation.update(
-              { lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time },
+              {
+                lad_status: "INACTIVE",
+                lad_inactivate_time: lad_inactivate_time,
+              },
               { where: { lad_user_id: orderObject.order_user_id } }
             );
             return { rejectedOrdersList: rejectedOrders };

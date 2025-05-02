@@ -29,11 +29,14 @@ const validateCreateLadderdata = (req, res, next) => {
       if (isNaN(lad_cash_allocated) || lad_cash_allocated <= 0) {
         return errorResponse(
           res,
-          new InternalServerError("Invalid Input", 400, "lad_cash_allocated must be a valid positive number."),
+          new InternalServerError(
+            "Invalid Input",
+            400,
+            "lad_cash_allocated must be a valid positive number."
+          ),
           req.url
         );
       }
-
 
       let divisor = Math.pow(10, Math.floor(Math.log10(lad_cash_allocated)));
       console.log(divisor);
@@ -43,9 +46,13 @@ const validateCreateLadderdata = (req, res, next) => {
     const { error: bodyError } = ladderSchema.validate(req.body);
     console.log("bodyError", bodyError);
     if (bodyError) {
-     return errorResponse(
+      return errorResponse(
         res,
-        new BadRequestError("Validation Error", 400, bodyError.details[0].message),
+        new BadRequestError(
+          "Validation Error",
+          400,
+          bodyError.details[0].message
+        ),
         req.url
       );
     }
@@ -53,7 +60,11 @@ const validateCreateLadderdata = (req, res, next) => {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError("Internal Server Error", 500, "An unexpected error occurred on the server."),
+      new InternalServerError(
+        "Internal Server Error",
+        500,
+        "An unexpected error occurred on the server."
+      ),
       req.url
     );
   }
@@ -72,7 +83,7 @@ const isUserStockInSelectedStockList = async (req, res, next) => {
       raw: true,
     });
     console.log("dd_selected_stocks ..result", result);
-    
+
     if (!result) {
       return errorResponse(
         res,
@@ -110,10 +121,9 @@ const isDuplicateLadder = async (req, res, next) => {
     if (isDuplicate) {
       return errorResponse(
         res,
-        new BadRequestError("Ladder creation failed",400,"Duplicate ladder."),
+        new BadRequestError("Ladder creation failed", 400, "Duplicate ladder."),
         req.url
-      )
-    
+      );
     }
     next();
   } catch (error) {
@@ -144,7 +154,11 @@ const validateUpdateLadStatus = (req, res, next) => {
   if (error) {
     return errorResponse(
       res,
-      new BadRequestError("Validation while updating All ladder Status Error", 400, error.details[0].message),
+      new BadRequestError(
+        "Validation while updating All ladder Status Error",
+        400,
+        error.details[0].message
+      ),
       req.url
     );
   }
@@ -158,7 +172,11 @@ const validateUpdateAllLadderStatus = (req, res, next) => {
   if (error) {
     return errorResponse(
       res,
-      new BadRequestError("Validation while updating All ladder Status Error", 400, error.details[0].message),
+      new BadRequestError(
+        "Validation while updating All ladder Status Error",
+        400,
+        error.details[0].message
+      ),
       req.url
     );
   }
@@ -170,7 +188,11 @@ const validateUpdateLadder = async (req, res, next) => {
     if (error) {
       return errorResponse(
         res,
-        new BadRequestError("Validation while updating ladder Error", 400, error.details[0].message),
+        new BadRequestError(
+          "Validation while updating ladder Error",
+          400,
+          error.details[0].message
+        ),
         req.url
       );
     }
@@ -178,7 +200,11 @@ const validateUpdateLadder = async (req, res, next) => {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError("Internal Server Error", 500, "An unexpected error occurred on the server."),
+      new InternalServerError(
+        "Internal Server Error",
+        500,
+        "An unexpected error occurred on the server."
+      ),
       req.url
     );
   }
@@ -228,6 +254,23 @@ const validateAndSearchticker = async (req, res, next) => {
     let sector = req.query.sector;
     let country = req.query.country;
     let pageLimit = 50;
+
+    let whereConditions = {
+      ticker_issuer_name: {
+        [Op.notIn]: [
+          "Nippon India Mutual Fund",
+          "First Custodian Fund (India) Ltd.,",
+        ],
+      },
+    };
+
+    if (sector) {
+      whereConditions.ticker_sector_name = sector;
+    }
+    if (country) {
+      whereConditions.ticker_country = country;
+    }
+
     let mySqlquery = {
       attributes: {
         exclude: [
@@ -248,14 +291,9 @@ const validateAndSearchticker = async (req, res, next) => {
       },
       limit: pageLimit,
       offset: pageNumber * pageLimit,
+      where: whereConditions,
     };
 
-    if (sector != "") {
-      mySqlquery.where = { ticker_sector_name: sector };
-    }
-    if (country != "") {
-      mySqlquery.where = { ticker_country: country };
-    }
     let result = await dd_ticker_list.findAll(mySqlquery);
     if (input.trim().length == " ") {
       return successResponse(res, 200, "Success", result);
@@ -277,6 +315,7 @@ const validateAndSearchticker = async (req, res, next) => {
         limit: pageLimit,
         offset: pageNumber * pageLimit,
         where: {
+          ...whereConditions,
           [Op.or]: [
             { ticker_issuer_name: { [Op.like]: `${strendWith}` } },
             { ticker: { [Op.like]: `${strendWith}` } },
@@ -296,6 +335,7 @@ const validateAndSearchticker = async (req, res, next) => {
         limit: pageLimit,
         offset: pageNumber * pageLimit,
         where: {
+          ...whereConditions,
           [Op.or]: [
             { ticker: { [Op.like]: `${afterRmvDot + "_" + beforeRmvDot}%` } },
             {
@@ -313,13 +353,22 @@ const validateAndSearchticker = async (req, res, next) => {
       return successResponse(res, 200, "Success", result);
     }
     if (!req.query.pageNumber) {
-      return errorResponse(res, new BadRequestError("", 400, "pageNumber is required in query params"), req.url);
+      return errorResponse(
+        res,
+        new BadRequestError("", 400, "pageNumber is required in query params"),
+        req.url
+      );
     }
     next();
   } catch (error) {
     console.log(error);
-    return errorResponse(res,
-      new InternalServerError(err.message, 500, "An unexpected error occurred on the server."),
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred on the server."
+      ),
       req.url
     );
   }
@@ -352,11 +401,7 @@ const validateAddStockInSstbl = (req, res, next) => {
   if (error) {
     return errorResponse(
       res,
-      new BadRequestError(
-        "Validation Error",
-        400,
-        error.details[0].message
-      ),
+      new BadRequestError("Validation Error", 400, error.details[0].message),
       req.url
     );
   }
@@ -367,7 +412,11 @@ const validateMaxStockLimit = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
     const stockInUsedCount = await dd_selected_stocks.count({
-      where: { ss_reg_id: userId, ss_removed: 0, isDeletedSelectedStocks: false },
+      where: {
+        ss_reg_id: userId,
+        ss_removed: 0,
+        isDeletedSelectedStocks: false,
+      },
     });
     console.log("stockInUsedCount", stockInUsedCount);
     if (stockInUsedCount >= 12) {
@@ -401,12 +450,16 @@ const validateTradingIsEnable = async (req, res, next) => {
     if (!userDetails) {
       return errorResponse(
         res,
-        new NotFoundError("User not found", 404, "No user found with the given ID."),
+        new NotFoundError(
+          "User not found",
+          404,
+          "No user found with the given ID."
+        ),
         req.url
       );
     }
 
-        if (userDetails.reg_enable_trading === 0) {
+    if (userDetails.reg_enable_trading === 0) {
       return errorResponse(
         res,
         new InternalServerError(
@@ -417,9 +470,8 @@ const validateTradingIsEnable = async (req, res, next) => {
         req.url
       );
     }
-   
-      next();
-    
+
+    next();
   } catch (error) {
     console.log("error", error);
     return errorResponse(

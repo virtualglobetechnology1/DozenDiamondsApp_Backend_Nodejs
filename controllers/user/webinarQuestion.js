@@ -10,6 +10,7 @@ const { Sequelize ,QueryTypes  } = require('sequelize');
 const { dd_questions } = require('../../models/questions/questionModel');
 const { sequelizeInstance } = require("../../util/database.js");
 const { dd_user_response_questions } = require("../../models/questions/userresponsequestionModel.js");
+const { dd_user_configurations } = require("../../util/associations.js");
 
 
 const AddQuestions = async (req, res) => {
@@ -38,6 +39,7 @@ const getQuestions = async (req, res) => {
   try {
     const questions = await dd_questions.findAll({
       attributes: ['ques_id', 'question_test', 'options', 'question_type'],
+      where: { deletequestion: false },
       order: Sequelize.literal('RAND()'),
       limit: 15,
       raw: true
@@ -57,6 +59,14 @@ const addUserQuestionResponse = async (req, res) => {
 
       if (!Array.isArray(userResponse) || userResponse.length === 0) {
         return res.status(400).json({ message: "userResponse array is required and cannot be empty." });
+      } 
+
+      if (userId) {
+        await dd_user_response_questions.update(
+          { isDeletedResponse: true },
+          { where: { user_id: userId } }
+        );
+
       }
   
       const insertedResponses = await Promise.all(
@@ -87,6 +97,7 @@ const addUserQuestionResponse = async (req, res) => {
         where: {
           user_id: userId,
           correct_option_index: 1,
+          isDeletedResponse:0
         },
       });
 
@@ -94,8 +105,24 @@ const addUserQuestionResponse = async (req, res) => {
         where: {
           user_id: userId,
           correct_option_index: 0,
+          isDeletedResponse:0
         },
       });
+
+      if (correctCount >= 12) {
+        const userConfiguration = await dd_user_configurations.findOne({
+          where: { reg_id: userId },
+          attributes: ['trading_mode'],
+          raw: true
+        });
+  
+        if (userConfiguration && userConfiguration.trading_mode === "REAL") {
+          await dd_user_configurations.update(
+            { isQuestionSolvedInRealTrade: true },
+            { where: { reg_id: userId } }
+          );
+        }
+      }
 
       return successResponse(res, 200, "User responses inserted successfully.",  {
         correctAnswers: correctCount ,

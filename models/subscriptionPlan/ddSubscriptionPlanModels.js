@@ -9,7 +9,10 @@ const dd_subscription_plans = sequelizeInstance.define(
             primaryKey: true,
             autoIncrement: true,
         },
-
+        subscription_id:{
+            type: DataTypes.STRING,
+            allowNull: false
+        },
         subscription_plan_name: {
             type: DataTypes.STRING,
             allowNull: false,
@@ -22,6 +25,11 @@ const dd_subscription_plans = sequelizeInstance.define(
             type: DataTypes.TEXT,
             allowNull: true,
         },
+        isDeletedSubscription:{
+            type: DataTypes.TINYINT,
+            allowNull: false,
+            defaultValue: false
+        }
     },
     {
         timestamps: true,

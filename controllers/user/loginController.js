@@ -40,6 +40,108 @@ const client = new OAuth2Client(
 );
 
 dotenv.config();
+const registerWebUser = async (req, res) => {
+  const transaction = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
+  });
+
+  try {
+    const {
+      reg_username,
+      reg_email,
+      dob,
+      reg_user_city,
+      reg_mobile,
+      reg_create_app_account,
+      reg_usr_ip_address,
+      reg_password,
+      country,
+      region,
+      city,
+      zip,
+    } = req.body;
+
+    if (!reg_username || !reg_email || !dob || !reg_mobile || !reg_password) {
+      await transaction.rollback();
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Missing fields",
+          400,
+          "Please fill all required fields."
+        ),
+        req.url
+      );
+    }
+
+    // Check if user already exists
+    const existingUser = await dd_registrations.findOne({
+      where: { reg_email },
+      transaction,
+    });
+
+    if (existingUser) {
+      await transaction.rollback();
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Email Exists",
+          400,
+          "User with this email already exists."
+        ),
+        req.url
+      );
+    }
+
+    // Create user first (empty password for now)
+    const newUser = await dd_registrations.create(
+      {
+        reg_username,
+        reg_email,
+        dob,
+        reg_user_city,
+        reg_mobile,
+        reg_create_app_account,
+        reg_usr_ip_address,
+        reg_password: "",
+        country,
+        region,
+        city,
+        zip,
+        reg_status: "ACTIVE",
+      },
+      { transaction }
+    );
+
+    const userId = newUser.reg_id;
+
+    // Hash password with userId
+    const concatenatedPassword = reg_password + userId;
+    const hashedPassword = await bcrypt.hash(concatenatedPassword, 10);
+
+    // Update password
+    await dd_registrations.update(
+      { reg_password: hashedPassword },
+      { where: { reg_id: userId }, transaction }
+    );
+
+    await transaction.commit();
+
+    return successResponse(
+      res,
+      201,
+      "Web User has been successfully registered."
+    );
+  } catch (error) {
+    console.error("Error in registerWebUser:", error.message);
+    await transaction.rollback();
+    return errorResponse(
+      res,
+      new InternalServerError(error.message, 500, error.suggestion),
+      req.url
+    );
+  }
+};
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction({
@@ -47,11 +149,13 @@ const registerUser = async (req, res) => {
   });
   try {
     performance.mark("start");
+
     const { firstName, lastName, password, emailId, mobileNo, fcm_token } =
       req.body;
 
     const fieldErrors = validateFields(req);
     if (fieldErrors.length > 0) {
+      await transaction.rollback(); // <-- added rollback
       return errorResponse(
         res,
         new BadRequestError("fieldErrors", 400, "Validation failed."),
@@ -61,6 +165,7 @@ const registerUser = async (req, res) => {
 
     const passwordErrors = validatePassword(password);
     if (passwordErrors.length > 0) {
+      await transaction.rollback(); // <-- added rollback
       return errorResponse(
         res,
         new BadRequestError(
@@ -74,6 +179,7 @@ const registerUser = async (req, res) => {
 
     const emailError = validateEmail(emailId);
     if (emailError) {
+      await transaction.rollback(); // <-- added rollback
       return errorResponse(
         res,
         new BadRequestError(
@@ -87,6 +193,7 @@ const registerUser = async (req, res) => {
 
     const phoneError = validatePhoneNumber(mobileNo);
     if (phoneError) {
+      await transaction.rollback(); // <-- added rollback
       return errorResponse(
         res,
         new BadRequestError(
@@ -100,7 +207,6 @@ const registerUser = async (req, res) => {
 
     const userName = `${firstName.trim()} ${lastName.trim()}`;
 
-    // Check if the email exists in inactive status and update
     const checkEmailExistence = await dd_registrations.findOne({
       attributes: ["reg_id"],
       where: {
@@ -138,9 +244,9 @@ const registerUser = async (req, res) => {
       );
     }
 
-    // Check if email or phone already exists
     const existenceError = await checkEmailAndPhoneExistence(emailId, mobileNo);
     if (existenceError) {
+      await transaction.rollback(); // <-- added rollback
       return errorResponse(
         res,
         new BadRequestError(
@@ -152,21 +258,21 @@ const registerUser = async (req, res) => {
       );
     }
 
-    // First create the user record (to get the user ID)
     const userRegistered = await dd_registrations.create(
       {
         reg_username: userName,
         reg_email: emailId,
-        reg_password: "", // Placeholder, will update after hashing
+        reg_password: "",
         reg_mobile: mobileNo,
       },
       { transaction }
     );
+
     if (fcm_token) {
       await upsertFcmToken(userRegistered.reg_id, fcm_token, transaction);
     }
 
-    const userIdPK = userRegistered.reg_id; // Get assigned user ID
+    const userIdPK = userRegistered.reg_id;
     let encryptedPassword = "";
     const canBeUsedWithConcatenationLogic = userIdPK >= 5150;
     if (canBeUsedWithConcatenationLogic) {
@@ -175,13 +281,12 @@ const registerUser = async (req, res) => {
     } else {
       encryptedPassword = await bcrypt.hash(password, 10);
     }
-    // Update the user record with hashed password
+
     await dd_registrations.update(
       { reg_password: encryptedPassword },
       { where: { reg_id: userIdPK }, transaction }
     );
 
-    // Insert trading modes
     const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
     const existingCount = await dd_recent_run.count({
       where: { user_id: userIdPK },
@@ -229,7 +334,6 @@ const registerUser = async (req, res) => {
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
     const duration = performance.getEntriesByName("registerUser")[0].duration;
-
     performanceLogger.info(`registerUser took ${duration}ms`);
 
     return successResponse(res, 201, "User has been successfully registered.");
@@ -245,17 +349,20 @@ const registerUser = async (req, res) => {
 };
 
 const userLogin = async (req, res) => {
+  const transaction = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
+  });
   try {
     performance.mark("start");
+
     const { useremail, password, fcm_token } = req.body;
     console.log("req.body", req.body);
     console.log(useremail, password, fcm_token, "2090");
 
     const isEmailValid = emailRegex.test(useremail);
-    const transaction = await sequelizeInstance.transaction({
-      isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
-    });
+
     if (!isEmailValid) {
+      await transaction.rollback(); // Rollback if invalid email
       return errorResponse(
         res,
         new BadRequestError(
@@ -285,6 +392,7 @@ const userLogin = async (req, res) => {
     console.log("user", user);
 
     if (!user) {
+      await transaction.rollback(); // Rollback if user not found
       return errorResponse(
         res,
         new NotFoundError(
@@ -297,6 +405,7 @@ const userLogin = async (req, res) => {
     }
 
     if (!user.reg_create_app_account == 0) {
+      await transaction.rollback(); // Rollback if account creation status is not valid
       return errorResponse(
         res,
         new BadRequestError(
@@ -309,6 +418,7 @@ const userLogin = async (req, res) => {
     }
 
     if (!user.reg_email_verify) {
+      await transaction.rollback(); // Rollback if email is not verified
       return res.status(400).json({
         status: false,
         error: {
@@ -337,6 +447,7 @@ const userLogin = async (req, res) => {
         isPasswordValid = await bcrypt.compare(password, user.reg_password);
       }
       if (!isPasswordValid) {
+        await transaction.rollback(); // Rollback if password is invalid
         return errorResponse(
           res,
           new BadRequestError(
@@ -348,16 +459,20 @@ const userLogin = async (req, res) => {
         );
       }
     }
+
     const checkDetails = await dd_user_account_details.findOne({
       where: { account_user_id: user.reg_id, isAccountDetailsDeleted: false },
     });
+
     const recent_run = await dd_recent_run.findOne({
       where: { user_id: user.reg_id, trading_mode: "SIMULATION-PAPER" },
       raw: true,
     });
+
     if (fcm_token) {
       await upsertFcmToken(user.reg_id, fcm_token, transaction);
     }
+
     if (!checkDetails) {
       await dd_user_account_details.create(
         {
@@ -372,71 +487,28 @@ const userLogin = async (req, res) => {
         },
         { transaction }
       );
+
       await dd_user_configurations.create(
         { reg_id: user.reg_id },
         { transaction }
       );
-      await transaction.commit();
-      const emailExists = await web_personal.findOne({
-        where: { CompanyEmail: user.reg_email },
-        attributes: ["CompanyEmail"],
-      });
-
-      if (!emailExists) {
-        try {
-          await dd_login_audit.create({
-            type: "Password Login",
-            email: user.reg_email,
-          });
-        } catch (auditError) {
-          console.error("Audit creation failed:", auditError.message);
-          return errorResponse(
-            res,
-            new InternalServerError(
-              "Server error",
-              500,
-              "Failed to create audit log."
-            ),
-            req.url
-          );
-        }
-      }
-
-      return res.json({
-        status: true,
-        data: {
-          reg_id: user.reg_id,
-          reg_username: user.reg_username,
-          reg_email: user.reg_email,
-          reg_mpin_exist: !!user.reg_mpin,
-          broker_admin: user.broker_admin,
-          is_super: isSuperPasswordValid ? true : false,
-        },
-        message: "User has been logged in successfully.",
-      });
     }
+
+    // Handling trading modes
     const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
     const userId = user.reg_id;
 
     const existingCount = await dd_recent_run.count({
-      where: {
-        user_id: userId,
-      },
+      where: { user_id: userId },
     });
 
     if (existingCount < 3) {
-      // Insert the trading modes for the user
       for (const mode of tradingModes) {
-        // Check if this specific trading mode already exists for the user
         const existingMode = await dd_recent_run.count({
-          where: {
-            user_id: userId,
-            trading_mode: mode,
-          },
+          where: { user_id: userId, trading_mode: mode },
         });
 
         if (existingMode === 0) {
-          // Insert the trading mode if it doesn't already exist for this user
           await dd_recent_run.create({
             user_id: userId,
             recent_run_id: 0,
@@ -453,6 +525,7 @@ const userLogin = async (req, res) => {
     const emailExists = await web_personal.findOne({
       where: { CompanyEmail: user.reg_email },
     });
+
     if (!emailExists) {
       try {
         await dd_login_audit.create({
@@ -460,6 +533,7 @@ const userLogin = async (req, res) => {
           email: user.reg_email,
         });
       } catch (auditError) {
+        await transaction.rollback(); // Rollback on audit error
         console.error("Audit creation failed:", auditError.message);
         return errorResponse(
           res,
@@ -473,12 +547,15 @@ const userLogin = async (req, res) => {
       }
     }
 
-    await transaction.commit();
+    // Final commit
+    await transaction.commit(); // <-- Commit only at the end after all actions
+
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
     const duration = performance.getEntriesByName("registerUser")[0].duration;
 
     performanceLogger.info(`registerUser took ${duration}ms`);
+
     return successResponse(res, 200, "User has been logged in successfully.", {
       reg_id: user.reg_id,
       reg_username: user.reg_username,
@@ -489,6 +566,7 @@ const userLogin = async (req, res) => {
       is_super: isSuperPasswordValid,
     });
   } catch (error) {
+    await transaction.rollback(); // Rollback in case of catch block error
     console.error("Login error:", error);
     return errorResponse(
       res,
@@ -557,6 +635,7 @@ const generateMpin = async (req, res) => {
       const user = await dd_registrations.findByPk(userId, { transaction });
 
       if (!user) {
+        await transaction.rollback(); // <-- rollback added here
         return errorResponse(
           res,
           new NotFoundError(
@@ -568,15 +647,13 @@ const generateMpin = async (req, res) => {
         );
       }
 
-      const mpinExist = await dd_registrations.findOne(
-        {
-          where: {
-            reg_mpin: mPinNo,
-            reg_id: userId,
-          },
+      const mpinExist = await dd_registrations.findOne({
+        where: {
+          reg_mpin: mPinNo,
+          reg_id: userId,
         },
-        { transaction }
-      );
+        transaction,
+      });
 
       if (mpinExist) {
         await transaction.rollback();
@@ -592,8 +669,7 @@ const generateMpin = async (req, res) => {
       } else {
         const [mpinGenerated] = await dd_registrations.update(
           { reg_mpin: mPinNo },
-          { where: { reg_id: userId } },
-          { transaction }
+          { where: { reg_id: userId }, transaction }
         );
 
         if (!mpinGenerated) {
@@ -608,6 +684,8 @@ const generateMpin = async (req, res) => {
             req.url
           );
         }
+
+        await transaction.commit(); // <-- Don't forget to commit here
 
         return successResponse(
           res,
@@ -678,6 +756,7 @@ const validateMpin = async (req, res) => {
       if (fcm_token) {
         await upsertFcmToken(userId, fcm_token, transaction);
       }
+
       const mpinExist = await dd_registrations.findOne({
         where: {
           reg_mpin: mPinNo,
@@ -693,7 +772,7 @@ const validateMpin = async (req, res) => {
           new BadRequestError(
             "Invalid M-PIN",
             400,
-            "Invalid M-PIN. Please provide the correct M-PIN."
+            "Please provide the correct M-PIN."
           ),
           req.url
         );
@@ -715,6 +794,7 @@ const validateMpin = async (req, res) => {
           );
         } catch (auditError) {
           console.error("Audit creation failed:", auditError.message);
+          await transaction.rollback(); // <-- rollback here if audit fails
           return errorResponse(
             res,
             new InternalServerError(
@@ -726,12 +806,17 @@ const validateMpin = async (req, res) => {
           );
         }
       }
+
+      await transaction.commit(); // <-- Commit after everything succeeds
+
       return successResponse(res, 200, "M-PIN is validated successfully!", {
         description: "M-PIN validation successful",
         suggestion: "You can now proceed with your request.",
       });
     }
   } catch (err) {
+    console.error("Validate M-PIN error:", err);
+    await transaction.rollback(); // <-- rollback in catch
     return errorResponse(
       res,
       new InternalServerError(
@@ -914,5 +999,6 @@ module.exports = {
   registerUser,
   generateMpin,
   validateMpin,
+  registerWebUser,
   handleGoogleAuthentication,
 };

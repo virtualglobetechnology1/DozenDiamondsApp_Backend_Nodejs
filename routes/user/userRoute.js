@@ -2,7 +2,6 @@ const express = require("express");
 const userRoute = express.Router();
 const auth = require("../../auth");
 const { rateLimit } = require("express-rate-limit");
-
 const {
   resetPassValidator,
   forgetPassWordValidator,
@@ -15,6 +14,7 @@ const {
   validateMpin,
   googleAuthenication,
   handleGoogleAuthentication,
+  registerWebUser,
 } = require("../../controllers/user/loginController");
 
 const {
@@ -26,12 +26,22 @@ const {
   accountDelete,
 } = require("../../controllers/user/forgotPassword");
 
-const { generateToken, generateWebToken } = require("../../auth/jwtJweEncryption");
+const {
+  generateToken,
+  generateWebToken,
+} = require("../../auth/jwtJweEncryption");
 
 const {
   getComponentStatus,
 } = require("../../controllers/componentStatus/component");
-const { AddQuestions, getQuestions, addUserQuestionResponse, getUserResponse, deleteQuestions } = require("../../controllers/user/webinarQuestion");
+const {
+  AddQuestions,
+  getQuestions,
+  addUserQuestionResponse,
+  getUserResponse,
+  deleteQuestions,
+} = require("../../controllers/user/webinarQuestion");
+const verifyWebToken = require("../../controllers/web/webToken");
 
 const logInLimiter = rateLimit({
   windowMs: 2 * 60 * 1000,
@@ -43,9 +53,12 @@ const emailLimiter = rateLimit({
 });
 
 userRoute.post("/generateToken", generateToken);
+
 userRoute.post("/generateWebToken", generateWebToken);
 
 userRoute.post("/register", logInLimiter, auth, registerUser);
+
+userRoute.post("/web-register", logInLimiter, verifyWebToken, registerWebUser);
 
 userRoute.post("/login", logInLimiter, auth, userLogin);
 
@@ -88,14 +101,16 @@ userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 
 userRoute.put("/:id/update-account-status", auth, accountDelete);
 
-userRoute.post("/questions",AddQuestions);
+userRoute.post("/questions", auth, AddQuestions);
+userRoute.post("/questions", AddQuestions);
 
 userRoute.get("/getQuestions", getQuestions);
+userRoute.get("/getQuestions", auth, getQuestions);
 
-userRoute.post("/:id/responseQuestions",  addUserQuestionResponse);
+userRoute.post("/:id/responseQuestions", auth, addUserQuestionResponse);
 
-userRoute.get("/:id/getUserResponse", getUserResponse);
+userRoute.get("/:id/getUserResponse", auth, getUserResponse);
 
-userRoute.post("/:id/deleteQuestions", deleteQuestions);
+userRoute.post("/:id/deleteQuestions", auth, deleteQuestions);
 
 module.exports = { userRoute };

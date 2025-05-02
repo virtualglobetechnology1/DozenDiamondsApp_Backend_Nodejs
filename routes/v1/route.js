@@ -46,6 +46,8 @@ const {
   handleWebsocket,
 } = require("../../controllers/websocket/websocketController.js");
 const adminRouter = require("./adminRoutes.js");
+const { withdrawFundsRoute } = require("./withdrawFundsRoutes.js");
+const profileRouter = require("./profileRoutes.js");
 
 const router = express.Router();
 
@@ -70,6 +72,7 @@ router.use("/", simulationRouter);
 router.use("/", activityRouter);
 router.use("/", whatsAppRouter);
 router.use("/", watchListRouter);
+router.use("/", profileRouter);
 
 //
 router.use("/", contanctSupportRouter);
@@ -86,6 +89,7 @@ router.use("/", sharkhanRouter);
 router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
 router.use("/", cron);
+router.use("/user/:id/withdrawFunds", withdrawFundsRoute);
 // =======
 // router.use("/", upstocksRouter);
 // router.use("/", iiflRouter);
@@ -121,9 +125,5 @@ router.use("/", recentRunRouter);
 
 //parameters recommendation
 router.use("/", stockParameterRecommendationRouter);
-
-router.use("/", (req, res) => {
-  res.status(200).json({ message: "UAT Server is healthy..." });
-});
 
 module.exports = { router };

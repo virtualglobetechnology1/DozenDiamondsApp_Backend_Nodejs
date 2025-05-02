@@ -25,6 +25,7 @@ const getProfitVsPriceOrders = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
 
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -45,7 +46,8 @@ const getProfitVsPriceOrders = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     console.log("previousOrders", previousOrders);
@@ -65,7 +67,8 @@ const getProfitVsPriceOrders = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
     console.log("filteredOrders", filteredOrders);
 
@@ -117,7 +120,7 @@ const getProfitVsPriceOrders = async (req, res) => {
 const getExtraCashVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -138,7 +141,8 @@ const getExtraCashVsPrice = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     const cumulativeExtraCashGenerated = previousOrders.reduce(
@@ -159,7 +163,8 @@ const getExtraCashVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -216,7 +221,7 @@ const getExtraCashVsPrice = async (req, res) => {
 const getAverageCostVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -237,7 +242,8 @@ const getAverageCostVsPrice = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     const cumulativeClosedUnits = previousOrders.reduce(
@@ -266,7 +272,8 @@ const getAverageCostVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -325,7 +332,7 @@ const getAverageCostVsPrice = async (req, res) => {
 const getAverageCostVsNumberOfStocks = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -346,7 +353,8 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     const cumulativeClosedUnits = previousOrders.reduce(
@@ -371,7 +379,8 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -429,7 +438,7 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
 const getPriceVsValue = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -450,7 +459,8 @@ const getPriceVsValue = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     const cumulativeClosedUnits = previousOrders.reduce(
@@ -472,7 +482,8 @@ const getPriceVsValue = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -528,6 +539,7 @@ const getPriceVsValue = async (req, res) => {
 const getPriceVsLaddersValue = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
     if (!user_id || !stock_name || !startDate || !endDate) {
       throw new BadRequestError(
@@ -547,7 +559,8 @@ const getPriceVsLaddersValue = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     const cumulativeClosedUnits = previousOrders.reduce(
@@ -595,7 +608,8 @@ const getPriceVsLaddersValue = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -674,6 +688,7 @@ const getPriceVsLaddersValue = async (req, res) => {
 const getDifferentialSellingPriceVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
     if (!user_id || !stock_name || !startDate || !endDate) {
       throw new BadRequestError(
@@ -697,7 +712,8 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
     if (!orderDetails || orderDetails.length === 0) {
       return successResponse(
@@ -777,7 +793,7 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
 const getUnsettledClosedBuys = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -802,7 +818,8 @@ const getUnsettledClosedBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -932,7 +949,7 @@ const getUnsettledClosedBuys = async (req, res) => {
 const getSettledClosedBuys = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+   const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -957,7 +974,8 @@ const getSettledClosedBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -1094,7 +1112,7 @@ const getSettledClosedBuys = async (req, res) => {
 const getUnsettledRecentBuys = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1119,7 +1137,8 @@ const getUnsettledRecentBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -1254,7 +1273,7 @@ const getUnsettledRecentBuys = async (req, res) => {
 const getSettledRecentBuys = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1279,7 +1298,8 @@ const getSettledRecentBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -1423,7 +1443,7 @@ const getSettledRecentBuys = async (req, res) => {
 const getAllTrade = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1448,7 +1468,8 @@ const getAllTrade = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -1523,7 +1544,7 @@ const getAllTrade = async (req, res) => {
 const getAlphaVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1548,7 +1569,8 @@ const getAlphaVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -1633,7 +1655,7 @@ const getAlphaVsPrice = async (req, res) => {
 const getAlphaGainVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1658,7 +1680,8 @@ const getAlphaGainVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -1809,7 +1832,7 @@ const fetchUserVisitedTicker = async (req, res) => {
       new InternalServerError(
         error.message,
         500,
-        "An unexpected error occurred while Alpha vs Price graph data."
+        "An unexpected error occurred while fetching user visited data."
       ),
       req.url
     );
@@ -1819,6 +1842,7 @@ const fetchUserVisitedTicker = async (req, res) => {
 const downloadProfitVsPriceCsv = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1839,7 +1863,8 @@ const downloadProfitVsPriceCsv = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
     const cumulativeCashGain = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
@@ -1857,7 +1882,8 @@ const downloadProfitVsPriceCsv = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -1938,10 +1964,11 @@ const downloadProfitVsPriceCsv = async (req, res) => {
   }
 };
 
-const downloadExtraCashVsPrice = async (req, res) => {
+
+const downloadNoOfStockVsPriceCsv = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1962,7 +1989,128 @@ const downloadExtraCashVsPrice = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
+    );
+    const cumulativeCashGain = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_cash_gain || 0),
+      0
+    );
+    const cumulativeClosedUnits = previousOrders.reduce(
+      (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
+      0
+    );
+
+    const filteredOrders = await getFilteredOrderFromStartDateToEndDate(
+      today,
+      start,
+      end,
+      momentEndDate,
+      currentDate,
+      stock_name,
+      user_id,
+      tradingMode
+    );
+
+    if (!filteredOrders || filteredOrders.length === 0) {
+      return successResponse(
+        res,
+        200,
+        "No orders found in the specified date range."
+      );
+    }
+
+    let cumulative_cash_gain = 0;
+    let cumulative_units = 0;
+
+    const responseData = filteredOrders.map((order, index) => {
+      const orderCashGain = convertToCurrency(order.order_cash_gain);
+
+      console.log("here is the order cash gain for download ", orderCashGain);
+      const orderUnits = order.order_closed_units;
+      console.log("here is the order units for download ", orderUnits);
+      const price = convertToCurrency(order.order_open_price);
+      console.log("here is the price for download ", price);
+
+      cumulative_cash_gain += parseFloat(orderCashGain);
+      cumulative_units += orderUnits;
+      console.log(
+        "here is the price for cumulative_cash_gain ",
+        cumulative_cash_gain
+      );
+      console.log("here is the price for cumulative_units ", cumulative_units);
+      return {
+        trade_number: index + 1,
+        stock_name: order.order_stock_name,
+        price: price,
+        execution_price: convertToCurrency(order.order_execution_price),
+        Units: orderUnits,
+        type: order.order_type,
+        "cash gain": orderCashGain,
+        cumulative_cash_gain: cumulative_cash_gain,
+        cumulative_units: cumulative_units,
+        profit: cumulative_cash_gain + price * cumulative_units,
+      };
+    });
+
+    if (cumulativeCashGain > 0 || cumulativeClosedUnits > 0) {
+      responseData.unshift({
+        trade_number: 0,
+        stock_name: stock_name,
+        Units: cumulativeClosedUnits,
+        type: "Cumulative",
+        "cash gain": cumulativeCashGain,
+      });
+    }
+    const finalResult = responseData;
+    const csv_name = "No. of Stock Vs Price";
+    await customCsvFunction(finalResult, user_id, csv_name, res);
+
+    return successResponse(res, 200, "The No. of stock vs price CSV file has been generated and sent to your email.", {
+      success: {
+        description: "Graph data fetched successfully",
+        suggestion: "No further action required",
+      },
+    });
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while profit vs price CSV file graph data."
+      ),
+      req.url
+    );
+  }
+};
+
+const downloadExtraCashVsPrice = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+   const tradingMode = req.current_trading_mode;
+    const { stock_name, startDate, endDate } = req.body;
+
+    if (!user_id || !stock_name || !startDate || !endDate) {
+      throw new BadRequestError(
+        "Missing required parameters: user_id, stock_name, startDate, or endDate"
+      );
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
+    const currentDate = moment(moment().format())
+      .subtract(5, "hour")
+      .subtract(30, "minute");
+
+    const previousOrders = await getPreviousOrderByStartDate(
+      start,
+      stock_name,
+      user_id,
+      tradingMode
     );
 
     const cumulativeExtraCashGenerated = previousOrders.reduce(
@@ -1978,7 +2126,8 @@ const downloadExtraCashVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -2035,7 +2184,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
 const downloadAverageCostVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2056,7 +2205,8 @@ const downloadAverageCostVsPrice = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     const cumulativeClosedUnits = previousOrders.reduce(
@@ -2085,7 +2235,8 @@ const downloadAverageCostVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -2152,7 +2303,7 @@ const downloadAverageCostVsPrice = async (req, res) => {
 const downloadAverageCostVsNumberOfStocks = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+   const tradingMode= req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2173,7 +2324,8 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     const cumulativeClosedUnits = previousOrders.reduce(
@@ -2198,7 +2350,8 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -2264,7 +2417,7 @@ const downloadPriceVsValue = async (req, res) => {
     const user_id = convertToUnits(req.params.id);
 
     const { stock_name, startDate, endDate } = req.body;
-
+     const tradingMode = req.current_trading_mode;
     if (!user_id || !stock_name || !startDate || !endDate) {
       throw new BadRequestError(
         "Missing required parameters: user_id, stock_name, startDate, or endDate"
@@ -2283,7 +2436,8 @@ const downloadPriceVsValue = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     const cumulativeClosedUnits = previousOrders.reduce(
@@ -2305,7 +2459,8 @@ const downloadPriceVsValue = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -2368,6 +2523,7 @@ const downloadNumberOfStocksVsValue = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
     const { stock_name, startDate, endDate } = req.body;
+    const tradingMode = req.current_trading_mode;
     if (!user_id || !stock_name || !startDate || !endDate) {
       throw new BadRequestError(
         "Missing required parameters: user_id, stock_name, startDate, or endDate"
@@ -2383,7 +2539,8 @@ const downloadNumberOfStocksVsValue = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
     const cumulativeClosedUnits = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
@@ -2402,7 +2559,8 @@ const downloadNumberOfStocksVsValue = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
     if (!filteredOrders || filteredOrders.length === 0) {
       return successResponse(
@@ -2463,6 +2621,7 @@ const downloadPriceVsLaddersValue = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
     const { stock_name, startDate, endDate } = req.body;
+    const tradingMode = req.current_trading_mode;
     if (!user_id || !stock_name || !startDate || !endDate) {
       throw new BadRequestError(
         "Missing required parameters: user_id, stock_name, startDate, or endDate"
@@ -2478,7 +2637,8 @@ const downloadPriceVsLaddersValue = async (req, res) => {
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
     const cumulativeClosedUnits = previousOrders.reduce(
       (sum, order) => sum + convertToCurrency(order.order_closed_units || 0),
@@ -2518,7 +2678,8 @@ const downloadPriceVsLaddersValue = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
     if (!filteredOrders || filteredOrders.length === 0) {
       return successResponse(
@@ -2601,6 +2762,7 @@ const downloadPriceVsLaddersValue = async (req, res) => {
 const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
     if (!user_id || !stock_name || !startDate || !endDate) {
       throw new BadRequestError(
@@ -2624,7 +2786,8 @@ const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
     if (!orderDetails || orderDetails.length === 0) {
       return successResponse(
@@ -2709,7 +2872,7 @@ const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
 const downloadUnsettledClosedBuys = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2734,7 +2897,8 @@ const downloadUnsettledClosedBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -2847,7 +3011,7 @@ const downloadUnsettledClosedBuys = async (req, res) => {
 const downloadSettledClosedBuys = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2872,7 +3036,8 @@ const downloadSettledClosedBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id ,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -2982,7 +3147,7 @@ const downloadSettledClosedBuys = async (req, res) => {
 const downloadUnsettledRecentBuys = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -3007,7 +3172,8 @@ const downloadUnsettledRecentBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -3144,7 +3310,7 @@ const downloadUnsettledRecentBuys = async (req, res) => {
 const downloadSettledRecentBuys = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -3169,7 +3335,8 @@ const downloadSettledRecentBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -3290,7 +3457,7 @@ const downloadSettledRecentBuys = async (req, res) => {
 const downloadAllTrade = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -3315,7 +3482,8 @@ const downloadAllTrade = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -3380,7 +3548,7 @@ const downloadAllTrade = async (req, res) => {
 const downloadPriceVsAlpha = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -3405,7 +3573,8 @@ const downloadPriceVsAlpha = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -3499,7 +3668,7 @@ const downloadPriceVsAlpha = async (req, res) => {
 const downloadAlphaGainVsPrice = async (req, res) => {
   try {
     const user_id = convertToUnits(req.params.id);
-
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -3524,7 +3693,8 @@ const downloadAlphaGainVsPrice = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id
+      user_id,
+      tradingMode
     );
 
     if (!orderDetails || orderDetails.length === 0) {
@@ -3674,4 +3844,5 @@ module.exports = {
   downloadAllTrade,
   downloadPriceVsAlpha,
   downloadAlphaGainVsPrice,
+  downloadNoOfStockVsPriceCsv
 };

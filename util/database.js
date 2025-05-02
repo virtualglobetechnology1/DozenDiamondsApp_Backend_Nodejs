@@ -1,5 +1,6 @@
 const { Sequelize } = require("sequelize");
 const dbConfig = require("../config/config");
+const { customDataBaseQueryLogger } = require("./logger");
 
 const sequelizeInstance = new Sequelize(
   dbConfig.database,
@@ -16,7 +17,7 @@ const sequelizeInstance = new Sequelize(
       idle: 2000,
     },
     timezone: "-05:30",
-    logging: false,
+    logging: customDataBaseQueryLogger,
   }
 );
 

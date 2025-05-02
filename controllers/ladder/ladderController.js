@@ -1,6 +1,7 @@
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
+
 const {
   createLadderName,
   transformedLadderData,
@@ -120,6 +121,7 @@ const {
 const {
   calculateLadderParameters,
 } = require("../resetAccount/resetAccountMethod");
+const { addOrderInRedisOrderBook } = require("../order/orderBookRedis");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -186,7 +188,7 @@ const implementTheLadder = async (req, res, next) => {
           continue_trading_after_hitting_target_price,
         lad_cash_assigned: lad_cash_assigned,
         recent_run: recentRun?.dataValues?.recent_run_id,
-        lad_inactivate_time: lad_inactivate_time
+        lad_inactivate_time: lad_inactivate_time,
       },
       { transaction }
     );
@@ -326,6 +328,7 @@ const implementTheLadder = async (req, res, next) => {
     await transaction.commit();
     next();
   } catch (error) {
+    await transaction.rollback();
     const userId = convertToUnits(req.params.id);
 
     await create_user_activity(
@@ -336,11 +339,9 @@ const implementTheLadder = async (req, res, next) => {
       "Logging Bugs",
       4,
       null,
-      res,
-      transaction
+      res
     );
 
-    await transaction.rollback();
     return errorResponse(
       res,
       new InternalServerError(
@@ -400,6 +401,7 @@ const saveLadderDefinition = async (req, res, next) => {
     next();
     // await successResponse(res, 201, "Ladder created successfully")
   } catch (error) {
+    await transaction.rollback();
     console.log(error);
     const userId = convertToUnits(req.params.id);
     await create_user_activity(
@@ -410,10 +412,9 @@ const saveLadderDefinition = async (req, res, next) => {
       "Logging Bugs",
       4,
       null,
-      res,
-      transaction
+      res
     );
-    await transaction.rollback();
+
     return errorResponse(
       res,
       new InternalServerError(
@@ -1114,7 +1115,12 @@ const softDeleteLadderApi = async (req, res) => {
     if (convertToUnits(ladderDetails.lad_current_quantity) <= 0) {
       const lad_inactivate_time = new Date();
       await dd_ladders_implementation.update(
-        { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
+        {
+          lad_deleted: 1,
+          lad_status: "INACTIVE",
+          lad_inactivate_time: lad_inactivate_time,
+          lad_delete_time: lad_inactivate_time,
+        },
         { where: { lad_id: ladderDetails.lad_id } }
       );
 
@@ -1246,7 +1252,12 @@ const softDeleteLadderApi = async (req, res) => {
       }
       const lad_inactivate_time = new Date();
       await dd_ladders_implementation.update(
-        { lad_deleted: 1, lad_status: "INACTIVE", lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
+        {
+          lad_deleted: 1,
+          lad_status: "INACTIVE",
+          lad_inactivate_time: lad_inactivate_time,
+          lad_delete_time: lad_inactivate_time,
+        },
         { where: { lad_id: ladderDetails.lad_id } }
       );
 
@@ -1704,8 +1715,7 @@ const mergeLadders = async (req, res) => {
     const time_stamp = new Date();
     if (merge_ladder_data.lad_status == "ACTIVE") {
       merge_ladder_data.lad_activate_time = time_stamp;
-    }
-    else if (merge_ladder_data.lad_status == "INACTIVE") {
+    } else if (merge_ladder_data.lad_status == "INACTIVE") {
       merge_ladder_data.lad_inactivate_time = time_stamp;
     }
 
@@ -1746,7 +1756,15 @@ const mergeLadders = async (req, res) => {
       order_follow_up: "Buy&Sell",
     };
     const result = await dd_orders.create(orderData);
-
+    if (tradingMode == "REALTIME-PAPER") {
+      await addOrderInRedisOrderBook(
+        orderData.order_stock_name,
+        orderData.order_exchange,
+        orderData.order_open_price,
+        result.order_id,
+        "sell"
+      );
+    }
     await dd_orders.update(
       { recent_run: recentRun?.dataValues?.recent_run_id },
       {
@@ -1778,7 +1796,15 @@ const mergeLadders = async (req, res) => {
       order_follow_up: "Buy&Sell",
     };
     const results = await dd_orders.create(orderData);
-
+    if (tradingMode == "REALTIME-PAPER") {
+      await addOrderInRedisOrderBook(
+        orderData.order_stock_name,
+        orderData.order_exchange,
+        orderData.order_open_price,
+        result.order_id,
+        "buy"
+      );
+    }
     await dd_orders.update(
       { recent_run: recentRun?.dataValues?.recent_run_id },
       {
@@ -3089,7 +3115,12 @@ const moveFundsToLadder = async (req, res) => {
         await modifyLadder(to_lad_id, id, ladderObject);
         const lad_inactivate_time = new Date();
         const ladderUpdate = await dd_ladders_implementation.update(
-          { lad_status: "INACTIVE", lad_deleted: 1, lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
+          {
+            lad_status: "INACTIVE",
+            lad_deleted: 1,
+            lad_inactivate_time: lad_inactivate_time,
+            lad_delete_time: lad_inactivate_time,
+          },
           { where: { lad_id: from_lad_id } }
         );
 
@@ -3525,7 +3556,12 @@ const resetLadder = async (req, res) => {
       );
       const lad_inactivate_time = new Date();
       await dd_ladders_implementation.update(
-        { lad_status: "INACTIVE", lad_deleted: 1, lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
+        {
+          lad_status: "INACTIVE",
+          lad_deleted: 1,
+          lad_inactivate_time: lad_inactivate_time,
+          lad_delete_time: lad_inactivate_time,
+        },
         { where: { lad_id: ladderDetails.lad_id } }
       );
 
@@ -3573,7 +3609,7 @@ const resetLadder = async (req, res) => {
           ladderDetails.continue_trading_after_hitting_target_price,
         lad_cash_assigned: ladderParameters.cashAssigned,
         recent_run: recentRun?.dataValues?.recent_run_id,
-        lad_inactivate_time: lad_inactivate_time
+        lad_inactivate_time: lad_inactivate_time,
       });
 
       return successResponse(res, 200, "ladder successfully reset.");
@@ -3698,7 +3734,12 @@ const resetLadder = async (req, res) => {
       }
       const lad_inactivate_time = new Date();
       await dd_ladders_implementation.update(
-        { lad_status: "INACTIVE", lad_deleted: 1, lad_inactivate_time: lad_inactivate_time, lad_delete_time: lad_inactivate_time },
+        {
+          lad_status: "INACTIVE",
+          lad_deleted: 1,
+          lad_inactivate_time: lad_inactivate_time,
+          lad_delete_time: lad_inactivate_time,
+        },
         { where: { lad_id: ladderDetails.lad_id } }
       );
 
@@ -3706,7 +3747,7 @@ const resetLadder = async (req, res) => {
 
       const newUnallocatedCash =
         convertToCurrency(sellOrderObject.order_open_price) *
-        convertToUnits(ladderDetails.lad_current_quantity) +
+          convertToUnits(ladderDetails.lad_current_quantity) +
         convertToCurrency(ladderDetails.lad_cash_needed);
       const userAccountDetails = await dd_user_account_details.findOne({
         attributes: ["account_unallocated_cash"],
