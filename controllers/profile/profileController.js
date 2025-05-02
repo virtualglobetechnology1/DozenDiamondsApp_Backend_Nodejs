@@ -1,4 +1,8 @@
-const { dd_registrations } = require("../../util/associations");
+const { dd_broker } = require("../../models/broker/brokerModel");
+const {
+  dd_registrations,
+  dd_user_configurations,
+} = require("../../util/associations");
 const {
   successResponse,
   errorResponse,
@@ -21,8 +25,10 @@ const getUserDetails = async (req, res) => {
         "reg_mobile",
         "reg_user_city",
         "reg_country",
+        "reg_datetime",
       ],
       where: { reg_id: id },
+      raw: true,
     });
 
     if (!userDetails) {
@@ -33,7 +39,32 @@ const getUserDetails = async (req, res) => {
       );
     }
 
-    return successResponse(res, 200, "User details", userDetails);
+    const userConfig = await dd_user_configurations.findOne({
+      attributes: ["broker_id"],
+      where: { reg_id: id },
+    });
+
+    let brokerName = null;
+    let clientCode = null;
+
+    if (userConfig && userConfig.broker_id) {
+      const brokerDetails = await dd_broker.findOne({
+        attributes: ["broker_name", "broker_api_credentials"],
+        where: { broker_id: userConfig.broker_id },
+        raw: true,
+      });
+
+      if (brokerDetails) {
+        brokerName = brokerDetails.broker_name;
+        clientCode = brokerDetails.broker_api_credentials?.client_code;
+      }
+    }
+    const responsePayload = {
+      ...userDetails,
+      broker_name: brokerName,
+      client_code: clientCode,
+    };
+    return successResponse(res, 200, "User details", responsePayload);
   } catch (error) {
     console.log("error", error);
 
@@ -89,13 +120,40 @@ const updateUserDetails = async (req, res) => {
         "reg_country",
       ],
       where: { reg_id: id },
+      raw: true,
     });
+    const userConfig = await dd_user_configurations.findOne({
+      attributes: ["broker_id"],
+      where: { reg_id: id },
+      raw: true,
+    });
+
+    let brokerName = null;
+    let clientCode = null;
+
+    if (userConfig && userConfig.broker_id) {
+      const brokerDetails = await dd_broker.findOne({
+        attributes: ["broker_name", "broker_api_credentials"],
+        where: { broker_id: userConfig.broker_id },
+        raw: true,
+      });
+
+      if (brokerDetails) {
+        brokerName = brokerDetails.broker_name;
+        clientCode = brokerDetails.broker_api_credentials?.client_code;
+      }
+    }
+    const responsePayload = {
+      ...updatedUserDetails,
+      broker_name: brokerName,
+      client_code: clientCode,
+    };
 
     return successResponse(
       res,
       200,
       "User details updated successfully",
-      updatedUserDetails
+      responsePayload
     );
   } catch (error) {
     console.log("error", error);
