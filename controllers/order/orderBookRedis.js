@@ -30,16 +30,14 @@ const addOrderInRedisOrderBook = async (
   }
 };
 
-const removeOrderFromRedisOrderBook = async (
-  stockName,
-  exchange,
-  orderType,
-  orderId
-) => {
+const removeOrderFromRedisOrderBook = async (orderId) => {
   try {
     const orderDetails = await dd_orders.findByPk(orderId, {
       attributes: ["order_stock_name", "order_exchange", "order_type"], // Replace with the fields you want
     });
+    const stockName = orderDetails.order_stock_name.toUpperCase();
+    const exchange = orderDetails.order_exchange.toUpperCase();
+    const orderType = orderDetails.order_type.toLowerCase();
     const orderKey = `${orderBook}:${stockName}:${exchange}:${orderType}`;
     const result = await redis.zrem(orderKey, orderId);
     if (result === 0) {
