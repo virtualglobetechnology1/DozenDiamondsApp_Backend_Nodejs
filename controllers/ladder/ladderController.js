@@ -195,6 +195,7 @@ const implementTheLadder = async (req, res, next) => {
 
     let userStock = await dd_user_stock.findOne({
       where: {
+        trading_mode: tradingMode,
         us_ticker_id: lad_ticker_id,
         user_id: userId,
         isDeleteUserStock: false,
@@ -589,6 +590,7 @@ const getImplementedLadders = async (req, res) => {
     }
     const transformedData = await transformedLadderData(ladderDetails);
     const finalData = Object.values(transformedData);
+    console.log("here is the final Data: ", finalData);
     await successResponse(res, 200, "Ladder fetched successfully", finalData);
   } catch (error) {
     console.log(error);
