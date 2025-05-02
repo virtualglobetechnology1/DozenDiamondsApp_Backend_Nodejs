@@ -402,15 +402,7 @@ const handleStartTradingMode = async (
   } catch (error) {
     console.log(error);
 
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while start Trading Mode."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
 
@@ -527,11 +519,16 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
       }
     });
 
-    if (ladderUpdateObject?.lad_status && ladderUpdateObject?.lad_status == "ACTIVE") {
+    if (
+      ladderUpdateObject?.lad_status &&
+      ladderUpdateObject?.lad_status == "ACTIVE"
+    ) {
       const time_stamp = new Date();
       ladderUpdateObject.lad_activate_time = time_stamp;
-    }
-    else if (ladderUpdateObject?.lad_status && ladderUpdateObject?.lad_status == "INACTIVE") {
+    } else if (
+      ladderUpdateObject?.lad_status &&
+      ladderUpdateObject?.lad_status == "INACTIVE"
+    ) {
       const time_stamp = new Date();
       ladderUpdateObject.lad_inactivate_time = time_stamp;
     }
