@@ -134,11 +134,12 @@ const  toggleTradingMode = async (req, res) => {
     if (tradingMode === "REAL") {
       const userConfiguration = await dd_user_configurations.findOne({
         where: { reg_id: userId },
-        attributes: ['isQuestionSolvedInRealTrade'],
+        attributes: ['isQuestionSolvedInRealTrade','webinar_otp_verified'],
         raw: true,
       });
 
       const isQuestionSolvedInRealTrade = userConfiguration?.isQuestionSolvedInRealTrade;
+      const webinar_otp_verified = userConfiguration?.webinar_otp_verified;
 
       if (!isQuestionSolvedInRealTrade) {
         return successResponse(res, 200, "Quiz not passed. User remains in PAPER trading mode.", {
@@ -146,6 +147,14 @@ const  toggleTradingMode = async (req, res) => {
         });
       }
       
+      if (!webinar_otp_verified) {
+                return successResponse(
+                  res,
+                  200,
+                  "You are not allowed to start trading. Please verify the webinar OTP.",
+                  { webinar_otp_verified: false }
+                );
+              }
     }
 
     // Now update trading mode

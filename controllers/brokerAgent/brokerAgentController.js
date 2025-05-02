@@ -1,6 +1,7 @@
 const { Op } = require("sequelize");
 const { dd_registrations } = require("../../util/associations");
 const { successResponse, errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
+const {  BrokerList, dd_broker } = require("../../models/broker/brokerModel");
 
 const searchBrokerFromRegistration = async (req, res) => {
     try {
@@ -103,8 +104,45 @@ const getAllBrokersByCustomerId = async (req, res) => {
     }
 }
 
+
+const getBrokerList = async(req, res) => {
+    try {
+        const userId = req.params.id;
+        const brokerList = await BrokerList.findAll({
+            raw: true
+        })
+
+
+        const userBrokers = await dd_broker.findAll({
+            where: { reg_id: userId },
+            attributes: ['broker_name','loggedIn'],
+            raw: true
+          });
+
+          const userBrokerNames = new Set(userBrokers.map(b => b.broker_name));
+
+          const brokerListWithLoggedIn = brokerList.map(broker => ({
+            ...broker,
+            isIntegratedIntoSystem: !!broker.isIntegratedIntoSystem,
+            is_logged_in: userBrokerNames.has(broker.loggedIn)
+          }));
+         return successResponse(res, 200, "Broker List fetched successfully.", brokerListWithLoggedIn);
+    } catch (error) {
+        return errorResponse(
+            res,
+            new InternalServerError(
+              error.message,
+              500,
+              "An unexpected error occurred while getBrokerList."
+            ),
+            req.url
+          );
+    }
+}
+
 module.exports = {
     searchBrokerFromRegistration,
     addBrokerAgent,
-    getAllBrokersByCustomerId
+    getAllBrokersByCustomerId,
+    getBrokerList
 }

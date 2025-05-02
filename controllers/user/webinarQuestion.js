@@ -116,7 +116,7 @@ const addUserQuestionResponse = async (req, res) => {
           raw: true
         });
   
-        if (userConfiguration && userConfiguration.trading_mode === "REAL") {
+        if (userConfiguration ) {
           await dd_user_configurations.update(
             { isQuestionSolvedInRealTrade: true },
             { where: { reg_id: userId } }
@@ -187,9 +187,31 @@ const deleteQuestions = async (req, res) => {
         return errorResponse(res, new InternalServerError(error.message));
     }
 }
+
+
+const validateWebinarOtp = async (req, res) => {
+  try {
+    const userId = req.params.id;
+    const { otp } = req.body;
+
+    if (!otp) {
+      return errorResponse(res, new BadRequestError("OTP is required."));
+    }
+   await dd_user_configurations.update(
+    { webinar_otp_verified: true },
+    { where: { reg_id: userId } }
+   )
+    return successResponse(res, 200, "OTP validated successfully.");
+
+   } catch (error) {
+      console.error('Error inserting user responses:', error);
+      return errorResponse(res, new InternalServerError(error.message));
+    }
+}
 module.exports = {
     AddQuestions,
     getQuestions,
     addUserQuestionResponse,
     getUserResponse,
-    deleteQuestions}
+    deleteQuestions,
+    validateWebinarOtp}

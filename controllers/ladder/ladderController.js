@@ -813,7 +813,7 @@ const updateLadderImplementationStatus = async (req, res) => {
   });
 
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.params);
     const ladderId = convertToUnits(req.body.lad_id);
     const ladderStatus = req.body.lad_status;
 
@@ -983,7 +983,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       new InternalServerError(
         error.message,
         500,
-        "An unexpected error occurred."
+        "An unexpected error occurred Durning Updating Ladder Status."
       ),
       req.url
     );
@@ -1307,7 +1307,49 @@ const handleLadderStartStopStatus = async (req, res) => {
     let ladderStartTradingMode = requestedData.reg_trading_status;
     let tradingMode = req.current_trading_mode;
 
+
+    const userConfig = await dd_user_configurations.findOne({
+      where:{
+        reg_id: userId,
+        trading_mode: tradingMode
+      },
+      raw: true,
+
+      });
+     console.log("userConfig", userConfig);
+      if (tradingMode === 'REAL') {
+
+        if (!userConfig.isQuestionSolvedInRealTrade && !userConfig.webinar_otp_verified) {
+          return successResponse(
+            res,
+            200,
+            "You are not allowed to start trading. Please solve the question in real trade and verify the webinar OTP.",
+            { canStartTrading: false }
+          );
+        }
+  
+        if (!userConfig.isQuestionSolvedInRealTrade) {
+          return successResponse(
+            res,
+            200,
+            "You are not allowed to start trading. Please solve the question in real trade.",
+            { canStartTrading: false }
+          );
+        }
+  
+        if (!userConfig.webinar_otp_verified) {
+          return successResponse(
+            res,
+            200,
+            "You are not allowed to start trading. Please verify the webinar OTP.",
+            { canStartTrading: false }
+          );
+        }
+      }
+  
+
     console.log("tradingMode1001", tradingMode);
+
     if (ladderStartTradingMode) {
       await handleStartTradingMode(true, userId, tradingMode, res, req);
     } else {
