@@ -613,7 +613,6 @@ const updateOrderStatusParameters = async (
     );
     console.log("================");
     // updateData.order_lad_unsold_stocks_cash_gain = ;
-    await removeOrderFromRedisOrderBook(orderId);
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
