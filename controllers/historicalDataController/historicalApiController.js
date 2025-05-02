@@ -98,7 +98,6 @@ const getHistoricalDataBytickerCheck = async (req, res) => {
         200,
         `Data for symbol ${symbolName} is available`
       );
-      w;
     } else {
       return errorResponse(
         res,
