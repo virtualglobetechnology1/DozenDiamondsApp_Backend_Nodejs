@@ -6,7 +6,9 @@ const {
   InternalServerError,
 } = require("../errorhandler/responseHandler");
 
-
+const isEmptyOrSpaces = (str) => {
+  return !str || str.trim().length === 0;
+};
 
 const getUserDetails = async (req, res) => {
   try {
@@ -44,6 +46,7 @@ const updateUserDetails = async (req, res) => {
   try {
     const { id } = req.params;
     const { reg_username ,dob , reg_mobile ,reg_user_city, reg_country} = req.body
+
     const userDetails = await dd_registrations.findOne({
       where: {reg_id: id },
     });
@@ -72,6 +75,7 @@ const updateUserDetails = async (req, res) => {
   }
 
   const updatedUserDetails = await dd_registrations.findOne({
+    attributes: ["reg_id", "reg_email", "reg_username",  "reg_mobile", "reg_user_city", "reg_country"],
     where: { reg_id: id },
   });
 

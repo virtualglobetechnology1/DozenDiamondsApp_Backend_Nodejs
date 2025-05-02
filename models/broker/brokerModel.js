@@ -148,4 +148,28 @@ const dd_broker = sequelizeInstance.define('dd_broker',
     timestamps: true,  // Automatically handles created_at and updated_at
     underscored: true, // Converts camelCase to snake_case (e.g., createdAt -> created_at)
 });
-module.exports = { dd_broker_tokens, dd_brokers, dd_broker };
+
+const BrokerList = sequelizeInstance.define('BrokerList', {
+    broker_list_id: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      primaryKey: true,
+      autoIncrement: true,
+    },
+    broker_name: {
+      type: DataTypes.STRING(255),
+      allowNull: false,
+    },
+    broker_image: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    isIntegratedIntoSystem: {
+      type: DataTypes.BOOLEAN, // Sequelize maps BOOLEAN to TINYINT(1)
+      allowNull: false,
+      defaultValue: false,
+    },
+  }, {
+    tableName: 'dd_broker_list',
+    timestamps: false, // since you didn't mention created_at/updated_at
+  });
+module.exports = { dd_broker_tokens, dd_brokers, dd_broker,BrokerList };

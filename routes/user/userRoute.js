@@ -30,8 +30,10 @@ const { generateToken } = require("../../auth/jwtJweEncryption");
 
 const {
   getComponentStatus,
+  getUserConfig,
 } = require("../../controllers/componentStatus/component");
-const { AddQuestions, getQuestions, addUserQuestionResponse, getUserResponse, deleteQuestions } = require("../../controllers/user/webinarQuestion");
+const { AddQuestions, getQuestions, addUserQuestionResponse, getUserResponse, deleteQuestions, validateWebinarOtp } = require("../../controllers/user/webinarQuestion");
+const { getBrokerList } = require("../../controllers/brokerAgent/brokerAgentController");
 
 const logInLimiter = rateLimit({
   windowMs: 2 * 60 * 1000,
@@ -83,6 +85,8 @@ userRoute.post("/resendotp", emailLimiter, auth, forgetPassword);
 
 userRoute.get("/jwt-test", generateToken);
 
+userRoute.get("/:id/getUserConfig", auth, getUserConfig);
+
 userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 
 userRoute.put("/:id/update-account-status", auth, accountDelete);
@@ -97,4 +101,7 @@ userRoute.get("/:id/getUserResponse",auth, getUserResponse);
 
 userRoute.post("/:id/deleteQuestions",auth, deleteQuestions);
 
+userRoute.get("/:id/brokerList", auth, getBrokerList);
+
+userRoute.post("/:id/validateWebinarOtp", auth, validateWebinarOtp);
 module.exports = { userRoute };
