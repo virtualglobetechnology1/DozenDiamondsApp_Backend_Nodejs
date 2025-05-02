@@ -93,10 +93,12 @@ const getHistoricalDataBytickerCheck = async (req, res) => {
     const availableSymbols = getAvailableSymbols();
 
     if (availableSymbols.has(symbolName)) {
-      return res.status(200).send({
-        status: true,
-        message: `Data for symbol ${symbolName} is available.`,
-      });
+      return successResponse(
+        res,
+        200,
+        `Data for symbol ${symbolName} is available`
+      );
+      w;
     } else {
       return errorResponse(
         res,

@@ -23,11 +23,12 @@ const getStockParametersRecommendation = async (req, res) => {
         listOfStockRecommendatedParameters.push(recommendateParameters);
       }
     }
-    return res.status(200).send({
-      status: true,
-      message: "Stock Recommended Parameters received",
-      data: listOfStockRecommendatedParameters,
-    });
+    return successResponse(
+      res,
+      200,
+      "Stock Recommended Parameters received",
+      listOfStockRecommendatedParameters
+    );
   } catch (error) {
     console.error("error in the getStockParametersRecommendation: ", error);
     return errorResponse(
