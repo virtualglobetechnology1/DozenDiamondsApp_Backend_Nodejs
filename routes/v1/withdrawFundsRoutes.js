@@ -3,13 +3,13 @@ const withdrawFundsRoute = express.Router();
 const auth = require("../../auth");
 const {
   withdrawExtraCash,
-  withdrawAvaliableCash,
+  withdrawAvailableCash,
 } = require("../../controllers/user/withdrawFundsController");
 
 withdrawFundsRoute.post(
-  "/user/:id/withdrawFunds/avaliable-cash",
+  "/user/:id/withdrawFunds/available-cash",
   auth,
-  withdrawAvaliableCash
+  withdrawAvailableCash
 );
 
 withdrawFundsRoute.post(

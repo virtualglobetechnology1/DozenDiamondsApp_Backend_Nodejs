@@ -14,12 +14,14 @@ Date: 04-05-2025
 Author: Saif Rahman
 */
 // withdraw avaliable cash.
-const withdrawAvaliableCash = async (req, res) => {
+const withdrawAvailableCash = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
     const userId = req.params.id;
     const tradingMode = req.body.trading_mode;
-    const cashRequestedToWithdraw = req.body.cash_to_withdraw;
+    const cashRequestedToWithdraw = convertToCurrency(
+      req.body.cash_to_withdraw
+    );
     const cashDetails = await dd_user_account_details.findOne({
       attributes: [
         "account_extra_cash_left",
@@ -28,7 +30,11 @@ const withdrawAvaliableCash = async (req, res) => {
         "account_funds_in_play",
         "account_cash_left",
       ],
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
+      },
       transaction,
     });
     const accountExtraCashLeft = convertToCurrency(
@@ -97,7 +103,7 @@ const withdrawAvaliableCash = async (req, res) => {
       return successResponse(res, 200, "Extra Cash Withdrawn successfully");
     } else {
       await transaction.rollback();
-      throw new Error("Unable to fetch the extra cash");
+      throw new Error("Unable to update the extra cash");
     }
   } catch (error) {
     await transaction.rollback();
@@ -109,10 +115,17 @@ const withdrawExtraCash = async (req, res) => {
   try {
     const userId = req.params.id;
     const tradingMode = req.body.trading_mode;
-    const cashRequestedToWithdraw = req.body.cash_to_withdraw;
+    const cashRequestedToWithdraw = convertToCurrency(
+      req.body.cash_to_withdraw
+    );
     const cashDetails = await dd_user_account_details.findOne({
       attributes: ["account_extra_cash_left"],
-      where: { account_user_id: userId, account_trading_mode: tradingMode },
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
+      },
+      raw: true,
       transaction,
     });
     const totalCashUserHasRightNow = cashDetails.account_extra_cash_left;
@@ -137,7 +150,7 @@ const withdrawExtraCash = async (req, res) => {
       return successResponse(res, 200, "Extra Cash Withdrawn successfully");
     } else {
       await transaction.rollback();
-      throw new Error("Unable to fetch the extra cash");
+      throw new Error("Unable to update the cash fields");
     }
   } catch (error) {
     await transaction.rollback();
@@ -147,5 +160,5 @@ const withdrawExtraCash = async (req, res) => {
 
 module.exports = {
   withdrawExtraCash,
-  withdrawAvaliableCash,
+  withdrawAvailableCash,
 };
