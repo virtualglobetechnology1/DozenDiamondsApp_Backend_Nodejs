@@ -38,6 +38,7 @@ const { Sequelize } = require("sequelize");
 const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
+const axios = require("axios");
 
 dotenv.config();
 const registerWebUser = async (req, res) => {
@@ -46,6 +47,9 @@ const registerWebUser = async (req, res) => {
   });
 
   try {
+    const reg_usr_ip_address =
+      req.headers["x-forwarded-for"]?.split(",")[0] || req.socket.remoteAddress;
+    console.log("here is the ip: ", reg_usr_ip_address);
     const {
       reg_username,
       reg_email,
@@ -53,12 +57,7 @@ const registerWebUser = async (req, res) => {
       reg_user_city,
       reg_mobile,
       reg_create_app_account,
-      reg_usr_ip_address,
       reg_password,
-      country,
-      region,
-      city,
-      zip,
     } = req.body;
 
     if (!reg_username || !reg_email || !dob || !reg_mobile || !reg_password) {
@@ -74,6 +73,13 @@ const registerWebUser = async (req, res) => {
       );
     }
 
+    // Fetch location details using IP
+    const locationResponse = await axios.get(
+      `http://ip-api.com/json/${reg_usr_ip_address}`
+    );
+    console.log("here is the locationResponse: ", locationResponse);
+    const { country, regionName: region, city, zip } = locationResponse.data;
+    console.log("here is the country: ", country, region, city, zip);
     // Check if user already exists
     const existingUser = await dd_registrations.findOne({
       where: { reg_email },
@@ -93,7 +99,7 @@ const registerWebUser = async (req, res) => {
       );
     }
 
-    // Create user first (empty password for now)
+    // Create user with temporary empty password
     const newUser = await dd_registrations.create(
       {
         reg_username,
@@ -101,7 +107,7 @@ const registerWebUser = async (req, res) => {
         dob,
         reg_user_city,
         reg_mobile,
-        reg_create_app_account,
+        reg_create_app_account: reg_create_app_account || false,
         reg_usr_ip_address,
         reg_password: "",
         country,

@@ -89,7 +89,7 @@ router.use("/", sharkhanRouter);
 router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
 router.use("/", cron);
-router.use("/user/:id/withdrawFunds", withdrawFundsRoute);
+router.use("/", withdrawFundsRoute);
 // =======
 // router.use("/", upstocksRouter);
 // router.use("/", iiflRouter);

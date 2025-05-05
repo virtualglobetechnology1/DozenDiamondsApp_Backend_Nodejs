@@ -2,19 +2,20 @@ const express = require("express");
 const withdrawFundsRoute = express.Router();
 const auth = require("../../auth");
 const {
-  withAffectingLadder,
-  withoutAffectingLadder,
-  exitOneSell,
+  withdrawExtraCash,
+  withdrawAvaliableCash,
 } = require("../../controllers/user/withdrawFundsController");
 
 withdrawFundsRoute.post(
-  "/without-affecting-ladder",
+  "/user/:id/withdrawFunds/avaliable-cash",
   auth,
-  withoutAffectingLadder
+  withdrawAvaliableCash
 );
 
-withdrawFundsRoute.post("/with-affecting-ladder", auth, withAffectingLadder);
-
-withdrawFundsRoute.post("/exit-one-sell", auth, exitOneSell);
+withdrawFundsRoute.post(
+  "/user/:id/withdrawFunds/extra-cash",
+  auth,
+  withdrawExtraCash
+);
 
 module.exports = { withdrawFundsRoute };

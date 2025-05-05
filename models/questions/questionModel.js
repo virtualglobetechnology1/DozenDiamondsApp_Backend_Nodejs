@@ -26,7 +26,7 @@ const dd_questions = sequelizeInstance.define('dd_questions', {
         allowNull: false
     },
     deletequestion: {
-        type: DataTypes.BOOLEAN,
+        type: DataTypes.TINYINT,
         allowNull: false,
         defaultValue: false
     }

@@ -29,6 +29,20 @@ const dd_user_configurations = sequelizeInstance.define('dd_user_configurations'
     broker_id: {
         type: DataTypes.INTEGER,
         allowNull: true
+    },
+    webinar_otp_verified :{
+        type: DataTypes.TINYINT,
+        allowNull: false,
+        defaultValue: 0
+    },
+    user_subscription_verified :{
+        type: DataTypes.TINYINT,
+        allowNull: false,
+        defaultValue: 0
+    },
+    subscription_date :{
+        type: DataTypes.DATE,
+        allowNull: true
     }
 }, {
     tableName: 'dd_user_configurations',

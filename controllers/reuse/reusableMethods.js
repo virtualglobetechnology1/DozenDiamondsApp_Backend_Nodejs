@@ -377,7 +377,11 @@ const resetUserAccountData = async (req, res) => {
     });
     const watchListCount = await dd_watchlist.findAll({
       attributes: ["wl_ticker_id"],
-      where: { wl_reg_id: userId },
+      where: {
+        wl_reg_id: userId,
+        trading_mode: tradingMode,
+        isDeleteWatchList: false,
+      },
       raw: true,
       transaction,
     });
@@ -435,10 +439,11 @@ const resetUserAccountData = async (req, res) => {
       }
     );
 
-    await dd_user_stock.update(
+    const updateUserStock = await dd_user_stock.update(
       { isDeleteUserStock: true },
       { where: { user_id: userId, trading_mode: tradingMode }, transaction }
     );
+    console.log("here is the update user stock: ", updateUserStock);
 
     await dd_watchlist.update(
       { isDeleteWatchList: true },
@@ -662,9 +667,8 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
       });
       console.log("here is the tickerCurrentPrice222", tickerCurrentPrice);
 
-      return tickerCurrentPrice?.us_simulated_price??null;
+      return tickerCurrentPrice?.us_simulated_price ?? null;
     } else {
-      
       const tickerCurrentPrice = await dd_stock.findOne({
         attributes: ["ticker_price"],
         where: { ticker_id: tickerId },
@@ -677,7 +681,7 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
       return tickerCurrentPrice.ticker_price;
     }
   } catch (error) {
-   throw  error
+    throw error;
   }
 };
 // getSimulatedCurrentPriceWithTickerAndTickerId(9885, 1653, "REALTIME-PAPER");

@@ -195,6 +195,7 @@ const implementTheLadder = async (req, res, next) => {
 
     let userStock = await dd_user_stock.findOne({
       where: {
+        trading_mode: tradingMode,
         us_ticker_id: lad_ticker_id,
         user_id: userId,
         isDeleteUserStock: false,
@@ -589,6 +590,7 @@ const getImplementedLadders = async (req, res) => {
     }
     const transformedData = await transformedLadderData(ladderDetails);
     const finalData = Object.values(transformedData);
+    console.log("here is the final Data: ", finalData);
     await successResponse(res, 200, "Ladder fetched successfully", finalData);
   } catch (error) {
     console.log(error);
@@ -814,7 +816,6 @@ const updateLadderImplementationStatus = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const ladderId = convertToUnits(req.body.lad_id);
     const ladderStatus = req.body.lad_status;
-
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: ladderId,
@@ -981,7 +982,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       new InternalServerError(
         error.message,
         500,
-        "An unexpected error occurred."
+        "An unexpected error occurred Durning Updating Ladder Status."
       ),
       req.url
     );
@@ -1305,7 +1306,48 @@ const handleLadderStartStopStatus = async (req, res) => {
     let ladderStartTradingMode = requestedData.reg_trading_status;
     let tradingMode = req.current_trading_mode;
 
+    const userConfig = await dd_user_configurations.findOne({
+      where: {
+        reg_id: userId,
+        trading_mode: tradingMode,
+      },
+      raw: true,
+    });
+    console.log("userConfig", userConfig);
+    if (tradingMode === "REAL") {
+      if (
+        !userConfig.isQuestionSolvedInRealTrade &&
+        !userConfig.webinar_otp_verified
+      ) {
+        return successResponse(
+          res,
+          200,
+          "You are not allowed to start trading. Please solve the question in real trade and verify the webinar OTP.",
+          { canStartTrading: false }
+        );
+      }
+
+      if (!userConfig.isQuestionSolvedInRealTrade) {
+        return successResponse(
+          res,
+          200,
+          "You are not allowed to start trading. Please solve the question in real trade.",
+          { canStartTrading: false }
+        );
+      }
+
+      if (!userConfig.webinar_otp_verified) {
+        return successResponse(
+          res,
+          200,
+          "You are not allowed to start trading. Please verify the webinar OTP.",
+          { canStartTrading: false }
+        );
+      }
+    }
+
     console.log("tradingMode1001", tradingMode);
+
     if (ladderStartTradingMode) {
       await handleStartTradingMode(true, userId, tradingMode, res, req);
     } else {
