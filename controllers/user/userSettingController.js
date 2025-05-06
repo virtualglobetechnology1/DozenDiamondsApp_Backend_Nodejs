@@ -95,11 +95,9 @@ const authenicationCSDLNSDL = async (req, res) => {
     try {
         const { nsdl_csdl_status } = req.body;
         const tradingMode = "REAL";
-        // const tradingMode = req.current_trading_mode;
         console.log("nsdl_csdl_status", tradingMode);
 
-        // const userId = convertToUnits(req.params.id);
-        const userId = convertToUnits(8259);
+        const userId = convertToUnits(req.params.id);
         const authStatus = await dd_broker.findOne(
             { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
         );
@@ -109,6 +107,10 @@ const authenicationCSDLNSDL = async (req, res) => {
             userId: userId
         }
         const traTradingService = new TradingService(user);
+
+        if (authStatus?.auth_status == "authorized") {
+            return successResponse(res, 200, "Broker Already Authorized", { broker_status: "authorized" })
+        }
 
         if (tradingMode == "REAL" && authStatus?.auth_status == "not_authorized" && nsdl_csdl_status == "YES") {
             const ladderDetails = await dd_ladders_implementation.findAll({
@@ -252,12 +254,11 @@ const authenicationCSDLNSDL = async (req, res) => {
                         { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
                     );
                     return successResponse(res, 200, "Broker Not Authorized", { broker_status: "unauthorized" })
-
                 }
             }
         }
     } catch (error) {
-        console.log(error);
+        console.log("error", error);
         return errorResponse(
             res,
             new InternalServerError(

@@ -73,6 +73,7 @@ const {
   InternalServerError,
   BadRequestError,
   NotFoundError,
+  AuthorizationError,
 } = require("../errorhandler/responseHandler");
 const { dd_orders } = require("../../models/order/orderModel");
 const ladder = require("../../validation/ladder");
@@ -1644,14 +1645,8 @@ const handleLadderStartStopStatus = async (req, res) => {
 
 
     if (tradingMode == "REAL" && authStatus?.auth_status == "not_authorized") {
-      return errorResponse(
-        res,
-        400,
-        "Please authorize CDSL and NSDL first."
-      );
-
+      throw new AuthorizationError("Please authorize CDSL and NSDL first.");
     } else {
-
       if (ladderStartTradingMode) {
         await handleStartTradingMode(true, userId, tradingMode, res, req);
       } else {
@@ -1676,7 +1671,7 @@ const handleLadderStartStopStatus = async (req, res) => {
       new InternalServerError(
         error.message,
         500,
-        "An unexpected error occurred while saving Ladder Definition."
+        error.description
       ),
       req.url
     );
