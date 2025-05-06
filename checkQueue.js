@@ -6,9 +6,16 @@ const { redisOptions } = require("./util/redisConfig");
 
 const queueName = `{${process.env.REDIS_INITIAL_BUY_QUEUE_NAME}}`;
 
+const queueSubscribeName = `{${process.env.REDIS_SUBSCRIPTION_EXPIRY}}`;
+
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
 });
+
+const subscribeQueue = new Queue(queueSubscribeName, {
+  redis: redisOptions,
+});
+
 
 const redis = new Redis(redisOptions);
 
@@ -35,4 +42,22 @@ const getOrderFromRedis = async (orderId) => {
   }
 };
 
-module.exports = { getOrderFromRedis, orderQueue };
+
+const getExpirySubscribeUsersFromRedis = async (orderId) => {
+  try {
+    const orderData = await redis.hgetall(
+      `bull:${process.env.REDIS_SUBSCRIPTION_EXPIRY}:${orderId}`
+    );
+
+    if (!orderData) {
+      console.log(`Order ${orderId} not found in Redis.`);
+      throw new Error("orderData not found in Redis");
+    }
+    const data = JSON.parse(orderData.data);
+    return data.order_id;
+  } catch (error) {
+    console.error(`Error retrieving order from Redis: ${error.message}`);
+    throw error;
+  }
+}
+module.exports = { getOrderFromRedis, orderQueue ,getExpirySubscribeUsersFromRedis ,subscribeQueue };

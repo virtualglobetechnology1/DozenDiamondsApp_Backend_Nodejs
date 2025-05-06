@@ -20,9 +20,7 @@ const { generateSmartApiToken } = require("./controllers/cronScheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
 const WebSocket = require("ws");
 
-const fs = require("fs");
-const path = require("path");
-const util = require("util");
+
 dotenv.config();
 const app = express();
 const server = http.createServer(app);
@@ -39,7 +37,7 @@ const {
 } = require("./helpers/crone");
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
-const { errorResponse } = require("./controllers/errorhandler/responseHandler");
+const { errorResponse, NotFoundError } = require("./controllers/errorhandler/responseHandler");
 const {
   handleSimulationPaper,
 } = require("./controllers/ladder/ladderPracticeMarketMethods");
@@ -52,7 +50,7 @@ const {
 } = require("./controllers/device/deviceLogController");
 const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 
-const { getOrderFromRedis, orderQueue } = require("./checkQueue");
+const { getOrderFromRedis, orderQueue, subscribeQueue, getExpirySubscribeUsersFromRedis } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { awsHealth } = require("./controllers/health/healthController");
@@ -63,7 +61,8 @@ const port = process.env.PORT || 3000;
 const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
 const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
-
+const cron = require("node-cron");
+const { getUsersToNotifyForSubscriptionExpiry } = require("./controllers/paymentGateway/razorpayMethods");
 app.use(express.json());
 app.use(
   session({
@@ -146,6 +145,7 @@ app.use(
 );
 app.post("/webhook",async (req, res) => {
   // const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  try{
   console.log("is this weebhook called");
   const crypto = require('crypto');
   const shasum = crypto.createHmac('sha256', "jcEo2iDzKAY9vRyLm3u9ITjF");
@@ -209,10 +209,56 @@ app.post("/webhook",async (req, res) => {
   } else {
       res.status(400).send('Invalid signature');
   }
+}catch(err){
+  console.log("Error in the webbook", err);
+  return res.status(500).send({ status: false });
+}
 });
 
 app.use((req, res) => {
-  res.status(404).json({ error: "Route not found" });
+  return errorResponse(
+    res,
+    new NotFoundError(
+      "Route not found",
+      404,
+      "The requested route does not exist."
+    ),
+    req.url
+  );
+});
+
+cron.schedule('*/1 * * * *', async () => { // Every 2 minutes
+  console.log('Running subscription expiry notification cron...');
+
+  const usersToNotify = await getUsersToNotifyForSubscriptionExpiry();
+  console.log('Users to notify:', usersToNotify);
+
+  for(const user of usersToNotify){
+    console.log("user", user);
+    
+    await subscribeQueue.add({user});
+  }
+ 
+  console.log(`Processed ${usersToNotify.length} users for expiry notification.`);
+});
+
+subscribeQueue.process(async (job) => {
+  try {
+    console.log("here is the job", job);
+    const jobId = job.id;
+
+    const orderId = await getExpirySubscribeUsersFromRedis(jobId);
+    
+    console.log("user250s", orderId);
+    // const usersToNotify = job.data.usersToNotify;
+    // console.log("usersToNotify", usersToNotify);
+    // for (const user of usersToNotify) {
+    //   await sendSubscriptionExpiryNotification(user);
+    // }
+    // return Promise.resolve();
+  } catch (error) {
+    console.error("here is the error", error);
+  }
 });
 
 async function refreshSmartApiToken() {

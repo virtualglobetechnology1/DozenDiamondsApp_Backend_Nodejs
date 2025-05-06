@@ -3,6 +3,8 @@ const { errorResponse, successResponse, InternalServerError } = require('../erro
 const crypto = require('crypto');
 const { dd_subscriptions } = require('../../models/transactions/ddSubscribtionModel');
 const { convertToUnits } = require('../reuse/conversion');
+const { Sequelize, Op } = require('sequelize');
+const   moment = require('moment');
 // const razorpay = new Razorpay({
 //     key_id: 'rzp_live_asEhMW1JKqF44m',
 //     key_secret: 'SCinNcwo5AcRP3GhVBmHB3o1',
@@ -28,7 +30,7 @@ const getPlanDetails = async (planId) => {
 const createRazorpayOrder = async (amount, currency) => {
     try {
         const options = {
-            amount: amount * 100, // Amount in paise
+            amount: amount , // Amount in paise
             currency: currency,
             receipt: `receipt_order_${Date.now()}`, // Unique receipt ID
             payment_capture: 1 // Auto-capture payment
@@ -118,4 +120,37 @@ const verfiysubscribeUser = async(req,res) =>{
     }
 }
 
-module.exports = { getPlanDetails, createRazorpayOrder, verifyRazorpayPayment, createSubscriptionPlan ,verfiysubscribeUser }
+
+const getUsersToNotifyForSubscriptionExpiry = async () => {
+  try {
+    const today = moment().startOf('day').toDate();
+    const sevenDaysFromNow = moment().add(7, 'days').endOf('day').toDate();
+    console.log('Today:', today, '7 days later:', sevenDaysFromNow);
+    const users = await dd_subscriptions.findAll({
+        attributes: ['reg_id', 'created_at', 'razorpay_subscription_id'],
+        where: {
+            status: 'created',
+            [Op.and]: [
+              Sequelize.where(
+                Sequelize.literal(`DATE_ADD(created_at, INTERVAL 30 DAY)`),
+                { [Op.gte]: today }
+              ),
+              Sequelize.where(
+                Sequelize.literal(`DATE_ADD(created_at, INTERVAL 30 DAY)`),
+                { [Op.lte]: sevenDaysFromNow }
+              )
+            ]
+          },
+        distinct: true,
+        raw: true
+      });
+
+    console.log('Unique Razorpay Subscription IDs to notify for expiry:', users.length);
+
+    return users;
+  } catch (error) {
+    console.error(error);
+    return errorResponse(res, new InternalServerError('Failed to fetch subscription expiry notifications', 500, 'An error occurred while fetching the subscriptions.'), req.url);
+  }
+}
+module.exports = { getPlanDetails, createRazorpayOrder, verifyRazorpayPayment, createSubscriptionPlan ,verfiysubscribeUser ,getUsersToNotifyForSubscriptionExpiry}
