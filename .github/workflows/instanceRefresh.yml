@@ -23,6 +23,6 @@ jobs:
       - name: Trigger ASG Instance Refresh
         run: |
           aws autoscaling start-instance-refresh \
-            --auto-scaling-group-name "your-auto-scaling-group-name" \
+            --auto-scaling-group-name "dd-uat-api-asg" \
             --region "ap-south-1" \
             --preferences '{"MinHealthyPercentage": 100, "InstanceWarmup": 0}'
