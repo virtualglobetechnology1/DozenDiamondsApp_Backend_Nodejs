@@ -15,6 +15,7 @@ const {
   googleAuthenication,
   handleGoogleAuthentication,
   registerWebUser,
+  loginWebUser,
 } = require("../../controllers/user/loginController");
 
 const {
@@ -66,6 +67,8 @@ userRoute.post("/register", logInLimiter, auth, registerUser);
 userRoute.post("/web-register", logInLimiter, verifyWebToken, registerWebUser);
 
 userRoute.post("/login", logInLimiter, auth, userLogin);
+
+userRoute.post("/web-login", logInLimiter, verifyWebToken, loginWebUser);
 
 userRoute.post("/auth/google", auth, handleGoogleAuthentication);
 
