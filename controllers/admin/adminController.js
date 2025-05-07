@@ -654,8 +654,14 @@ const callToRemoveOrdersCreatedByExecutingSameOrderMultipleTimes = async () => {
 //   callToRemoveOrdersCreatedByExecutingSameOrderMultipleTimes()
 // }, 2000)
 
-const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (lad_id ) => {
-  const orderList = await dd_orders.findAll({ where: { order_ladder_id: lad_id, isDeletedOrders: false, order_follow_up: "Buy&Sell" }, raw: true });
+const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (lad_id = 4391) => {
+  const orderList = await dd_orders.findAll({
+    where: {
+      order_ladder_id: lad_id,
+      // isDeletedOrders: false,
+      order_follow_up: "Buy&Sell"
+    }, raw: true
+  });
   const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity"], raw: true });
 
   const executedOrderMultipleTimes = []
@@ -671,7 +677,7 @@ const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (lad_id ) => 
         where: {
           // order_id: { [Op.ne]: order.order_id },
           previous_ladder_order_id: order.order_id,
-          isDeletedOrders: false,
+          // isDeletedOrders: false,
           order_follow_up: "Buy&Sell"
 
         },
@@ -703,7 +709,7 @@ const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (lad_id ) => 
         order_id: {
           [Op.gte]: order.order_id
         },
-        isDeletedOrders: false,
+        // isDeletedOrders: false,
         order_follow_up: "Buy&Sell"
       }, raw: true
     });
@@ -752,7 +758,7 @@ const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (lad_id ) => 
             { [Op.notIn]: [...ordersNotToDelete] }
           ]
         },
-        isDeletedOrders: false,
+        // isDeletedOrders: false,
         order_follow_up: "Buy&Sell"
       },
       raw: true
@@ -764,10 +770,10 @@ const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (lad_id ) => 
 
   for (const order of orderToDelete) {
     console.log(order);
-    await dd_orders.update(
-      { isDeletedOrders: true },
-      { where: { order_id: order.order_id } }
-    )
+    // await dd_orders.update(
+    //   { isDeletedOrders: true },
+    //   { where: { order_id: order.order_id } }
+    // )
   }
 
 }
@@ -784,7 +790,7 @@ const findNext2Order = async (orderList, lad_id, order, step_size, order_size, f
       order_id: {
         [Op.gt]: order.order_id
       },
-      isDeletedOrders: false,
+      // isDeletedOrders: false,
       order_follow_up: "Buy&Sell"
     }, raw: true
   });

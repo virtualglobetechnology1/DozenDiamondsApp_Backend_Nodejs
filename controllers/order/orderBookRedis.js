@@ -15,8 +15,9 @@ const addOrderInRedisOrderBook = async (
   orderType
 ) => {
   try {
+    const upperCaseOrderType = orderType.toUpperCase();
     console.log("adding the order in the redis order book");
-    const orderKey = `${orderBook}:${stockName}:${exchange}:${orderType}`;
+    const orderKey = `${orderBook}:${stockName}:${exchange}:${upperCaseOrderType}`;
 
     console.log(
       "adding the order in the redis orderbook with key as: ",
@@ -37,7 +38,7 @@ const removeOrderFromRedisOrderBook = async (orderId) => {
     });
     const stockName = orderDetails.order_stock_name.toUpperCase();
     const exchange = orderDetails.order_exchange.toUpperCase();
-    const orderType = orderDetails.order_type.toLowerCase();
+    const orderType = orderDetails.order_type.toUpperCase();
     const orderKey = `${orderBook}:${stockName}:${exchange}:${orderType}`;
     const result = await redis.zrem(orderKey, orderId);
     if (result === 0) {
