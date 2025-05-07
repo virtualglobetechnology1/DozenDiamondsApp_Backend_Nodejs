@@ -20,8 +20,10 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const {
   fetchAllOpenOrder,
   fetchOnlyCashHoldingOrder,
+  cancelSimulatedOrder,
 } = require("./orderMethods");
 const { customCsvFunction } = require("../analytics/analyticsMethods");
+const { dd_trades } = require("../../models/trade/tradeModels");
 
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
@@ -361,14 +363,41 @@ const createPartialOrder = async function (req, res) {
       );
     }
 
-    const selectedStocksPrice = await dd_user_stock.findOne({
+    // const selectedStocksPrice = await dd_user_stock.findOne({
+    //   where: {
+    //     user_id: ladderDetails?.dataValues?.lad_user_id,
+    //     us_ticker_id: ladderDetails?.dataValues?.lad_ticker,
+    //     isDeleteUserStock: false,
+    //   },
+    //   attributes: ["us_simulated_price"],
+    // });
+
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
       where: {
-        user_id: ladderDetails?.dataValues?.lad_user_id,
-        us_ticker_id: ladderDetails?.dataValues?.lad_ticker,
+        user_id: orderObject.order_user_id,
+        us_ticker_id: orderObject.order_ticker_id,
         isDeleteUserStock: false,
       },
-      attributes: ["us_simulated_price"],
+      raw: true,
     });
+
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: orderObject.order_ticker_id,
+      },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+
+    let selectedStocksPrice;
+
+    if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
+      selectedStocksPrice = ltpStockPrice.ticker_price;
+    } else if (tradingMode === "SIMULATION-PAPER") {
+      selectedStocksPrice = stockData.us_simulated_price;
+    }
+
 
     if (!selectedStocksPrice) {
       return errorResponse(
@@ -388,16 +417,18 @@ const createPartialOrder = async function (req, res) {
       },
     });
 
-    await dd_orders.update(
-      {
-        order_status: "CANCELED",
-      },
-      {
-        where: {
-          order_id: order_id,
-        },
-      }
-    );
+    await cancelSimulatedOrder(order_id, res);
+
+    // await dd_orders.update(
+    //   {
+    //     order_status: "CANCELED",
+    //   },
+    //   {
+    //     where: {
+    //       order_id: order_id,
+    //     },
+    //   }
+    // );
     let isNoFollowUpOrder = true;
     for (const order of partial_order) {
       const { units, price } = order;
@@ -408,32 +439,197 @@ const createPartialOrder = async function (req, res) {
         },
         raw: true,
       });
-      const result = await dd_orders.create({
-        order_type: order_type,
-        recent_run: recentRun?.dataValues?.recent_run_id,
-        order_status: "OPEN",
-        order_user_id: ladderDetails?.dataValues?.lad_user_id,
-        order_position_id: ladderDetails?.dataValues?.lad_position_id,
-        order_ladder_id: ladderDetails?.dataValues?.lad_id,
-        order_automated: 0,
-        order_trading_mode: ladderDetails?.dataValues?.lad_trading_mode || "",
-        order_units: order_type == "SELL" ? -units : units,
-        order_cash_gain: ladderDetails?.dataValues?.lad_cash_gain || 0,
-        order_ladder_name: ladderDetails?.dataValues?.lad_name,
-        order_open_price: isNoFollowUpOrder
-          ? price
-          : orderDetails.order_open_price,
-        order_closed_units: 0,
-        order_realized_profit: 0,
-        order_exchange: ladderDetails?.dataValues?.lad_exchange || "",
-        order_ticker_id: ladderDetails?.dataValues?.lad_ticker_id || 2,
-        order_stock_name: ladderDetails?.dataValues?.lad_ticker,
-        order_follow_up: isNoFollowUpOrder
-          ? "PARTIAL_NO_FOLLOW_UP"
-          : "Buy&Sell",
+
+      const lastExecutedOrder = await dd_orders.findOne({
+        attributes: ["order_id", "cumulative_executed_orders"],
+        where: {
+          order_ladder_id: ladderDetails.lad_id,
+          order_status: "CLOSED",
+          isDeletedOrders: false
+        },
+        raw: true,
+        order: [["createdAt", "DESC"]],
       });
+
+      if (order_type == "SELL") {
+        const sellOrderObject = {
+          order_type: order_type,
+          recent_run: recentRun?.dataValues?.recent_run_id,
+          order_status: "OPEN",
+          order_user_id: ladderDetails?.dataValues?.lad_user_id,
+          order_position_id: ladderDetails?.dataValues?.lad_position_id,
+          order_ladder_id: ladderDetails?.dataValues?.lad_id,
+          order_automated: 0,
+          order_trading_mode: ladderDetails?.dataValues?.lad_trading_mode || "",
+          order_units: order_type == "SELL" ? -units : units,
+          order_cash_gain: ladderDetails?.dataValues?.lad_cash_gain || 0,
+          order_ladder_name: ladderDetails?.dataValues?.lad_name,
+          order_open_price: isNoFollowUpOrder
+            ? price
+            : orderDetails.order_open_price,
+          order_closed_units: 0,
+          order_realized_profit: 0,
+          order_exchange: ladderDetails?.dataValues?.lad_exchange || "",
+          order_ticker_id: ladderDetails?.dataValues?.lad_ticker_id || 2,
+          order_stock_name: ladderDetails?.dataValues?.lad_ticker,
+          order_follow_up: isNoFollowUpOrder
+            ? "PARTIAL_NO_FOLLOW_UP"
+            : "Buy&Sell",
+          cumulative_executed_orders:
+            lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
+          order_settled_trade_units: 0,
+          order_unsettled_trade_units: 0,
+          order_lad_unsold_stocks_cash_gain: 0.0,
+        }
+
+        const sellOrderDetails = await createOrder(
+          sellOrderObject,
+          ladderDetails.lad_trading_mode,
+          res
+        );
+
+        const previousTradeId = await findPreviousTradeId(
+          ladderDetails.lad_id,
+          ladderDetails?.dataValues?.lad_user_id,
+          res
+        );
+
+        const sellOrderTradeObject = {
+          ot_order_type: "SELL",
+          ot_order_status: "OPEN",
+          ot_user_id: ladderDetails?.dataValues?.lad_user_id,
+          ot_position_id: ladderDetails.lad_position_id,
+          ot_ladder_id: ladderDetails.lad_id,
+          ot_automated: 1,
+          ot_trade_execution_price: null,
+          ot_trading_mode: ladderDetails.lad_trading_mode,
+          ot_order_units: -units,
+          ot_trade_order_units: -units,
+          ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+          ot_order_closed_units: 0,
+          ot_cash_gain: 0,
+          ot_realized_profit: 0,
+          ot_exchange: ladderDetails.lad_exchange,
+          ot_trade_buy_price: previousTradeId.trade_execution_price,
+        };
+
+        let tradesToSettle = [];
+        if (ladderDetails.lad_current_quantity >= units) {
+          let remainingQtyToSettle = units;
+          let currentTradeId = ladderDetails.lad_recent_trade_id; //2,1
+
+          while (remainingQtyToSettle > 0 && currentTradeId) {
+            // Fetch trade details
+            const tradeDetails = await dd_trades.findByPk(currentTradeId, {
+              raw: true,
+              order: [["createdAt", "DESC"]],
+            });
+
+            let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units; //10,10
+
+            if (availableQtyInTrade > 0) {
+              let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle); //10,5
+
+              tradesToSettle.push({
+                tradeId: currentTradeId,
+                qtySettled: qtyToSettle,
+              });
+
+              remainingQtyToSettle -= qtyToSettle; //5
+            }
+            currentTradeId = tradeDetails.trade_previous_trade_id;
+          }
+
+          if (sellOrderDetails) {
+            if (sellOrderDetails.createOrderList.length != 0) {
+              sellOrderTradeObject.ot_order_id =
+                sellOrderDetails.createOrderList[0].order_id;
+
+              for (const trade of tradesToSettle) {
+                (sellOrderTradeObject.ot_trade_id = trade.tradeId),
+                  (sellOrderTradeObject.ot_trade_order_units = trade.qtySettled),
+                  await createOrderTrades(
+                    sellOrderTradeObject,
+                    ladderDetails.lad_trading_mode,
+                    res
+                  );
+              }
+            }
+          }
+        }
+
+      } else {
+        const buyOrderObject = {
+          order_type: order_type,
+          recent_run: recentRun?.dataValues?.recent_run_id,
+          order_status: "OPEN",
+          order_user_id: ladderDetails?.dataValues?.lad_user_id,
+          order_position_id: ladderDetails?.dataValues?.lad_position_id,
+          order_ladder_id: ladderDetails?.dataValues?.lad_id,
+          order_automated: 0,
+          order_trading_mode: ladderDetails?.dataValues?.lad_trading_mode || "",
+          order_units: order_type == "SELL" ? -units : units,
+          order_cash_gain: ladderDetails?.dataValues?.lad_cash_gain || 0,
+          order_ladder_name: ladderDetails?.dataValues?.lad_name,
+          order_open_price: isNoFollowUpOrder
+            ? price
+            : orderDetails.order_open_price,
+          order_closed_units: 0,
+          order_realized_profit: 0,
+          order_exchange: ladderDetails?.dataValues?.lad_exchange || "",
+          order_ticker_id: ladderDetails?.dataValues?.lad_ticker_id || 2,
+          order_stock_name: ladderDetails?.dataValues?.lad_ticker,
+          order_follow_up: isNoFollowUpOrder
+            ? "PARTIAL_NO_FOLLOW_UP"
+            : "Buy&Sell",
+          cumulative_executed_orders:
+            lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
+          order_settled_trade_units: 0,
+          order_unsettled_trade_units: 0,
+          order_lad_unsold_stocks_cash_gain: 0.0,
+        }
+
+        const buyorderDetails = await createOrder(
+          buyOrderObject,
+          ladderDetails.lad_trading_mode,
+          res
+        );
+
+        const previousTradeId = await findPreviousTradeId(
+          ladderDetails.lad_id,
+          ladderDetails?.dataValues?.lad_user_id,
+          res
+        );
+
+        let orderTradeObject = {
+          ot_order_type: "BUY",
+          ot_order_status: "OPEN",
+          ot_user_id: ladderDetails?.dataValues?.lad_user_id,
+          ot_position_id: ladderDetails.lad_position_id,
+          ot_ladder_id: ladderDetails.lad_id,
+          ot_automated: 1,
+          ot_trade_execution_price: null,
+          ot_trading_mode: ladderDetails.lad_trading_mode,
+          ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+          ot_order_units: units,
+          ot_trade_order_units: units,
+          ot_trade_buy_price: buyOrderObject.order_open_price,
+          ot_order_closed_units: 0,
+          ot_cash_gain: 0,
+          ot_realized_profit: 0,
+          ot_exchange: ladderDetails.lad_exchange,
+        };
+
+        if (buyorderDetails && buyorderDetails?.createOrderList.length > 0) {
+          orderTradeObject.ot_order_id = buyorderDetails.createOrderList[0].order_id;
+          await createOrderTrades(orderTradeObject, ladderDetails.lad_trading_mode, res);
+        }
+      }
+
       isNoFollowUpOrder = false;
     }
+
+
 
     successResponse(res, 200, "Successfully created partial order");
   } catch (error) {
@@ -454,7 +650,7 @@ const downloadExecutedOrderCSV = async (req, res) => {
 
     const { lad_id, stock_name } = req.body;
     const admin_id = req?.body?.admin_id;
-    
+
     if (!lad_id || !stock_name) {
       throw new BadRequestError("lad_id or stock_name required..");
     }

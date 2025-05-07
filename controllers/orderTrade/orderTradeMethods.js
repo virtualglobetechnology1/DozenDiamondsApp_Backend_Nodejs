@@ -121,20 +121,22 @@ const updateOrdersTradeRelationParameters = async (
       raw: true,
     });
 
-    const tradeDetails = await dd_trades.findOne({
-      attributes: ["trade_total_units"],
-      where: { trade_id: updatedRow.ot_trade_id },
-      raw: true,
-    });
-
-    updatedRow.trade_total_units = tradeDetails?.trade_total_units ?? 0;
-    console.log(
-      "isOrdersTradeDefinationParametersUpdated",
-      isOrdersTradeDefinationParametersUpdated,
-      tradeDetails,
-      updatedRow
-    );
-    return updatedRow;
+    if (updatedRow) {
+      const tradeDetails = await dd_trades.findOne({
+        attributes: ["trade_total_units"],
+        where: { trade_id: updatedRow.ot_trade_id },
+        raw: true,
+      });
+  
+      updatedRow.trade_total_units = tradeDetails?.trade_total_units ?? 0;
+      console.log(
+        "isOrdersTradeDefinationParametersUpdated",
+        isOrdersTradeDefinationParametersUpdated,
+        tradeDetails,
+        updatedRow
+      );
+      return updatedRow;
+    }
   } catch (error) {
     console.error(
       "here is the error from the updateOrdersTradesRelationParameters: ",

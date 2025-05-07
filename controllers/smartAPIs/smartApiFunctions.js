@@ -96,6 +96,9 @@ module.exports = {
   updatePrevClosePriceInDDStockTbl: async (security_code, exchange) => {
     // get ticker price
     try {
+      if (security_code == 2147483647) {
+        return;
+      }
       const stock_details = await dd_stock.findOne({
         where: { stock_security_code: security_code },
         attributes: ["previous_close", "dd_stock_id"],
