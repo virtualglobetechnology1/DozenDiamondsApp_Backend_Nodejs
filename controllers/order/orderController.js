@@ -454,7 +454,7 @@ const downloadExecutedOrderCSV = async (req, res) => {
 
     const { lad_id, stock_name } = req.body;
     const admin_id = req?.body?.admin_id;
-    
+
     if (!lad_id || !stock_name) {
       throw new BadRequestError("lad_id or stock_name required..");
     }
@@ -484,8 +484,62 @@ const downloadExecutedOrderCSV = async (req, res) => {
     const finalResult = responseData;
     const csv_name = `${stock_name} CSV`;
 
+    await customCsvFunction(
+      finalResult,
+      admin_id ? admin_id : user_id,
+      csv_name,
+      res
+    );
+    return successResponse(
+      res,
+      200,
+      `${stock_name} csv data retrieved successfully`
+    );
+  } catch (error) {
+    return errorResponse(res, 500, error.message, error);
+  }
+};
+const downloadAllOrderCSV = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
 
-    await customCsvFunction(finalResult, admin_id ? admin_id : user_id, csv_name, res);
+    const { lad_id, stock_name } = req.body;
+    const admin_id = req?.body?.admin_id;
+
+    if (!lad_id || !stock_name) {
+      throw new BadRequestError("lad_id or stock_name required..");
+    }
+
+    const orderDetails = await dd_orders.findAll({
+      where: {
+        order_ladder_id: lad_id,
+        isDeletedOrders: false,
+      },
+      raw: true,
+    });
+
+    if (orderDetails.length == 0) {
+      return successResponse(
+        res,
+        200,
+        `No executed orders found for this ${stock_name}`
+      );
+    }
+
+    const responseData = orderDetails.map((order, index) => {
+      order.trade_number = index + 1;
+      return order;
+    });
+
+    const finalResult = responseData;
+    const csv_name = `${stock_name} CSV`;
+
+    await customCsvFunction(
+      finalResult,
+      admin_id ? admin_id : user_id,
+      csv_name,
+      res
+    );
     return successResponse(
       res,
       200,
@@ -504,4 +558,5 @@ module.exports = {
   createPartialOrder,
   getAllCashHoldingOpenOrderForFrontend,
   downloadExecutedOrderCSV,
+  downloadAllOrderCSV,
 };

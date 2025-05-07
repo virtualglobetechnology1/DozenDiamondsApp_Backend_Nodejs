@@ -12,6 +12,7 @@ const {
   createPartialOrder,
   downloadOrdersCsv,
   downloadExecutedOrderCSV,
+  downloadAllOrderCSV,
 } = require("../../controllers/order/orderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
@@ -54,6 +55,12 @@ orderRouter.post(
   auth,
   checkCurrentTradingMode,
   downloadExecutedOrderCSV
+);
+orderRouter.post(
+  "/user/:id/order/downloadAllOrderCSV",
+  auth,
+  checkCurrentTradingMode,
+  downloadAllOrderCSV
 );
 // orderRouter.patch("/user/:id/ladder/update", auth, isAuthenticated, validateUpdateLadder, updateLadder)
 // orderRouter.patch("/user/:id/ladder/update-status", auth, isAuthenticated, validateUpdateLadStatus, updateLadderImplementationStatus)
