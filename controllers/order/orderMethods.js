@@ -4191,21 +4191,21 @@ const executeOrderForSimulation = async (
               );
               console.log("Order List Created:", orderListCreated);
 
-              const orderRejectedList = await executeOrderForSimulation(
-                orderListCreated,
-                false,
-                res,
-                userId,
-                tradingMode,
-                true
-              );
-              // console.log("Order List Created:", orderListCreated);
-              console.log("recursion", recursion);
-              console.log(
-                "here is the orderRejectedList ",
-                orderRejectedList,
-                !recursion && orderRejectedList.rejectedOrdersList.length == 1
-              );
+              // const orderRejectedList = await executeOrderForSimulation(
+              //   orderListCreated,
+              //   false,
+              //   res,
+              //   userId,
+              //   tradingMode,
+              //   true
+              // );
+              // // console.log("Order List Created:", orderListCreated);
+              // console.log("recursion", recursion);
+              // console.log(
+              //   "here is the orderRejectedList ",
+              //   orderRejectedList,
+              //   !recursion && orderRejectedList.rejectedOrdersList.length == 1
+              // );
 
               // if(orderRejectedList.rejectedOrdersList.length == 1){
               //   await create_user_activity(
@@ -4645,17 +4645,17 @@ const executeOrderForSimulation = async (
               res
             );
 
-            let orderRejectedList;
-            if (orderListCreated.length > 0) {
-              orderRejectedList = await executeOrderForSimulation(
-                orderListCreated,
-                false,
-                res,
-                userId,
-                tradingMode,
-                true
-              );
-            }
+            // let orderRejectedList;
+            // if (orderListCreated.length > 0) {
+            //   orderRejectedList = await executeOrderForSimulation(
+            //     orderListCreated,
+            //     false,
+            //     res,
+            //     userId,
+            //     tradingMode,
+            //     true
+            //   );
+            // }
 
             // if (!orderRejectedList || orderRejectedList.length === 0) {
             // } else {

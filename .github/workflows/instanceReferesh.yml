@@ -1,0 +1,28 @@
+name: Trigger ASG Refresh on UAT Push
+
+on:
+  push:
+    branches:
+      - uat
+
+jobs:
+  refresh-asg:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout (optional, no code use)
+        uses: actions/checkout@v3
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
+
+      - name: Trigger ASG Instance Refresh
+        run: |
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name "dd-uat-api-asg" \
+            --region "ap-south-1" \
+            --preferences '{"MinHealthyPercentage": 100, "InstanceWarmup": 0}'

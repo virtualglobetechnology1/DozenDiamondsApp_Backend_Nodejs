@@ -120,6 +120,7 @@ app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
 });
+// adding test for cicd
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
