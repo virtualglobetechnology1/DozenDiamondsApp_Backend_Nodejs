@@ -62,7 +62,7 @@ const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
 const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
 const cron = require("node-cron");
-const { getUsersToNotifyForSubscriptionExpiry } = require("./controllers/paymentGateway/razorpayMethods");
+const { runSubscriptionExpiryNotification } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
 app.use(express.json());
 app.use(
   session({
@@ -143,76 +143,76 @@ app.use(
     extended: true,
   })
 );
-app.post("/webhook",async (req, res) => {
+app.post("/webhook", async (req, res) => {
   // const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  try{
-  console.log("is this weebhook called");
-  const crypto = require('crypto');
-  const shasum = crypto.createHmac('sha256', "jcEo2iDzKAY9vRyLm3u9ITjF");
-  shasum.update(JSON.stringify(req.body));
-  const signature = shasum.digest('hex'); 
- console.log("signature", signature);
-  if (signature === req.headers['x-razorpay-signature']) {
+  try {
+    console.log("is this weebhook called");
+    const crypto = require('crypto');
+    const shasum = crypto.createHmac('sha256', "jcEo2iDzKAY9vRyLm3u9ITjF");
+    shasum.update(JSON.stringify(req.body));
+    const signature = shasum.digest('hex');
+    console.log("signature", signature);
+    if (signature === req.headers['x-razorpay-signature']) {
       const { event, payload } = req.body;
-          console.log("event", event,payload);
-          
+      console.log("event", event, payload);
+
       // Handle subscription status updates
       switch (event) {
         case 'subscription.created':
           const subscriptionCreated = payload.subscription.entity;
           const subscriptionIdCreated = subscriptionCreated.id;
-         
-  
-            console.log("subsciption.created",subscriptionCreated)
-          await dd_subscriptions.update({status:"created"},{
-            where:{
-              razorpay_subscription_id:subscriptionIdCreated
+
+
+          console.log("subsciption.created", subscriptionCreated)
+          await dd_subscriptions.update({ status: "created" }, {
+            where: {
+              razorpay_subscription_id: subscriptionIdCreated
             },
-          },{raw:true})
+          }, { raw: true })
           break;
-  
+
         case 'subscription.paid':
           const subscriptionPaid = payload.subscription.entity;
-         
-        
-          console.log("subsciption.created",subscriptionPaid)
+
+
+          console.log("subsciption.created", subscriptionPaid)
           // Update the subscription status to 'paid' in the database
-          await dd_subscriptions.update({status:"Paid"},{
-            where:{
-              razorpay_subscription_id:payload.subscription.entity.id
+          await dd_subscriptions.update({ status: "Paid" }, {
+            where: {
+              razorpay_subscription_id: payload.subscription.entity.id
             },
-          },{raw:true})
-  
+          }, { raw: true })
+
           break;
-  
+
         case 'subscription.failed':
           const subscriptionFailed = payload.subscription.entity;
-         
-          console.log("subsciption.created",subscriptionFailed)
+
+          console.log("subsciption.created", subscriptionFailed)
           // Update the subscription status to 'failed' in the database
-        
-  
-            await dd_subscriptions.update({status:"Failed"},{
-              where:{
-                razorpay_subscription_id:payload.subscription.entity.id
-              },
-            },{raw:true})
+
+
+          await dd_subscriptions.update({ status: "Failed" }, {
+            where: {
+              razorpay_subscription_id: payload.subscription.entity.id
+            },
+          }, { raw: true })
           break;
-  
+
         default:
           console.log("Unhandled event:", event);
           break;
       }
-  
 
-      return res.status(500).send({ status:true });
-  } else {
+
+      return res.status(500).send({ status: true });
+    } else {
       res.status(400).send('Invalid signature');
+    }
+  } catch (err) {
+    console.log("Error in the webbook", err);
+    return res.status(500).send({ status: false });
   }
-}catch(err){
-  console.log("Error in the webbook", err);
-  return res.status(500).send({ status: false });
-}
 });
 
 app.use((req, res) => {
@@ -227,20 +227,12 @@ app.use((req, res) => {
   );
 });
 
-cron.schedule('*/1 * * * *', async () => { // Every 2 minutes
-  console.log('Running subscription expiry notification cron...');
 
-  const usersToNotify = await getUsersToNotifyForSubscriptionExpiry();
-  console.log('Users to notify:', usersToNotify);
-
-  for(const user of usersToNotify){
-    console.log("user", user);
-    
-    await subscribeQueue.add({user});
-  }
- 
-  console.log(`Processed ${usersToNotify.length} users for expiry notification.`);
+cron.schedule('0 10 * * *', runSubscriptionExpiryNotification, {
+  timezone: 'Asia/Kolkata'
 });
+
+
 
 subscribeQueue.process(async (job) => {
   try {
@@ -248,7 +240,7 @@ subscribeQueue.process(async (job) => {
     const jobId = job.id;
 
     const orderId = await getExpirySubscribeUsersFromRedis(jobId);
-    
+
     console.log("user250s", orderId);
     // const usersToNotify = job.data.usersToNotify;
     // console.log("usersToNotify", usersToNotify);

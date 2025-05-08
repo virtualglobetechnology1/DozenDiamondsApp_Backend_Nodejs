@@ -318,6 +318,47 @@ module.exports.sendEmailToContact = async (
   });
 };
 
+module.exports.sendEmailToSubscribedUser = async (
+  data,
+  email,
+  emailSubject,
+  selectedTemplate
+) => {
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
+    auth: {
+      user: process.env.AWS_SES_ACCESS_KEY_ID,
+      pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
+    },
+  });
+
+  let attachment = [
+    {
+      filename: "appBarLogo.jpg",
+      path: global.__basedir + "/assets/appBarLogo.jpg",
+      cid: "appBarLogo@1234",
+    },
+  ];
+  const mailOptions = {
+    from: `social.media@dozendiamonds.com`, // sender address
+    to: [email], // list of receivers
+    subject: emailSubject, // Subject line
+    // attachments :[ {path: `${fileName}${i}.csv`}],
+    // attachments: attachment,
+    // html: `<p>${emailSubject}</p>`// plain text body
+    template: selectedTemplate,
+    context: data,
+  };
+  transporter.use("compile", hbs(handlebarOptions));
+
+  transporter.sendMail(mailOptions, function (err, info) {
+    if (err) console.log(err);
+    else console.log(info);
+  });
+};
+
 //dailyTaskCron
 module.exports.dailyTaskCron = async (emailSubject) => {
   const transporter = nodemailer.createTransport({
