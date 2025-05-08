@@ -3,6 +3,7 @@ const express = require("express");
 const positionRoutes = require("./positionRoutes");
 const selectedStockRouter = require("./selectedStocksRouter");
 const ladderRouter = require("./ladderRoutes");
+const temporaryRouter = require("./temporaryRoutes");
 const orderRouter = require("./orderRoutes");
 const orderTradeRouter = require("./orderTradeRoutes");
 const smartApiRouters = require("./smartApiRoutes.js");
@@ -126,4 +127,5 @@ router.use("/", recentRunRouter);
 //parameters recommendation
 router.use("/", stockParameterRecommendationRouter);
 
+router.use("/", temporaryRouter);
 module.exports = { router };
