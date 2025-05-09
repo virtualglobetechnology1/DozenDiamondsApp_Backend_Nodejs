@@ -595,8 +595,26 @@ const updateOrderStatusParameters = async (
     console.log("otTradeUnits:", otTradeUnits);
     console.log("orderClosedUnits:", orderClosedUnits);
     updateData.order_settled_trade_units = 0;
+    const orderDetails = await dd_orders.findOne({
+      attributes: [
+        "order_exchange",
+        "order_stock_name",
+        "order_type",
+        "order_trading_mode",
+      ],
+      where: { order_id: orderId },
+      raw: true,
+    });
     if (isInitialBuy) {
       updateData.order_settled_trade_units = totalTradeUnits - otTradeUnits;
+      if (orderDetails.order_trading_mode == "REALTIME-PAPER") {
+        await removeOrderFromRedisOrderBook(
+          orderDetails.order_stock_name,
+          orderDetails.order_exchange,
+          orderDetails.order_type,
+          orderId
+        );
+      }
     } else {
       updateData.order_settled_trade_units =
         totalTradeUnits - otTradeUnits - orderClosedUnits;
@@ -1119,7 +1137,12 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
   let checkPartialOrderExecuted = false;
   try {
     const ladders = await dd_ladders_implementation.findAll({
-      where: { lad_user_id: userId, lad_deleted: 0, isDeleteLadImp: false, lad_status: "ACTIVE" },
+      where: {
+        lad_user_id: userId,
+        lad_deleted: 0,
+        isDeleteLadImp: false,
+        lad_status: "ACTIVE",
+      },
       raw: true,
     });
     for (const ladder of ladders) {
@@ -1333,7 +1356,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           );
 
           await create_user_activity(
-            `Extra cash generated for initial order ${order.id
+            `Extra cash generated for initial order ${
+              order.id
             } : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
             order.userId,
             partialOrderDetails.order_ladder_id,
@@ -1553,7 +1577,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           );
 
           await create_user_activity(
-            `Extra cash generated for initial order ${order.id
+            `Extra cash generated for initial order ${
+              order.id
             } : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
             order.userId,
             partialOrderDetails.order_ladder_id,
@@ -1719,8 +1744,6 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           );
         }
       }
-
-
     }
   } catch (error) {
     console.log("error", error);
@@ -3386,10 +3409,12 @@ const executeOrderForSimulation = async (
         // }
 
         await create_user_activity(
-          `Checking if ${orderObject.order_type
+          `Checking if ${
+            orderObject.order_type
           } order is executable. \nIs market price (${convertToCurrency(
             price
-          ).toFixed(2)}) has reached to ${orderObject.order_type} order ${orderObject.order_id
+          ).toFixed(2)}) has reached to ${orderObject.order_type} order ${
+            orderObject.order_id
           } price (${convertToCurrency(orderObject.order_open_price).toFixed(
             2
           )}).`,
@@ -3544,9 +3569,6 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedPrice,
             res
           );
-          if(orderObject.order_trading_mode == "REALTIME-PAPER"){
-            await removeOrderFromRedisOrderBook(orderObject.order_id);
-          }
 
           await updateOrdersTradePerformanceParameters(
             orderObject.order_id,
@@ -4695,10 +4717,12 @@ const executeOrderForSimulation = async (
         }
       } else {
         await create_user_activity(
-          `Checking if ${orderObject.order_type
+          `Checking if ${
+            orderObject.order_type
           } order is executable. \nIs market price (${convertToCurrency(
             price
-          ).toFixed(2)}) has reached to ${orderObject.order_type} order ${orderObject.order_id
+          ).toFixed(2)}) has reached to ${orderObject.order_type} order ${
+            orderObject.order_id
           } price (${convertToCurrency(orderObject.order_open_price).toFixed(
             2
           )}).`,
@@ -5363,9 +5387,9 @@ const multipleOfTick = async (orderId) => {
     let difference = orderIsBuy
       ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
       : (
-        0.05 -
-        (convertToCurrency(orderObject.order_open_price) % 0.05)
-      ).toFixed(2);
+          0.05 -
+          (convertToCurrency(orderObject.order_open_price) % 0.05)
+        ).toFixed(2);
 
     if (convertToCurrency(difference) != 0.05) {
       if (orderIsBuy) {
