@@ -631,11 +631,6 @@ const updateOrderStatusParameters = async (
     );
     console.log("================");
     // updateData.order_lad_unsold_stocks_cash_gain = ;
-    const orderDetails = await dd_orders.findOne({
-      attributes: ["order_exchange", "order_stock_name", "order_type"],
-      where: { order_id: orderId },
-      raw: true
-    });
 
     if (orderDetails.order_trading_mode == "REALTIME-PAPER") {
       await removeOrderFromRedisOrderBook(orderId);
