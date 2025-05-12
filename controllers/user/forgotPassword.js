@@ -16,6 +16,7 @@ const {
   NotFoundError,
   InternalServerError,
 } = require("../errorhandler/responseHandler.js");
+const { dd_sms_notification } = require("../../models/user/smsNotificationModel.js");
 module.exports = {
   forgetPassword: async (req, res) => {
     try {
@@ -584,6 +585,137 @@ module.exports = {
     }
   },
 
+  smsV: async (phone, res) => {
+  try {
+    let user = await dd_registrations.findOne({ where: { reg_phone: phone } });
+
+    if (!user) {
+      return res.status(400).send({
+        status: false,
+        message: "User does not exist",
+        error: {
+          description: "The user with the provided phone number does not exist.",
+          suggestion: "Please verify the phone number or register for an account.",
+        },
+      });
+    }
+
+   let gOpt = await optgenrator();
+
+    let resetPasswordOtp = crypto
+      .createHash("sha256")
+      .update(gOpt)
+      .digest("hex");
+    // console.log(resetPasswordOtp)
+    let passWordResetTokenExp = addTimeInUtc(currentTime()).add(10, "minute");
+
+    // console.log(gOpt)
+    // make sure we need to create another column to store smsToken.
+    let updatePassResetToken = await user.update(
+      {
+        reg_otp: resetPasswordOtp,
+        reg_pass_reset_token_exp: passWordResetTokenExp,
+      },
+      { where: { reg_mobile: phone } }
+    );
+
+     const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds`;
+          const mobile = user.reg_mobile; // Use user's actual mobile
+    
+          const smsResponse = await sendSMS(mobile, messageText);
+          const paramsObj = new URLSearchParams(smsResponse);
+          const smsGuid = paramsObj.get('guid');
+    
+          await dd_sms_notification.create({
+            reg_id: user.reg_id,
+            reg_mobile: user.reg_mobile,
+            message_template: messageText,
+            sms_guid: smsGuid
+          });
+
+
+
+    return res.status(200).send({
+      status: true,
+      message: "Verification SMS OTP has been sent to the user's registered phone number",
+      success: {
+        description: "SMS verification OTP has been sent successfully.",
+        suggestion: "Please check your SMS and enter the OTP to verify your account.",
+      },
+    });
+  } catch (err) {
+    return res.status(500).send({
+      status: false,
+      message: "Server error",
+      error: {
+        description: "An unexpected error occurred on the server.",
+        suggestion: "Please try again later or contact support if the issue persists.",
+      },
+      err: err.message,
+    });
+  }
+},
+
+
+  smsVerify:async(req,res) => {
+    try {
+      const user = await dd_registrations.findOne({
+        where: {
+          reg_otp: req.body.otp,
+          reg_pass_reset_token_exp: { [Op.gt]: currentTime() },
+        },
+        raw: true,
+      });
+      if (!user) {
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "Invalid OTP",
+            404,
+            "The provided OTP is invalid or has expired."
+          ),
+          req.url
+        );
+      }
+
+      let isOtpExpired =
+        new Date(subTimeInUtc(user.reg_pass_reset_token_exp)).getTime() <
+        new Date(currentTime()).getTime();
+
+      if (isOtpExpired) {
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "OTP expired",
+            400,
+            "The OTP has expired. Please request a new OTP."
+          ),
+          req.url
+        );
+      }
+
+      let result = await dd_registrations.update(
+        { reg_smsverify: true },
+        { where: { reg_phone: user.reg_phone } }
+      );
+
+      return successResponse(res, 200, "Phone successfully verified", {
+        description: "The phone has been verified successfully.",
+        suggestion: "You can now login with your verified phone number.",
+        data: user,
+      });
+    } catch (err) {
+      return errorResponse(
+        res,
+        new InternalServerError(
+          err.message,
+          500,
+          "An unexpected error occurred on the server."
+        ),
+        req.url
+      );
+    }
+  },
   accountDelete: async (req, res) => {
     try {
       const userID = req.params.id;

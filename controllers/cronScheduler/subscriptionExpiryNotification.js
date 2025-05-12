@@ -10,7 +10,6 @@ const emailNotification = require('../../models/user/emailNotificationModel');
   console.log('Running subscription expiry notification cron...');
 
   const usersToNotify = await getUsersToNotifyForSubscriptionExpiry();
-  console.log('Users to notify:', usersToNotify);
 
   for (const user of usersToNotify) {
     try {
@@ -39,13 +38,14 @@ const emailNotification = require('../../models/user/emailNotificationModel');
       const selectedTemplate = "expirySubscription";
 
       const isEmailSent = await sendEmailToSubscribedUser(data, user.reg_email, emailSubject, selectedTemplate);
-      console.log('Email sent status:', isEmailSent);
+
+      console.log(isEmailSent); 
+
       await emailNotification.create({
         reg_id: user.reg_id,
         recipient_email: user.reg_email,
         subject: emailSubject,
         template_name: selectedTemplate,
-
       })
 
     } catch (error) {

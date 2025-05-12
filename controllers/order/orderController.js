@@ -57,6 +57,10 @@ const getAllOpenOrderForFrontend = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
     const orderList = await fetchAllOpenOrder(userId, tradingMode);
+     const orders = orderList.orderList;
+    const TotalCountOpenOrder = orders.length;
+     console.log("TotalCountOpenOrder", orders);
+    
     for (let order of orderList.orderList) {
       //find current price and store in order object
 
@@ -66,7 +70,9 @@ const getAllOpenOrderForFrontend = async (req, res) => {
         tradingMode
       );
     }
-    successResponse(res, 200, "Success", orderList.orderList);
+
+      successResponse(res, 200, "Success", {TotalCountOpenOrder , orders });
+    // successResponse(res, 200, "Success", orderList.orderList); 
   } catch (error) {
     console.log("fetchAllOrder", error);
     return errorResponse(

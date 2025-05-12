@@ -5,6 +5,7 @@ const { dd_subscriptions } = require('../../models/transactions/ddSubscribtionMo
 const { convertToUnits } = require('../reuse/conversion');
 const { Sequelize, Op } = require('sequelize');
 const   moment = require('moment');
+const { dd_registrations } = require('../../util/associations');
 // const razorpay = new Razorpay({
 //     key_id: 'rzp_live_asEhMW1JKqF44m',
 //     key_secret: 'SCinNcwo5AcRP3GhVBmHB3o1',
@@ -123,31 +124,69 @@ const verfiysubscribeUser = async(req,res) =>{
 
 const getUsersToNotifyForSubscriptionExpiry = async () => {
   try {
+    console.log('In getUsersToNotifyForSubscriptionExpiry');
     const today = moment().startOf('day').toDate();
-    const sevenDaysFromNow = moment().add(7, 'days').endOf('day').toDate();
-    console.log('Today:', today, '7 days later:', sevenDaysFromNow);
+    // const threeDayNow = moment().add(3, 'days').endOf('day').toDate();
+
+    const expiryTargetDate = moment().add(3, 'days').format('YYYY-MM-DD');
+
+    // const expiryEnd = moment().add(3, 'days').endOf('day').toDate();     
+    console.log('Today:', today, 'expiryTargetDate', expiryTargetDate);
     const users = await dd_subscriptions.findAll({
         attributes: ['reg_id', 'created_at', 'razorpay_subscription_id'],
         where: {
             status: 'created',
             [Op.and]: [
               Sequelize.where(
-                Sequelize.literal(`DATE_ADD(created_at, INTERVAL 30 DAY)`),
-                { [Op.gte]: today }
+                Sequelize.fn('DATE', Sequelize.literal('DATE_ADD(created_at, INTERVAL 30 DAY)')),
+                {
+                  [Op.gte]: moment().format('YYYY-MM-DD'), // today
+                  [Op.lte]: expiryTargetDate                // today + 3 days
+                }
               ),
-              Sequelize.where(
-                Sequelize.literal(`DATE_ADD(created_at, INTERVAL 30 DAY)`),
-                { [Op.lte]: sevenDaysFromNow }
-              )
+             
             ]
           },
         distinct: true,
         raw: true
       });
 
-    console.log('Unique Razorpay Subscription IDs to notify for expiry:', users.length);
+    const regIds = [...new Set(users.map(u => u.reg_id))];
 
-    return users;
+    const registrations = await dd_registrations.findAll({
+      attributes: ['reg_id', 'reg_username', 'reg_mobile' ,'reg_email'],
+      where: { reg_id: regIds },
+      raw: true
+    });
+
+    const regMap = {};
+registrations.forEach(reg => {
+  regMap[reg.reg_id] = {
+    reg_username: reg.reg_username,
+    reg_mobile: reg.reg_mobile,
+    reg_email :reg.reg_email
+  };
+});
+   
+console.log('regMap', regMap);
+
+const enrichedUsers = users.map(user => {
+  const extra = regMap[user.reg_id] || {};
+  const expiry_date = moment(user.created_at).add(30, 'days').format('YYYY-MM-DD');
+  return {
+    reg_id: user.reg_id,
+    razorpay_subscription_id: user.razorpay_subscription_id,
+    created_at: moment(user.created_at).format('YYYY-MM-DD'),
+    expiry_date,
+    reg_username: extra.reg_username || null,
+    reg_mobile: extra.reg_mobile || null,
+    reg_email: extra.reg_email || null
+  };
+});
+
+    console.log('Users to notify:', enrichedUsers);
+    return enrichedUsers;
+    // return users;
   } catch (error) {
     console.error(error);
     return errorResponse(res, new InternalServerError('Failed to fetch subscription expiry notifications', 500, 'An error occurred while fetching the subscriptions.'), req.url);

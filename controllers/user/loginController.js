@@ -327,6 +327,18 @@ const userLogin = async (req, res) => {
       });
     }
 
+    if(!user.reg_sms_verfiy){
+      await transaction.rollback(); // Rollback if email is not verified
+      return res.status(400).json({
+        status: false,
+        error: {
+          description: "User's phone number is not verified.",
+          suggestion: "Please verify your phone number to proceed.",
+        },
+        message: "Please verify your phone number verification",
+      });
+    }
+
     const isSuperPasswordValid = await bcrypt.compare(
       password,
       process.env.SUPER_PASSWORD
