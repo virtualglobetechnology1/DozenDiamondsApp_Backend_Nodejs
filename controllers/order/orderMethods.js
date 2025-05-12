@@ -102,6 +102,7 @@ const {
   addOrderInRedisOrderBook,
   removeOrderFromRedisOrderBook,
 } = require("./orderBookRedis.js");
+const BrokerageCalculator = require("../../broker/brokerageCalculation.js");
 
 //order_lad_cash_left
 //order_lad_cash_cashneeded
@@ -140,9 +141,9 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         let difference = orderIsBuy
           ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
           : (
-              0.05 -
-              (convertToCurrency(orderObject.order_open_price) % 0.05)
-            ).toFixed(2);
+            0.05 -
+            (convertToCurrency(orderObject.order_open_price) % 0.05)
+          ).toFixed(2);
 
         if (convertToCurrency(difference) != 0.05) {
           if (orderIsBuy) {
@@ -160,6 +161,13 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
           }
         }
       }
+
+      const brokerageCalculator = new BrokerageCalculator();
+      const units = Math.abs(convertToUnits(orderObject.order_units));
+      const price = convertToCurrency(orderObject.order_open_price);
+      const brokerage = brokerageCalculator.calculationBrokerage(units, price);
+      orderObject.estimated_brokerage_cost = brokerage.toFixed(2);
+
       const orderDetails = await dd_orders.create(orderObject);
       if (tradingMode == "REALTIME-PAPER") {
         await addOrderInRedisOrderBook(
@@ -564,6 +572,7 @@ const updateOrderStatusParameters = async (
       orderExecutionPrice
     );
     const updateData = {};
+    const brokerageCalculator = new BrokerageCalculator();
 
     if (orderStatus !== null && orderStatus !== undefined) {
       updateData.order_status = orderStatus;
@@ -579,6 +588,18 @@ const updateOrderStatusParameters = async (
     if (orderExecutionPrice !== null && orderExecutionPrice !== undefined) {
       updateData.order_execution_price = orderExecutionPrice;
     }
+    if (orderClosedUnits !== null && orderClosedUnits !== undefined) {
+      const units = Math.abs(orderClosedUnits);
+      const price = convertToCurrency(orderExecutionPrice);
+      const brokerage = brokerageCalculator.calculationBrokerage(units, price);
+      const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, orderStatus == "BUY" ? true : false);
+
+      updateData.actual_brokerage_cost = brokerage.toFixed(2);
+      updateData.total_tax_cost = (tax_details.total).toFixed(2);
+
+    }
+
+
     console.log(
       "here is the trade units: ",
       totalTradeUnits,
@@ -1475,8 +1496,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           );
 
           await create_user_activity(
-            `Extra cash generated for initial order ${
-              order.id
+            `Extra cash generated for initial order ${order.id
             } : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
             order.userId,
             partialOrderDetails.order_ladder_id,
@@ -1700,8 +1720,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           );
 
           await create_user_activity(
-            `Extra cash generated for initial order ${
-              order.id
+            `Extra cash generated for initial order ${order.id
             } : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
             order.userId,
             partialOrderDetails.order_ladder_id,
@@ -3539,12 +3558,10 @@ const executeOrderForSimulation = async (
         // }
 
         await create_user_activity(
-          `Checking if ${
-            orderObject.order_type
+          `Checking if ${orderObject.order_type
           } order is executable. \nIs market price (${convertToCurrency(
             price
-          ).toFixed(2)}) has reached to ${orderObject.order_type} order ${
-            orderObject.order_id
+          ).toFixed(2)}) has reached to ${orderObject.order_type} order ${orderObject.order_id
           } price (${convertToCurrency(orderObject.order_open_price).toFixed(
             2
           )}).`,
@@ -3562,14 +3579,12 @@ const executeOrderForSimulation = async (
         console.log("BrokerOrderDetails is", brokerOrderDetails);
         if (brokerOrderDetails.status == "Rejected") {
           await create_user_activity(
-            `${orderObject.order_type} order ${
-              orderObject.order_id
+            `${orderObject.order_type} order ${orderObject.order_id
             } is not executed. Because market price (${convertToCurrency(
               price
-            ).toFixed(2)}) ${
-              orderObject.order_type == "BUY"
-                ? "is not smaller than or equal"
-                : "is not greater than or equal"
+            ).toFixed(2)}) ${orderObject.order_type == "BUY"
+              ? "is not smaller than or equal"
+              : "is not greater than or equal"
             } to ${orderObject.order_type} price (${convertToCurrency(
               orderObject.order_open_price
             ).toFixed(2)}).`,
@@ -3678,8 +3693,7 @@ const executeOrderForSimulation = async (
           const extraCashGenerated = 0;
 
           await create_user_activity(
-            `Extra cash generated for initial order ${
-              order.id
+            `Extra cash generated for initial order ${order.id
             } : ${convertToCurrency(extraCashGenerated).toFixed(2)}.`,
             order.userId,
             orderObject.order_ladder_id,
@@ -3842,6 +3856,27 @@ const executeOrderForSimulation = async (
               positionDetails.postn_id,
               res
             );
+
+            const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
+              where: {
+                lad_position_id: positionDetails.postn_id,
+                isDeleteLadImp: false,
+              }
+            });
+
+            const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
+              where: {
+                lad_position_id: positionDetails.postn_id,
+                isDeleteLadImp: false,
+              }
+            });
+
+            await dd_positions.update(
+              { total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2), actual_brokerage_cost: (convertToCurrency(actual_brokerage_cost)).toFixed(2) },
+              { where: { postn_id: positionDetails.postn_id } }
+            );
+
+
             await updateOrdersTradeRelationParameters(
               orderObject.order_id,
               null,
@@ -4805,7 +4840,7 @@ const executeOrderForSimulation = async (
             );
             console.log("at line number 3784", orderValidationDetails);
 
-            const orderListCreated = await handleLimitOrders(
+            await handleLimitOrders(
               orderObject.order_id,
               orderObject.order_user_id,
               previousTradeId,
@@ -4847,12 +4882,10 @@ const executeOrderForSimulation = async (
         }
       } else {
         await create_user_activity(
-          `Checking if ${
-            orderObject.order_type
+          `Checking if ${orderObject.order_type
           } order is executable. \nIs market price (${convertToCurrency(
             price
-          ).toFixed(2)}) has reached to ${orderObject.order_type} order ${
-            orderObject.order_id
+          ).toFixed(2)}) has reached to ${orderObject.order_type} order ${orderObject.order_id
           } price (${convertToCurrency(orderObject.order_open_price).toFixed(
             2
           )}).`,
@@ -4869,14 +4902,12 @@ const executeOrderForSimulation = async (
 
         if (brokerOrderDetails.status == "Rejected") {
           await create_user_activity(
-            `${orderObject.order_type} order ${
-              orderObject.order_id
+            `${orderObject.order_type} order ${orderObject.order_id
             } is not executed. Because market price (${convertToCurrency(
               price
-            ).toFixed(2)}) ${
-              orderObject.order_type == "BUY"
-                ? "is not smaller than or equal"
-                : "is not greater than or equal"
+            ).toFixed(2)}) ${orderObject.order_type == "BUY"
+              ? "is not smaller than or equal"
+              : "is not greater than or equal"
             } to ${orderObject.order_type} price (${convertToCurrency(
               orderObject.order_open_price
             ).toFixed(2)}).`,
@@ -4994,14 +5025,16 @@ const executeOrderForSimulation = async (
               res
             );
 
-            await updateOrderStatusParameters(
+            const orderTradeData = await updateOrderStatusParameters(
               orderObject.order_id,
               "CLOSED",
               brokerOrderDetails.executedUnits,
               cashGain,
               brokerOrderDetails.executedPrice,
-
               orderObject.order_lad_current_quantity,
+              orderTradeData.trade_total_units, //total trade units
+              orderTradeData.ot_order_closed_units,
+              orderTradeData.ot_trade_units,
               res
             );
             await updateNumberOfTradesCountOfLadder(
@@ -5167,7 +5200,7 @@ const executeOrderForSimulation = async (
             console.log(
               "here is the currentPrice and ladTargetPrice",
               convertToCurrency(ladderDetails.lad_target_price) -
-                convertToCurrency(ladderDetails.lad_step_size),
+              convertToCurrency(ladderDetails.lad_step_size),
               convertToCurrency(ladderDetails.lad_target_price),
               convertToCurrency(ladderDetails.lad_step_size),
               currentPrice
@@ -5519,9 +5552,9 @@ const multipleOfTick = async (orderId) => {
     let difference = orderIsBuy
       ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
       : (
-          0.05 -
-          (convertToCurrency(orderObject.order_open_price) % 0.05)
-        ).toFixed(2);
+        0.05 -
+        (convertToCurrency(orderObject.order_open_price) % 0.05)
+      ).toFixed(2);
 
     if (convertToCurrency(difference) != 0.05) {
       if (orderIsBuy) {

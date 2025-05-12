@@ -210,16 +210,18 @@ const dd_orders = sequelizeInstance.define(
     },
     total_tax_cost: {
       type: DataTypes.DECIMAL,
-      allowNull: false,
+      allowNull: true,
       defaultValue: 0.0,
     },
     estimated_brokerage_cost: {
       type: DataTypes.DECIMAL,
-      allowNull: false,
+      allowNull: true,
+      defaultValue: 0.0,
     },
     actual_brokerage_cost: {
       type: DataTypes.DECIMAL,
       allowNull: true,
+      defaultValue: 0.0,
     },
   },
   {

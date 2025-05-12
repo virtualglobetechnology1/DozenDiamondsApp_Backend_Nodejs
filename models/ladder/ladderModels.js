@@ -294,10 +294,12 @@ const dd_ladders_implementation = sequelizeInstance.define(
     estimated_brokerage_cost: {
       type: DataTypes.DECIMAL,
       allowNull: false,
+      defaultValue: 0.0,
     },
     actual_brokerage_cost: {
       type: DataTypes.DECIMAL,
       allowNull: true,
+      defaultValue: 0.0,
     },
   },
   {
