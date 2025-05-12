@@ -2,10 +2,11 @@ const { errorLogger } = require("../logs/errorLogger");
 
 
 const errorResponse = (res, error, endPoint = "Unknown Endpoint") => {
-  const statusCode = error instanceof Error ? error.statusCode || 500 : 500;
-  const message = error instanceof Error ? error.message || "Internal Server Error" : "Internal Server Error";
-  const description = error instanceof Error ? error.description || "An unexpected error occurred." : "An unexpected error occurred.";
-  const suggestion = error instanceof Error ? error.suggestion || "Please try again later or contact support." : "Please try again later.";
+  console.log("Error in responseHandler", error );
+  const statusCode = error instanceof Error ? error.statusCode || 500 : error.statusCode;
+  const message = error instanceof Error ? error.message || "Internal Server Error" : error.message || "Internal Server Error";
+  const description = error instanceof Error ? error.description || "An unexpected error occurred." : error.description || "An unexpected error occurred.";
+  const suggestion = error instanceof Error ? error.suggestion || "Please try again later or contact support." :error.suggestion || "Please try again later.";
 
   // Enhanced logging for better debugging
   errorLogger.error(

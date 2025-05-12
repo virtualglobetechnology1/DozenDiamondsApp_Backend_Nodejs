@@ -14,7 +14,7 @@ angelOneRouter.use(
 
 angelOneRouter.post('/user/:id/angelOneCustomerLogin', angelOneCustomerLogin);
 
-angelOneRouter.post('/user/:id/angelOneCustomerReLogin', angelOneCustomerReLogin);
+angelOneRouter.post('/user/:id/BrokerReLogin', angelOneCustomerReLogin);
 
 angelOneRouter.get('/user/:id/angelOneCustomerFundsAndMargins', angelOneFundsAndMargins)
 

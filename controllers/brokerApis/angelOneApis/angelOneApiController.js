@@ -136,9 +136,9 @@ const angelOneCustomerReLogin = async (req, res) => {
 
 
         const data = await response.json();
-        // console.log("data", data);
+        console.log("data139", data);
 
-        if (data?.status == "302") {
+        if (data?.status  == 302) {
             
             const updatedBrokerDetail = await dd_broker.update(
                 {
@@ -156,7 +156,13 @@ const angelOneCustomerReLogin = async (req, res) => {
           
             return successResponse(res, 200, "Success", { message: "You have successfully re-logged in to AngelOne" })
         } else {
-            return errorResponse(res, 400, data?.data, data?.status?.data)
+              const customError = {
+                statusCode: data?.status || 400,
+                message: data?.data || "Unknown error",
+                description: data?.data || "An error occurred.",
+                suggestion: "Please try again later or contact support."
+            };
+            return errorResponse(res, customError, "angelOneCustomerReLogin");
         }
     }
     catch (err) {
