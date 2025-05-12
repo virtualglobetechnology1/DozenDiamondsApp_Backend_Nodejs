@@ -12,6 +12,7 @@ const {
   InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { create_user_activity } = require("../activity/activityMethods.js");
+const BrokerageCalculator = require("../../broker/brokerageCalculation.js");
 
 const calculateCashGain = async (units, executionPrice) => {
   return -(units * executionPrice);
@@ -170,10 +171,24 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
           convertToCurrency(tradeDetails.trade_extra_cash_generated) +
           extraCashGeneratedForThisTrade;
 
+        const units = Math.abs(convertToUnits(qtyToSettle));
+        const price = convertToCurrency(orderExecutionPrice);
+
+        const brokerageCalculator = new BrokerageCalculator();
+        const brokerage = brokerageCalculator.calculationBrokerage(units, price);
+        const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, false);
+        const total_brokerage = convertToCurrency(brokerage) + convertToCurrency(tradeDetails.actual_brokerage_cost);
+        const total_tax_details = convertToCurrency(tax_details.total) + convertToCurrency(tradeDetails.total_tax_cost);
+
+        console.log("total_brokerage___",total_brokerage);
+        console.log("total_tax_details__",total_tax_details);
+        
         let test = await dd_trades.update(
           {
             trade_realized_profit: newRealizedProfitForATrade,
             trade_extra_cash_generated: newExtraCashGeneratedForTheTrade,
+            actual_brokerage_cost: total_brokerage.toFixed(2),
+            total_tax_cost: total_tax_details.toFixed(2)
           },
           { where: { trade_id: currentTradeId } }
         );

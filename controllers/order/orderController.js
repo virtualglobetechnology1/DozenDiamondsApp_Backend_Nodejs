@@ -21,9 +21,12 @@ const {
   fetchAllOpenOrder,
   fetchOnlyCashHoldingOrder,
   cancelSimulatedOrder,
+  createOrder,
 } = require("./orderMethods");
 const { customCsvFunction } = require("../analytics/analyticsMethods");
 const { dd_trades } = require("../../models/trade/tradeModels");
+const { addOrderInRedisOrderBook } = require("./orderBookRedis");
+const { Op } = require("sequelize");
 
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
@@ -415,20 +418,11 @@ const createPartialOrder = async function (req, res) {
       where: {
         order_id: order_id,
       },
+      raw: true
     });
 
     await cancelSimulatedOrder(order_id, res);
-
-    // await dd_orders.update(
-    //   {
-    //     order_status: "CANCELED",
-    //   },
-    //   {
-    //     where: {
-    //       order_id: order_id,
-    //     },
-    //   }
-    // );
+    
     let isNoFollowUpOrder = true;
     for (const order of partial_order) {
       const { units, price } = order;
@@ -628,8 +622,6 @@ const createPartialOrder = async function (req, res) {
 
       isNoFollowUpOrder = false;
     }
-
-
 
     successResponse(res, 200, "Successfully created partial order");
   } catch (error) {

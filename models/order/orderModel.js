@@ -187,7 +187,7 @@ const dd_orders = sequelizeInstance.define(
     },
     order_execution_time: {
       type: DataTypes.DATE,
-      allowNull: true, 
+      allowNull: true,
       defaultValue: null,
     },
     createdAt: {
@@ -205,8 +205,23 @@ const dd_orders = sequelizeInstance.define(
     },
     status_changed_time: {
       type: DataTypes.DATE,
-      allowNull: true, 
+      allowNull: true,
       defaultValue: null,
+    },
+    total_tax_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
+    },
+    estimated_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
+    },
+    actual_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
     },
   },
   {

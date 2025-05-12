@@ -152,7 +152,7 @@ const createOrUpdatePosition = async (
         { where: { order_id: orderDetails.order_id } }
       );
 
-      console.log("positionDetails", positionDetails.dataValues);
+      console.log("positionDetails in createOrUpdate", positionDetails.dataValues);
 
       //update position id in realation paramerts
       await updateLadderRelationParameters(
@@ -161,6 +161,26 @@ const createOrUpdatePosition = async (
         positionDetails.postn_id,
         res
       );
+
+      const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
+        where: {
+          lad_position_id: positionDetails.postn_id,
+          isDeleteLadImp: false,
+        }
+      });
+
+      const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
+        where: {
+          lad_position_id: positionDetails.postn_id,
+          isDeleteLadImp: false,
+        }
+      });
+
+      await dd_positions.update(
+        { total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2), actual_brokerage_cost: (convertToCurrency(actual_brokerage_cost)).toFixed(2) },
+        { where: { postn_id: positionDetails.postn_id } }
+      );
+
       await updateOrdersTradeRelationParameters(
         orderDetails.order_id,
         null,
@@ -206,6 +226,20 @@ const createOrUpdatePosition = async (
         ) + unsoldStockCashGain;
       const newPositionAvgPurchasePrice = -(newCashGain / newPositionQty);
 
+      const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
+        where: {
+          lad_position_id: positionDetails.postn_id,
+          isDeleteLadImp: false,
+        }
+      });
+
+      const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
+        where: {
+          lad_position_id: positionDetails.postn_id,
+          isDeleteLadImp: false,
+        }
+      });
+
       await dd_positions.update(
         {
           postn_total_quantity: newPositionQty,
@@ -214,6 +248,8 @@ const createOrUpdatePosition = async (
           postn_realized_profit: newRealizedProfit,
           postn_extra_cash_generated: newExtraCashGenerated,
           postn_unsold_stock_cash_gain: newUnsoldStocksCashGain,
+          total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2), 
+          actual_brokerage_cost: (convertToCurrency(actual_brokerage_cost)).toFixed(2)
         },
         {
           where: {

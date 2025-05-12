@@ -10,6 +10,7 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const BrokerageCalculator = require("../../broker/brokerageCalculation");
 
 const getUnrealizedProfitRequiredParameterList = async (userId) => {
   try {
@@ -104,6 +105,13 @@ const createTrade = async (
       },
     });
 
+    const brokerageCalculator = new BrokerageCalculator();
+    const units = Math.abs(convertToUnits(orderDetails.order_units));
+    const price = convertToCurrency(orderDetails.order_execution_price);
+
+    const brokerage = brokerageCalculator.calculationBrokerage(units, price);
+    const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, true);
+
     const tradeObject = {
       trade_order_ticket_number: orderId,
       trade_type: orderDetails.order_type,
@@ -126,6 +134,9 @@ const createTrade = async (
       trade_extra_cash_generated: tradeExtraCashGenerated,
       trade_previous_trade_id: previousTradeId,
       recent_run: recentRun?.dataValues?.recent_run_id,
+      actual_brokerage_cost: brokerage.toFixed(2),
+      total_tax_cost: tax_details.total.toFixed(2),
+
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);
