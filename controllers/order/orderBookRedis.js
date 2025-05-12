@@ -42,7 +42,8 @@ const removeOrderFromRedisOrderBook = async (orderId) => {
     const orderKey = `${orderBook}:${stockName}:${exchange}:${orderType}`;
     const result = await redis.zrem(orderKey, orderId);
     if (result === 0) {
-      throw new Error(`No key found with orderId: ${orderId}`);
+      console.log(`No key found with orderId: ${orderId}`);
+      // throw new Error(`No key found with orderId: ${orderId}`);
     } else {
       console.log("Removed from redis orderBook: ", orderId);
     }

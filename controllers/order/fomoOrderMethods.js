@@ -13,6 +13,7 @@ const {
   fetchAllOpenOrderOfByLadId,
   handleLimitOrders,
   cancelSimulatedOrder,
+  updateNumberOfTradesCountOfLadder,
 } = require("./orderMethods.js");
 const ladder = require("../../validation/ladder.js");
 const { Op } = require("sequelize");
@@ -397,7 +398,6 @@ const executePartialBuyOrder = async (
           old_lad_cash_allocated +
           currentPrice * stocks_to_be_bought,
       };
-      await modifyLadder(lad_id, user_id, ladderObject);
 
       const account_details = await dd_user_account_details.findOne({
         where: {
@@ -413,6 +413,8 @@ const executePartialBuyOrder = async (
       if (cashAdded > account_details.account_unallocated_cash) {
         throw new Error("Cash Added should be smaller than Unallocated cash");
       }
+
+      await modifyLadder(lad_id, user_id, ladderObject);
 
       await dd_user_account_details.decrement(
         {
@@ -434,7 +436,7 @@ const executePartialBuyOrder = async (
         },
       });
 
-      if (!orderDetails) {
+      if (orderDetails) {
         const lastExecutedOrder = await dd_orders.findOne({
           attributes: ["order_id", "cumulative_executed_orders"],
           where: {
@@ -600,7 +602,7 @@ const executeOrderForFomoBuySellOrder = async (
       const order = {
         units: orderObject.order_units,
         price: orderObject.order_open_price,
-        productType: "LIMIT",
+        productType: "MARKET",
         orderType: orderObject.order_type,
         tickerId: orderObject.order_ticker_id,
         userId: orderObject.order_user_id,
@@ -631,7 +633,7 @@ const executeOrderForFomoBuySellOrder = async (
       console.log("tradingMode", tradingMode);
 
       // Determine which price to use based on the trading mode
-      if (tradingMode === "PRACTICEMARKET" || tradingMode === "REALMARKET") {
+      if (tradingMode === "REAL" || tradingMode === "REALTIME-PAPER") {
         price = ltpPriceData.ticker_price; // Use the broker-provided price
       } else if (tradingMode === "SIMULATION-PAPER") {
         price = stockData.us_simulated_price; // Use the simulated price
@@ -739,7 +741,7 @@ const executeOrderForFomoBuySellOrder = async (
             null,
             res
           );
-          await updateOrdersTradeRelationParameters(
+          const orderTradeData = await updateOrdersTradeRelationParameters(
             orderObject.order_id,
             null,
             orderObject.order_ladder_id,
@@ -753,6 +755,10 @@ const executeOrderForFomoBuySellOrder = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
+            orderObject.order_lad_current_quantity,
+            orderTradeData.trade_total_units, //total trade units
+            orderTradeData.ot_order_closed_units,
+            orderTradeData.ot_trade_units,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
@@ -1045,7 +1051,7 @@ const executeOrderForFomoBuySellOrder = async (
             totalRealizedProfit,
             res
           );
-          await updateOrdersTradeRelationParameters(
+          const orderTradeData = await updateOrdersTradeRelationParameters(
             orderObject.order_id,
             null,
             orderObject.order_ladder_id,
@@ -1059,6 +1065,10 @@ const executeOrderForFomoBuySellOrder = async (
             brokerOrderDetails.executedUnits,
             cashGain,
             brokerOrderDetails.executedPrice,
+            orderObject.order_lad_current_quantity,
+            orderTradeData.trade_total_units, //total trade units
+            orderTradeData.ot_order_closed_units,
+            orderTradeData.ot_trade_units,
             res
           );
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
