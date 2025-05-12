@@ -101,6 +101,19 @@ const dd_positions = sequelizeInstance.define(
         key: "ticker_id",
       },
     },
+    total_tax_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: false,
+      defaultValue: 0.0,
+    },
+    estimated_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: false,
+    },
+    actual_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+    },
   },
   {
     tableName: "dd_positions",

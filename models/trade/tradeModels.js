@@ -14,13 +14,13 @@ const dd_trades = sequelizeInstance.define(
       autoIncrement: true,
       primaryKey: true,
     },
-    recent_run:{
+    recent_run: {
       type: DataTypes.INTEGER,
-      defaultValue: 0
+      defaultValue: 0,
     },
-    isDeleteTrade:{
+    isDeleteTrade: {
       type: DataTypes.BOOLEAN,
-      defaultValue: false
+      defaultValue: false,
     },
     trade_previous_trade_id: {
       type: DataTypes.INTEGER,
@@ -80,8 +80,8 @@ const dd_trades = sequelizeInstance.define(
       allowNull: false,
     },
     trade_settled_trade_units: {
-        type: DataTypes.INTEGER,
-        allowNull: true
+      type: DataTypes.INTEGER,
+      allowNull: true,
     },
     trade_unsettled_trade_units: {
       type: DataTypes.INTEGER,
@@ -123,6 +123,19 @@ const dd_trades = sequelizeInstance.define(
     },
     trade_order_ticket_number: {
       type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    total_tax_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: false,
+      defaultValue: 0.0,
+    },
+    estimated_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: false,
+    },
+    actual_brokerage_cost: {
+      type: DataTypes.DECIMAL,
       allowNull: true,
     },
   },
