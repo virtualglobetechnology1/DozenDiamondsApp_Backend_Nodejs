@@ -135,6 +135,21 @@ const dd_broker = sequelizeInstance.define('dd_broker',
             type: DataTypes.JSON,
             allowNull: true,
         },
+        auth_status: {
+            type: DataTypes.ENUM,
+            values: ["authorized", "not_authorized", "in-process"],
+            defaultValue: "not_authorized",
+        },
+        broker_status:{
+            type: DataTypes.ENUM,
+            values: ["ACTIVE", "INACTIVE", "EXPIRED"],
+            defaultValue:"INACTIVE"
+        },
+        broker_warning_status:{
+            type: DataTypes.ENUM,
+            values: ["ACTIVE", "INACTIVE", "EXPIRED"],
+            defaultValue:"INACTIVE"
+        },
         created_at: {
             type: DataTypes.DATE,
             defaultValue: DataTypes.NOW,

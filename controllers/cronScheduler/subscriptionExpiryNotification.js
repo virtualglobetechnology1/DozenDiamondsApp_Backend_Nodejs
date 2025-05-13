@@ -3,7 +3,7 @@
 const { sendEmailToContact, sendEmailToSubscribedUser } = require('../nodemailer');
 const { dd_sms_notification } = require('../../models/user/smsNotificationModel');
 const { getUsersToNotifyForSubscriptionExpiry } = require('../paymentGateway/razorpayMethods');
-const { sendSMS } = require('../sms/awsSnsController');
+const { sendSMS } = require('../sms/smsService');
 const emailNotification = require('../../models/user/emailNotificationModel');
 
  async function runSubscriptionExpiryNotification() {

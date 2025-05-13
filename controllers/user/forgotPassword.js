@@ -17,6 +17,7 @@ const {
   InternalServerError,
 } = require("../errorhandler/responseHandler.js");
 const { dd_sms_notification } = require("../../models/user/smsNotificationModel.js");
+const { sendSMS } = require("../sms/smsService.js");
 module.exports = {
   forgetPassword: async (req, res) => {
     try {
@@ -585,9 +586,9 @@ module.exports = {
     }
   },
 
-  smsV: async (phone, res) => {
+  smsV: async (phone) => {
   try {
-    let user = await dd_registrations.findOne({ where: { reg_phone: phone } });
+    let user = await dd_registrations.findOne({ where: { reg_id: phone } });
 
     if (!user) {
       return res.status(400).send({
@@ -611,16 +612,16 @@ module.exports = {
 
     // console.log(gOpt)
     // make sure we need to create another column to store smsToken.
-    let updatePassResetToken = await user.update(
-      {
-        reg_otp: resetPasswordOtp,
-        reg_pass_reset_token_exp: passWordResetTokenExp,
-      },
-      { where: { reg_mobile: phone } }
-    );
+    // let updatePassResetToken = await user.update(
+    //   {
+    //     reg_otp: resetPasswordOtp,
+    //     reg_pass_reset_token_exp: passWordResetTokenExp,
+    //   },
+    //   { where: { reg_mobile: phone } }
+    // );
 
      const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds`;
-          const mobile = user.reg_mobile; // Use user's actual mobile
+          const mobile = "918956757529"// Use user's actual mobile
     
           const smsResponse = await sendSMS(mobile, messageText);
           const paramsObj = new URLSearchParams(smsResponse);
