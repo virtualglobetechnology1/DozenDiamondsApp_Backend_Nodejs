@@ -594,8 +594,9 @@ const updateOrderStatusParameters = async (
     if (orderClosedUnits !== null && orderClosedUnits !== undefined) {
       const units = Math.abs(orderClosedUnits);
       const price = convertToCurrency(orderExecutionPrice);
+      const orderDetails = await dd_orders.findByPk(orderId, { attributes: ["order_type"], raw: true });
       const brokerage = brokerageCalculator.calculationBrokerage(units, price);
-      const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, orderStatus == "BUY" ? true : false);
+      const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, orderDetails.order_type == "BUY" ? true : false);
 
       updateData.actual_brokerage_cost = brokerage.toFixed(2);
       updateData.total_tax_cost = (tax_details.total).toFixed(2);
