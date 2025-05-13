@@ -177,8 +177,8 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
         const brokerageCalculator = new BrokerageCalculator();
         const brokerage = brokerageCalculator.calculationBrokerage(units, price);
         const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, false);
-        const total_brokerage = convertToCurrency(brokerage) + convertToCurrency(tradeDetails.actual_brokerage_cost);
-        const total_tax_details = convertToCurrency(tax_details.total) + convertToCurrency(tradeDetails.total_tax_cost);
+        const total_brokerage = convertToCurrency(brokerage) + convertToCurrency(tradeDetails.actual_brokerage_cost || 0);
+        const total_tax_details = convertToCurrency(tax_details.total) + convertToCurrency(tradeDetails.total_tax_cost || 0);
 
         console.log("total_brokerage___",total_brokerage);
         console.log("total_tax_details__",total_tax_details);

@@ -71,6 +71,7 @@ const {
   addLadderCashNeededInAccountUnallocatedCash,
 } = require("../account/accountUpdateMethods");
 const { removeOrderFromRedisOrderBook } = require("../order/orderBookRedis");
+const BrokerageCalculator = require("../../broker/brokerageCalculation");
 const fetchAllOpenPositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -794,6 +795,8 @@ const ClosePositions = async (req, res) => {
       laders[0].lad_trading_mode
     );
 
+    console.log("sellOrderDetails____", sellOrderDetails);
+
     const order = {
       id: sellOrderDetails.createOrderList[0].order_id,
       units: sellOrderDetails.createOrderList[0].order_units,
@@ -843,9 +846,13 @@ const ClosePositions = async (req, res) => {
       );
 
       const time = Date.now();
+      const brokerageCalculator = new BrokerageCalculator();
+      const units = Math.abs(order.units);
+      const brokerage = brokerageCalculator.calculationBrokerage(units, convertToCurrency(brokerOrderDetails.executedPrice));
+      const tax_details = brokerageCalculator.taxCalculation(units, convertToCurrency(brokerOrderDetails.executedPrice), brokerage, false);
 
       await dd_orders.update(
-        { order_status: "CLOSED", order_execution_time: time },
+        { order_status: "CLOSED", order_execution_time: time, actual_brokerage_cost: brokerage.toFixed(2), total_tax_cost: tax_details.total.toFixed(2) },
         { where: { order_id: order.id } }
       );
 
@@ -867,11 +874,17 @@ const ClosePositions = async (req, res) => {
             totalUnsettledUnits += trade.trade_unsettled_trade_units;
             totalRealizedProfit += trade.trade_realized_profit || 0;
 
+            const units = Math.abs(trade.trade_unsettled_trade_units);
+            const brokerage = brokerageCalculator.calculationBrokerage(units, convertToCurrency(brokerOrderDetails.executedPrice));
+            const tax_details = brokerageCalculator.taxCalculation(units, convertToCurrency(brokerOrderDetails.executedPrice), brokerage, false);
+
             await dd_trades.update(
               {
                 trade_status: "SETTLED",
                 trade_unsettled_trade_units: 0,
                 trade_settled_trade_units: trade.trade_unsettled_trade_units,
+                actual_brokerage_cost: brokerage.toFixed(2),
+                total_tax_cost: tax_details.total.toFixed(2),
               },
               { where: { trade_id: trade.trade_id, trade_status: "UNSETTLED" } }
             );
@@ -890,6 +903,8 @@ const ClosePositions = async (req, res) => {
         if (position) {
           position.postn_total_quantity -= totalUnsettledUnits;
           position.postn_realized_profit += totalRealizedProfit;
+          position.actual_brokerage_cost = (convertToCurrency(position.actual_brokerage_cost) + brokerage).toFixed(2);
+          position.total_tax_cost = (convertToCurrency(position.total_tax_cost) + tax_details.total).toFixed(2);
 
           if (position.postn_total_quantity <= 0) {
             position.postn_position_status = "CLOSED";
@@ -906,6 +921,21 @@ const ClosePositions = async (req, res) => {
 
       for (const ladderDetails of laders) {
         try {
+          const units = Math.abs(ladderDetails.lad_current_quantity);
+          const brokerage = brokerageCalculator.calculationBrokerage(units, convertToCurrency(brokerOrderDetails.executedPrice));
+          const tax_details = brokerageCalculator.taxCalculation(units, convertToCurrency(brokerOrderDetails.executedPrice), brokerage, false);
+
+          const ladder_brokerage = convertToCurrency(ladderDetails.actual_brokerage_cost) + brokerage;
+          const ladder_tax_details = convertToCurrency(ladderDetails.total_tax_cost) + tax_details.total;
+
+          await dd_ladders_implementation.update(
+            {
+              actual_brokerage_cost: ladder_brokerage.toFixed(2),
+              total_tax_cost: ladder_tax_details.toFixed(2),
+            },
+            { where: { lad_id: ladderDetails.lad_id } }
+          );
+
           await addLadderCashNeededInAccountUnallocatedCash(
             ladderDetails.lad_cash_needed,
             userId,
