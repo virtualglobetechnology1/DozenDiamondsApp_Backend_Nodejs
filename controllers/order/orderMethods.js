@@ -3057,7 +3057,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       totalRealizedProfit,
       res
     );
-    await updateOrdersTradeRelationParameters(
+    const orderTradeData = await updateOrdersTradeRelationParameters(
       orderObject.order_id,
       null,
       orderObject.order_ladder_id,
@@ -3071,6 +3071,10 @@ const handleExecutionOfReplicateTradeOrder = async (
       brokerOrderDetails.executedUnits,
       cashGain,
       brokerOrderDetails.executedPrice,
+      orderObject.order_lad_current_quantity,
+      orderTradeData.trade_total_units, //total trade units
+      orderTradeData.ot_order_closed_units,
+      orderTradeData.ot_trade_units,
       res
     );
     await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
