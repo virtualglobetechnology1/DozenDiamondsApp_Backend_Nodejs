@@ -72,60 +72,36 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 clearTimeout(previousCloseSocketTimeout);
             }
 
-            // before placing any order check weather open order price is outside the circuit limit or not
-            const ltp_data = await traTradingService.getMarketData(orderObject.order_ticker_id);
-
-            let isGttOrder = false;
-            let responseFromPlacedOrder = {}
-            if (convertToCurrency(orderObject.order_open_price) >= convertToCurrency(ltp_data.lowerCircuit)
-                && convertToCurrency(orderObject.order_open_price) <= convertToCurrency(ltp_data.upperCircuit)) {
-                responseFromPlacedOrder = await traTradingService.placeOrder(orderObject, options);
-            } else {
-                isGttOrder = true
-                responseFromPlacedOrder = await traTradingService.placeGttOrder(orderObject, options);
-            }
-
+            const response = await traTradingService.placeOrder(orderObject, options);
             // const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, options), orderObject);
-            if (responseFromPlacedOrder.status == true) {
-                if (isGttOrder) {
-                    orderObject.broker_gtt_id = responseFromPlacedOrder.data.id;
-                    const placeOrderDetails = await traTradingService.getGttOrderDetails({ broker_gtt_id: responseFromPlacedOrder.data.id });
 
-                    if (placeOrderDetails.status == "NEW") {
-                        const orderDetails = await fetchOrderDetailsByBrokerGttOrderId(responseFromPlacedOrder.data.id);
+            console.log("response from angelOnePlaceOrder", response);
+            if (response.status == true) {
+                orderObject.broker_order_id = response.data.orderid;
+                orderObject.broker_uid = response.data.uniqueorderid;
+                const placeOrderDetails = await traTradingService.getOrderDetails({ broker_uid: response.data.uniqueorderid });
+                // const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
+                console.log("placeOrderDetails", placeOrderDetails);
+
+                if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
+                    const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                    orderObject.order_id = orderDetails.order_id;
+                    createOrderList.push(orderDetails);
+
+                } else if (placeOrderDetails.status == "rejected") {
+                    const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                    orderObject.order_id = orderDetails.order_id;
+                    // If reason is ckt limit
+                    if (placeOrderDetails.text.includes("circuit limit")) {
                         createOrderList.push(orderDetails);
-                    }
-
-                } else {
-                    orderObject.broker_order_id = responseFromPlacedOrder.data.orderid;
-                    orderObject.broker_uid = responseFromPlacedOrder.data.uniqueorderid;
-
-                    const placeOrderDetails = await traTradingService.getOrderDetails({ broker_uid: responseFromPlacedOrder.data.uniqueorderid });
-                    // const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, responseFromPlacedOrder.data.uniqueorderid);
-                    console.log("placeOrderDetails", placeOrderDetails);
-
-                    if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
-                        const orderDetails = await fetchOrderDetailsByBrokerOrderId(responseFromPlacedOrder.data.orderid);
-                        orderObject.order_id = orderDetails.order_id;
-                        createOrderList.push(orderDetails);
-
-                    } else if (placeOrderDetails.status == "rejected") {
-                        const orderDetails = await fetchOrderDetailsByBrokerOrderId(responseFromPlacedOrder.data.orderid);
-                        orderObject.order_id = orderDetails.order_id;
-                        // If reason is ckt limit
-                        if (placeOrderDetails.text.includes("circuit limit")) {
-                            createOrderList.push(orderDetails);
-                        } else {
-                            await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
-                            throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
-                        }
+                    } else {
+                        await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
+                        throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
                     }
                 }
-
-
             } else {
-                console.log("Error in createRealTradingOrder", responseFromPlacedOrder.errorcode);
-                throw new InternalServerError(responseFromPlacedOrder.message, responseFromPlacedOrder.errorcode);
+                console.log("Error in createRealTradingOrder", response.errorcode);
+                throw new InternalServerError(response.message, response.errorcode);
             }
 
             if (isInitialBuy == true) {
