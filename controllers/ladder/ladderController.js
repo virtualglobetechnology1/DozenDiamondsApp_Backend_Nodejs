@@ -3355,7 +3355,7 @@ const createSellOrderTradeRelation = async (sellOrderDetails, ladderDetails, pre
     const sellOrderTradeObject = {
       ot_order_type: "SELL",
       ot_order_status: "OPEN",
-      ot_user_id: id,
+      ot_user_id: ladderDetails.lad_user_id,
       ot_position_id: ladderDetails.lad_position_id,
       ot_ladder_id: ladderDetails.lad_id,
       ot_automated: 1,
@@ -3428,7 +3428,7 @@ const createBuyOrderTradeRelation = async (buyOrderDetails, ladderDetails, previ
     let orderTradeObject = {
       ot_order_type: "BUY",
       ot_order_status: "OPEN",
-      ot_user_id: id,
+      ot_user_id: ladderDetails.lad_user_id,
       ot_position_id: ladderDetails.lad_position_id,
       ot_ladder_id: ladderDetails.lad_id,
       ot_automated: 1,
