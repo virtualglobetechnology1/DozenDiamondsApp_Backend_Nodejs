@@ -3902,7 +3902,7 @@ const handleExecutionOfReplicateTradeOrder = async (
         null,
         res
       );
-
+      const previousTradeId = await findPreviousTradeId(orderObject.order_ladder_id, userId, res);
       const sellOrderObject = {
         order_type: "SELL",
         order_status: "OPEN",
@@ -3934,6 +3934,8 @@ const handleExecutionOfReplicateTradeOrder = async (
           sellOrderObject.order_trading_mode
         );
       }
+      const ladderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true })
+      await createSellOrderTradeRelation(sellOrderDetails, ladderDetails, previousTradeId, res);
 
       type = `Open Order`;
       jsonData = {};
@@ -7057,7 +7059,7 @@ const createBuyOrderTradeRelation = async (buyOrderDetails, ladderDetails, previ
     let orderTradeObject = {
       ot_order_type: "BUY",
       ot_order_status: "OPEN",
-      ot_user_id: id,
+      ot_user_id: ladderDetails.lad_user_id,
       ot_position_id: ladderDetails.lad_position_id,
       ot_ladder_id: ladderDetails.lad_id,
       ot_automated: 1,
