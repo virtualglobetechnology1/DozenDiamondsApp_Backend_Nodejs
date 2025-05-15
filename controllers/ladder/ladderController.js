@@ -1636,74 +1636,7 @@ const softDeleteLadderApi = async (req, res) => {
       res
     );
 
-    const sellOrderTradeObject = {
-      ot_order_type: "SELL",
-      ot_order_status: "OPEN",
-      ot_user_id: id,
-      ot_position_id: ladderDetails.lad_position_id,
-      ot_ladder_id: ladderDetails.lad_id,
-      ot_automated: 1,
-      ot_trade_execution_price: null,
-      ot_trading_mode: ladderDetails.lad_trading_mode,
-      ot_order_units: -ladderDetails.lad_current_quantity,
-      ot_trade_order_units: -ladderDetails.lad_current_quantity,
-      ot_trade_units: previousTradeId.trade_unsettled_trade_units,
-      ot_order_closed_units: 0,
-      ot_cash_gain: 0,
-      ot_realized_profit: 0,
-      ot_exchange: ladderDetails.lad_exchange,
-      ot_trade_buy_price: previousTradeId.trade_execution_price,
-    };
-
-    let tradesToSettle = [];
-    if (ladderDetails.lad_current_quantity >= ladderDetails.lad_current_quantity) {
-      let remainingQtyToSettle = ladderDetails.lad_current_quantity;
-      let currentTradeId = ladderDetails.lad_recent_trade_id; //2,1
-
-      while (remainingQtyToSettle > 0 && currentTradeId) {
-        // Fetch trade details
-        const tradeDetails = await dd_trades.findByPk(currentTradeId, {
-          raw: true,
-          order: [["createdAt", "DESC"]],
-        });
-
-        let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units; //10,10
-
-        if (availableQtyInTrade > 0) {
-          let qtyToSettle = Math.min(
-            availableQtyInTrade,
-            remainingQtyToSettle
-          ); //10,5
-
-          tradesToSettle.push({
-            tradeId: currentTradeId,
-            qtySettled: qtyToSettle,
-          });
-
-          remainingQtyToSettle -= qtyToSettle; //5
-        }
-        currentTradeId = tradeDetails.trade_previous_trade_id;
-      }
-
-      if (sellOrderDetails) {
-        if (sellOrderDetails.createOrderList.length != 0) {
-          sellOrderTradeObject.ot_order_id =
-            sellOrderDetails.createOrderList[0].order_id;
-
-          for (const trade of tradesToSettle) {
-            (sellOrderTradeObject.ot_trade_id = trade.tradeId),
-              (sellOrderTradeObject.ot_trade_order_units =
-                trade.qtySettled),
-              await createOrderTrades(
-                sellOrderTradeObject,
-                ladderDetails.lad_trading_mode,
-                res
-              );
-          }
-        }
-      }
-    }
-
+    await createSellOrderTradeRelation(sellOrderDetails, ladderDetails, previousTradeId, res);
 
     const order = {
       id: sellOrderDetails.createOrderList[0].order_id,
