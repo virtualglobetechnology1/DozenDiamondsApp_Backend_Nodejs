@@ -295,7 +295,6 @@ const replicateTradeController = async function (req, res) {
       );
     }
 
-
     type = `Open Order`;
     jsonData = {};
     jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
@@ -342,11 +341,7 @@ const replicateTradeController = async function (req, res) {
     console.log("tradeResponse", error);
     return errorResponse(
       res,
-      new InternalServerError(
-        "Server error",
-        500,
-        "Failed to create audit log."
-      ),
+      new InternalServerError("Server error", 500, error.message),
       req.url
     );
   }
@@ -434,8 +429,7 @@ const reduceTradeController = async function (req, res) {
       order_follow_up: "reduce_trade_no_follow_up",
       manual_order_trade_id: trade_id,
       previous_ladder_order_id: null,
-      cumulative_executed_orders:
-        lastExecutedOrder.cumulative_executed_orders,
+      cumulative_executed_orders: lastExecutedOrder.cumulative_executed_orders,
       order_lad_unsold_stocks_cash_gain: 0.0,
       order_settled_trade_units: 0,
       order_unsettled_trade_units: 0,
@@ -488,10 +482,7 @@ const reduceTradeController = async function (req, res) {
         let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units; //10,10
 
         if (availableQtyInTrade > 0) {
-          let qtyToSettle = Math.min(
-            availableQtyInTrade,
-            remainingQtyToSettle
-          ); //10,5
+          let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle); //10,5
 
           tradesToSettle.push({
             tradeId: currentTradeId,
