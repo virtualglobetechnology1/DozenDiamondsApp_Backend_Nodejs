@@ -2711,7 +2711,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
-    const createdTradeDetails = await createTradeforReplicate(
+    const createdTradeDetails = await createTrade(
       orderObject.order_id,
       cashGain,
       0,
@@ -2918,6 +2918,7 @@ const handleExecutionOfReplicateTradeOrder = async (
           null,
           res
         );
+        const previousTradeId = await findPreviousTradeId(orderObject.order_ladder_id, userId, res);
 
         const sellOrderObject = {
           order_type: "SELL",
@@ -2939,12 +2940,20 @@ const handleExecutionOfReplicateTradeOrder = async (
           order_follow_up: orderObject.order_follow_up,
           manual_order_trade_id: createdTradeDetails.data.trade_id,
           previous_ladder_order_id: orderObject.order_id,
+          cumulative_executed_orders:
+            orderObject.cumulative_executed_orders + 1 || 0,
+          order_settled_trade_units: 0,
+          order_unsettled_trade_units: 0,
+          order_lad_unsold_stocks_cash_gain: 0.0,
         };
 
         const sellOrderDetails = await createOrder(
           sellOrderObject,
           sellOrderObject.order_trading_mode
         );
+
+        const ladderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true })
+        await createSellOrderTradeRelation(sellOrderDetails, ladderDetails, previousTradeId, res)
 
         type = `Open Order`;
         jsonData = {};
@@ -5608,6 +5617,116 @@ const multipleOfTick = async (orderId) => {
   return orderObject.order_open_price;
 };
 
+const createBuyOrderTradeRelation = async (buyOrderDetails, ladderDetails, previousTradeId, res) => {
+  try {
+    let orderTradeObject = {
+      ot_order_type: "BUY",
+      ot_order_status: "OPEN",
+      ot_user_id: ladderDetails.lad_user_id,
+      ot_position_id: ladderDetails.lad_position_id,
+      ot_ladder_id: ladderDetails.lad_id,
+      ot_automated: 1,
+      ot_trade_execution_price: null,
+      ot_trading_mode: ladderDetails.lad_trading_mode,
+      ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+      ot_order_units: buyOrderDetails.createOrderList[0].order_units,
+      ot_trade_order_units: buyOrderDetails.createOrderList[0].order_units,
+      ot_trade_buy_price: buyOrderObject.order_open_price,
+      ot_order_closed_units: 0,
+      ot_cash_gain: 0,
+      ot_realized_profit: 0,
+      ot_exchange: ladderDetails.lad_exchange,
+    };
+
+    if (buyOrderDetails && buyOrderDetails?.createOrderList.length > 0) {
+      orderTradeObject.ot_order_id =
+        buyOrderDetails.createOrderList[0].order_id;
+      await createOrderTrades(
+        orderTradeObject,
+        ladderDetails.lad_trading_mode,
+        res
+      );
+    }
+  } catch (error) {
+    throw error
+  }
+
+}
+
+const createSellOrderTradeRelation = async (sellOrderDetails, ladderDetails, previousTradeId, res) => {
+  try {
+    const sellOrderTradeObject = {
+      ot_order_type: "SELL",
+      ot_order_status: "OPEN",
+      ot_user_id: ladderDetails.lad_user_id,
+      ot_position_id: ladderDetails.lad_position_id,
+      ot_ladder_id: ladderDetails.lad_id,
+      ot_automated: 1,
+      ot_trade_execution_price: null,
+      ot_trading_mode: ladderDetails.lad_trading_mode,
+      ot_order_units: sellOrderDetails.createOrderList[0].order_units,
+      ot_trade_order_units: sellOrderDetails.createOrderList[0].order_units,
+      ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+      ot_order_closed_units: 0,
+      ot_cash_gain: 0,
+      ot_realized_profit: 0,
+      ot_exchange: ladderDetails.lad_exchange,
+      ot_trade_buy_price: previousTradeId.trade_execution_price,
+    };
+
+    let tradesToSettle = [];
+    if (ladderDetails.lad_current_quantity >= -sellOrderDetails.createOrderList[0].order_units) {
+      let remainingQtyToSettle = -sellOrderDetails.createOrderList[0].order_units;
+      let currentTradeId = ladderDetails.lad_recent_trade_id; //2,1
+
+      while (remainingQtyToSettle > 0 && currentTradeId) {
+        // Fetch trade details
+        const tradeDetails = await dd_trades.findByPk(currentTradeId, {
+          raw: true,
+          order: [["createdAt", "DESC"]],
+        });
+
+        let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units; //10,10
+
+        if (availableQtyInTrade > 0) {
+          let qtyToSettle = Math.min(
+            availableQtyInTrade,
+            remainingQtyToSettle
+          ); //10,5
+
+          tradesToSettle.push({
+            tradeId: currentTradeId,
+            qtySettled: qtyToSettle,
+          });
+
+          remainingQtyToSettle -= qtyToSettle; //5
+        }
+        currentTradeId = tradeDetails.trade_previous_trade_id;
+      }
+
+      if (sellOrderDetails) {
+        if (sellOrderDetails.createOrderList.length != 0) {
+          sellOrderTradeObject.ot_order_id =
+            sellOrderDetails.createOrderList[0].order_id;
+
+          for (const trade of tradesToSettle) {
+            (sellOrderTradeObject.ot_trade_id = trade.tradeId),
+              (sellOrderTradeObject.ot_trade_order_units = trade.qtySettled),
+              await createOrderTrades(
+                sellOrderTradeObject,
+                ladderDetails.lad_trading_mode,
+                res
+              );
+          }
+        }
+      }
+    }
+  } catch (error) {
+    throw error
+  }
+
+}
+
 module.exports = {
   multipleOfTick,
   executeOrderForSimulation,
@@ -5625,4 +5744,6 @@ module.exports = {
   updateCumulativeExtraCashGenerated,
   updateNumberOfTradesCountOfLadder,
   fetchOnlyCashHoldingOrder,
+  createBuyOrderTradeRelation,
+  createSellOrderTradeRelation
 };

@@ -278,7 +278,7 @@ const replicateTradeController = async function (req, res) {
       ot_trade_units: previousTradeId.trade_unsettled_trade_units,
       ot_order_units: unit,
       ot_trade_order_units: unit,
-      ot_trade_buy_price: buyOrderObject.order_open_price,
+      ot_trade_buy_price: trade.trade_execution_price,
       ot_order_closed_units: 0,
       ot_cash_gain: 0,
       ot_realized_profit: 0,
