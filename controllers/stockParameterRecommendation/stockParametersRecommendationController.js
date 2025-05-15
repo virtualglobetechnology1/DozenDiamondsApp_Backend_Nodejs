@@ -1,7 +1,11 @@
 const {
   dd_stock_recommended_parameter,
 } = require("../../models/stockRecommendedParameters/stockRecommendedParametersModel");
-const { successResponse, InternalServerError, errorResponse } = require("../errorhandler/responseHandler");
+const {
+  successResponse,
+  InternalServerError,
+  errorResponse,
+} = require("../errorhandler/responseHandler");
 
 const getStockParametersRecommendation = async (req, res) => {
   try {
@@ -19,10 +23,10 @@ const getStockParametersRecommendation = async (req, res) => {
         listOfStockRecommendatedParameters.push(recommendateParameters);
       }
     }
-    await successResponse(
+    return successResponse(
       res,
       200,
-      `Stock Recommended Parameters received`,
+      "Stock Recommended Parameters received",
       listOfStockRecommendatedParameters
     );
   } catch (error) {

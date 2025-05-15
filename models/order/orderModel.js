@@ -176,10 +176,15 @@ const dd_orders = sequelizeInstance.define(
       allowNull: true,
       defaultValue: null,
     },
+    // total cash gain
     cumulative_cash_gain: {
       type: DataTypes.DECIMAL(13, 2),
       allowNull: false,
-      defaultValue: 0.0,
+    },
+    // unsold stocks cash gain
+    order_lad_unsold_stocks_cash_gain: {
+      type: DataTypes.DECIMAL(13, 2),
+      allowNull: false,
     },
     order_settled_trade_units: {
       type: DataTypes.INTEGER,
@@ -206,6 +211,11 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0.0,
     },
+    order_execution_time: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: DataTypes.NOW,
@@ -217,6 +227,31 @@ const dd_orders = sequelizeInstance.define(
     cumulative_cash_gain: {
       type: DataTypes.DECIMAL(13, 2),
       allowNull: false,
+      defaultValue: 0.0,
+    },
+    status_changed_time: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
+    total_tax_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
+    },
+    estimated_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
+    },
+    estimated_total_tax_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
+    },
+    actual_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
       defaultValue: 0.0,
     },
   },

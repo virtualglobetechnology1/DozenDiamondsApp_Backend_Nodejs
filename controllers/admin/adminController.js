@@ -82,11 +82,12 @@ const backupTableById = async (req, res) => {
     await customCsvFunctionForBackupUsersTbl(finalResult, userId, csv_name, res);
     return successResponse(res, 200, `${userDetails.reg_username} data backup successfully`);
 
-  } catch (err) {
+  } catch (error) {
+    // console.log(err);
     return errorResponse(
       res,
       new InternalServerError(
-        err.message,
+        error.message,
         500,
         "An unexpected error occurred while backupTableById."
       ),
@@ -112,7 +113,9 @@ const modifyTableByLadderId = async (req, res) => {
     const ladder = await dd_ladders_implementation.findOne({ where: { lad_id: lad_id }, raw: true, attributes: ["lad_id", "lad_step_size"] });
     // const ladder = await dd_ladders_implementation.findAll({ where: { isDeleteLadImp: false, lad_id: { [Op.in]: ladderIds }, }, raw: true, attributes: ["lad_id", "lad_step_size"] });
     await extraCashGenerator(ladder.lad_id);
-    return successResponse(res, 200, "Ladder extra cash successfully updated.")
+    return successResponse(res, 200, `extra cash updated successfully`);
+    return;
+
     const all_orders = await dd_orders.findAll({ where: { order_ladder_id: ladder.lad_id, isDeletedOrders: false, order_status: "CLOSED" }, raw: true, attributes: ["order_execution_price", "order_id", "order_status", "order_open_price", "order_units", "order_cash_gain"] });
     if (all_orders.length > 0) {
       const initialOrder = all_orders[0];
@@ -130,7 +133,6 @@ const modifyTableByLadderId = async (req, res) => {
 
     // console.log("ladderIds", ladderIds);
     // console.log("countInitialExtraCashOrderIs0", countInitialExtraCashOrderIs0);
-    return successResponse(res, 200, "Ladder extra cash successfully updated.")
 
   } catch (err) {
     // console.log(err);
@@ -139,7 +141,7 @@ const modifyTableByLadderId = async (req, res) => {
       new InternalServerError(
         err.message,
         500,
-        "An unexpected error occurred while modifyTableByLadderId."
+        "An unexpected error occurred while backupTableById."
       ),
       req.url
     );
@@ -433,7 +435,6 @@ const softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated = async (req, res)
   }
 }
 
-
 const createAnotherLadderForWronglyCreatedInitialOrder = async (req, res) => {
   try {
     const lad_id = req?.body?.lad_id;
@@ -675,8 +676,6 @@ const createAnotherLadderForWronglyCreatedInitialOrder = async (req, res) => {
       req.url
     );
   }
-
-
 }
 
 const getUserActivityByLadIdAndDate = async (req, res) => {
@@ -720,5 +719,334 @@ const getUserActivityByLadIdAndDate = async (req, res) => {
 
 
 }
+
+
+const callToRemoveOrdersCreatedByExecutingSameOrderMultipleTimes = async () => {
+  const ladderList = await dd_ladders_implementation.findAll({
+    where: {
+      lad_user_id: 3859,
+      isDeleteLadImp: false
+    },
+    raw: true
+  })
+
+  for (const ladder of ladderList) {
+    try {
+      await removeOrdersCreatedByExecutingSameOrderMultipleTimes(ladder.lad_id);
+    } catch (error) {
+      console.log("error in removeOrdersCreatedByExecutingSameOrderMultipleTimes", error);
+    }
+  }
+}
+
+// setTimeout(() => {
+//   callToRemoveOrdersCreatedByExecutingSameOrderMultipleTimes()
+// }, 2000)
+
+const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (lad_id = 4391) => {
+  const orderList = await dd_orders.findAll({
+    where: {
+      order_ladder_id: lad_id,
+      // isDeletedOrders: false,
+      order_follow_up: "Buy&Sell"
+    }, raw: true
+  });
+  const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity"], raw: true });
+
+  const executedOrderMultipleTimes = []
+  let isOrderExecutedMultipleTimes = false
+  let ordersNotToDelete = new Set();
+  let i = 0;
+
+  for (const order of orderList) {
+    let orderExecutedMultipleTimes = false;
+    if (order.order_status == "CLOSED") {
+      const findNextOrder = await dd_orders.findAll({
+        attributes: ["order_id", "isDeletedOrders", "order_follow_up"],
+        where: {
+          // order_id: { [Op.ne]: order.order_id },
+          previous_ladder_order_id: order.order_id,
+          // isDeletedOrders: false,
+          order_follow_up: "Buy&Sell"
+
+        },
+        raw: true
+      });
+
+      if (findNextOrder.length > 2) {
+        orderExecutedMultipleTimes = true;
+        isOrderExecutedMultipleTimes = true;
+        executedOrderMultipleTimes.push(order);
+      }
+
+      if (isOrderExecutedMultipleTimes == false) {
+        let next2Order = await findNext2Order(orderList, lad_id, order, ladderDetails.lad_step_size, ladderDetails.lad_default_buy_sell_quantity, false);
+        // ordersNotToDelete.push(...next2Order);
+        for (const order of next2Order) {
+          ordersNotToDelete.add(order.order_id);
+        }
+      }
+    }
+    i++;
+  }
+
+  for (const order of executedOrderMultipleTimes) {
+    const orderDetailsFromCurrOrder = await dd_orders.findAll({
+      attributes: ["order_id", "order_type", "order_open_price", "order_units", "isDeletedOrders", "order_follow_up"],
+      where: {
+        order_ladder_id: lad_id,
+        order_id: {
+          [Op.gte]: order.order_id
+        },
+        // isDeletedOrders: false,
+        order_follow_up: "Buy&Sell"
+      }, raw: true
+    });
+    // let idx = 0
+    if (order.order_status == "CLOSED") {
+      let next2Order = await findNext2Order(orderDetailsFromCurrOrder, lad_id, order, ladderDetails.lad_step_size, ladderDetails.lad_default_buy_sell_quantity, true);
+      // ordersNotToDelete.push(...next2Order);
+      // console.log("next2Order", next2Order);
+
+      for (const order of next2Order) {
+        ordersNotToDelete.add(order.order_id);
+      }
+
+
+      let isExecuted = false
+      while (next2Order.length > 0) {
+        isExecuted = false
+        for (const order of next2Order) {
+          if (order.order_status == "CLOSED") {
+            isExecuted = true;
+            next2Order = await findNext2Order(orderDetailsFromCurrOrder, lad_id, order, ladderDetails.lad_step_size, ladderDetails.lad_default_buy_sell_quantity, true);
+            // ordersNotToDelete.push(...next2Order);
+            // console.log("next2Order", next2Order);
+            for (const order of next2Order) {
+              ordersNotToDelete.add(order.order_id);
+            }
+          }
+        }
+        if (!isExecuted) {
+          break;
+        }
+      }
+    }
+    break;
+  }
+
+  let orderToDelete = []
+  for (const order of executedOrderMultipleTimes) {
+    orderToDelete = await dd_orders.findAll({
+      attributes: ["order_id", "isDeletedOrders", "order_follow_up"],
+      where: {
+        order_ladder_id: lad_id,
+        order_id: {
+          [Op.and]: [
+            { [Op.gt]: order.order_id },
+            { [Op.notIn]: [...ordersNotToDelete] }
+          ]
+        },
+        // isDeletedOrders: false,
+        order_follow_up: "Buy&Sell"
+      },
+      raw: true
+    });
+    break;
+  }
+
+  console.log("orderToDelete, lad_id", lad_id);
+
+  for (const order of orderToDelete) {
+    console.log(order);
+    // await dd_orders.update(
+    //   { isDeletedOrders: true },
+    //   { where: { order_id: order.order_id } }
+    // )
+  }
+
+}
+
+// setTimeout(() => {
+//   removeOrdersCreatedByExecutingSameOrderMultipleTimes()
+// }, 2000)
+
+const findNext2Order = async (orderList, lad_id, order, step_size, order_size, flag) => {
+  // console.log(order.order_id);
+  orderList = await dd_orders.findAll({
+    where: {
+      order_ladder_id: lad_id,
+      order_id: {
+        [Op.gt]: order.order_id
+      },
+      // isDeletedOrders: false,
+      order_follow_up: "Buy&Sell"
+    }, raw: true
+  });
+
+  const buy_sell_order = [];
+  let isBuyOrderEnter = false;
+  let isSellOrderEnter = false;
+  let isBuyOrderCancelled = false;
+  let isSellOrderCancelled = false;
+  for (const currOrder of orderList) {
+    let price = null;
+    if (currOrder.order_type == "SELL") {
+      const multi_plyer = - convertToUnits(currOrder.order_units) / convertToUnits(order_size)
+      price = convertToCurrency(order.order_open_price) + (convertToCurrency((step_size)) * multi_plyer)
+    } else {
+      const multi_plyer = convertToUnits(currOrder.order_units) / convertToUnits(order_size)
+      price = convertToCurrency(order.order_open_price) - (convertToCurrency((step_size)) * multi_plyer)
+    }
+
+    const isGreaterthan250 = price >= 250;
+    if (isGreaterthan250) {
+      const orderIsBuy = currOrder.order_type == "BUY";
+      let difference = orderIsBuy
+        ? (convertToCurrency(price) % 0.05).toFixed(2)
+        : (
+          0.05 -
+          (convertToCurrency(price) % 0.05)
+        ).toFixed(2);
+
+      if (convertToCurrency(difference) != 0.05) {
+        if (orderIsBuy) {
+          let newPrice = (
+            convertToCurrency(price) -
+            convertToCurrency(difference)
+          ).toFixed(2);
+          price = newPrice;
+        } else {
+          let newPrice = (
+            convertToCurrency(price) +
+            convertToCurrency(difference)
+          ).toFixed(2);
+          price = newPrice;
+        }
+      }
+    }
+
+    if (
+      (convertToCurrency(price) == convertToCurrency(currOrder.order_open_price)
+        || currOrder.previous_ladder_order_id == order.order_id) && currOrder.order_type == "SELL"
+      && currOrder.order_open_price !== order.order_open_price
+    ) {
+
+      let isAlreadyExist = false;
+      let idx = 0;
+      let existOrderIdx = 0;
+      for (const order of buy_sell_order) {
+        if (currOrder.order_type == order.order_type && order.order_type == "SELL") {
+          isAlreadyExist = true;
+          existOrderIdx = idx;
+        }
+        idx++;
+      }
+
+      if (isAlreadyExist && flag) {
+        if ((convertToCurrency(price) == convertToCurrency(currOrder.order_open_price)
+          && currOrder.previous_ladder_order_id == order.order_id) && !isSellOrderEnter && currOrder.order_type == "SELL"
+        ) {
+          isSellOrderEnter = true
+          buy_sell_order[existOrderIdx] = currOrder;
+        }
+      }
+
+      if (!isAlreadyExist) {
+        if ((convertToCurrency(price) == convertToCurrency(currOrder.order_open_price)
+          && currOrder.previous_ladder_order_id == order.order_id) && currOrder.order_type == "SELL"
+        ) {
+          isSellOrderEnter = true
+        }
+        buy_sell_order.push(currOrder);
+      }
+    }
+    else if (
+      (convertToCurrency(price) == convertToCurrency(currOrder.order_open_price) ||
+        currOrder.previous_ladder_order_id == order.order_id) && currOrder.order_type == "BUY" &&
+      currOrder.order_open_price !== order.order_open_price
+    ) {
+      let isAlreadyExist = false;
+      let idx = 0;
+      let existOrderIdx = 0;
+      for (const order of buy_sell_order) {
+        if (currOrder.order_type == order.order_type && order.order_type == "BUY") {
+          isAlreadyExist = true;
+          existOrderIdx = idx;
+        }
+        idx++;
+      }
+
+      if (isAlreadyExist && flag) {
+        if (
+          (convertToCurrency(price) == convertToCurrency(currOrder.order_open_price)
+            && currOrder.previous_ladder_order_id == order.order_id) && !isBuyOrderEnter && currOrder.order_type == "BUY"
+        ) {
+          isBuyOrderEnter = true
+          buy_sell_order[existOrderIdx] = currOrder;
+        }
+      }
+
+      if (!isAlreadyExist) {
+        if ((convertToCurrency(price) == convertToCurrency(currOrder.order_open_price)
+          && currOrder.previous_ladder_order_id == order.order_id) && currOrder.order_type == "BUY"
+        ) {
+          isBuyOrderEnter = true;
+        }
+        buy_sell_order.push(currOrder);
+      }
+    }
+
+    // for (const order of buy_sell_order) {
+    //   if (order.order_status == "CANCELED" && order.order_type == "BUY") {
+    //     isBuyOrderCancelled = true
+    //   }
+    //   else if (order.order_status == "CANCELED" && order.order_type == "SELL") {
+    //     isSellOrderCancelled = true
+    //   }
+    // }
+
+    // if (isBuyOrderCancelled && isSellOrderCancelled) {
+    //   buy_sell_order.length = 0;
+    //   isBuyOrderEnter = false;
+    //   isSellOrderEnter = false;
+    // }
+  }
+
+
+  let isOrderExecuted = false
+  let executedIdx = 0;
+  let idx = 0;
+  for (const order of buy_sell_order) {
+    if (order.order_status == "CLOSED") {
+      isOrderExecuted = true
+      executedIdx = idx;
+    }
+    idx++
+  }
+
+  if (isOrderExecuted) {
+    if (idx == 0) {
+      const updateToCancel = buy_sell_order[1]
+      // update 2nd order to cancel
+      // await dd_orders.update(
+      //   { order_status: "CANCELED" },
+      //   {where: {  order_id: updateToCancel.order_id }}
+      // )
+    }
+    else if (idx == 1) {
+      const updateToCancel = buy_sell_order[0]
+      // update 2nd order to cancel
+      // await dd_orders.update(
+      //   { order_status: "CANCELED" },
+      //   {where: {  order_id: updateToCancel.order_id }}
+      // )
+    }
+  }
+
+
+  return buy_sell_order;
+}
+
 
 module.exports = { backupTableById, modifyTableByLadderId, softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated, createAnotherLadderForWronglyCreatedInitialOrder, deleteLadderByLadId, getUserActivityByLadIdAndDate };

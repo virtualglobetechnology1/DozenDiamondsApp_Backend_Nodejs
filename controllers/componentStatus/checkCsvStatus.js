@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const {
   user_activity,
   dd_user_activity,
@@ -24,26 +25,42 @@ const {
 
 module.exports = {
   checkCsvStatus: async (userId) => {
+    try{
     const isAbleToSendPositionCsv = await dd_positions.findAll({
-      where: { postn_user_id: userId, postn_position_status: "OPEN" },
+      where: {
+        postn_user_id: userId,
+        postn_position_status: "OPEN",
+        isDeletedPosition: false,
+      },
       raw: true,
     });
     const isAbleToSendLadderCsv = await dd_ladders_implementation.findAll({
-      where: { lad_user_id: userId, lad_deleted: 0 },
+      where: { lad_user_id: userId, lad_deleted: 0, isDeleteLadImp: false },
       raw: true,
     });
+
     const isAbleToSendtradeCsv = await dd_trades.findAll({
-      where: { trade_user_id: userId, trade_status: "UNSETTELED" },
+      where: {
+        trade_user_id: userId,
+        trade_unsettled_trade_units: { [Op.gt]: 0 },
+        isDeleteTrade: false,
+      },
       raw: true,
     });
     const isAbleToSendOpenBuyOrdersCsv = await dd_orders.findAll({
-      where: { order_user_id: userId, order_status: "CLOSED" },
+      where: {
+        order_user_id: userId,
+        order_status: "CLOSED",
+        isDeletedOrders: false,
+      },
       raw: true,
     });
     const isAbleToSendActivityCsv = await dd_user_activity.findAll({
-      where: { act_user_id: userId },
+      where: { act_user_id: userId, isDeleteUserActivity: false },
       raw: true,
     });
+
+    console.log("isAbleToSendActivityCsv",isAbleToSendActivityCsv)
     return {
       isAbleToSendCsv: {
         position: isAbleToSendPositionCsv.length == 0 ? false : true,
@@ -53,6 +70,10 @@ module.exports = {
         activity: isAbleToSendActivityCsv.length == 0 ? false : true,
       },
     };
+  }catch(err){
+    console.log(err);
+    throw err;
+  }
   },
   checkTradingMode: async (userId) => {
     try {

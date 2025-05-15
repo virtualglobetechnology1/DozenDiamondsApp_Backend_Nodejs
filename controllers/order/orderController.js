@@ -19,9 +19,42 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../activity/activityMethods");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
-const { createOrder, fetchAllOpenOrder, cancelRealOrder, cancelGTTRealOrder, fetchOnlyCashHoldingOrder } = require("./orderMethods");
+const { createOrder, fetchAllOpenOrder, cancelRealOrder, cancelGTTRealOrder, fetchOnlyCashHoldingOrder, cancelSimulatedOrder, createSellOrderTradeRelation, createBuyOrderTradeRelation } = require("./orderMethods");
 const { customCsvFunction } = require("../analytics/analyticsMethods");
+const { dd_trades } = require("../../models/trade/tradeModels");
+const { addOrderInRedisOrderBook } = require("./orderBookRedis");
+const { Op } = require("sequelize");
+const { findPreviousTradeId } = require("../trade/tradeMethods");
 
+const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
+  try {
+    const tickerName = req.body.ticker_name;
+    const userId = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    const orderList = await fetchAllOpenOrder(userId, tradingMode, tickerName);
+    for (let order of orderList.orderList) {
+      //find current price and store in order object
+
+      order.current_price = await getCurrentPrice(
+        order.order_ticker_id,
+        userId,
+        tradingMode
+      );
+    }
+    successResponse(res, 200, "Success", orderList.orderList);
+  } catch (error) {
+    console.log("fetchAllOrder", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching open orders."
+      ),
+      req.url
+    );
+  }
+};
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -229,7 +262,7 @@ const downloadOrdersCsv = async (req, res) => {
       filterOpenOrders.push(tempObj);
     }
 
-    console.log(filterOpenOrders);
+    // console.log(filterOpenOrders);
 
     const userDetails = await dd_registrations.findOne({
       where: { reg_id: parseInt(req.params.id) },
@@ -417,8 +450,7 @@ const createPartialOrder = async function (req, res) {
           null,
           res
         );
-
-        await dd_orders.update({ order_status: "CANCELED" }, { where: { order_id: order_id } });
+        await cancelSimulatedOrder(order_id, res);
         type = `sellOrderClosed`;
         await create_user_activity(
           `${orderToCancel.order_stock_name} ${order_type} Order Closed. ${orderToCancel.order_id}`,
@@ -445,6 +477,17 @@ const createPartialOrder = async function (req, res) {
         raw: true,
       });
 
+      const lastExecutedOrder = await dd_orders.findOne({
+        attributes: ["order_id", "cumulative_executed_orders"],
+        where: {
+          order_ladder_id: ladderDetails.lad_id,
+          order_status: "CLOSED",
+          isDeletedOrders: false
+        },
+        raw: true,
+        order: [["createdAt", "DESC"]],
+      });
+
       const orderObject = {
         order_type: order_type,
         recent_run: recentRun?.dataValues?.recent_run_id,
@@ -464,17 +507,38 @@ const createPartialOrder = async function (req, res) {
         order_ticker_id: ladderDetails?.dataValues?.lad_ticker_id,
         order_stock_name: ladderDetails?.dataValues?.lad_ticker,
         order_follow_up: isNoFollowUpOrder ? "PARTIAL_NO_FOLLOW_UP" : "Buy&Sell",
+        cumulative_executed_orders:
+          lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
+        order_settled_trade_units: 0,
+        order_unsettled_trade_units: 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
       }
+
+      const previousTradeId = await findPreviousTradeId(
+        ladderDetails.lad_id,
+        ladderDetails?.dataValues?.lad_user_id,
+        res
+      );
 
       let orderDetails = null;
       if (ladderDetails.lad_trading_mode == "REAL") {
         orderDetails = await createRealTradingOrder(orderObject);
+        if (order_type == "SELL") {
+          await createSellOrderTradeRelation(orderDetails, ladderDetails, previousTradeId, res);
+        } else {
+          await createBuyOrderTradeRelation(orderDetails, ladderDetails, previousTradeId, res);
+        }
       } else {
         orderDetails = await createOrder(
           orderObject,
           ladderDetails.lad_trading_mode,
           res
         );
+        if (order_type == "SELL") {
+          await createSellOrderTradeRelation(orderDetails, ladderDetails, previousTradeId, res);
+        } else {
+          await createBuyOrderTradeRelation(orderDetails, ladderDetails, previousTradeId, res);
+        }
       }
 
       const type = `Open Order`;
@@ -519,6 +583,7 @@ const downloadExecutedOrderCSV = async (req, res) => {
     const user_id = convertToUnits(req.params.id);
 
     const { lad_id, stock_name } = req.body;
+    const admin_id = req?.body?.admin_id;
 
     if (!lad_id || !stock_name) {
       throw new BadRequestError("lad_id or stock_name required..");
@@ -548,7 +613,63 @@ const downloadExecutedOrderCSV = async (req, res) => {
 
     const finalResult = responseData;
     const csv_name = `${stock_name} CSV`;
-    await customCsvFunction(finalResult, user_id, csv_name, res);
+
+    await customCsvFunction(
+      finalResult,
+      admin_id ? admin_id : user_id,
+      csv_name,
+      res
+    );
+    return successResponse(
+      res,
+      200,
+      `${stock_name} csv data retrieved successfully`
+    );
+  } catch (error) {
+    return errorResponse(res, 500, error.message, error);
+  }
+};
+const downloadAllOrderCSV = async (req, res) => {
+  try {
+    const user_id = convertToUnits(req.params.id);
+
+    const { lad_id, stock_name } = req.body;
+    const admin_id = req?.body?.admin_id;
+
+    if (!lad_id || !stock_name) {
+      throw new BadRequestError("lad_id or stock_name required..");
+    }
+
+    const orderDetails = await dd_orders.findAll({
+      where: {
+        order_ladder_id: lad_id,
+        isDeletedOrders: false,
+      },
+      raw: true,
+    });
+
+    if (orderDetails.length == 0) {
+      return successResponse(
+        res,
+        200,
+        `No executed orders found for this ${stock_name}`
+      );
+    }
+
+    const responseData = orderDetails.map((order, index) => {
+      order.trade_number = index + 1;
+      return order;
+    });
+
+    const finalResult = responseData;
+    const csv_name = `${stock_name} CSV`;
+
+    await customCsvFunction(
+      finalResult,
+      admin_id ? admin_id : user_id,
+      csv_name,
+      res
+    );
     return successResponse(
       res,
       200,
@@ -568,10 +689,12 @@ const downloadExecutedOrderCSV = async (req, res) => {
 };
 module.exports = {
   fetchAllClosedOrder,
+  getAllOpenOrderForFrontendPostMethod,
   getAllOpenOrderForFrontend,
   fetchAllCanceledOrder,
   downloadOrdersCsv,
   createPartialOrder,
   getAllCashHoldingOpenOrderForFrontend,
   downloadExecutedOrderCSV,
+  downloadAllOrderCSV,
 };

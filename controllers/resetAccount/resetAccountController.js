@@ -52,7 +52,7 @@ const resetWithRetainLadder = async (req, res) => {
       })
     );
 
-    transaction.commit();
+    await transaction.commit();
     await updateUserAccountDetails(userId, tradingMode, newRunId);
 
     successResponse(
@@ -62,10 +62,10 @@ const resetWithRetainLadder = async (req, res) => {
       ladderParameters
     );
   } catch (error) {
-    transaction.rollback();
+    await transaction.rollback();
     return errorResponse(
       res,
-      new InternalServerError("Server Error", 500, err.message),
+      new InternalServerError("Server Error", 500, error.message),
       req.url
     );
   }

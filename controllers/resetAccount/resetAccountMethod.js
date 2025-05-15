@@ -66,6 +66,7 @@ const createRetainLadder = async (
     const stockDetails = await findNameAndExchange(ladTickerId);
     const ticker = stockDetails.ticker;
     const stockExchange = stockDetails.ticker_exchange;
+    const lad_inactivate_time = new Date();
     const ladderImplementationDetails = await dd_ladders_implementation.create(
       {
         lad_definition_id: ladderDefinitionId,
@@ -95,6 +96,7 @@ const createRetainLadder = async (
           continueTradingAfterHittingTargetPrice,
         recent_run: runId,
         lad_cash_assigned: ladder.cashAssigned,
+        lad_inactivate_time: lad_inactivate_time
       },
       { transaction }
     );

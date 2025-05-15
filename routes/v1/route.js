@@ -3,6 +3,7 @@ const express = require("express");
 const positionRoutes = require("./positionRoutes");
 const selectedStockRouter = require("./selectedStocksRouter");
 const ladderRouter = require("./ladderRoutes");
+const temporaryRouter = require("./temporaryRoutes");
 const orderRouter = require("./orderRoutes");
 const orderTradeRouter = require("./orderTradeRoutes");
 const smartApiRouters = require("./smartApiRoutes.js");
@@ -46,6 +47,8 @@ const {
   handleWebsocket,
 } = require("../../controllers/websocket/websocketController.js");
 const adminRouter = require("./adminRoutes.js");
+const { withdrawFundsRoute } = require("./withdrawFundsRoutes.js");
+const profileRouter = require("./profileRoutes.js");
 
 const router = express.Router();
 
@@ -70,6 +73,7 @@ router.use("/", simulationRouter);
 router.use("/", activityRouter);
 router.use("/", whatsAppRouter);
 router.use("/", watchListRouter);
+router.use("/", profileRouter);
 
 //
 router.use("/", contanctSupportRouter);
@@ -86,6 +90,7 @@ router.use("/", sharkhanRouter);
 router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
 router.use("/", cron);
+router.use("/", withdrawFundsRoute);
 // =======
 // router.use("/", upstocksRouter);
 // router.use("/", iiflRouter);
@@ -122,8 +127,5 @@ router.use("/", recentRunRouter);
 //parameters recommendation
 router.use("/", stockParameterRecommendationRouter);
 
-router.use("/", (req, res) => {
-  res.status(200).json({ message: "UAT Server is healthy..." });
-});
-
+router.use("/", temporaryRouter);
 module.exports = { router };

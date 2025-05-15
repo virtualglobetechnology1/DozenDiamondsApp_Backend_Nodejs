@@ -271,9 +271,39 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: false,
     },
     lad_initial_order_executed_time: {
-      type: DataTypes.DATE, 
+      type: DataTypes.DATE,
       defaultValue: null,
       allowNull: true,
+    },
+    lad_activate_time: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
+    lad_inactivate_time: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
+    lad_delete_time: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
+    total_tax_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: false,
+      defaultValue: 0.0,
+    },
+    estimated_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: false,
+      defaultValue: 0.0,
+    },
+    actual_brokerage_cost: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
     },
   },
   {

@@ -8,14 +8,14 @@ const { convertToUnits } = require('../reuse/conversion');
 const { dd_razorpay_transactions } = require('../../models/transactions/ddRazorpayModel');
 // const Subscription = require('../models/Subscription');
 
-// const razorpay = new Razorpay({
-//     key_id: 'rzp_live_asEhMW1JKqF44m',
-//     key_secret: 'SCinNcwo5AcRP3GhVBmHB3o1',
-// });
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_q7aB5O2oetukBz',
-    key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+    key_id: 'rzp_live_obtwaSdefyy35Y',
+    key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
 });
+// const razorpay = new Razorpay({
+//     key_id: 'rzp_test_q7aB5O2oetukBz',
+//     key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+// });
 
 const createSubscription = async (userId, planId) => {
     try {
@@ -77,8 +77,9 @@ const initiatRazorpayOrder = async (req, res) => {
 const getRazorPayPlaneDetails = async (req, res) => {
     try {
 
+          const { plan_id } = req.body
         const planeId = "plan_PDctIf0b5dk4BA"
-        const planeDetails = await getPlanDetails(planeId)
+        const planeDetails = await getPlanDetails(plan_id)
         return successResponse(res, 200, "Success", planeDetails)
     } catch (error) {
 
@@ -136,7 +137,7 @@ const razorpayVerifyOrder = async (req, res) => {
         }
 
     } catch (error) {
-
+// item_QNFvco6cSmoEG8
         console.log("error", error)
         return errorResponse(
             res,
@@ -185,10 +186,8 @@ const createOneTimeOrder = async (req, res) => {
 };
 
 const getAllSubscriptionPlans = async (req, res) => {
-
     try {
-
-        const allSubscriptionPlanList = await dd_subscription_plans.findAll()
+        const allSubscriptionPlanList = await dd_subscription_plans.findAll({where: {isDeletedSubscription: 0}})
         return successResponse(res, 200, "Success", allSubscriptionPlanList)
     } catch (error) {
         console.log("error", error)
@@ -205,4 +204,55 @@ const getAllSubscriptionPlans = async (req, res) => {
     }
 }
 
-module.exports = { createSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder, getAllSubscriptionPlans }
+
+const createPlanSubscription = async (req, res) => {
+    try {
+      console.log("req.body", req.body);
+  
+      const { period, interval, name, amount, currency, description } = req.body;
+  
+      if (!period || !interval || !name || !amount || !currency || !description) {
+        return res.status(400).json({
+          success: false,
+          message: "Missing required fields",
+        });
+      }
+  
+      const plan = await razorpay.plans.create({
+        period,
+        interval,
+        item: {
+          name,
+          amount,       
+          currency,
+          description,
+        },
+      });
+      console.log("plan230", plan);
+  
+      await dd_subscription_plans.create({
+        subscription_plan_name:plan.item.name,
+        subscription_plan_amount:plan.item.amount,
+        isDeletedSubscription:0,
+        subscription_id:plan.id,
+        subscription_plan_description:plan.item.description
+      })
+
+      return res.status(201).json({
+        success: true,
+        message: "Plan created successfully",
+        data: plan,
+      });
+  
+    } catch (error) {
+      console.error("error", error);
+  
+      return res.status(500).json({
+        success: false,
+        message: "An unexpected error occurred on the server.",
+        error: error.message,
+      });
+    }
+  };
+
+module.exports = { createSubscription, createPlanSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder, getAllSubscriptionPlans }

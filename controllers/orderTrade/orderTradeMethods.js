@@ -2,7 +2,10 @@ const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
-const { errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
+const {
+  errorResponse,
+  InternalServerError,
+} = require("../errorhandler/responseHandler");
 
 const updateOrdersTradeStatusParameters = async (
   orderId,
@@ -105,12 +108,32 @@ const updateOrdersTradeRelationParameters = async (
         where: { ot_order_id: orderId },
       });
 
-    console.log("updateData", updateData);
-    console.log(
-      "isOrdersTradeDefinationParametersUpdated",
-      isOrdersTradeDefinationParametersUpdated
-    );
+    const updatedRow = await dd_orders_trades.findOne({
+      where: { ot_order_id: orderId },
+      raw: true,
+    });
+
+    if (updatedRow) {
+      const tradeDetails = await dd_trades.findOne({
+        attributes: ["trade_total_units"],
+        where: { trade_id: updatedRow.ot_trade_id },
+        raw: true,
+      });
+  
+      updatedRow.trade_total_units = tradeDetails?.trade_total_units ?? 0;
+      console.log(
+        "isOrdersTradeDefinationParametersUpdated",
+        isOrdersTradeDefinationParametersUpdated,
+        tradeDetails,
+        updatedRow
+      );
+      return updatedRow;
+    }
   } catch (error) {
+    console.error(
+      "here is the error from the updateOrdersTradesRelationParameters: ",
+      error
+    );
     throw error;
   }
 };

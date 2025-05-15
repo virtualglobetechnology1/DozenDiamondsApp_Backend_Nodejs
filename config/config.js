@@ -1,7 +1,9 @@
 require("dotenv").config();
 
 const env = process.env.ENVIRONMENT || "dev";
-
+console.log(
+  `----------------------------------------- ${process.env.ENVIRONMENT}----------------------------------------- `
+);
 const getEnvVar = (key) => process.env[key] || "";
 
 const dbConfig = {

@@ -32,6 +32,20 @@ const dd_registrations = sequelizeInstance.define(
       allowNull: false,
       defaultValue: "",
     },
+    dob: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
+    city: {
+      type: DataTypes.STRING(245),
+    },
+    region: {
+      type: DataTypes.STRING(245),
+    },
+    zip: {
+      type: DataTypes.INTEGER,
+    },
     reg_status: {
       type: DataTypes.ENUM("ACTIVE", "INACTIVE"),
       defaultValue: "ACTIVE",
@@ -183,6 +197,15 @@ const dd_registrations_auxiliary = sequelizeInstance.define(
     },
     reg_user_city: {
       type: DataTypes.STRING(245),
+    },
+    city: {
+      type: DataTypes.STRING(245),
+    },
+    region: {
+      type: DataTypes.STRING(245),
+    },
+    zip: {
+      type: DataTypes.INTEGER,
     },
     reg_usr_ip_address: {
       type: DataTypes.STRING(50),

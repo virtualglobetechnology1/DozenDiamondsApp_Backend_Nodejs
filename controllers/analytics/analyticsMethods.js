@@ -7,7 +7,7 @@ const moment = require("moment");
 const { convertToCurrency } = require("../reuse/conversion.js");
 const { nodemailer } = require("../nodemailer.js");
 
-const getPreviousOrderByStartDate = async (start, stock_name, user_id) => {
+const getPreviousOrderByStartDate = async (start, stock_name, user_id ,tradingMode) => {
   return await dd_orders.findAll({
     where: {
       order_user_id: user_id,
@@ -15,6 +15,7 @@ const getPreviousOrderByStartDate = async (start, stock_name, user_id) => {
       createdAt: {
         [Op.lte]: start,
       },
+      order_trading_mode:tradingMode,
       order_status: "closed",
       order_closed_units: { [Op.ne]: 0 },
       isDeletedOrders: false,
@@ -30,7 +31,8 @@ const getFilteredOrderFromStartDateToEndDate = async (
   momentEndDate,
   currentDate,
   stock_name,
-  user_id
+  user_id,
+  tradingMode
 ) => {
   return await dd_orders.findAll({
     where: {
@@ -41,6 +43,7 @@ const getFilteredOrderFromStartDateToEndDate = async (
         [Op.lte]: momentEndDate == today ? currentDate : end,
       },
       order_status: "CLOSED",
+      order_trading_mode:tradingMode,
       order_closed_units: { [Op.ne]: 0 },
       isDeletedOrders: false,
     },

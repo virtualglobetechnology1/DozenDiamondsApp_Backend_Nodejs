@@ -1,33 +1,47 @@
 const { errorLogger } = require("../logs/errorLogger");
 
-
 const errorResponse = (res, error, endPoint = "Unknown Endpoint") => {
-  const statusCode = error instanceof Error ? error.statusCode || 500 : 500;
-  const message = error instanceof Error ? error.message || "Internal Server Error" : "Internal Server Error";
-  const description = error instanceof Error ? error.description || "An unexpected error occurred." : "An unexpected error occurred.";
-  const suggestion = error instanceof Error ? error.suggestion || "Please try again later or contact support." : "Please try again later.";
+  try {
+    const statusCode = error instanceof Error ? error.statusCode || 500 : 500;
+    const message =
+      error instanceof Error
+        ? error.message || "Internal Server Error"
+        : "Internal Server Error";
+    const description =
+      error instanceof Error
+        ? error.description || "An unexpected error occurred."
+        : "An unexpected error occurred.";
+    const suggestion =
+      error instanceof Error
+        ? error.suggestion || "Please try again later or contact support."
+        : "Please try again later.";
 
-  // Enhanced logging for better debugging
-  errorLogger.error(
-    `ENDPOINT: ${endPoint} | STATUS: ${statusCode} | ERROR: ${message} | TIME: ${new Date().toISOString()} | STACK: ${error.stack || JSON.stringify(error)}`
-  );
+    // Enhanced logging for better debugging
+    errorLogger.error(
+      `ENDPOINT: ${endPoint} | STATUS: ${statusCode} | ERROR: ${message} | TIME: ${new Date().toISOString()} | STACK: ${
+        error.stack || JSON.stringify(error)
+      }`
+    );
 
-  return res.status(statusCode).json({
-    status: false,
-    message,
-    error: {
-      description,
-      suggestion,
-    },
-  });
+    return res.status(statusCode).json({
+      status: false,
+      message,
+      error: {
+        description,
+        suggestion,
+      },
+    });
+  } catch (err) {
+    console.error("Error in the errorResponse: ", err);
+  }
 };
-
 
 const successResponse = (
   res,
   statusCode = 200,
   message = "Request successful",
-  data = {}
+  data = {},
+  extras = {}
 ) => {
   // Ensure res is a valid response object
   if (
@@ -66,6 +80,7 @@ const successResponse = (
       status: true,
       message,
       data,
+      ...extras,
     });
   } catch (error) {
     console.error("Error while sending success response:", error.message);
@@ -93,7 +108,11 @@ class SessionRequestError extends Error {
 }
 
 class InternalServerError extends Error {
-  constructor(message = "Internal server error", statusCode = 500, description) {
+  constructor(
+    message = "Internal server error",
+    statusCode = 500,
+    description
+  ) {
     super(message);
     this.name = "InternalServerError";
     this.statusCode = statusCode;

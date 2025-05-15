@@ -57,7 +57,6 @@ const {
   addDeviceLog,
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
-const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 
 const {
   getOrderFromRedis,
@@ -77,6 +76,9 @@ const {
   initializeSocketsForOpenOrders,
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { awsHealth } = require("./controllers/health/healthController");
+const {
+  dd_subscriptions,
+} = require("./models/transactions/ddSubscribtionModel");
 
 const port = process.env.PORT || 3000;
 
@@ -145,6 +147,7 @@ app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
 });
+// adding test for cicd
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -153,9 +156,6 @@ const limiter = rateLimit({
 });
 
 // app.use(limiter);
-app.use((req, res) => {
-  res.status(404).json({ error: "Route not found" });
-});
 
 app.use(helmet());
 setInterval(() => {
@@ -171,6 +171,84 @@ app.use(
     extended: true,
   })
 );
+app.post("/webhook", async (req, res) => {
+  // const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  console.log("is this weebhook called");
+  const crypto = require("crypto");
+  const shasum = crypto.createHmac("sha256", "jcEo2iDzKAY9vRyLm3u9ITjF");
+  shasum.update(JSON.stringify(req.body));
+  const signature = shasum.digest("hex");
+  console.log("signature", signature);
+  if (signature === req.headers["x-razorpay-signature"]) {
+    const { event, payload } = req.body;
+    console.log("event", event, payload);
+
+    // Handle subscription status updates
+    switch (event) {
+      case "subscription.created":
+        const subscriptionCreated = payload.subscription.entity;
+        const subscriptionIdCreated = subscriptionCreated.id;
+
+        console.log("subsciption.created", subscriptionCreated);
+        await dd_subscriptions.update(
+          { status: "created" },
+          {
+            where: {
+              razorpay_subscription_id: subscriptionIdCreated,
+            },
+          },
+          { raw: true }
+        );
+        break;
+
+      case "subscription.paid":
+        const subscriptionPaid = payload.subscription.entity;
+
+        console.log("subsciption.created", subscriptionPaid);
+        // Update the subscription status to 'paid' in the database
+        await dd_subscriptions.update(
+          { status: "Paid" },
+          {
+            where: {
+              razorpay_subscription_id: payload.subscription.entity.id,
+            },
+          },
+          { raw: true }
+        );
+
+        break;
+
+      case "subscription.failed":
+        const subscriptionFailed = payload.subscription.entity;
+
+        console.log("subsciption.created", subscriptionFailed);
+        // Update the subscription status to 'failed' in the database
+
+        await dd_subscriptions.update(
+          { status: "Failed" },
+          {
+            where: {
+              razorpay_subscription_id: payload.subscription.entity.id,
+            },
+          },
+          { raw: true }
+        );
+        break;
+
+      default:
+        console.log("Unhandled event:", event);
+        break;
+    }
+
+    return res.status(500).send({ status: true });
+  } else {
+    res.status(400).send("Invalid signature");
+  }
+});
+
+app.use((req, res) => {
+  res.status(404).json({ error: "Route not found" });
+});
 
 
 

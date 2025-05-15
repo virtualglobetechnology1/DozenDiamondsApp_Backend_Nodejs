@@ -89,7 +89,11 @@ const processOrders = async (orders, createRealTradingOrder) => {
                     manual_order_trade_id: order.manual_order_trade_id,
                     follow_up_price: order.follow_up_price,
                     cumulative_extra_cash_generated_in_ladder: order.cumulative_extra_cash_generated_in_ladder,
-                    order_original_id: order.order_original_id
+                    order_original_id: order.order_original_id,
+                    cumulative_executed_orders: orderObject.cumulative_executed_orders,
+                    order_settled_trade_units: orderObject.order_settled_trade_units,
+                    order_unsettled_trade_units: orderObject.order_unsettled_trade_units,
+                    order_lad_unsold_stocks_cash_gain: orderObject.order_lad_unsold_stocks_cash_gain,
                 };
 
                 const createdOrder = await createRealTradingOrder(orderObject);
@@ -189,7 +193,11 @@ const gttToLimitOrder = (orderObject) => {
         manual_order_trade_id: orderObject.manual_order_trade_id,
         follow_up_price: orderObject.follow_up_price,
         cumulative_extra_cash_generated_in_ladder: orderObject.cumulative_extra_cash_generated_in_ladder,
-        order_original_id: orderObject.order_original_id
+        order_original_id: orderObject.order_original_id,
+        cumulative_executed_orders: orderObject.cumulative_executed_orders,
+        order_settled_trade_units: orderObject.order_settled_trade_units,
+        order_unsettled_trade_units: orderObject.order_unsettled_trade_units,
+        order_lad_unsold_stocks_cash_gain: orderObject.order_lad_unsold_stocks_cash_gain,
     };
     return limitOrder;
 }
@@ -219,7 +227,11 @@ const limitOrderToGtt = (orderObject) => {
         manual_order_trade_id: orderObject.manual_order_trade_id,
         follow_up_price: orderObject.follow_up_price,
         cumulative_extra_cash_generated_in_ladder: orderObject.cumulative_extra_cash_generated_in_ladder,
-        order_original_id: orderObject.order_original_id
+        order_original_id: orderObject.order_original_id,
+        cumulative_executed_orders: orderObject.cumulative_executed_orders,
+        order_settled_trade_units: orderObject.order_settled_trade_units,
+        order_unsettled_trade_units: orderObject.order_unsettled_trade_units,
+        order_lad_unsold_stocks_cash_gain: orderObject.order_lad_unsold_stocks_cash_gain,
     };
     return gtt_order;
 }

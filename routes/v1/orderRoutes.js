@@ -4,6 +4,7 @@ const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 const {
+  getAllOpenOrderForFrontendPostMethod,
   getAllOpenOrderForFrontend,
   getAllCashHoldingOpenOrderForFrontend,
   fetchAllClosedOrder,
@@ -11,6 +12,7 @@ const {
   createPartialOrder,
   downloadOrdersCsv,
   downloadExecutedOrderCSV,
+  downloadAllOrderCSV,
 } = require("../../controllers/order/orderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
@@ -20,6 +22,11 @@ orderRouter.use(
   isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode
+);
+
+orderRouter.post(
+  "/user/:id/order/fetch-all",
+  getAllOpenOrderForFrontendPostMethod
 );
 
 orderRouter.get("/user/:id/order/fetch-all", getAllOpenOrderForFrontend);
@@ -48,6 +55,12 @@ orderRouter.post(
   auth,
   checkCurrentTradingMode,
   downloadExecutedOrderCSV
+);
+orderRouter.post(
+  "/user/:id/order/downloadAllOrderCSV",
+  auth,
+  checkCurrentTradingMode,
+  downloadAllOrderCSV
 );
 // orderRouter.patch("/user/:id/ladder/update", auth, isAuthenticated, validateUpdateLadder, updateLadder)
 // orderRouter.patch("/user/:id/ladder/update-status", auth, isAuthenticated, validateUpdateLadStatus, updateLadderImplementationStatus)

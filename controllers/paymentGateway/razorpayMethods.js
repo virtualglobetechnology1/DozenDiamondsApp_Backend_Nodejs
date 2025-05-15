@@ -9,8 +9,10 @@ const { convertToUnits } = require('../reuse/conversion');
 // });
 
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_q7aB5O2oetukBz',
-    key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+    // key_id: 'rzp_test_q7aB5O2oetukBz',
+    key_id:'rzp_live_obtwaSdefyy35Y',
+    key_secret:'9eCjO00YKFqG7TDiIwWcVGrc',
+    // key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
 });
 
 const getPlanDetails = async (planId) => {
@@ -54,22 +56,32 @@ const createSubscriptionPlan = async (req, res) => {
     try {
         const userId = convertToUnits(req.params.id)
         const planId = req.body.plan_id
-
+             console.log(planId,userId)
         // Create a Razorpay subscription
         const subscription = await razorpay.subscriptions.create({
             plan_id: planId,
-            total_count: 2,  // Monthly plan for 1 year
-            customer_notify: 1
+            total_count: 5, 
+            customer_notify: 1,
+            notes: {
+                customer_id: userId,    // Store customer ID (userId) in Razorpay notes
+                description: "User subscribed to a plan"
+            }
         });
 
-        // console.log("subscription", subscription)
+        console.log("subscription", subscription)
 
+        const createdAt = new Date(subscription.created_at * 1000);
+
+        // Create a new subscription record in your database
         await dd_subscriptions.create({
-            reg_id: userId,
-            razorpay_subscription_id: subscription.id,
-            razorpay_plan_id: subscription.plan_id,
-            status: 'active',
-            // Default status
+            reg_id: userId,                          // User's ID (from your system)
+            razorpay_subscription_id: subscription.id,   // Razorpay subscription ID
+            razorpay_plan_id: subscription.plan_id,      // Razorpay plan ID
+            status: subscription.status,                          // Default status
+            payment_issue_flag: false,                // No payment issue initially
+            last_payment_failed_at: null,             // No payment failure at the moment
+            next_billing_at: null,                    // You can calculate this if needed
+            created_at: createdAt,                    // Map the creation time
         });
 
         console.log('Subscription created successfully:', subscription);
@@ -80,28 +92,30 @@ const createSubscriptionPlan = async (req, res) => {
     }
 }
 
-// app.post('/webhook', (req, res) => {
-//     const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-//     const crypto = require('crypto');
-//     const shasum = crypto.createHmac('sha256', secret);
-//     shasum.update(JSON.stringify(req.body));
-//     const signature = shasum.digest('hex');
 
-//     if (signature === req.headers['x-razorpay-signature']) {
-//         const { event, payload } = req.body;
+const verfiysubscribeUser = async(req,res) =>{
+    try {
+        const userId = convertToUnits(req.params.id)
+        const subscriptionId = req.body.subscription_id
 
-//         // Handle subscription status updates
-//         if (event === 'subscription.charged') {
-//             const subscriptionId = payload.subscription.entity.id;
-//             // Update your subscription record in the database
-//             // e.g., mark as charged, log the payment, etc.
-//         }
+        if (!subscriptionId) {
+            return res.status(400).json({ message: "Subscription ID is required" });
+          }
 
-//         res.json({ status: 'ok' });
-//     } else {
-//         res.status(400).send('Invalid signature');
-//     }
-// });
+          const subscription = await razorpay.subscriptions.fetch(subscriptionId);
+       console.log(subscription,"subscription")
+          await dd_subscriptions.update({ status: subscription.status }, {
+            where: {
+              razorpay_subscription_id: subscriptionId,
+              reg_id: subscription?.notes?.customer_id
+            }
+          });
 
+          return successResponse(res, 200, 'Subscription created successfully:', subscription);
+    } catch (error) {
+        console.error(error);
+        return errorResponse(res, new InternalServerError('Subscription creation failed' ,500 ,'Subscription creation failed'), req.url);
+    }
+}
 
-module.exports = { getPlanDetails, createRazorpayOrder, verifyRazorpayPayment, createSubscriptionPlan }
+module.exports = { getPlanDetails, createRazorpayOrder, verifyRazorpayPayment, createSubscriptionPlan ,verfiysubscribeUser }

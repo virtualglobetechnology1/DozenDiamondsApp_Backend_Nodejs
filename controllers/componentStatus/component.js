@@ -1,4 +1,12 @@
-const { errorResponse, BadRequestError, NotFoundError, successResponse, InternalServerError } = require("../errorhandler/responseHandler");
+const { dd_broker } = require("../../models/broker/brokerModel");
+const { dd_user_configurations } = require("../../util/associations");
+const {
+  errorResponse,
+  BadRequestError,
+  NotFoundError,
+  successResponse,
+  InternalServerError,
+} = require("../errorhandler/responseHandler");
 const {
   checkCsvStatus,
   checkTradingMode,
@@ -8,13 +16,81 @@ const {
 } = require("./checkCsvStatus");
 
 module.exports = {
+
+  getUserConfig: async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      if (isNaN(userId)) {
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "Invalid user ID",
+            400,
+            "User ID must be a valid number."
+          ),
+          req.url
+        );
+      }
+      
+      const userConfig = await dd_user_configurations.findOne({
+        where: {
+          reg_id: userId,
+        },
+        raw: true,      
+      });
+
+      if (!userConfig) {
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "User configuration not found",
+            404,
+            "No user configuration found for this user."
+          ),
+          req.url
+        );
+      }
+
+
+      const checkBrokerExits = await dd_broker.findOne({
+        where: {
+          broker_id: userConfig?.broker_id,
+        },
+        raw: true,
+      })
+
+      if (!checkBrokerExits) {
+        userConfig.broker_id = null;
+      }
+      return successResponse(
+        res,
+        200,
+        "User configuration fetched successfully",
+        userConfig
+      );
+    } catch (error) {
+      return errorResponse(
+        res,
+        new InternalServerError(
+          error.message,
+          500,
+          "An unexpected error occurred while fetching user configuration."
+        ),
+        req.url
+      );
+    } 
+  },
   getComponentStatus: async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
       if (isNaN(userId)) {
         return errorResponse(
           res,
-          new BadRequestError("Invalid user ID", 400, "User ID must be a valid number."),
+          new BadRequestError(
+            "Invalid user ID",
+            400,
+            "User ID must be a valid number."
+          ),
           req.url
         );
       }
@@ -22,7 +98,11 @@ module.exports = {
       if (!CsvStatusData) {
         return errorResponse(
           res,
-          new NotFoundError("CSV status not found", 404, "No CSV status data available for this user."),
+          new NotFoundError(
+            "CSV status not found",
+            404,
+            "No CSV status data available for this user."
+          ),
           req.url
         );
       }
@@ -30,7 +110,11 @@ module.exports = {
       if (!CurrentTradingMode) {
         return errorResponse(
           res,
-          new NotFoundError("Trading mode not found", 404, "No trading mode found for this user."),
+          new NotFoundError(
+            "Trading mode not found",
+            404,
+            "No trading mode found for this user."
+          ),
           req.url
         );
       }
@@ -38,7 +122,11 @@ module.exports = {
       if (!CurrentTradingStatus) {
         return errorResponse(
           res,
-          new NotFoundError("Trading status not found", 404, "No trading status found for this user."),
+          new NotFoundError(
+            "Trading status not found",
+            404,
+            "No trading status found for this user."
+          ),
           req.url
         );
       }
@@ -60,11 +148,21 @@ module.exports = {
         anyLadderActive: isAnyLadderActive.anyLadderActive,
         anyLadderExists: anyLadderExists.anyLadderExists,
       };
-      return successResponse(res, 200, "Components status retrieved successfully.", result);
+      return successResponse(
+        res,
+        200,
+        "Components status retrieved successfully.",
+        result
+      );
     } catch (err) {
+      console.log("here is the error from the getComponentStatus: ", err);
       return errorResponse(
         res,
-        new InternalServerError(err.message, 500, "An unexpected error occurred on the server."),
+        new InternalServerError(
+          err.message,
+          500,
+          "An unexpected error occurred on the server."
+        ),
         req.url
       );
     }

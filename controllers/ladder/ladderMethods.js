@@ -178,7 +178,7 @@ const fetchAllActiveLadder = async (userId, tradingMode) => {
     console.log("allActiveladderList", allActiveladderList);
     return allActiveladderList;
   } catch (error) {
-    return error;
+    throw error;
   }
 };
 const fetchOnlyAllActiveLadder = async (userId, tradingMode) => {
@@ -293,6 +293,9 @@ const handleStartTradingMode = async (
         order_stock_name: ladder.lad_ticker,
         isDeletedOrders: false,
         cumulative_executed_orders: 0,
+        order_settled_trade_units: 0,
+        order_unsettled_trade_units: 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
       };
 
       let holdingOrderDetails = {
@@ -314,6 +317,10 @@ const handleStartTradingMode = async (
         order_stock_name: ladder.lad_ticker,
         order_follow_up: "Cash_holding_order",
         isDeletedOrders: false,
+        cumulative_executed_orders: 0,
+        order_settled_trade_units: 0,
+        order_unsettled_trade_units: 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
       }
 
       const checkTickerPrice = await dd_stock.findOne({
@@ -395,15 +402,7 @@ const handleStartTradingMode = async (
   } catch (error) {
     console.log(error);
 
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,          
-        500,
-        "An unexpected error occurred while start Trading Mode."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
 
@@ -490,10 +489,10 @@ const updateExtraCashLeftFromLadders = async () => {
 };
 
 const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
-//   const t = await Sequelize.transaction({
-//     isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED 
-//  }); 
-  try { 
+  //   const t = await Sequelize.transaction({
+  //     isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED
+  //  });
+  try {
     if (ladderId) {
       if (!ladderUserId) {
         throw new Error("lad_user_id is required.");
@@ -505,7 +504,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
     // check whether the ladder is exist or not
     const ladder = await dd_ladders_implementation.findOne({
       where: { lad_id: ladderId, lad_user_id: ladderUserId },
-      // transaction: t, 
+      // transaction: t,
     });
 
     // if ladder does not exist throw message : ladder not found or something else...
@@ -520,20 +519,34 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
       }
     });
 
+    if (
+      ladderUpdateObject?.lad_status &&
+      ladderUpdateObject?.lad_status == "ACTIVE"
+    ) {
+      const time_stamp = new Date();
+      ladderUpdateObject.lad_activate_time = time_stamp;
+    } else if (
+      ladderUpdateObject?.lad_status &&
+      ladderUpdateObject?.lad_status == "INACTIVE"
+    ) {
+      const time_stamp = new Date();
+      ladderUpdateObject.lad_inactivate_time = time_stamp;
+    }
+
     // update the ladder data that you want to update
     const ladderUpdate = await dd_ladders_implementation.update(
       ladderUpdateObject,
-      { where: { lad_id: ladderId, lad_user_id: ladderUserId }, }
+      { where: { lad_id: ladderId, lad_user_id: ladderUserId } }
     );
 
     // await t.commit();
-    
+
     // after successfull updation of ladder return from the function
     if (ladderUpdate) {
-      let type = `Open Order`;
-              let jsonData = {};
-              jsonData.buy_entry = convertToCurrency(ladder.order_open_price);
-              jsonData.buyQuantity = convertToUnits(ladder.order_units);
+      let type = `Ladder Update`;
+      let jsonData = {};
+      // jsonData.buy_entry = convertToCurrency(ladder.order_open_price);
+      // jsonData.buyQuantity = convertToUnits(ladder.order_units);
       await create_user_activity(
         `${ladder.lad_ticker} ${ladder.lad_name} Updated`,
         ladderUserId,
@@ -543,7 +556,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
         1,
         null,
         res
-      )
+      );
       return true;
       // return res.status(200).json({ message: "Ladder modified successfully" });
     }

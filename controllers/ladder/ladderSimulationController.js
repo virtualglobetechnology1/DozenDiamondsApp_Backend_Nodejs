@@ -4,7 +4,12 @@ const {
 } = require("../../models/ladder/ladderModels.js");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel.js");
 const { convertToCurrency } = require("../../controllers/reuse/conversion.js");
-const { errorResponse, BadRequestError, InternalServerError, successResponse } = require("../errorhandler/responseHandler.js");
+const {
+  errorResponse,
+  BadRequestError,
+  InternalServerError,
+  successResponse,
+} = require("../errorhandler/responseHandler.js");
 const {
   fetchAllOpenOrder,
   executeOrderForSimulation,
@@ -34,7 +39,11 @@ const simualteTickerPrice = async (req, res) => {
     // console.log("tickerDetails", tickerDetails);
 
     const selectedTickerDetails = await dd_user_stock.findOne({
-      where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false },
+      where: {
+        us_ticker_id: tickerId,
+        user_id: userId,
+        isDeleteUserStock: false,
+      },
       raw: true,
     });
     console.log("selectedTickerDetails", selectedTickerDetails);
@@ -46,20 +55,23 @@ const simualteTickerPrice = async (req, res) => {
         lad_status: "ACTIVE",
         lad_ticker_id: tickerId,
         lad_deleted: false,
-        isDeleteLadImp: false
+        isDeleteLadImp: false,
       },
       raw: true,
     });
     // console.log("allActiveLadderList", allActiveLadderList);
 
     if (allActiveLadderList.length == 0) {
-      return errorResponse(res,
-        new BadRequestError( "Invalid newPrice" ,400 ,
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Invalid newPrice",
+          400,
           "At least one ladder should be active to perform the simulation.",
-          "Please ensure that there is at least one active ladder available before attempting to run a simulation. Check your user settings and try again.",
+          "Please ensure that there is at least one active ladder available before attempting to run a simulation. Check your user settings and try again."
         ),
         req.url
-        );
+      );
     }
     const currentPrice = convertToCurrency(
       selectedTickerDetails.us_simulated_price
@@ -104,7 +116,7 @@ const simualteTickerPrice = async (req, res) => {
           "Stock new price cannot be negative or zero",
           400,
           "Stock price cannot be zero or negative. At least one ladder should be active to perform the simulation.",
-          "Ensure that the new price is a positive value and there is at least one active ladder available. Check your settings and try again.",
+          "Ensure that the new price is a positive value and there is at least one active ladder available. Check your settings and try again."
         ),
         req.url
       );
@@ -159,9 +171,7 @@ const simualteTickerPrice = async (req, res) => {
         "orderRejectedList.rejectedOrdersList==",
         orderRejectedList.rejectedOrdersList
       );
-    
     }
-   
 
     return successResponse(res, 200, "Success", {
       description: "The request has been processed successfully.",
@@ -178,7 +188,6 @@ const simualteTickerPrice = async (req, res) => {
       ),
       req.url
     );
-    
   }
 };
 

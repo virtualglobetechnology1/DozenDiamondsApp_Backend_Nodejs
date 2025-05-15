@@ -16,7 +16,7 @@ const {
   fetchAllOpenOrder,
   executeOrderForSimulation,
 } = require("../order/orderMethods");
-const { processOrderTrade } = require("./tradeMethods");
+const { processOrderTrade, findPreviousTradeId } = require("./tradeMethods");
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
 const {
   createOrder,
@@ -31,6 +31,82 @@ const {
 } = require("../calculations/calculations");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const { dd_registrations } = require("../../util/associations");
+const { createOrderTrades } = require("../orderTrade/orderTradeMethods");
+
+const fetchAllUnsettledTradesPostMethod = async (req, res) => {
+  try {
+    const tickerName = req.body.ticker_name;
+    const userId = convertToUnits(req.params.id);
+    const tradingMode = req.current_trading_mode;
+    let tradeDetails = {};
+    if (tickerName == null) {
+      tradeDetails = await dd_trades.findAll({
+        where: {
+          trade_user_id: userId,
+          trade_status: "UNSETTLED",
+          trade_trading_mode: tradingMode,
+          isDeleteTrade: false,
+        },
+        raw: true,
+      });
+    } else {
+      tradeDetails = await dd_trades.findAll({
+        where: {
+          trade_user_id: userId,
+          trade_status: "UNSETTLED",
+          trade_trading_mode: tradingMode,
+          isDeleteTrade: false,
+        },
+        raw: true,
+      });
+    }
+
+    for (let trade of tradeDetails) {
+      let orderList = await dd_orders.findAll({
+        where: {
+          order_user_id: userId,
+          order_status: "OPEN",
+          order_trading_mode: tradingMode,
+          order_ladder_id: trade.trade_ladder_id,
+          isDeletedOrders: false,
+        },
+      });
+      //find current price and store in order object
+      if (orderList.length === 0) {
+        orderList = await dd_orders.findAll({
+          where: {
+            order_user_id: userId,
+            order_status: "OPEN",
+            order_trading_mode: tradingMode,
+            order_position_id: trade.trade_position_id,
+            isDeletedOrders: false,
+          },
+        });
+      }
+      console.log("orderList -- ", orderList);
+      for (let order of orderList) {
+        trade.order_follow_up = order.order_follow_up;
+      }
+      trade.current_price = await getCurrentPrice(
+        trade.trade_ticker_id,
+        userId,
+        tradingMode
+      );
+    }
+    return successResponse(res, 200, "Success", tradeDetails);
+  } catch (error) {
+    console.log("error", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while fetching All Unsettled Trades."
+      ),
+      req.url
+    );
+  }
+};
 
 const fetchAllUnsettledTrades = async (req, res) => {
   try {
@@ -142,6 +218,17 @@ const replicateTradeController = async function (req, res) {
       ],
     });
 
+    const lastExecutedOrder = await dd_orders.findOne({
+      attributes: ["order_id", "cumulative_executed_orders"],
+      where: {
+        order_ladder_id: ladderDetails.lad_id,
+        order_status: "CLOSED",
+        isDeletedOrders: false,
+      },
+      raw: true,
+      order: [["createdAt", "DESC"]],
+    });
+
     const buyOrderObject = {
       order_type: "BUY",
       order_status: "OPEN",
@@ -163,6 +250,10 @@ const replicateTradeController = async function (req, res) {
       manual_order_trade_id: trade_id,
       follow_up_price: follow_up_price,
       previous_ladder_order_id: null,
+      cumulative_executed_orders: lastExecutedOrder.cumulative_executed_orders,
+      order_settled_trade_units: 0,
+      order_unsettled_trade_units: 0,
+      order_lad_unsold_stocks_cash_gain: 0.0,
     };
 
     const buyOrderDetails = null;
@@ -175,6 +266,42 @@ const replicateTradeController = async function (req, res) {
         res
       );
     }
+
+    const previousTradeId = await findPreviousTradeId(
+      ladderDetails.lad_id,
+      trade_user_id,
+      res
+    );
+
+    let orderTradeObject = {
+      ot_order_type: "BUY",
+      ot_order_status: "OPEN",
+      ot_user_id: trade_user_id,
+      ot_position_id: ladderDetails.lad_position_id,
+      ot_ladder_id: ladderDetails.lad_id,
+      ot_automated: 1,
+      ot_trade_execution_price: null,
+      ot_trading_mode: ladderDetails.lad_trading_mode,
+      ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+      ot_order_units: unit,
+      ot_trade_order_units: unit,
+      ot_trade_buy_price: buyOrderObject.order_open_price,
+      ot_order_closed_units: 0,
+      ot_cash_gain: 0,
+      ot_realized_profit: 0,
+      ot_exchange: ladderDetails.lad_exchange,
+    };
+
+    if (buyOrderDetails && buyOrderDetails?.createOrderList.length > 0) {
+      orderTradeObject.ot_order_id =
+        buyOrderDetails.createOrderList[0].order_id;
+      await createOrderTrades(
+        orderTradeObject,
+        ladderDetails.lad_trading_mode,
+        res
+      );
+    }
+
 
     type = `Open Order`;
     jsonData = {};
@@ -285,6 +412,17 @@ const reduceTradeController = async function (req, res) {
 
     // console.log("trade_id, unit, price", trade_id, unit, price);
 
+    const lastExecutedOrder = await dd_orders.findOne({
+      attributes: ["order_id", "cumulative_executed_orders"],
+      where: {
+        order_ladder_id: ladderDetails.lad_id,
+        order_status: "CLOSED",
+        isDeletedOrders: false,
+      },
+      raw: true,
+      order: [["createdAt", "DESC"]],
+    });
+
     const sellOrderObject = {
       order_type: "SELL",
       order_status: "OPEN",
@@ -305,6 +443,11 @@ const reduceTradeController = async function (req, res) {
       order_follow_up: "reduce_trade_no_follow_up",
       manual_order_trade_id: trade_id,
       previous_ladder_order_id: null,
+      cumulative_executed_orders:
+        lastExecutedOrder.cumulative_executed_orders,
+      order_lad_unsold_stocks_cash_gain: 0.0,
+      order_settled_trade_units: 0,
+      order_unsettled_trade_units: 0,
     };
 
     // create sell order
@@ -317,6 +460,79 @@ const reduceTradeController = async function (req, res) {
         ladderDetails.lad_trading_mode,
         res
       );
+    }
+
+    const previousTradeId = await findPreviousTradeId(
+      ladderDetails.lad_id,
+      trade_user_id,
+      res
+    );
+
+    const sellOrderTradeObject = {
+      ot_order_type: "SELL",
+      ot_order_status: "OPEN",
+      ot_user_id: trade_user_id,
+      ot_position_id: ladderDetails.lad_position_id,
+      ot_ladder_id: ladderDetails.lad_id,
+      ot_automated: 1,
+      ot_trade_execution_price: null,
+      ot_trading_mode: ladderDetails.lad_trading_mode,
+      ot_order_units: -unit,
+      ot_trade_order_units: -unit,
+      ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+      ot_order_closed_units: 0,
+      ot_cash_gain: 0,
+      ot_realized_profit: 0,
+      ot_exchange: ladderDetails.lad_exchange,
+      ot_trade_buy_price: previousTradeId.trade_execution_price,
+    };
+
+    let tradesToSettle = [];
+    if (ladderDetails.lad_current_quantity >= unit) {
+      let remainingQtyToSettle = unit;
+      let currentTradeId = ladderDetails.lad_recent_trade_id; //2,1
+
+      while (remainingQtyToSettle > 0 && currentTradeId) {
+        // Fetch trade details
+        const tradeDetails = await dd_trades.findByPk(currentTradeId, {
+          raw: true,
+          order: [["createdAt", "DESC"]],
+        });
+
+        let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units; //10,10
+
+        if (availableQtyInTrade > 0) {
+          let qtyToSettle = Math.min(
+            availableQtyInTrade,
+            remainingQtyToSettle
+          ); //10,5
+
+          tradesToSettle.push({
+            tradeId: currentTradeId,
+            qtySettled: qtyToSettle,
+          });
+
+          remainingQtyToSettle -= qtyToSettle; //5
+        }
+        currentTradeId = tradeDetails.trade_previous_trade_id;
+      }
+
+      if (sellOrderDetails) {
+        if (sellOrderDetails.createOrderList.length != 0) {
+          sellOrderTradeObject.ot_order_id =
+            sellOrderDetails.createOrderList[0].order_id;
+
+          for (const trade of tradesToSettle) {
+            (sellOrderTradeObject.ot_trade_id = trade.tradeId),
+              (sellOrderTradeObject.ot_trade_order_units = trade.qtySettled),
+              await createOrderTrades(
+                sellOrderTradeObject,
+                ladderDetails.lad_trading_mode,
+                res
+              );
+          }
+        }
+      }
     }
 
     type = `Open Order`;
@@ -509,4 +725,5 @@ module.exports = {
   replicateTradeController,
   reduceTradeController,
   downloadTradeCsv,
+  fetchAllUnsettledTradesPostMethod,
 };

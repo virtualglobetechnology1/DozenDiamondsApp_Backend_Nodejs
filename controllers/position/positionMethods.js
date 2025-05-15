@@ -98,6 +98,7 @@ const createOrUpdatePosition = async (
 
       const positionAvgPurchasePrice = -(cashGain / orderUnits);
       //create position in db
+      console.log("here is the order_execution_price: ", orderDetails);
 
       const recentRun = await dd_recent_run.findOne({
         where: {
@@ -125,6 +126,7 @@ const createOrUpdatePosition = async (
         postn_extra_cash_generated: totalExtraCashGenerated,
         postn_unsold_stock_cash_gain: cashGain,
         recent_run: recentRun?.dataValues?.recent_run_id,
+        postn_last_executed_price: 0,
       };
       const positionDetails = await dd_positions.create(postionObject);
 
@@ -144,7 +146,7 @@ const createOrUpdatePosition = async (
         { where: { order_id: orderDetails.order_id } }
       );
 
-      console.log("positionDetails", positionDetails.dataValues);
+      console.log("positionDetails in createOrUpdate", positionDetails.dataValues);
 
       //update position id in realation paramerts
       await updateLadderRelationParameters(
@@ -153,6 +155,26 @@ const createOrUpdatePosition = async (
         positionDetails.postn_id,
         res
       );
+
+      const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
+        where: {
+          lad_position_id: positionDetails.postn_id,
+          isDeleteLadImp: false,
+        }
+      });
+
+      const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
+        where: {
+          lad_position_id: positionDetails.postn_id,
+          isDeleteLadImp: false,
+        }
+      });
+
+      await dd_positions.update(
+        { total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2), actual_brokerage_cost: (convertToCurrency(actual_brokerage_cost)).toFixed(2) },
+        { where: { postn_id: positionDetails.postn_id } }
+      );
+
       await updateOrdersTradeRelationParameters(
         orderDetails.order_id,
         null,
@@ -198,6 +220,20 @@ const createOrUpdatePosition = async (
         ) + unsoldStockCashGain;
       const newPositionAvgPurchasePrice = -(newCashGain / newPositionQty);
 
+      const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
+        where: {
+          lad_position_id: positionDetails.postn_id,
+          isDeleteLadImp: false,
+        }
+      });
+
+      const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
+        where: {
+          lad_position_id: positionDetails.postn_id,
+          isDeleteLadImp: false,
+        }
+      });
+
       await dd_positions.update(
         {
           postn_total_quantity: newPositionQty,
@@ -206,6 +242,8 @@ const createOrUpdatePosition = async (
           postn_realized_profit: newRealizedProfit,
           postn_extra_cash_generated: newExtraCashGenerated,
           postn_unsold_stock_cash_gain: newUnsoldStocksCashGain,
+          total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2), 
+          actual_brokerage_cost: (convertToCurrency(actual_brokerage_cost)).toFixed(2)
         },
         {
           where: {
@@ -227,12 +265,19 @@ const createOrUpdatePosition = async (
         offset: 1,
         raw: true,
       });
-      const newCumulative_cash_gain =
-        findLatestOrder.cumulative_cash_gain + cashGain;
-      await dd_orders.update(
-        { cumulative_cash_gain: newCumulative_cash_gain },
-        { where: { order_id: orderDetails.order_id } }
+      console.log(
+        "here is the latestOrder for the ladder id: ",
+        findLatestOrder,
+        orderDetails
       );
+      if (findLatestOrder != null) {
+        const newCumulative_cash_gain =
+          findLatestOrder.cumulative_cash_gain + cashGain;
+        await dd_orders.update(
+          { cumulative_cash_gain: newCumulative_cash_gain },
+          { where: { order_id: orderDetails.order_id } }
+        );
+      }
 
       await create_user_activity(
         `Position updated for ladder ${ladderDetails.lad_id}`,
@@ -354,8 +399,36 @@ const updateUnsoldCashGainOfAllPosition = async () => {
   }
 };
 
+const updatePositionLastExecutionPrice = async (
+  orderId,
+  orderExecutionPrice
+) => {
+  try {
+    const tickerData = await dd_orders.findOne({
+      attributes: ["order_stock_name", "order_user_id"],
+      where: { order_id: orderId },
+      raw: true,
+    });
+    if (tickerData != null) {
+      const updated = await dd_positions.update(
+        { postn_last_executed_price: orderExecutionPrice },
+        {
+          where: {
+            postn_ticker: tickerData.order_stock_name,
+            postn_user_id: tickerData.order_user_id,
+            isDeletedPosition: false,
+          },
+        }
+      );
+    }
+  } catch (err) {
+    console.log("Error in the updatePositionLastExecutedPrice: ", err);
+    throw err;
+  }
+};
 module.exports = {
   createOrUpdatePosition,
   getPositionValueRequiredParameterList,
+  updatePositionLastExecutionPrice,
   getMarketPrice,
 };

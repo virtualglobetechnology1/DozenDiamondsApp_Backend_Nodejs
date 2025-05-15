@@ -5,11 +5,21 @@ const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
   fetchAllOpenPositions,
+  fetchAllOpenPositionsPostMethod,
   closePosition,
   downloadPositionCsv,
   ClosePositions,
 } = require("../../controllers/position/positionController");
 const { validateTradingIsEnable } = require("../../middleware/validate");
+
+positionRouter.post(
+  "/user/:id/open-positions/fetch-all",
+  auth,
+  isAuthenticated,
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  fetchAllOpenPositionsPostMethod
+);
 
 positionRouter.get(
   "/user/:id/open-positions/fetch-all",
