@@ -8,6 +8,8 @@ const queueName = `{${process.env.REDIS_INITIAL_BUY_QUEUE_NAME}}`;
 
 const queueSubscribeName = `{${process.env.REDIS_SUBSCRIPTION_EXPIRY}}`;
 
+const queueNotificationName = `{${process.env.REDIS_NOTIFICATION_QUEUE}}`;
+
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
 });
@@ -17,7 +19,7 @@ const subscribeQueue = new Queue(queueSubscribeName, {
 });
 
 
-const notificationQueue = new Queue("notificationQueue", {
+const notificationQueue = new Queue(queueNotificationName, {
   redis: redisOptions,
 });
 
@@ -64,4 +66,24 @@ const getExpirySubscribeUsersFromRedis = async (orderId) => {
     throw error;
   }
 }
-module.exports = { getOrderFromRedis, orderQueue ,getExpirySubscribeUsersFromRedis ,subscribeQueue ,notificationQueue };
+
+
+  const getNotificationFromRedis = async (userId) => {
+    try {
+      const notificationData = await redis.hgetall(`bull:${process.env.REDIS_NOTIFICATION_QUEUE}:${userId}`);
+      if (!notificationData || Object.keys(notificationData).length === 0) {
+        console.log(`Notification for user ${userId} not found in Redis.`);
+        throw new Error("Notification data not found in Redis");
+      }
+
+      const parsedData = JSON.parse(notificationData.data);
+      
+    console.log("Parsed Data:", parsedData);
+      return parsedData.userId;
+    } catch (error) {
+      console.error(`Error retrieving notification from Redis: ${error.message}`);
+      throw error;
+    }
+  };
+
+module.exports = { getOrderFromRedis, orderQueue ,getExpirySubscribeUsersFromRedis ,subscribeQueue ,notificationQueue ,getNotificationFromRedis };
