@@ -50,7 +50,7 @@ const {
 } = require("./controllers/device/deviceLogController");
 const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 
-const { getOrderFromRedis, orderQueue, subscribeQueue, getExpirySubscribeUsersFromRedis } = require("./checkQueue");
+const { getOrderFromRedis, orderQueue, subscribeQueue, getExpirySubscribeUsersFromRedis, notificationQueue } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { awsHealth } = require("./controllers/health/healthController");
@@ -232,7 +232,15 @@ cron.schedule('0 10 * * *', runSubscriptionExpiryNotification, {
   timezone: 'Asia/Kolkata'
 });
 
-
+notificationQueue.process(async (job) => {
+  try {
+    await processNotificationJob(job);
+   
+  } catch (error) {
+    console.error("here is the error", error);
+    throw error;
+  }
+});
 
 subscribeQueue.process(async (job) => {
   try {

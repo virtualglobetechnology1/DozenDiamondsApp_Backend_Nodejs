@@ -17,6 +17,10 @@ const subscribeQueue = new Queue(queueSubscribeName, {
 });
 
 
+const notificationQueue = new Queue("notificationQueue", {
+  redis: redisOptions,
+});
+
 const redis = new Redis(redisOptions);
 
 /**
@@ -60,4 +64,4 @@ const getExpirySubscribeUsersFromRedis = async (orderId) => {
     throw error;
   }
 }
-module.exports = { getOrderFromRedis, orderQueue ,getExpirySubscribeUsersFromRedis ,subscribeQueue };
+module.exports = { getOrderFromRedis, orderQueue ,getExpirySubscribeUsersFromRedis ,subscribeQueue ,notificationQueue };

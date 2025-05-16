@@ -5,6 +5,7 @@ const { convertToUnits } = require("../../reuse/conversion");
 const fetch = require('node-fetch');
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
+const { notificationQueue } = require("../../../checkQueue");
 
 
 
@@ -61,6 +62,12 @@ const angelOneCustomerLogin = async (req, res) => {
                 })
 
                 const isBrokerIdUpdated = await dd_user_configurations.update({ broker_id: brokerDetail.dataValues?.broker_id }, { where: { reg_id: userId } })
+
+                 await notificationQueue.add(
+                    `notification:${userId}`,
+                    { delay: 20 * 60 * 60 * 1000  },
+                    
+                  );
             } else {
                 const updatedBrokerDetail = await dd_broker.update(
                     {
@@ -80,6 +87,11 @@ const angelOneCustomerLogin = async (req, res) => {
                         where: { reg_id:userId, broker_name: "AngelOne" },
                     }
                 );
+                 await notificationQueue.add(
+                    `notification:${userId}`,
+                    { delay: 20 * 60 * 60 * 1000  },
+                    
+                  );
             }
             return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
 
