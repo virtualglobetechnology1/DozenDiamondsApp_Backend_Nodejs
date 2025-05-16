@@ -588,8 +588,8 @@ module.exports = {
 
   smsV: async (phone) => {
   try {
-    let user = await dd_registrations.findOne({ where: { reg_id: phone } });
-
+    let user = await dd_registrations.findOne({ where: { reg_id: "1108" } });
+    console.log("user", user);
     if (!user) {
       return res.status(400).send({
         status: false,
@@ -621,9 +621,10 @@ module.exports = {
     // );
 
      const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds`;
-          const mobile = "918956757529"// Use user's actual mobile
+          const mobile = "918600264697"// Use user's actual mobile
     
           const smsResponse = await sendSMS(mobile, messageText);
+           console.log("SMS Response:", smsResponse);
           const paramsObj = new URLSearchParams(smsResponse);
           const smsGuid = paramsObj.get('guid');
     
@@ -645,19 +646,17 @@ module.exports = {
       },
     });
   } catch (err) {
-    return res.status(500).send({
-      status: false,
-      message: "Server error",
-      error: {
-        description: "An unexpected error occurred on the server.",
-        suggestion: "Please try again later or contact support if the issue persists.",
-      },
-      err: err.message,
-    });
+    // return res.status(500).send({
+    //   status: false,
+    //   message: "Server error",
+    //   error: {
+    //     description: "An unexpected error occurred on the server.",
+    //     suggestion: "Please try again later or contact support if the issue persists.",
+    //   },
+    //   err: err.message,
+    // });
   }
 },
-
-
   smsVerify:async(req,res) => {
     try {
       const user = await dd_registrations.findOne({
