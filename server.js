@@ -63,6 +63,7 @@ const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
 const cron = require("node-cron");
 const { runSubscriptionExpiryNotification } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
+const { processNotificationJob } = require("./services/notificationProcessor");
 app.use(express.json());
 app.use(
   session({
@@ -232,8 +233,9 @@ cron.schedule('0 10 * * *', runSubscriptionExpiryNotification, {
   timezone: 'Asia/Kolkata'
 });
 
-notificationQueue.process(async (job) => {
+notificationQueue.process('notification',async (job) => {
   try {
+    const jobId = job.id;
     await processNotificationJob(job);
    
   } catch (error) {
