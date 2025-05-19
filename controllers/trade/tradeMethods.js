@@ -10,6 +10,7 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const BrokerageCalculator = require("../../broker/brokerageCalculation");
 
 const getUnrealizedProfitRequiredParameterList = async (userId) => {
   try {
@@ -104,6 +105,13 @@ const createTrade = async (
       },
     });
 
+    const brokerageCalculator = new BrokerageCalculator();
+    const units = Math.abs(convertToUnits(orderDetails.order_units));
+    const price = convertToCurrency(orderDetails.order_execution_price);
+
+    const brokerage = brokerageCalculator.calculationBrokerage(units, price);
+    const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, true);
+
     const tradeObject = {
       trade_order_ticket_number: orderId,
       trade_type: orderDetails.order_type,
@@ -126,6 +134,9 @@ const createTrade = async (
       trade_extra_cash_generated: tradeExtraCashGenerated,
       trade_previous_trade_id: previousTradeId,
       recent_run: recentRun?.dataValues?.recent_run_id,
+      actual_brokerage_cost: brokerage.toFixed(2),
+      total_tax_cost: tax_details.total.toFixed(2),
+
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);
@@ -347,6 +358,13 @@ const createTradeforReplicate = async function (
       },
     });
 
+    const brokerageCalculator = new BrokerageCalculator();
+    const units = Math.abs(convertToUnits(orderDetails.order_units));
+    const price = convertToCurrency(orderDetails.order_execution_price);
+
+    const brokerage = brokerageCalculator.calculationBrokerage(units, price);
+    const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, true);
+
     const tradeObject = {
       trade_type: "REPLICATE",
       trade_status: "UNSETTLED",
@@ -368,6 +386,8 @@ const createTradeforReplicate = async function (
       trade_extra_cash_generated: tradeExtraCashGenerated,
       trade_previous_trade_id: previousTradeId,
       recent_run: recentRun?.dataValues?.recent_run_id,
+      actual_brokerage_cost: brokerage.toFixed(2),
+      total_tax_cost: tax_details.total.toFixed(2),
     };
 
     const tradeDetails = await dd_trades.create(tradeObject);
@@ -387,9 +407,18 @@ const updateTradeforReduce = async function (
   trade_id,
   trade_user_id
 ) {
+  const brokerageCalculator = new BrokerageCalculator();
+  const units = Math.abs(convertToUnits(unit));
+  const trade_exec_price = convertToCurrency(price);
+
+  const brokerage = brokerageCalculator.calculationBrokerage(units, trade_exec_price);
+  const tax_details = brokerageCalculator.taxCalculation(units, trade_exec_price, brokerage, false);
+
   const updatedTrades = await dd_trades.update(
     {
       trade_total_units: Sequelize.literal(`trade_total_units - ${unit}`),
+      actual_brokerage_cost: Sequelize.literal(`actual_brokerage_cost + ${brokerage}`),
+      total_tax_cost: Sequelize.literal(`total_tax_cost + ${tax_details.total}`),
       // trade_type: "SELL",
       trade_execution_price: price,
     },

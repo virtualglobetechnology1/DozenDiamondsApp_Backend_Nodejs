@@ -127,25 +127,26 @@ async function checkWithExecutedOrder(
         : Math.floor(
             (lctBuyPrice - lctActualPrice).toFixed(2) / ladderStepSize
           );
-    // const numSteps =
-    //   lctBuyOrSell === "Sell"
-    //     ? Math.floor(
-    //         parseInt(lctActualPrice - lctSellPrice) / parseInt(ladderStepSize)
-    //       )
-    //     : Math.floor(
-    //         parseInt(lctBuyPrice - lctActualPrice) / parseInt(ladderStepSize)
-    //       );
+    console.log("here is the numSteps:", numSteps);
     if (numSteps > 0) {
       if (lctBuyOrSell === "Sell") {
         newSellPrice = lctSellPrice + numSteps * ladderStepSize;
-        newBuyPrice = lctBuyPrice + ladderStepSize;
-        newSellQuantity = lctSellQuantity + (numSteps - 1) * ladderQuantity;
-        newBuyQuantity = lctBuyQuantity;
+        console.log("here is the newSellPrice: ", newSellPrice);
+        newBuyPrice = lctSellPrice - ladderStepSize;
+        console.log("here is the newBuyPrice: ", newBuyPrice);
+        newSellQuantity = numSteps * ladderQuantity;
+        console.log("here is the newSellQ: ", newSellQuantity);
+        newBuyQuantity = ladderQuantity;
+        console.log("here is the new BuyQuantity: ", newBuyQuantity);
       } else {
         newBuyPrice = lctBuyPrice - numSteps * ladderStepSize;
-        newSellPrice = lctSellPrice - ladderStepSize;
-        newBuyQuantity = lctBuyQuantity + (numSteps - 1) * ladderQuantity;
-        newSellQuantity = lctSellQuantity;
+        console.log("here is the newBuyPrice: ", newBuyPrice);
+        newSellPrice = lctBuyPrice + ladderStepSize;
+        console.log("here is the newSellPrice: ", newSellPrice);
+        newBuyQuantity = numSteps * ladderQuantity;
+        console.log("here is the new BuyQuantity: ", newBuyQuantity);
+        newSellQuantity = ladderQuantity;
+        console.log("here is the new sellQuantity: ", newSellQuantity);
       }
     } else {
       newSellQuantity = ladderQuantity;
@@ -181,50 +182,4 @@ async function checkWithExecutedOrder(
   ];
 }
 
-// (async () => {
-//   //   // const result = await checkWithPrice(
-//   //   //   204.55,
-//   //   //   2853,
-//   //   //   239.41,
-//   //   //   210.36,
-//   //   //   71,
-//   //   //   213,
-//   //   //   5.81,
-//   //   //   71
-//   //   // );
-//   for (let i = 50; i > 20; i--) {
-//     const result = await checkWithPrice(i, 1000, null, 50, null, 1000, 5, 10);
-//     console.log(
-//       `here is the result for the function that you have asked ${i} is ${result}`
-//     );
-//   }
-//   //   const result = await checkWithPrice(
-//   //     3.53,
-//   //     145,
-//   //     133.67,
-//   //     124.03,
-//   //     145,
-//   //     145,
-//   //     4.82,
-//   //     145
-//   //   );
-// })();
-
 module.exports = { checkWithPrice };
-// lctActualPrice,
-//     lctActualQuantity,
-//     lctSellPrice,
-//     lctBuyPrice,
-//     lctSellQuantity,
-//     lctBuyQuantity,
-//     ladderStepSize,
-//     ladderQuantity
-// lctBuyorSell = "Sell",
-//     lctActualPrice = 49.5,
-//     lctActualQuantity = 10,
-//     lctSellPrice = 57,
-//     lctBuyPrice = 55,
-//     lctSellQuantity = 10,
-//     lctBuyQuantity = 10,
-//     ladderStepSize = 1,
-//     ladderQuantity = 10

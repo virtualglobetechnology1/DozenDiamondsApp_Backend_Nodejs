@@ -31,6 +31,8 @@ const {
   InternalServerError,
   BadRequestError,
   NotFoundError,
+  UnauthorizedError,
+  ForbiddenError,
 } = require("../errorhandler/responseHandler.js");
 
 const { OAuth2Client } = require("google-auth-library");
@@ -38,8 +40,153 @@ const { Sequelize } = require("sequelize");
 const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
+const axios = require("axios");
 
 dotenv.config();
+const registerWebUser = async (req, res) => {
+  const transaction = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
+  });
+
+  try {
+    const reg_usr_ip_address =
+      req.headers["x-forwarded-for"]?.split(",")[0] || req.socket.remoteAddress;
+    console.log("here is the ip: ", reg_usr_ip_address);
+    const {
+      reg_username,
+      reg_email,
+      dob,
+      reg_user_city,
+      reg_mobile,
+      reg_create_app_account,
+      reg_password,
+    } = req.body;
+
+    if (!reg_username || !reg_email || !dob || !reg_mobile || !reg_password) {
+      await transaction.rollback();
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Missing fields",
+          400,
+          "Please fill all required fields."
+        ),
+        req.url
+      );
+    }
+
+    // Fetch location details using IP
+    const locationResponse = await axios.get(
+      `http://ip-api.com/json/${reg_usr_ip_address}`
+    );
+    console.log("here is the locationResponse: ", locationResponse);
+    const { country, regionName: region, city, zip } = locationResponse.data;
+    console.log("here is the country: ", country, region, city, zip);
+    // Check if user already exists
+    let existingUser = await dd_registrations.findOne({
+      where: { reg_email },
+      transaction,
+    });
+
+    if (existingUser) {
+      await transaction.rollback();
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Email Exists",
+          400,
+          "User with this email already exists."
+        ),
+        req.url
+      );
+    }
+    existingUser = await dd_registrations.findOne({
+      where: { reg_mobile },
+      transaction,
+    });
+    if (existingUser) {
+      await transaction.rollback();
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Mobile number Exists",
+          400,
+          "User with this mobile number already exists."
+        ),
+        req.url
+      );
+    }
+    const disposableDomainsUrl =
+      "https://www.dozendiamonds.com/wp-content/uploads/disposable_email_domains.json";
+    const disposableDomainsResponse = await axios.get(disposableDomainsUrl);
+    const disposableDomains = disposableDomainsResponse.data;
+
+    // Step 2: Extract email domain
+    const emailDomain = reg_email.split("@")[1]?.toLowerCase();
+    console.log("here is the emailDomain: ", emailDomain);
+    // Step 3: Check against disposable domains
+    if (disposableDomains.includes(emailDomain)) {
+      await transaction.rollback();
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Disposable Email Not Allowed",
+          400,
+          "Registration using disposable email addresses is not allowed."
+        ),
+        req.url
+      );
+    }
+    // Create user with temporary empty password
+    const newUser = await dd_registrations.create(
+      {
+        reg_username,
+        reg_email,
+        dob,
+        reg_user_city,
+        reg_mobile,
+        reg_create_app_account: reg_create_app_account || false,
+        reg_usr_ip_address,
+        reg_password: "",
+        country,
+        region,
+        city,
+        zip,
+        created_from: "WEB",
+        reg_status: "ACTIVE",
+      },
+      { transaction }
+    );
+
+    const userId = newUser.reg_id;
+
+    // Hash password with userId
+    const concatenatedPassword = reg_password + userId;
+    const hashedPassword = await bcrypt.hash(concatenatedPassword, 10);
+
+    // Update password
+    await dd_registrations.update(
+      { reg_password: hashedPassword },
+      { where: { reg_id: userId }, transaction }
+    );
+
+    await transaction.commit();
+
+    return successResponse(
+      res,
+      201,
+      "Web User has been successfully registered."
+    );
+  } catch (error) {
+    console.error("Error in registerWebUser:", error.message);
+    await transaction.rollback();
+    return errorResponse(
+      res,
+      new InternalServerError(error.message, 500, error.suggestion),
+      req.url
+    );
+  }
+};
 
 const registerUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction({
@@ -241,6 +388,69 @@ const registerUser = async (req, res) => {
     return errorResponse(
       res,
       new InternalServerError(err.message, 500, err.suggestion),
+      req.url
+    );
+  }
+};
+
+const loginWebUser = async (req, res) => {
+  try {
+    const { reg_email, reg_password } = req.body;
+
+    if (!reg_email || !reg_password) {
+      return res
+        .status(400)
+        .json({ message: "Email and password are required." });
+    }
+
+    const user = await dd_registrations.findOne({ where: { reg_email } });
+
+    if (!user) {
+      console.log("here is the user not found error");
+      return errorResponse(
+        res,
+        new BadRequestError("User not found.", 400, "Invalid email provided"),
+        req.url
+      );
+    }
+
+    if (user.reg_email_verify !== 1) {
+      return errorResponse(
+        res,
+        new ForbiddenError(
+          "Email not verified.",
+          403,
+          "Email not verified. Please verify OTP first."
+        )
+      );
+    }
+
+    const combinedPassword = reg_password + user.reg_id;
+    const isMatch = await bcrypt.compare(combinedPassword, user.reg_password);
+
+    if (!isMatch) {
+      return errorResponse(
+        res,
+        new UnauthorizedError(
+          "Invalid credentials",
+          401,
+          "Please enter correct credentials"
+        )
+      );
+    }
+
+    return successResponse(res, 200, "User has been logged in successfully.", {
+      reg_id: user.reg_id,
+      reg_username: user.reg_username,
+      reg_email: user.reg_email,
+      dob: user.dob,
+      reg_mobile: user.reg_mobile,
+      reg_user_city: user.reg_user_city,
+    });
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError("Internal Server error", 500, error.message),
       req.url
     );
   }
@@ -909,5 +1119,7 @@ module.exports = {
   registerUser,
   generateMpin,
   validateMpin,
+  registerWebUser,
   handleGoogleAuthentication,
+  loginWebUser,
 };

@@ -48,13 +48,14 @@ const {
   addDeviceLog,
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
-const { cronForInitialBuyOrders } = require("./controllers/fomo/fomoCronJob");
 
 const { getOrderFromRedis, orderQueue, subscribeQueue, getExpirySubscribeUsersFromRedis, notificationQueue } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { awsHealth } = require("./controllers/health/healthController");
-const { dd_subscriptions } = require("./models/transactions/ddSubscribtionModel");
+const {
+  dd_subscriptions,
+} = require("./models/transactions/ddSubscribtionModel");
 
 const port = process.env.PORT || 3000;
 
@@ -119,14 +120,13 @@ app.use((err, req, res, next) => {
   errorLogger.error(`Error: ${err.message}`);
   errorResponse(res, 500);
 });
+// adding test for cicd
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
   message: "Too Many Requests",
 });
-
-
 
 // app.use(limiter);
 

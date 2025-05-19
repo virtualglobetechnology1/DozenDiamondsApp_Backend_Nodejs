@@ -1,0 +1,56 @@
+require("dotenv").config();
+const { where } = require("sequelize");
+const { dd_orders } = require("../../models/order/orderModel.js");
+const { redisOptions } = require("../../util/redisConfig.js");
+const { Redis } = require("ioredis");
+const redis = new Redis(redisOptions);
+
+const orderBook = process.env.REDIS_ORDER_BOOK;
+
+const addOrderInRedisOrderBook = async (
+  stockName,
+  exchange,
+  price,
+  orderId,
+  orderType
+) => {
+  try {
+    const upperCaseOrderType = orderType.toUpperCase();
+    console.log("adding the order in the redis order book");
+    const orderKey = `${orderBook}:${stockName}:${exchange}:${upperCaseOrderType}`;
+
+    console.log(
+      "adding the order in the redis orderbook with key as: ",
+      orderKey
+    );
+    const redisOutput = await redis.zadd(orderKey, price, orderId);
+    console.log("Result of the adding order in orderBook: ", redisOutput);
+  } catch (error) {
+    console.error("here is the adding of th orders in redis error: ", error);
+    throw error;
+  }
+};
+
+const removeOrderFromRedisOrderBook = async (orderId) => {
+  try {
+    const orderDetails = await dd_orders.findByPk(orderId, {
+      attributes: ["order_stock_name", "order_exchange", "order_type"], // Replace with the fields you want
+    });
+    const stockName = orderDetails.order_stock_name.toUpperCase();
+    const exchange = orderDetails.order_exchange.toUpperCase();
+    const orderType = orderDetails.order_type.toUpperCase();
+    const orderKey = `${orderBook}:${stockName}:${exchange}:${orderType}`;
+    const result = await redis.zrem(orderKey, orderId);
+    if (result === 0) {
+      console.log(`No key found with orderId: ${orderId}`);
+      // throw new Error(`No key found with orderId: ${orderId}`);
+    } else {
+      console.log("Removed from redis orderBook: ", orderId);
+    }
+  } catch (error) {
+    console.error("Error in removeOrderFromRedisOrderBook: ", error);
+    throw error;
+  }
+};
+
+module.exports = { addOrderInRedisOrderBook, removeOrderFromRedisOrderBook };
