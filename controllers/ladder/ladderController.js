@@ -1143,11 +1143,25 @@ const softDeleteLadderApi = async (req, res) => {
         { where: { lad_id: ladderDetails.lad_id } }
       );
 
-      await addLadderCashNeededInAccountUnallocatedCash(
-        ladderDetails.lad_cash_needed,
-        id,
-        ladderDetails.lad_trading_mode,
-        res
+      await dd_user_account_details.update(
+        {
+          account_unallocated_cash: Sequelize.literal(
+            `account_unallocated_cash + ${convertToCurrency(ladderDetails.lad_cash_needed)}`
+          ),
+          account_cash_for_new_ladders: Sequelize.literal(
+            `account_cash_for_new_ladders + ${convertToCurrency(ladderDetails.lad_cash_needed)}`
+          ),
+          account_cash_needed_for_active_ladders: Sequelize.literal(
+            `account_cash_needed_for_active_ladders - ${convertToCurrency(ladderDetails.lad_cash_needed)}`
+          ),
+        },
+        {
+          where: {
+            account_user_id: order.userId,
+            account_trading_mode: ladderDetails.lad_trading_mode,
+            isAccountDetailsDeleted: false
+          },
+        }
       );
 
       return successResponse(
@@ -1325,8 +1339,18 @@ const softDeleteLadderApi = async (req, res) => {
         brokerOrderDetails.executedPrice
       );
 
-      const extraCashGenerated = 0;
+      await create_user_activity(
+        `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
+        order.userId,
+        orderData.order_ladder_id,
+        {},
+        "Calculate Details",
+        2,
+        null,
+        res
+      );
 
+      const extraCashGenerated = 0;
       const { totalRealizedProfit, totalUnsoldStockCashGain } =
         await calculateRealizedProfitAndUnsoldStocksCashGain(
           brokerOrderDetails.executedUnits,
@@ -1335,6 +1359,18 @@ const softDeleteLadderApi = async (req, res) => {
           extraCashGenerated,
           res
         );
+
+      await create_user_activity(
+        `Calculated totalRealizedProfit: ${totalRealizedProfit} & totalUnsoldStockCashGain: ${totalUnsoldStockCashGain} for current order ${order.id}`,
+        order.userId,
+        orderData.order_ladder_id,
+        {},
+        "Calculate Details",
+        2,
+        null,
+        res
+      );
+
       await updateOrdersTradePerformanceParameters(
         order.id,
         totalRealizedProfit,
@@ -1504,12 +1540,34 @@ const softDeleteLadderApi = async (req, res) => {
         { where: { lad_id: ladderDetails.lad_id } }
       );
 
-      await addLadderCashNeededInAccountUnallocatedCash(
-        ladderDetails.lad_cash_needed,
-        id,
-        ladderDetails.lad_trading_mode,
-        res
+      // await addLadderCashNeededInAccountUnallocatedCash(
+      //   ladderDetails.lad_cash_needed,
+      //   id,
+      //   ladderDetails.lad_trading_mode,
+      //   res
+      // );
+
+      await dd_user_account_details.update(
+        {
+          account_unallocated_cash: Sequelize.literal(
+            `account_unallocated_cash + ${cashGain} + ${cashNeededForCurrentOrder}`
+          ),
+          account_cash_for_new_ladders: Sequelize.literal(
+            `account_cash_for_new_ladders + ${cashGain} + ${cashNeededForCurrentOrder}`
+          ),
+          account_cash_needed_for_active_ladders: Sequelize.literal(
+            `account_cash_needed_for_active_ladders - ${cashNeededForCurrentOrder}`
+          ),
+        },
+        {
+          where: {
+            account_user_id: order.userId,
+            account_trading_mode: ladderDetails.lad_trading_mode,
+            isAccountDetailsDeleted: false
+          },
+        }
       );
+
       return successResponse(
         res,
         200,
@@ -5053,7 +5111,7 @@ const resetLadder = async (req, res) => {
 
       const newUnallocatedCash =
         convertToCurrency(sellOrderObject.order_open_price) *
-          convertToUnits(ladderDetails.lad_current_quantity) +
+        convertToUnits(ladderDetails.lad_current_quantity) +
         convertToCurrency(ladderDetails.lad_cash_needed);
       const userAccountDetails = await dd_user_account_details.findOne({
         attributes: ["account_unallocated_cash"],

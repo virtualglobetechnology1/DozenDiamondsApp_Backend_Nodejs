@@ -14,6 +14,7 @@ const {
 const { create_user_activity } = require("../activity/activityMethods.js");
 const BrokerageCalculator = require("../../broker/brokerageCalculation.js");
 const { dd_positions } = require("../../models/position/positionModels.js");
+const { Sequelize } = require("sequelize");
 
 const calculateCashGain = async (units, executionPrice) => {
   return -(units * executionPrice);
@@ -58,7 +59,7 @@ const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
 const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
   let numberOfStepsBelow = Math.floor(
     convertToCurrency(ladderDetails.lad_last_trade_order_price) /
-      convertToCurrency(ladderDetails.lad_step_size)
+    convertToCurrency(ladderDetails.lad_step_size)
   );
   let cashNeededOfPreviousOrder =
     (convertToCurrency(ladderDetails.lad_last_trade_order_price) / 2) *
@@ -227,9 +228,9 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
         const total_brokerage = convertToCurrency(brokerage) + convertToCurrency(tradeDetails.actual_brokerage_cost || 0);
         const total_tax_details = convertToCurrency(tax_details.total) + convertToCurrency(tradeDetails.total_tax_cost || 0);
 
-        console.log("total_brokerage___",total_brokerage);
-        console.log("total_tax_details__",total_tax_details);
-        
+        console.log("total_brokerage___", total_brokerage);
+        console.log("total_tax_details__", total_tax_details);
+
         let test = await dd_trades.update(
           {
             trade_realized_profit: newRealizedProfitForATrade,
@@ -268,86 +269,89 @@ const calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition = async (
   positionId,
   res,
 ) => {
-  let unitsSoldInThisOrder = -soldUnits;
-  const positionDetails = await dd_positions.findByPk(positionId, {
-    attributes: ["postn_total_quantity"],
-    raw: true,
-  });
-  if (positionDetails.postn_total_quantity >= unitsSoldInThisOrder) {
-    let remainingQtyToSettle = unitsSoldInThisOrder;
-    let totalRealizedProfit = 0;
-    let totalUnsoldStockCashGain = 0;
-    while (remainingQtyToSettle > 0) {
-      const tradeList = await dd_trades.findAll({
-        where: {
-          trade_status: "UNSETTLED",
-          isDeleteTrade: false
-        },
-        raw: true,
-        order: [["createdAt", "DESC"]],
-      });
+  try {
+    let unitsSoldInThisOrder = -soldUnits;
+    const positionDetails = await dd_positions.findByPk(positionId, {
+      attributes: ["postn_id", "postn_total_quantity"],
+      raw: true,
+    });
+    if (positionDetails.postn_total_quantity >= unitsSoldInThisOrder) {
+      let remainingQtyToSettle = unitsSoldInThisOrder;
+      let totalRealizedProfit = 0;
+      let totalUnsoldStockCashGain = 0;
+      while (remainingQtyToSettle > 0) {
+        const tradeList = await dd_trades.findAll({
+          where: {
+            trade_position_id: positionDetails.postn_id,
+            trade_status: "UNSETTLED",
+            isDeleteTrade: false
+          },
+          raw: true,
+          order: [["createdAt", "DESC"]],
+        });
 
-      for (const tradeDetails of tradeList) {
-        let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units;
-        if (availableQtyInTrade > 0) {
-          let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle);
+        for (const tradeDetails of tradeList) {
+          let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units;
+          if (availableQtyInTrade > 0) {
+            let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle);
 
-          let currentRealizedProfitOfTrade = convertToCurrency(
-            tradeDetails.trade_realized_profit
-          );
-          let realizedProfitForThisTrade =
-            (orderExecutionPrice -
-              convertToCurrency(tradeDetails.trade_execution_price)) *
-            qtyToSettle;
-          let newRealizedProfitForATrade =
-            currentRealizedProfitOfTrade + realizedProfitForThisTrade;
+            let currentRealizedProfitOfTrade = convertToCurrency(
+              tradeDetails.trade_realized_profit
+            );
+            let realizedProfitForThisTrade =
+              (orderExecutionPrice -
+                convertToCurrency(tradeDetails.trade_execution_price)) *
+              qtyToSettle;
+            let newRealizedProfitForATrade =
+              currentRealizedProfitOfTrade + realizedProfitForThisTrade;
 
-          totalRealizedProfit += realizedProfitForThisTrade;
+            totalRealizedProfit += realizedProfitForThisTrade;
 
-          const units = Math.abs(convertToUnits(qtyToSettle));
-          const price = convertToCurrency(orderExecutionPrice);
+            const units = Math.abs(convertToUnits(qtyToSettle));
+            const price = convertToCurrency(orderExecutionPrice);
 
-          const brokerageCalculator = new BrokerageCalculator();
-          const brokerage = brokerageCalculator.calculationBrokerage(units, price);
-          const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, false);
-          const total_brokerage = convertToCurrency(brokerage) + convertToCurrency(tradeDetails.actual_brokerage_cost || 0);
-          const total_tax_details = convertToCurrency(tax_details.total) + convertToCurrency(tradeDetails.total_tax_cost || 0);
+            const brokerageCalculator = new BrokerageCalculator();
+            const brokerage = brokerageCalculator.calculationBrokerage(units, price);
+            const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, false);
+            const total_brokerage = convertToCurrency(brokerage) + convertToCurrency(tradeDetails.actual_brokerage_cost || 0);
+            const total_tax_details = convertToCurrency(tax_details.total) + convertToCurrency(tradeDetails.total_tax_cost || 0);
 
-          console.log("total_brokerage___", total_brokerage);
-          console.log("total_tax_details__", total_tax_details);
+            let test = await dd_trades.update(
+              {
+                trade_realized_profit: newRealizedProfitForATrade,
+                actual_brokerage_cost: total_brokerage.toFixed(2),
+                total_tax_cost: total_tax_details.toFixed(2)
+              },
+              { where: { trade_id: tradeDetails.trade_id } }
+            );
 
-          let test = await dd_trades.update(
-            {
-              trade_realized_profit: newRealizedProfitForATrade,
-              actual_brokerage_cost: total_brokerage.toFixed(2),
-              total_tax_cost: total_tax_details.toFixed(2)
-            },
-            { where: { trade_id: tradeDetails.trade_id } }
-          );
+            totalUnsoldStockCashGain +=
+              convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle;
+            await dd_ladders_implementation.update(
+              {
+                lad_unsold_stock_cash_gain: Sequelize.literal(
+                  `lad_unsold_stock_cash_gain + ${convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle}`
+                ),
+                lad_realized_profit: Sequelize.literal(
+                  `lad_realized_profit + ${realizedProfitForThisTrade}`
+                ),
+                lad_last_trade_price: convertToCurrency(orderExecutionPrice),
+                lad_last_trade_price: convertToCurrency(orderExecutionPrice),
+              },
+              { where: { lad_id: tradeDetails.trade_ladder_id } }
+            )
 
-          totalUnsoldStockCashGain +=
-            convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle;
+            remainingQtyToSettle -= qtyToSettle;
+          }
 
-          remainingQtyToSettle -= qtyToSettle;
         }
-
       }
+      return { totalRealizedProfit, totalUnsoldStockCashGain };
     }
-    return { totalRealizedProfit, totalUnsoldStockCashGain };
-  } else {
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while saving Ladder Definition."
-      ),
-      req.url
-    );
+  } catch (error) {
+    throw error;
   }
 };
-
-
 
 const calculateLadderNumberOfStepsBelow = async (lastTradePrice, stepSize) => {
   return Math.floor(lastTradePrice / stepSize);
@@ -366,7 +370,7 @@ const calculateTimeToRecover = async (
   return { timeToRecover, rateOfExtraCash };
 };
 
-const calculateBreakEvenPrice = async () => {};
+const calculateBreakEvenPrice = async () => { };
 
 const calculateAmountAlreadyRecovered = (
   extraCashGenerated,

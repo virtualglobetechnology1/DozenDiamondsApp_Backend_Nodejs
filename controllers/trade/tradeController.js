@@ -289,7 +289,7 @@ const replicateTradeController = async function (req, res) {
           `account_unallocated_cash - ${cashForReplicate}`
         ),
         account_cash_for_new_ladders: Sequelize.literal(
-          `account_cash_needed_for_active_ladders - ${cashForReplicate}`
+          `account_cash_for_new_ladders - ${cashForReplicate}`
         ),
       },
       {
