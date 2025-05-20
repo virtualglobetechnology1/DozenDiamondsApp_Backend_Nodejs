@@ -13,6 +13,7 @@ const {
 } = require("../errorhandler/responseHandler");
 const { create_user_activity } = require("../activity/activityMethods.js");
 const BrokerageCalculator = require("../../broker/brokerageCalculation.js");
+const { dd_positions } = require("../../models/position/positionModels.js");
 
 const calculateCashGain = async (units, executionPrice) => {
   return -(units * executionPrice);
@@ -36,7 +37,7 @@ const calculateCashNeededForCurrentOrder = async (
 ) => {
   let numberOfStepsBelow = Math.floor(
     convertToCurrency(orderDetails.order_open_price) /
-      convertToCurrency(ladderDetails.lad_step_size)
+    convertToCurrency(ladderDetails.lad_step_size)
   );
   let cashNeededForCurrentOrder =
     (convertToCurrency(orderDetails.order_open_price) / 2) *
@@ -124,12 +125,56 @@ const calculateExtraCashGenerated = async (
   return extraCashGeneratedForCurrentOrder;
 };
 
+const calculateNewExtraCashGenerated = async (
+  cashGainForCurrentOrder,
+  orderId,
+  ladderId,
+  res
+) => {
+  const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
+    attributes: [
+      "lad_last_trade_order_price",
+      "lad_step_size",
+      "lad_default_buy_sell_quantity",
+    ],
+    raw: true,
+  });
+  const orderDetails = await dd_orders.findByPk(orderId, {
+    attributes: ["order_open_price", "order_user_id"],
+    raw: true,
+  });
+
+  const newOrderSize = ladderDetails.lad_default_buy_sell_quantity;
+  const newStepSize = ladderDetails.lad_step_size;
+
+  const extraCashGeneratedForCurrentOrder = ((Math.pow(ladderDetails.lad_last_trade_order_price, 2) - Math.pow(orderDetails.order_open_price, 2)) * (newOrderSize / (2 * newStepSize))) + cashGainForCurrentOrder;
+
+  console.log("extraCashGeneratedForCurrentOrder ", extraCashGeneratedForCurrentOrder);
+  await create_user_activity(
+    `Extra cash generated: ${extraCashGeneratedForCurrentOrder} for current order ${orderId}.`,
+    orderDetails.order_user_id,
+    ladderId,
+    {},
+    "Create Ladder",
+    2,
+    null,
+    res
+  );
+  console.log(
+    "paneers cash generated",
+    ladderDetails.lad_last_trade_order_price,
+    extraCashGeneratedForCurrentOrder
+  );
+  return extraCashGeneratedForCurrentOrder;
+};
+
 const calculateRealizedProfitAndUnsoldStocksCashGain = async (
   soldUnits,
   orderExecutionPrice,
   ladderId,
   totalExtraCashGenerated,
-  res
+  res,
+  manual_order_trade_id
 ) => {
   let unitsSoldInThisOrder = -soldUnits;
   const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
@@ -138,8 +183,10 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
   });
   if (ladderDetails.lad_current_quantity >= unitsSoldInThisOrder) {
     let remainingQtyToSettle = unitsSoldInThisOrder;
-
     let currentTradeId = ladderDetails.lad_recent_trade_id;
+    if (manual_order_trade_id) {
+      currentTradeId = manual_order_trade_id;
+    }
     let totalRealizedProfit = 0;
     let totalUnsoldStockCashGain = 0;
     while (remainingQtyToSettle > 0 && currentTradeId) {
@@ -214,6 +261,94 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
     );
   }
 };
+
+const calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition = async (
+  soldUnits,
+  orderExecutionPrice,
+  positionId,
+  res,
+) => {
+  let unitsSoldInThisOrder = -soldUnits;
+  const positionDetails = await dd_positions.findByPk(positionId, {
+    attributes: ["postn_total_quantity"],
+    raw: true,
+  });
+  if (positionDetails.postn_total_quantity >= unitsSoldInThisOrder) {
+    let remainingQtyToSettle = unitsSoldInThisOrder;
+    let totalRealizedProfit = 0;
+    let totalUnsoldStockCashGain = 0;
+    while (remainingQtyToSettle > 0) {
+      const tradeList = await dd_trades.findAll({
+        where: {
+          trade_status: "UNSETTLED",
+          isDeleteTrade: false
+        },
+        raw: true,
+        order: [["createdAt", "DESC"]],
+      });
+
+      for (const tradeDetails of tradeList) {
+        let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units;
+        if (availableQtyInTrade > 0) {
+          let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle);
+
+          let currentRealizedProfitOfTrade = convertToCurrency(
+            tradeDetails.trade_realized_profit
+          );
+          let realizedProfitForThisTrade =
+            (orderExecutionPrice -
+              convertToCurrency(tradeDetails.trade_execution_price)) *
+            qtyToSettle;
+          let newRealizedProfitForATrade =
+            currentRealizedProfitOfTrade + realizedProfitForThisTrade;
+
+          totalRealizedProfit += realizedProfitForThisTrade;
+
+          const units = Math.abs(convertToUnits(qtyToSettle));
+          const price = convertToCurrency(orderExecutionPrice);
+
+          const brokerageCalculator = new BrokerageCalculator();
+          const brokerage = brokerageCalculator.calculationBrokerage(units, price);
+          const tax_details = brokerageCalculator.taxCalculation(units, price, brokerage, false);
+          const total_brokerage = convertToCurrency(brokerage) + convertToCurrency(tradeDetails.actual_brokerage_cost || 0);
+          const total_tax_details = convertToCurrency(tax_details.total) + convertToCurrency(tradeDetails.total_tax_cost || 0);
+
+          console.log("total_brokerage___", total_brokerage);
+          console.log("total_tax_details__", total_tax_details);
+
+          let test = await dd_trades.update(
+            {
+              trade_realized_profit: newRealizedProfitForATrade,
+              actual_brokerage_cost: total_brokerage.toFixed(2),
+              total_tax_cost: total_tax_details.toFixed(2)
+            },
+            { where: { trade_id: tradeDetails.trade_id } }
+          );
+
+          totalUnsoldStockCashGain +=
+            convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle;
+
+          remainingQtyToSettle -= qtyToSettle;
+        }
+
+      }
+    }
+    return { totalRealizedProfit, totalUnsoldStockCashGain };
+  } else {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while saving Ladder Definition."
+      ),
+      req.url
+    );
+  }
+};
+
+
+
 const calculateLadderNumberOfStepsBelow = async (lastTradePrice, stepSize) => {
   return Math.floor(lastTradePrice / stepSize);
 };
@@ -250,4 +385,6 @@ module.exports = {
   calculateCashNeededForCurrentOrder,
   calculateTimeToRecover,
   calculateAmountAlreadyRecovered,
+  calculateNewExtraCashGenerated,
+  calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition
 };

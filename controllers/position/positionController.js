@@ -33,6 +33,7 @@ const {
   updateNumberOfTradesCountOfLadder,
   cancelSimulatedOrder,
   createOrder,
+  createSellOrderTradeRelation,
 } = require("../order/orderMethods");
 
 const {
@@ -51,6 +52,8 @@ const {
   calculateRealizedProfitAndUnsoldStocksCashGain,
   calculateCashNeededForCurrentOrder,
   calculateCashNeededForPreviousOrder,
+  calculateNewExtraCashGenerated,
+  calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
 } = require("../calculations/calculations");
 const {
   updateOrderTradesParameters,
@@ -467,7 +470,7 @@ const closePosition = async (req, res) => {
           res
         );
 
-        const extraCashGenerated = await calculateExtraCashGenerated(
+        const extraCashGenerated = await calculateNewExtraCashGenerated(
           cashGain,
           sellOrderObject.order_id,
           ladder.lad_id,
