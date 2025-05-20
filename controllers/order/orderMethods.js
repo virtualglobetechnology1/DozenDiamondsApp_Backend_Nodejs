@@ -43,6 +43,7 @@ const {
   updateLadderRelationParameters,
   updateLadderPerformanceParameters,
   updateLadderCalculatedParameters,
+  updateLadderTimeToRecoverInMonth,
 } = require("../ladder/ladderUpdateMethods");
 
 const {
@@ -3871,6 +3872,7 @@ const executeOrderForSimulation = async (
             orderObject.order_id
           );
 
+          await updateLadderTimeToRecoverInMonth(orderObject.order_ladder_id)
           const checkTickerPositionExist = await dd_positions.findOne({
             where: {
               postn_ticker_id: orderObject.order_ticker_id,
@@ -4246,7 +4248,7 @@ const executeOrderForSimulation = async (
             orderObject.order_ladder_id,
             orderObject.order_id
           );
-
+          await updateLadderTimeToRecoverInMonth(orderObject.order_ladder_id)
           const positionDetails = await createOrUpdatePosition(
             cashGain,
             brokerOrderDetails.executedUnits,
@@ -4694,6 +4696,7 @@ const executeOrderForSimulation = async (
             orderObject.order_id
           );
           console.log("at line number 3694");
+           await updateLadderTimeToRecoverInMonth(orderObject.order_ladder_id)
           const positionDetails = await createOrUpdatePosition(
             cashGain,
             brokerOrderDetails.executedUnits,
