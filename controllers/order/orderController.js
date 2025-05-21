@@ -76,8 +76,8 @@ const getAllOpenOrderForFrontend = async (req, res) => {
       );
     }
 
-      successResponse(res, 200, "Success", {TotalCountOpenOrder , orders });
-    // successResponse(res, 200, "Success", orderList.orderList); 
+      // successResponse(res, 200, "Success", {TotalCountOpenOrder , orders });
+    successResponse(res, 200, "Success",orders); 
   } catch (error) {
     console.log("fetchAllOrder", error);
     return errorResponse(
