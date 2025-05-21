@@ -568,11 +568,9 @@ module.exports = {
         { where: { reg_email: user.reg_email } }
       );
 
-      return successResponse(res, 200, "Email successfully verified", {
-        description: "The email has been verified successfully.",
-        suggestion: "You can now login with your verified email address.",
-        data: user,
-      });
+      return successResponse(res, 200, "Email successfully verified",
+       user,
+      );
     } catch (err) {
       return errorResponse(
         res,

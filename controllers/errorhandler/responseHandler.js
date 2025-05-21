@@ -93,7 +93,7 @@ class BadRequestError extends Error {
     this.name = "BadRequestError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description;
+    this.description = description || message;
   }
 }
 
@@ -107,7 +107,7 @@ class InternalServerError extends Error {
     this.name = "InternalServerError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description;
+    this.description = description ;
   }
 }
 
@@ -117,7 +117,7 @@ class NotFoundError extends Error {
     this.name = "NotFoundError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description;
+    this.description = description || message;
   }
 }
 
@@ -127,7 +127,7 @@ class ForbiddenError extends Error {
     this.name = "ForbiddenError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description;
+    this.description = description || message;
   }
 }
 
@@ -137,7 +137,7 @@ class UnauthorizedError extends Error {
     this.name = "UnauthorizedError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description;
+    this.description = description || message;
   }
 }
 

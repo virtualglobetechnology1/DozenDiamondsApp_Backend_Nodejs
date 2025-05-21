@@ -33,8 +33,8 @@ const updateLadderStatusParameters = async (ladderId, ladderCashGain, ladderLast
         }
         if (ladderCashNeeded !== null && ladderCashNeeded !== undefined) {
             updateData.lad_cash_needed = ladderCashNeeded;
-        }   
-        console.log("ladderId",ladderId);
+        }
+        console.log("ladderId", ladderId);
 
         const total_tax_cost = await dd_orders.sum('total_tax_cost', {
             where: {
@@ -157,52 +157,48 @@ const updateLadderCalculatedParameters = async (ladderId, unsoldStockCashGain, r
     }
 }
 
-
-
-
 const calculateUpdatedEstimatedCashPerMonth = (estimated_extra_cash_per_month, lad_cash_generated_cash, createdAt) => {
-  if (!createdAt) {
-    throw new Error("createdAt is required");
-  }
+    if (!createdAt) {
+        throw new Error("createdAt is required");
+    }
 
-  const baseCash = parseFloat(estimated_extra_cash_per_month) || 0;
-  const generatedCash = parseFloat(lad_cash_generated_cash) || 0;
+    const baseCash = parseFloat(estimated_extra_cash_per_month) || 0;
+    const generatedCash = parseFloat(lad_cash_generated_cash) || 0;
 
-  const startDate = moment(createdAt);
-  const endDate = moment(); 
-    console.log("startDate", startDate)
-    console.log("endDate", endDate)
- 
-  const monthsDiff = endDate.diff(startDate, 'months', true); 
-  console.log("monthsDiff", monthsDiff)
-  const effectiveMonths = monthsDiff > 0 ? monthsDiff : 1;
+    const startDate = moment(createdAt);
+    const endDate = moment();
+    
 
-  const additionalMonthly = generatedCash / effectiveMonths;
+    const monthsDiff = endDate.diff(startDate, 'months', true);
+    const effectiveMonths = monthsDiff > 0 ? monthsDiff : 1;
 
-  const updatedEstimated = baseCash + additionalMonthly;
-  return parseFloat(updatedEstimated.toFixed(2)); 
+    const additionalMonthly = generatedCash / effectiveMonths;
+
+    const updatedEstimated = baseCash + additionalMonthly;
+    return parseFloat(updatedEstimated.toFixed(2));
 };
 
-const updateLadderTimeToRecoverInMonth = async(lad_id) => {    
+const updateLadderTimeToRecoverInMonth = async (lad_id) => {
     try {
-        const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, { raw: true })  
-              if (!ladderDetails) {          
-                  throw new Error("Ladder details not found");        
-                }        
+        const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, { raw: true })
+        if (!ladderDetails) {
+            throw new Error("Ladder details not found");
+        }
 
-                const estimated_extra_cash_per_month = calculateUpdatedEstimatedCashPerMonth(ladderDetails?.lad_estimated_extra_cash_per_month || 1000, ladderDetails?.lad_cash_generated_cash, ladderDetails?.createdAt);       
-                  console.log("estimated_extra_cash_per_month", estimated_extra_cash_per_month)
-                const estimatedTimeToRecover = (convertToCurrency(ladderDetails?.lad_cash_allocated) - convertToCurrency(ladderDetails?.lad_extra_cash_generated)) /estimated_extra_cash_per_month;      
-                
-                const estimatedTimeToRecoverInYear = parseFloat((estimatedTimeToRecover / 12).toFixed(1));
-         const updateData = {   time_to_recover_in_month:estimatedTimeToRecoverInYear ,time_to_recover_in_month:estimatedTimeToRecover    };
+        const estimated_extra_cash_per_month = calculateUpdatedEstimatedCashPerMonth(ladderDetails?.lad_estimated_extra_cash_per_month || 13000, ladderDetails?.lad_cash_generated_cash, ladderDetails?.createdAt);
+        console.log("estimated_extra_cash_per_month1234", estimated_extra_cash_per_month)
+        const estimatedTimeToRecover = (convertToCurrency(ladderDetails?.lad_cash_allocated) - convertToCurrency(ladderDetails?.lad_extra_cash_generated)) / estimated_extra_cash_per_month;
 
-        const isLadderTimeToRecoverUpdated = await dd_ladders_implementation.update(updateData, { where: { lad_id: lad_id } })    
-            console.log("   ", updateData)    
+        const estimatedTimeToRecoverInYear = parseFloat((estimatedTimeToRecover / 12).toFixed(2));
+        const updateData = { time_to_recover_in_month: estimatedTimeToRecoverInYear, estimated_extra_cash_per_month: estimated_extra_cash_per_month };
 
-        }    catch (error) {     
-               console.log("error", error)    
-                   throw error; 
-                
-}}
-module.exports = {updateLadderTimeToRecoverInMonth, updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters }
+        const isLadderTimeToRecoverUpdated = await dd_ladders_implementation.update(updateData, { where: { lad_id: lad_id } })
+        console.log("isLadderTimeToRecoverUpdated", updateData)
+
+    } catch (error) {
+        console.log("error", error)
+        throw error;
+
+    }
+}
+module.exports = { updateLadderTimeToRecoverInMonth, updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters }

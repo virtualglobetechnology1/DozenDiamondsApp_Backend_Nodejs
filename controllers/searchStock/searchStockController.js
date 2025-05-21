@@ -216,7 +216,7 @@ const searchSectorSymbolList = async (req, res) => {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError(err.message, 500, "An unexpected error occurred."),
+      new InternalServerError(error.message, 500, "An unexpected error occurred."),
       req.url
     );
   }
