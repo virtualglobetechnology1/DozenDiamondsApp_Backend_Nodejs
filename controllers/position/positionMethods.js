@@ -13,7 +13,7 @@ const { dd_orders } = require("../../models/order/orderModel");
 const { dd_positions } = require("../../models/position/positionModels");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { errorResponse } = require("../errorhandler/responseHandler");
-const { convertToCurrency } = require("../reuse/conversion");
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const {
   updateLadderRelationParameters,
 } = require("../ladder/ladderUpdateMethods");
@@ -248,7 +248,7 @@ const createOrUpdatePosition = async (
           postn_realized_profit: newRealizedProfit,
           postn_extra_cash_generated: newExtraCashGenerated,
           postn_unsold_stock_cash_gain: newUnsoldStocksCashGain,
-          total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2), 
+          total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2),
           actual_brokerage_cost: (convertToCurrency(actual_brokerage_cost)).toFixed(2)
         },
         {
@@ -427,9 +427,48 @@ const updatePositionLastExecutionPrice = async (
     throw err;
   }
 };
+
+const updatePositionParametersForClosePosition = async (postnId, executedUnits, totalRealizedProfit, totalUnsoldStockCashGain, cashGain) => {
+  const positionDetails = await dd_positions.findOne({
+    where: {
+      postn_id: postnId,
+      isDeletedPosition: false,
+    }
+  });
+  positionDetails.postn_total_quantity = convertToUnits(positionDetails.postn_total_quantity) + convertToUnits(executedUnits);
+
+  console.log("convertToCurrency(positionDetails.postn_cash_gain) + convertToCurrency(cashGain)", convertToCurrency(positionDetails.postn_cash_gain), convertToCurrency(cashGain));
+
+  positionDetails.postn_cash_gain = convertToCurrency(positionDetails.postn_cash_gain) + convertToCurrency(cashGain);
+  positionDetails.postn_realized_profit = convertToCurrency(positionDetails.postn_realized_profit) +
+    convertToCurrency(totalRealizedProfit);
+
+  positionDetails.postn_unsold_stock_cash_gain = convertToCurrency(
+    positionDetails.postn_unsold_stock_cash_gain
+  ) + convertToCurrency(totalUnsoldStockCashGain);
+
+  positionDetails.postn_average_purchase_price = -(positionDetails.postn_cash_gain / convertToUnits(positionDetails.postn_total_quantity));
+
+  const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
+    where: { lad_position_id: positionDetails.postn_id, isDeleteLadImp: false }
+  });
+  const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
+    where: { lad_position_id: positionDetails.postn_id, isDeleteLadImp: false }
+  });
+
+  positionDetails.total_tax_cost = (convertToCurrency(total_tax_cost)).toFixed(2);
+  positionDetails.actual_brokerage_cost = (convertToCurrency(actual_brokerage_cost)).toFixed(2);
+  if(positionDetails.postn_total_quantity == 0){
+    positionDetails.postn_position_status = "CLOSED";
+  }
+  await positionDetails.save();
+}
+
+
 module.exports = {
   createOrUpdatePosition,
   getPositionValueRequiredParameterList,
   updatePositionLastExecutionPrice,
   getMarketPrice,
+  updatePositionParametersForClosePosition
 };

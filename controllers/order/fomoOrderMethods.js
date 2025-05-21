@@ -129,10 +129,34 @@ const executePartialSellOrder = async (
           order_user_id: user_id,
           order_ladder_id: lad_id,
           order_follow_up: "FomoSellOrder",
+          order_status: "OPEN",
+          isDeletedOrders: false
         },
       });
       console.log(orderDetails);
       if (!orderDetails) {
+        const ladderObject = {
+          lad_initial_buy_quantity: new_initial_buy_quantity,
+          lad_step_size: new_step_size,
+          lad_default_buy_sell_quantity: new_order_size,
+          lad_cash_needed:
+            new_cash_needed + currentPrice * new_initial_buy_quantity,
+          lad_cash_allocated:
+            new_cash_needed + currentPrice * new_initial_buy_quantity,
+        };
+        await modifyLadder(lad_id, user_id, ladderObject);
+        await dd_user_account_details.increment(
+          {
+            account_unallocated_cash: cashWithdrawn,
+            account_cash_for_new_ladders: cashWithdrawn,
+          },
+          {
+            where: {
+              account_user_id: user_id,
+            },
+          }
+        );
+
         const lastExecutedOrder = await dd_orders.findOne({
           attributes: ["order_id", "cumulative_executed_orders"],
           where: {
@@ -182,6 +206,14 @@ const executePartialSellOrder = async (
           res
         );
 
+        const previousTrade = await dd_trades.findOne({
+          where: {
+            trade_id: previousTradeId,
+          },
+          raw: true,
+          order: [["trade_id", "DESC"]],
+        });
+
         const sellOrderTradeObject = {
           ot_order_type: "SELL",
           ot_order_status: "OPEN",
@@ -193,12 +225,12 @@ const executePartialSellOrder = async (
           ot_trading_mode: ladderDetails.lad_trading_mode,
           ot_order_units: stocks_to_be_sold,
           ot_trade_order_units: stocks_to_be_sold,
-          ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+          ot_trade_units: previousTrade.trade_unsettled_trade_units,
           ot_order_closed_units: 0,
           ot_cash_gain: 0,
           ot_realized_profit: 0,
           ot_exchange: ladderDetails.lad_exchange,
-          ot_trade_buy_price: previousTradeId.trade_execution_price,
+          ot_trade_buy_price: previousTrade.trade_execution_price,
         };
 
         let tradesToSettle = [];
@@ -414,29 +446,46 @@ const executePartialBuyOrder = async (
         throw new Error("Cash Added should be smaller than Unallocated cash");
       }
 
-      await modifyLadder(lad_id, user_id, ladderObject);
-
-      await dd_user_account_details.decrement(
-        {
-          account_unallocated_cash: cashAdded,
-          account_cash_for_new_ladders: cashAdded,
-        },
-        {
-          where: {
-            account_user_id: user_id,
-          },
-        }
-      );
-
       const orderDetails = await dd_orders.findOne({
         where: {
           order_user_id: user_id,
           order_ladder_id: lad_id,
           order_follow_up: "FomoBuyOrder",
+          order_status: "OPEN",
+          isDeletedOrders: false
         },
       });
 
-      if (orderDetails) {
+      if (!orderDetails) {
+        await modifyLadder(lad_id, user_id, ladderObject);
+        await dd_user_account_details.decrement(
+          {
+            account_unallocated_cash: cashAdded,
+            account_cash_for_new_ladders: cashAdded,
+          },
+          {
+            where: {
+              account_user_id: user_id,
+            },
+          }
+        );
+
+        const previousOrder = await dd_orders.findAll({
+          where: {
+            order_user_id: user_id,
+            order_status: "OPEN",
+            order_ladder_id: lad_id,
+            order_trading_mode: ladderDetails.lad_trading_mode,
+            order_follow_up: "Buy&Sell",
+            isDeletedOrders: false
+          },
+          raw: true,
+        });
+
+        for (const order of previousOrder) {
+          await cancelSimulatedOrder(order.order_id, res)
+        }
+
         const lastExecutedOrder = await dd_orders.findOne({
           attributes: ["order_id", "cumulative_executed_orders"],
           where: {
@@ -484,6 +533,14 @@ const executePartialBuyOrder = async (
           res
         );
 
+        const previousTrade = await dd_trades.findOne({
+          where: {
+            trade_id: previousTradeId,
+          },
+          raw: true,
+          order: [["trade_id", "DESC"]],
+        });
+
         let orderTradeObject = {
           ot_order_type: "BUY",
           ot_order_status: "OPEN",
@@ -493,7 +550,7 @@ const executePartialBuyOrder = async (
           ot_automated: 1,
           ot_trade_execution_price: null,
           ot_trading_mode: ladderDetails.lad_trading_mode,
-          ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+          ot_trade_units: previousTrade.trade_unsettled_trade_units,
           ot_order_units: stocks_to_be_bought,
           ot_trade_order_units: stocks_to_be_bought,
           ot_trade_buy_price: currentPrice,
@@ -522,22 +579,6 @@ const executePartialBuyOrder = async (
           null,
           res
         );
-
-        const previousOrder = await dd_orders.findAll({
-          where: {
-            order_user_id: user_id,
-            order_status: "OPEN",
-            order_ladder_id: lad_id,
-            order_trading_mode: ladderDetails.lad_trading_mode,
-            order_follow_up: "Buy&Sell",
-            isDeletedOrders: false
-          },
-          raw: true,
-        });
-
-        for (const order of previousOrder) {
-          await cancelSimulatedOrder(order.order_id, res)
-        }
 
         const orderList = await dd_orders.findAll({
           where: {
