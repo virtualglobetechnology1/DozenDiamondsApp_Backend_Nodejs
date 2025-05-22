@@ -5,7 +5,9 @@ const { dd_ladders_implementation } = require("../../models/ladder/ladderModels"
 const moment = require('moment');
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion")
 const { calculateLadderNumberOfStepsBelow } = require("../calculations/calculations")
-const { dd_orders } = require("../../models/order/orderModel")
+const { dd_orders } = require("../../models/order/orderModel");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_stock } = require("../../models/stock/stockModel");
 const updateLadderStatusParameters = async (ladderId, ladderCashGain, ladderLastTradePrice, ladderCurrentQty, ladderInitialBuyExecuted, ladderLastTradeOrderPrice, ladderCashNeeded, res) => {
     try {
         // console.log(ladderId, ladderCashGain, ladderLastTradePrice, ladderCurrentQty, ladderInitialBuyExecuted, ladderLastTradeOrderPrice)
@@ -185,12 +187,48 @@ const updateLadderTimeToRecoverInMonth = async (lad_id) => {
             throw new Error("Ladder details not found");
         }
 
-        const estimated_extra_cash_per_month = calculateUpdatedEstimatedCashPerMonth(ladderDetails?.lad_estimated_extra_cash_per_month || 13000, ladderDetails?.lad_cash_generated_cash, ladderDetails?.createdAt);
+
+        
         console.log("estimated_extra_cash_per_month1234", estimated_extra_cash_per_month)
         const estimatedTimeToRecover = (convertToCurrency(ladderDetails?.lad_cash_allocated) - convertToCurrency(ladderDetails?.lad_extra_cash_generated)) / estimated_extra_cash_per_month;
-
+        
+        
+        let currentStockPrice ;
+        if(ladderDetails?.lad_trading_mode == "SIMULATION-PAPER"){
+            const userStock = await dd_user_stock.findOne({
+                where: { us_ticker_id: ladderDetails?.lad_ticker_id, user_id: ladderDetails?.lad_user_id },
+                attributes: ['us_simulated_price'],
+                raw: true
+            });
+            currentStockPrice = convertToCurrency(userStock?.us_simulated_price);
+        }else{
+            const userStock = await dd_stock.findOne({
+                where: { ticker_id: ladderDetails?.lad_ticker_id },
+                attributes: ['ticker_price'],
+                raw: true
+            });
+            currentStockPrice = convertToCurrency(userStock?.ticker_price);
+        }
+        
+        const estimated_extra_cash_per_month = calculateUpdatedEstimatedCashPerMonth(ladderDetails?.lad_estimated_extra_cash_per_month || 13000, ladderDetails?.lad_cash_generated_cash, ladderDetails?.createdAt);
         const estimatedTimeToRecoverInYear = parseFloat((estimatedTimeToRecover / 12).toFixed(2));
-        const updateData = { time_to_recover_in_month: estimatedTimeToRecoverInYear, estimated_extra_cash_per_month: estimated_extra_cash_per_month };
+
+         const lad_cash_allocated = convertToCurrency(ladderDetails?.lad_cash_allocated);
+         const lad_current_qty = Number(ladderDetails?.lad_current_qty || 0);
+           const lad_cash_needed = convertToCurrency(ladderDetails?.lad_cash_needed || 0);
+           const lad_extra_cash_generated = convertToCurrency(ladderDetails?.lad_extra_cash_generated || 0);
+
+             const market_value = lad_current_qty * currentStockPrice;
+               const effectiveLossAmount = lad_cash_allocated - (market_value + lad_cash_needed + lad_extra_cash_generated);
+
+               const time_to_recover_losses_in_days = estimated_extra_cash_per_month > 0
+            ? parseFloat(((effectiveLossAmount / estimated_extra_cash_per_month) * 30).toFixed(2))
+            : null;
+
+        const updateData = { time_to_recover_investment_in_years: estimatedTimeToRecoverInYear,
+             estimated_extra_cash_per_month: estimated_extra_cash_per_month ,
+             time_to_recover_losses_in_days: time_to_recover_losses_in_days,
+             };
 
         const isLadderTimeToRecoverUpdated = await dd_ladders_implementation.update(updateData, { where: { lad_id: lad_id } })
         console.log("isLadderTimeToRecoverUpdated", updateData)

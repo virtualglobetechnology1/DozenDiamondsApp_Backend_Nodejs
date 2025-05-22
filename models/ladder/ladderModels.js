@@ -161,10 +161,15 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0,
     },
-    time_to_recover_in_month: {
-      type: DataTypes.INTEGER,
+    time_to_recover_investment_in_years: {
+      type: DataTypes.DECIMAL(5, 2), // percentage value
       allowNull: true,
-      defaultValue: null,
+      defaultValue: 0.0,
+    },
+    time_to_recover_losses_in_days:{
+      type: DataTypes.INTEGER, // percentage value
+      allowNull: true,
+      defaultValue: 0,
     },
     no_of_trades_per_month: {
       type: DataTypes.INTEGER,
@@ -302,7 +307,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
       defaultValue: 0.0,
     },
     estimated_extra_cash_per_month:{
-      type: DataTypes.DECIMAL,
+      type: DataTypes.DECIMAL(15,4),
       allowNull: true,
       defaultValue: 0.0,
     }
