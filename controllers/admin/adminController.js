@@ -960,9 +960,66 @@ const findNext2Order = async (orderList, lad_id, order, step_size, order_size, f
 }
 
 
+const updateExtraCashForAccount = async (user_id) => {
+  const accountList = await dd_user_account_details.findAll({
+    attributes: ["account_user_id", "account_id"],
+    where: {
+      account_trading_mode: "REALTIME-PAPER",
+      isAccountDetailsDeleted: false
+    },
+    raw: true
+  })
+
+  console.log("accountList total", accountList.length);
+  let idx = 0
+  if (accountList.length > 0) {
+    for (const account of accountList) {
+      console.log("idxaccount", idx++);
+      const userId = account.account_user_id;
 
 
+      const ladderList = await dd_ladders_implementation.findAll({
+        attributes: ["lad_id", "lad_extra_cash_generated", "lad_ticker"],
+        where: {
+          lad_trading_mode: "REALTIME-PAPER",
+          lad_user_id: userId,
+          lad_status: "ACTIVE",
+          isDeleteLadImp: false,
+          lad_deleted: false
+        },
+        raw: true
+      })
 
+      console.log("ladderList lad_ticker", ladderList);
+
+
+      let totalExtraCash = 0;
+      if (ladderList.length > 0) {
+        if (totalExtraCash == 0) { }
+        totalExtraCash = ladderList.reduce((sum, ladder) => {
+          return sum + convertToCurrency(ladder.lad_extra_cash_generated) || 0;
+        }, 0)
+
+        console.log("totalExtraCash account.account_user_id", account.account_user_id, totalExtraCash);
+      }
+      if (totalExtraCash > 0) {
+        await dd_user_account_details.update(
+          { account_extra_cash_generated: totalExtraCash },
+          {
+            where: {
+              account_id: account.account_id,
+            }
+          }
+        )
+      }
+    }
+  }
+
+}
+
+// (async () => {
+//   await updateExtraCashForAccount()
+// })()
 
 
 module.exports = { backupTableById, modifyTableByLadderId, softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated, createAnotherLadderForWronglyCreatedInitialOrder };
