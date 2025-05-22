@@ -186,12 +186,6 @@ const updateLadderTimeToRecoverInMonth = async (lad_id) => {
         if (!ladderDetails) {
             throw new Error("Ladder details not found");
         }
-
-
-        
-        console.log("estimated_extra_cash_per_month1234", estimated_extra_cash_per_month)
-        const estimatedTimeToRecover = (convertToCurrency(ladderDetails?.lad_cash_allocated) - convertToCurrency(ladderDetails?.lad_extra_cash_generated)) / estimated_extra_cash_per_month;
-        
         
         let currentStockPrice ;
         if(ladderDetails?.lad_trading_mode == "SIMULATION-PAPER"){
@@ -209,10 +203,10 @@ const updateLadderTimeToRecoverInMonth = async (lad_id) => {
             });
             currentStockPrice = convertToCurrency(userStock?.ticker_price);
         }
-        
-        const estimated_extra_cash_per_month = calculateUpdatedEstimatedCashPerMonth(ladderDetails?.lad_estimated_extra_cash_per_month || 13000, ladderDetails?.lad_cash_generated_cash, ladderDetails?.createdAt);
+        console.log("currentStockPrice", currentStockPrice)
+        const estimated_extra_cash_per_month = calculateUpdatedEstimatedCashPerMonth(ladderDetails?.estimated_extra_cash_per_month || 13000, ladderDetails?.lad_cash_generated_cash, ladderDetails?.createdAt);
+        const estimatedTimeToRecover = (convertToCurrency(ladderDetails?.lad_cash_allocated) - convertToCurrency(ladderDetails?.lad_extra_cash_generated)) / estimated_extra_cash_per_month;
         const estimatedTimeToRecoverInYear = parseFloat((estimatedTimeToRecover / 12).toFixed(2));
-
          const lad_cash_allocated = convertToCurrency(ladderDetails?.lad_cash_allocated);
          const lad_current_qty = Number(ladderDetails?.lad_current_qty || 0);
            const lad_cash_needed = convertToCurrency(ladderDetails?.lad_cash_needed || 0);
@@ -231,7 +225,7 @@ const updateLadderTimeToRecoverInMonth = async (lad_id) => {
              };
 
         const isLadderTimeToRecoverUpdated = await dd_ladders_implementation.update(updateData, { where: { lad_id: lad_id } })
-        console.log("isLadderTimeToRecoverUpdated", updateData)
+        console.log("isLadderTimeToRecoverUpdated", isLadderTimeToRecoverUpdated)
 
     } catch (error) {
         console.log("error", error)
