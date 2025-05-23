@@ -32,6 +32,11 @@ const {
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const { dd_registrations } = require("../../util/associations");
 const { createOrderTrades } = require("../orderTrade/orderTradeMethods");
+const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
+const { Sequelize, Op } = require("sequelize");
+const { dd_broker } = require("../../models/broker/brokerModel");
+const TradingService = require("../../broker/tradingService");
+const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 
 const fetchAllUnsettledTradesPostMethod = async (req, res) => {
   try {
@@ -174,6 +179,9 @@ const replicateTradeController = async function (req, res) {
     const { id } = req.params;
     const trade_user_id = id;
     const { trade_id, unit, follow_up_price } = req.body;
+    const tradingMode = req.current_trading_mode;
+
+
 
     const trade = await dd_trades.findOne({
       where: {
@@ -186,8 +194,76 @@ const replicateTradeController = async function (req, res) {
         "trade_execution_price",
         "trade_realized_profit",
         "trade_ticker",
+        "trade_trading_mode"
       ],
     });
+
+    const account_details = await dd_user_account_details.findOne({
+      attributes: ["account_unallocated_cash"],
+      where: {
+        account_user_id: trade_user_id,
+        account_trading_mode: trade.trade_trading_mode,
+        isAccountDetailsDeleted: false
+      },
+      raw: true
+    });
+
+    const cashForReplicate = convertToCurrency(trade.trade_execution_price) * convertToUnits(unit);
+
+    if (tradingMode == "REAL") {
+      const userId = convertToUnits(req.params.id);
+      const user = { broker: "AngelOne", userId: userId };
+      const traTradingService = new TradingService(user);
+      const fundsAndMarginData = await traTradingService.getFundsAndMargin();
+
+      const ladderDetails = await dd_ladders_implementation.findAll({
+        where: {
+          lad_user_id: userId,
+          lad_deleted: { [Op.eq]: 0 },
+          lad_trading_mode: "REAL",
+          isDeleteLadImp: false
+        },
+        raw: true
+      });
+
+      const replicateOrderList = await dd_orders.findAll({
+        where: {
+          order_user_id: userId,
+          order_type: "BUY",
+          order_status: "OPEN",
+          order_trading_mode: "REAL",
+          isDeletedOrders: false,
+          order_follow_up: "replicate_trade_no_follow_up"
+        },
+        raw: true
+      })
+
+      let total_cash_allocated_in_ladder = 0;
+      if (ladderDetails.length > 0) {
+        total_cash_allocated_in_ladder = ladderDetails.reduce((total, ladder) => total + convertToCurrency(ladder.lad_cash_allocated || 0), 0)
+      }
+
+      let total_cash_in_replicate_order = 0;
+      if (replicateOrderList.length > 0) {
+        total_cash_in_replicate_order = replicateOrderList.reduce((total, order) => {
+          return total + convertToCurrency(order.order_open_price) * convertToUnits(order.order_units);
+        }, 0);
+      }
+
+      const allocatedCash = total_cash_allocated_in_ladder + total_cash_in_replicate_order;
+      const availableCash = convertToCurrency(fundsAndMarginData.availablecash) - convertToCurrency(allocatedCash);
+      if (convertToCurrency(availableCash) < convertToCurrency(cashForReplicate)) {
+        throw new BadRequestError(`Cash required for replication must be less than or equal to the ${availableCash}.`);
+      }
+    } else {
+      if (cashForReplicate > convertToCurrency(account_details.account_unallocated_cash)) {
+        return errorResponse(
+          res,
+          new BadRequestError("Cash required for replication must be less than or equal to the unallocated cash available in the account."),
+          req.url
+        );
+      }
+    }
 
     if (!trade) {
       return errorResponse(
@@ -267,11 +343,38 @@ const replicateTradeController = async function (req, res) {
       );
     }
 
+    await dd_user_account_details.update(
+      {
+        account_unallocated_cash: Sequelize.literal(
+          `account_unallocated_cash - ${cashForReplicate}`
+        ),
+        account_cash_for_new_ladders: Sequelize.literal(
+          `account_cash_for_new_ladders - ${cashForReplicate}`
+        ),
+      },
+      {
+        where: {
+          account_user_id: trade_user_id,
+          account_trading_mode: trade.trade_trading_mode,
+          isAccountDetailsDeleted: false
+        },
+      }
+    );
+
+
     const previousTradeId = await findPreviousTradeId(
       ladderDetails.lad_id,
       trade_user_id,
       res
     );
+
+    const previousTrade = await dd_trades.findOne({
+      where: {
+        trade_id: previousTradeId,
+      },
+      raw: true,
+      order: [["trade_id", "DESC"]],
+    });
 
     let orderTradeObject = {
       ot_order_type: "BUY",
@@ -282,10 +385,10 @@ const replicateTradeController = async function (req, res) {
       ot_automated: 1,
       ot_trade_execution_price: null,
       ot_trading_mode: ladderDetails.lad_trading_mode,
-      ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+      ot_trade_units: previousTrade.trade_unsettled_trade_units,
       ot_order_units: unit,
       ot_trade_order_units: unit,
-      ot_trade_buy_price: buyOrderObject.order_open_price,
+      ot_trade_buy_price: trade.trade_execution_price,
       ot_order_closed_units: 0,
       ot_cash_gain: 0,
       ot_realized_profit: 0,
@@ -301,7 +404,6 @@ const replicateTradeController = async function (req, res) {
         res
       );
     }
-
 
     type = `Open Order`;
     jsonData = {};
@@ -351,11 +453,7 @@ const replicateTradeController = async function (req, res) {
     console.log("tradeResponse", error);
     return errorResponse(
       res,
-      new InternalServerError(
-        "Server error",
-        500,
-        "Failed to create audit log."
-      ),
+      error,
       req.url
     );
   }
@@ -378,6 +476,8 @@ const reduceTradeController = async function (req, res) {
         "trade_execution_price",
         "trade_realized_profit",
         "trade_ticker",
+        "trade_unsettled_trade_units",
+        "trade_ladder_id"
       ],
     });
 
@@ -393,24 +493,90 @@ const reduceTradeController = async function (req, res) {
       );
     }
 
+    const openNormalSellOrder = await dd_orders.findOne({
+      where: {
+        order_type: "SELL",
+        order_status: "OPEN",
+        isDeletedOrders: false,
+        order_ladder_id: trade.trade_ladder_id,
+        order_follow_up: "Buy&Sell"
+      },
+      raw: true
+    })
+
+
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: trade.trade_ladder_id,
       },
-      attributes: [
-        "lad_position_id",
-        "lad_id",
-        "lad_initial_buy_price",
-        "lad_trading_mode",
-        "lad_cash_gain",
-        "lad_name",
-        "lad_ticker",
-        "lad_exchange",
-        "lad_ticker_id",
-      ],
     });
 
-    // console.log("trade_id, unit, price", trade_id, unit, price);
+    if (convertToCurrency(openNormalSellOrder.order_open_price) < convertToCurrency(price) || convertToCurrency(price) < convertToCurrency(ladderDetails.lad_last_trade_price)) {
+      return errorResponse(
+        res,
+        new BadRequestError("Price must be greater than the last traded price and lower than the open sell order price"),
+        req.url
+      );
+    }
+    else if (convertToUnits(unit) >= convertToUnits(trade.trade_unsettled_trade_units)) {
+      return errorResponse(
+        res,
+        new BadRequestError("Given units must be less than the trade units"),
+        req.url
+      );
+    }
+
+    // find reduce order first 
+    const sumOfReduceOrderUnits = await dd_orders.sum('order_units', {
+      where: {
+        order_status: "OPEN",
+        manual_order_trade_id: trade_id,
+        order_follow_up: "reduce_trade_no_follow_up",
+        isDeletedOrders: false
+      },
+    });
+
+    const sumOfTradeUnsettledUnit = await dd_trades.sum(`trade_unsettled_trade_units`, {
+      where: {
+        trade_status: "UNSETTLED",
+        trade_user_id: trade_user_id,
+        trade_ladder_id: ladderDetails.lad_id,
+        isDeleteTrade: false
+      },
+    });
+
+    if (convertToUnits(unit) > convertToUnits(sumOfTradeUnsettledUnit) - convertToUnits(Math.abs(openNormalSellOrder.order_units))) {
+      console.log("Given units must be less than___");
+      return errorResponse(
+        res,
+        new BadRequestError(`Given units must be less than or equal to ${convertToUnits(sumOfTradeUnsettledUnit) - convertToUnits(Math.abs(openNormalSellOrder.order_units))}`),
+        req.url
+      );
+    }
+    else if (sumOfReduceOrderUnits != null) {
+      if (convertToUnits(unit) > convertToUnits(trade.trade_unsettled_trade_units) - Math.abs(sumOfReduceOrderUnits)) {
+        return errorResponse(
+          res,
+          new BadRequestError(`Given units must be less than or equal ${convertToUnits(trade.trade_unsettled_trade_units) - Math.abs(sumOfReduceOrderUnits)}`),
+          req.url
+        );
+      }
+      else if (convertToUnits(unit) > convertToUnits(sumOfTradeUnsettledUnit) - convertToUnits(Math.abs(openNormalSellOrder.order_units)) - Math.abs(sumOfReduceOrderUnits)) {
+        return errorResponse(
+          res,
+          new BadRequestError(`Given units must be less than or equal to ${convertToUnits(sumOfTradeUnsettledUnit) - convertToUnits(Math.abs(openNormalSellOrder.order_units)) - Math.abs(sumOfReduceOrderUnits)}`),
+          req.url
+        );
+      }
+    }
+    else if (convertToUnits(unit) > convertToUnits(sumOfTradeUnsettledUnit) - convertToUnits(Math.abs(openNormalSellOrder.order_units))) {
+      console.log("Given units must be less than___");
+      return errorResponse(
+        res,
+        new BadRequestError(`Given units must be less than or equal to ${convertToUnits(sumOfTradeUnsettledUnit) - convertToUnits(Math.abs(openNormalSellOrder.order_units))}`),
+        req.url
+      );
+    }
 
     const lastExecutedOrder = await dd_orders.findOne({
       attributes: ["order_id", "cumulative_executed_orders"],
@@ -462,11 +628,34 @@ const reduceTradeController = async function (req, res) {
       );
     }
 
+    if (!sellOrderDetails) {
+      let isDuplicateOrder = await dd_orders.findOne({
+        where: sellOrderObject,
+        raw: true,
+      });
+
+      if (isDuplicateOrder) {
+        return errorResponse(
+          res,
+          new BadRequestError("Duplicate order exist with same price and unit"),
+          req.url
+        );
+      }
+    }
+
     const previousTradeId = await findPreviousTradeId(
       ladderDetails.lad_id,
       trade_user_id,
       res
     );
+
+    const previousTrade = await dd_trades.findOne({
+      where: {
+        trade_id: previousTradeId,
+      },
+      raw: true,
+      order: [["trade_id", "DESC"]],
+    });
 
     const sellOrderTradeObject = {
       ot_order_type: "SELL",
@@ -479,12 +668,12 @@ const reduceTradeController = async function (req, res) {
       ot_trading_mode: ladderDetails.lad_trading_mode,
       ot_order_units: -unit,
       ot_trade_order_units: -unit,
-      ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+      ot_trade_units: previousTrade.trade_unsettled_trade_units,
       ot_order_closed_units: 0,
       ot_cash_gain: 0,
       ot_realized_profit: 0,
       ot_exchange: ladderDetails.lad_exchange,
-      ot_trade_buy_price: previousTradeId.trade_execution_price,
+      ot_trade_buy_price: previousTrade.trade_execution_price,
     };
 
     let tradesToSettle = [];
@@ -578,7 +767,7 @@ const reduceTradeController = async function (req, res) {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError("Server error", 500, "Failed to reduce Trade."),
+      new InternalServerError(error.message, 500, "Failed to reduce Trade."),
       req.url
     );
   }

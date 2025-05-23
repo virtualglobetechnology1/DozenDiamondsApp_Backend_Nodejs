@@ -1,5 +1,5 @@
 // const BrokerInterface = require("./BrokerInterface");
-const { angelOnePlaceOrder, angelOneIndividualOrderStatus, angelOneCancelRuleMethod, angelOneCancelOrder, angelOneCreateRuleMethod, angelOneListRuleMethod, getAngelOneLTPData, getAngelOneLiveMarketData } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { angelOnePlaceOrder, angelOneIndividualOrderStatus, angelOneCancelRuleMethod, angelOneCancelOrder, angelOneCreateRuleMethod, angelOneListRuleMethod, getAngelOneLTPData, getAngelOneLiveMarketData, angelOneFundsAndMargins, getAngelOneCustomerPortfolioGetAllHoldings } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 // const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
 // const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
@@ -14,6 +14,21 @@ class AngelOneBroker extends BrokerInterface {
 
   async webSocketOrderStatus(userId, options) {
     return await this.brokerWebSocketController.angelOneWebsocketOrderStatus(userId);
+  }
+
+  async getFundsAndMargin() {
+    try {
+      return await angelOneFundsAndMargins(this.userId);
+    } catch (error) {
+      throw error
+    }
+  }
+  async getCustomerPortfolioGetAllHoldings() {
+    try {
+      return await getAngelOneCustomerPortfolioGetAllHoldings(this.userId);
+    } catch (error) {
+      throw error
+    }
   }
 
   async placeOrder(order, options = {}) {

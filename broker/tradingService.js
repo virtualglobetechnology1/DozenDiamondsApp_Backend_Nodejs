@@ -13,6 +13,21 @@ class TradingService {
     }
   }
 
+  async getFundsAndMargin() {
+    try {
+      return await this.broker.getFundsAndMargin();
+    } catch (error) {
+      throw error;
+    }
+  }
+  async getCustomerPortfolioGetAllHoldings() {
+    try {
+      return await this.broker.getCustomerPortfolioGetAllHoldings();
+    } catch (error) {
+      throw error;
+    }
+  }
+
   async placeOrder(order, options = {}) {
     try {
       return await this.broker.placeOrder(order, options);

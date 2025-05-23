@@ -41,7 +41,7 @@ const angelOneCustomerLogin = async (req, res) => {
 
         if (data?.status == "302") {
             const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })
-            
+
             if (isBrokerIdPresent == null) {
                 const brokerDetail = await dd_broker.create({
                     broker_name: "AngelOne",
@@ -60,11 +60,11 @@ const angelOneCustomerLogin = async (req, res) => {
                     }
                 })
                 const isBrokerIdUpdated = await dd_user_configurations.update({ broker_id: brokerDetail.dataValues?.broker_id }, { where: { reg_id: userId } })
-            //    await notificationQueue.add(
-            //         `notification:${userId}`,
-            //         { delay: 20 * 60 * 60 * 1000  },
-                    
-            //       );
+                //    await notificationQueue.add(
+                //         `notification:${userId}`,
+                //         { delay: 20 * 60 * 60 * 1000  },
+
+                //       );
             } else {
                 const updatedBrokerDetail = await dd_broker.update(
                     {
@@ -139,7 +139,7 @@ const angelOneCustomerReLogin = async (req, res) => {
         // console.log("data", data);
 
         if (data?.status == "302") {
-            
+
             const updatedBrokerDetail = await dd_broker.update(
                 {
                     broker_other_details: {
@@ -147,13 +147,13 @@ const angelOneCustomerReLogin = async (req, res) => {
                         refreshToken: data?.data?.refreshToken,
                         feedToken: data?.data?.feedToken
                     },
-                    broker_warning_status:"ACTIVE"
+                    broker_warning_status: "ACTIVE"
                 },
                 {
                     where: { reg_id: userId, broker_name: "AngelOne" },
                 }
             );
-          
+
             return successResponse(res, 200, "Success", { message: "You have successfully re-logged in to AngelOne" })
         } else {
             return errorResponse(res, 400, data?.data, data?.status?.data)
@@ -244,32 +244,52 @@ const angelOneLogout = async (req, res) => {
 const angelOneFundsAndMargins = async (req, res) => {
     try {
         const userId = req.params.id;
-        const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true });
+        const accessToken = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "ANGELONE" },
+            raw: true
+        });
+
+        if (!accessToken) {
+            throw new NotFoundError("Broker account not found.");
+        }
+
         const token = accessToken?.broker_other_details?.jwtToken;
         const apiKey = accessToken?.broker_api_credentials?.api_key;
+
+        if (!token || !apiKey) {
+            throw new NotFoundError("Missing broker API credentials.");
+        }
+
         const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
         const headers = ANGEL_ONE_HEADER(token, apiKey);
 
         const response = await fetch(url, {
             method: 'GET',
-            headers: headers
-
+            headers
         });
 
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new InternalServerError(`HTTP error ${response.status}: ${errorText}`);
+        }
+
         const data = await response.json();
-        console.log("data", data);
-        if (data?.message == "SUCCESS") {
-            return res.status(200).send({ data: data })
+
+        if (data?.status) {
+            return res.status(200).send({ data: data });
+            // return data.data;
         } else {
-            return errorResponse(res, 400, data?.message, data?.status)
+            throw new BadRequestError(`${data.message}, Please log in with your broker account.`);
         }
     } catch (error) {
-        return errorResponse(res, 500, "Internal Server Error", {
-            code: "SERVER_ERROR",
-            description: "An unexpected error occurred on the server.",
-            suggestion:
-                "Please try again later or contact support if the issue persists.",
-        }, error.message)
+        console.log("error", error);
+
+        // return errorResponse(res, 500, "Internal Server Error", {
+        //     code: "SERVER_ERROR",
+        //     description: "An unexpected error occurred on the server.",
+        //     suggestion:
+        //         "Please try again later or contact support if the issue persists.",
+        // }, error.message)
     }
 }
 
@@ -316,7 +336,6 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (req, res) => {
         const apiKey = accessToken?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL;
         const headers = ANGEL_ONE_HEADER(token, apiKey);
-
         const response = await fetch(url, {
             method: 'GET',
             headers: headers
@@ -764,7 +783,7 @@ const getAngelOneLiveMarketData = async (req, res) => {
         const responseData = await response.json();
         // return successResponse(res, 200, "Success", responseData);
         // console.log("responseData___",responseData.data.fetched[0]);
-        
+
         if (responseData.status) {
             return successResponse(res, 200, "Success", responseData);
         } else {
@@ -780,7 +799,7 @@ const getAngelOneLiveMarketData = async (req, res) => {
             ),
             req.url
         );
-        
+
     }
 
 
@@ -895,7 +914,7 @@ const angelOneRuleDetails = async (req, res) => {
             res,
             new InternalServerError(error.message, 500, "An unexpected error occurred in angelOne rule details."),
             req.url
-          );
+        );
         // return errorResponse(res, 500, error.message, error);
     }
 }
@@ -1038,7 +1057,7 @@ const getAngelOnePreviousDayCloseTickerPrice = async (req, res) => {
             interval: interval,
             fromdate: fromDate,
             todate: toDate
-          }
+        }
 
         const response = await fetch(url, {
             method: 'POST',

@@ -14,7 +14,6 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             isInitialBuy = options.isInitialBuy;
         }
 
-
         console.log("IN createRealTradingOrder", orderObject)
         if (!orderObject.order_original_id) {
             const largestOriginalId = await dd_orders.max("order_original_id");

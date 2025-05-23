@@ -15,6 +15,7 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
             order_trading_mode: "REAL",
             order_cancelled_by_broker: "YES",
             isDeletedOrders: false,
+            order_follow_up: { [Op.ne]: "Cash_holding_order" },
         },
         raw: true
     });
@@ -90,11 +91,13 @@ const processOrders = async (orders, createRealTradingOrder) => {
                     follow_up_price: order.follow_up_price,
                     cumulative_extra_cash_generated_in_ladder: order.cumulative_extra_cash_generated_in_ladder,
                     order_original_id: order.order_original_id,
-                    cumulative_executed_orders: orderObject.cumulative_executed_orders,
-                    order_settled_trade_units: orderObject.order_settled_trade_units,
-                    order_unsettled_trade_units: orderObject.order_unsettled_trade_units,
-                    order_lad_unsold_stocks_cash_gain: orderObject.order_lad_unsold_stocks_cash_gain,
+                    cumulative_executed_orders: order.cumulative_executed_orders,
+                    order_settled_trade_units: order.order_settled_trade_units,
+                    order_unsettled_trade_units: order.order_unsettled_trade_units,
+                    order_lad_unsold_stocks_cash_gain: order.order_lad_unsold_stocks_cash_gain,
                 };
+
+                console.log("______orderObject___________", orderObject);
 
                 const createdOrder = await createRealTradingOrder(orderObject);
                 if (createdOrder.createOrderList.length > 0 && createdOrder.createOrderList[0].order_id) {

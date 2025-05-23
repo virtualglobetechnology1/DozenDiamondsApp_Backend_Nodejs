@@ -662,11 +662,7 @@ const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError(
-        error.message,
-        500,
-        "Failed to fetch app configuration."
-      ),
+      error,
       req.url
     );
   }

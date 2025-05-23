@@ -117,7 +117,7 @@ class InternalServerError extends Error {
     this.name = "InternalServerError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description;
+    this.description = description ;
   }
 }
 
@@ -148,7 +148,7 @@ class ForbiddenError extends Error {
     this.name = "ForbiddenError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description;
+    this.description = description || message;
   }
 }
 
@@ -158,7 +158,7 @@ class UnauthorizedError extends Error {
     this.name = "UnauthorizedError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description;
+    this.description = description || message;
   }
 }
 

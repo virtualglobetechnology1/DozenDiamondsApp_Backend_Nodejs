@@ -6,9 +6,9 @@ const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesM
 const { dd_stock } = require("../../../models/stock/stockModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError } = require("../../errorhandler/responseHandler");
-const { convertToCurrency } = require("../../reuse/conversion");
+const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
-const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL } = require("./angelOneApiConstant");
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
 const moment = require("moment");
 
@@ -89,7 +89,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
         });
 
         if (!response.ok) {
-            throw new Error(`Error: ${response.statusText}`);
+            throw new InternalServerError(`Error: ${response.statusText}`);
         }
         const responseData = await response.json();
         console.log("responseData", responseData)
@@ -102,7 +102,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             }
             return responseData;
         } else {
-            throw new Error(responseData?.message)
+            throw new BadRequestError(responseData?.message)
         }
     } catch (error) {
         throw error;
@@ -191,24 +191,74 @@ const angelOneFundsAndMarginsMethod = async (req, next, broker_other_details, br
         // console.log("data_________ from margin", data)
         if (data?.status) {
             const { data: brokerData } = data
-            const ladderDetails = await dd_ladders_implementation.findAll({
+            let availableCashInBrokerAccount = convertToCurrency(brokerData.availablecash);
+
+            const ladderList = await dd_ladders_implementation.findAll({
                 where: {
                     lad_user_id: userId,
-                    lad_deleted: { [Op.eq]: 0 }
+                    lad_deleted: { [Op.eq]: 0 },
+                    lad_trading_mode: "REAL",
+                    isDeleteLadImp: false
                 },
                 raw: true
             });
 
-            let total_cash_allocated = 0;
-            if (ladderDetails.length > 0) {
-                total_cash_allocated = ladderDetails.reduce((total, ladder) => total + convertToCurrency(ladder.lad_cash_allocated || 0), 0)
-            }
+            if (ladderList.length > 0) {
+                for (const ladderDetails of ladderList) {
+                    ladderDetails.lad_initial_buy_executed // false mean initial buy not executed
+                    if (ladderDetails.lad_initial_buy_executed == true) {
+                        const holdingOrder = await dd_orders.findOne({
+                            attributes: ["order_id", "order_open_price", "order_units"],
+                            where: {
+                                order_type: "BUY",
+                                order_status: "OPEN",
+                                order_trading_mode: "REAL",
+                                isDeletedOrders: false,
+                                order_follow_up: "Cash_holding_order",
+                                order_ladder_id: ladderDetails.lad_id
+                            },
+                            raw: true
+                        });
 
-            total_cash_allocated = lad_cash_allocated;
-            if (convertToCurrency(brokerData.availablecash) >= convertToCurrency(total_cash_allocated)) {
+                        console.log("__holdingOrder", holdingOrder);
+
+
+                        if (holdingOrder) {
+                            const holdingOrderValue = convertToCurrency(holdingOrder.order_open_price) * convertToUnits(holdingOrder.order_units);
+                            availableCashInBrokerAccount = availableCashInBrokerAccount - holdingOrderValue;
+                        }
+
+                        const replicateOrderList = await dd_orders.findAll({
+                            attributes: ["order_id", "order_open_price", "order_units"],
+                            where: {
+                                order_type: "BUY",
+                                order_status: "OPEN",
+                                order_trading_mode: "REAL",
+                                isDeletedOrders: false,
+                                order_follow_up: "replicate_trade_no_follow_up"
+                            },
+                            raw: true
+                        });
+
+                        if (replicateOrderList.length > 0) {
+                            for (const replicateOrder of replicateOrderList) {
+                                const replicateOrderValue = convertToCurrency(replicateOrder.order_open_price) * convertToUnits(replicateOrder.order_units);
+                                availableCashInBrokerAccount = availableCashInBrokerAccount - replicateOrderValue;
+                            }
+                        }
+                    }
+                    else {
+                        if (holdingOrder) {
+                            availableCashInBrokerAccount = availableCashInBrokerAccount - convertToCurrency(ladderDetails.lad_cash_allocated);
+                        }
+                    }
+                }
+            }
+            const availableCash = availableCashInBrokerAccount;
+            if (convertToCurrency(availableCash) >= convertToCurrency(lad_cash_allocated)) {
                 next();
             } else {
-                throw new BadRequestError(`The allocated cash for the ladder must be less than or equal to the available cash balance in your AngelOne account.`);
+                throw new BadRequestError(`The allocated cash for the ladder must be less than or equal to the ${availableCash}.`);
             }
         } else {
             throw new BadRequestError(`${data.message}, Please log in with your broker.`);
@@ -344,7 +394,7 @@ const angelOneCancelRuleMethod = async (userID, ruleDetails) => {
         });
 
         if (!response.ok) {
-            throw new BadRequestError(`Error: ${response.statusText}`);
+            throw new InternalServerError(`Error: ${response.statusText}`);
         }
 
         const responseData = await response.json();
@@ -447,8 +497,10 @@ const angelOneModifyRuleMethod = async (ruleDetails, orderObject) => {
         }
 
         const responseData = await response.json();
+        console.log("responseData_____", responseData);
+        
         if (responseData?.message == "SUCCESS") {
-            orderObject.broker_gtt_id = response?.data?.id;
+            orderObject.broker_gtt_id = responseData?.data?.id;
             await dd_orders.create(orderObject);
             return responseData;
         } else {
@@ -498,7 +550,7 @@ const getAngelOneLiveMarketData = async (req_body, user_id) => {
 
         const requestBody = {
             mode: mode,
-            exchangeTokens : exchangeTokens
+            exchangeTokens: exchangeTokens
         }
 
         const response = await fetch(url, {
@@ -578,7 +630,6 @@ const checkAngelOneCashDetails = async (new_cash_added, userId) => {
             headers: headers
         });
         const data = await response.json();
-        console.log("data_________ from margin", data)
 
         if (data?.status && data?.data) {
             const { data: brokerData } = data
@@ -753,7 +804,7 @@ const fetchUserOpenOrder = async (user_id, trading_mode) => {
 
 const getUserIdsWithOpenOrders = async () => {
     try {
-        const userIds = await dd_orders.findAll({ where: { order_status: "OPEN", order_trading_mode: "REAL", isDeletedOrders: false }, attributes: ["order_user_id"], raw: true });
+        const userIds = await dd_orders.findAll({ where: { order_status: "OPEN", order_trading_mode: "REAL", order_follow_up: { [Op.ne]: "Cash_holding_order" }, isDeletedOrders: false }, attributes: ["order_user_id"], raw: true });
         const userIdsSet = new Set(userIds.map((user) => user.order_user_id));
         if (userIdsSet.size > 0) return [...userIdsSet];
         else return []
@@ -861,6 +912,91 @@ const getAngelOneLTPData = async (requestData, userId) => {
 //     exchange: "NSE", tradingsymbol: "SWIGGY", symboltoken: 27066
 // })
 
+const angelOneFundsAndMargins = async (userId) => {
+    try {
+        const accessToken = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "ANGELONE" },
+            raw: true
+        });
+
+        if (!accessToken) {
+            throw new NotFoundError("Broker account not found.");
+        }
+
+        const token = accessToken?.broker_other_details?.jwtToken;
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+
+        if (!token || !apiKey) {
+            throw new NotFoundError("Missing broker API credentials.");
+        }
+
+        const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new InternalServerError(`HTTP error ${response.status}: ${errorText}`);
+        }
+
+        const data = await response.json();
+
+        if (data?.status) {
+            return data.data;
+        } else {
+            throw new BadRequestError(`${data.message}, Please log in with your broker account.`);
+        }
+
+    } catch (error) {
+        console.error("angelOneFundsAndMargins error:", error.message);
+        throw error;
+    }
+}
+
+
+const getAngelOneCustomerPortfolioGetAllHoldings = async (userId) => {
+    try {
+        const accessToken = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "ANGELONE" },
+            raw: true
+        });
+
+        const token = accessToken?.broker_other_details?.jwtToken;
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+
+        if (!token || !apiKey) {
+            throw new NotFoundError("Missing token or API key for Angel One.");
+        }
+
+        const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: headers
+        });
+
+        if (!response.ok) {
+            throw new InternalServerError(`HTTP error ${response.status}`);
+        }
+
+        const data = await response.json();
+        if (data?.status === true) {
+            return data.data;
+        } else {
+            throw new BadRequestError(`${data.message}, Please log in with your broker account.`);
+        }
+    } catch (error) {
+        throw error;
+    }
+};
+
+
+
 
 module.exports = {
     angelOnePlaceOrder,
@@ -881,5 +1017,7 @@ module.exports = {
     angelOneListRuleMethod,
     angelOneModifyRuleMethod,
     cancelOrderAndOrderTradesFromDb,
-    getAngelOneLiveMarketData
+    getAngelOneLiveMarketData,
+    angelOneFundsAndMargins,
+    getAngelOneCustomerPortfolioGetAllHoldings,
 }

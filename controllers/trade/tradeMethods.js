@@ -385,7 +385,7 @@ const createTradeforReplicate = async function (
       trade_ticker: orderDetails.order_stock_name,
       trade_unsettled_trade_units: orderDetails.order_units,
       trade_extra_cash_generated: tradeExtraCashGenerated,
-      trade_previous_trade_id: previousTradeId,
+      trade_previous_trade_id: null,
       recent_run: recentRun?.dataValues?.recent_run_id,
       actual_brokerage_cost: brokerage.toFixed(2),
       total_tax_cost: tax_details.total.toFixed(2),
