@@ -1,3 +1,4 @@
+# same script as before
 name: Trigger ASG Refresh on UAT Push
 
 on:
