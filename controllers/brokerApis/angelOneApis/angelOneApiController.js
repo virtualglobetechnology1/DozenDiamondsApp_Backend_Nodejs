@@ -9,6 +9,7 @@ const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_CUSTOMER_PROFILE_URL, ANGEL_ONE_
 const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 const { closeWebSocketConnection, angelOneWebsocketOrderStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
 const { notificationQueue } = require("../../../checkQueue");
+const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
 
 const angelOneCustomerLogin = async (req, res) => {
     try {
@@ -40,6 +41,7 @@ const angelOneCustomerLogin = async (req, res) => {
         console.log("data__________", data);
 
         if (data?.status == "302") {
+            const { jwtToken, refreshToken, feedToken } = data?.data;
             const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })
 
             if (isBrokerIdPresent == null) {
@@ -89,6 +91,33 @@ const angelOneCustomerLogin = async (req, res) => {
 
                 // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
             }
+
+             const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL; // define in env/config
+           const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
+
+              
+            const response = await fetch(fundsUrl, {
+            method: 'GET',
+            headers
+        });
+
+         if (!response.ok) {
+            const errorText = await response.text();
+            throw new InternalServerError(`HTTP error ${response.status}: ${errorText}`);
+        }
+            const FundsData = await response.json();
+            console.log("Funds Data: ", FundsData);
+
+            const unallocatedCash = FundsData?.data?.availablecash; 
+         console.log("unallocatedCash", unallocatedCash);
+             if (unallocatedCash !== undefined) {
+                await dd_user_account_details.update(
+                    { account_unallocated_cash: unallocatedCash },
+                    { where: { account_user_id: userId , account_trading_mode:"REAL" } }
+                );
+            }
+            
+
             return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
         } else {
             throw new BadRequestError(data?.data);
