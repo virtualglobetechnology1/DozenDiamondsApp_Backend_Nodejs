@@ -62,6 +62,10 @@ const getAllOpenOrderForFrontend = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
     const orderList = await fetchAllOpenOrder(userId, tradingMode);
+     const orders = orderList.orderList;
+    const TotalCountOpenOrder = orders.length;
+     console.log("TotalCountOpenOrder", orders);
+    
     for (let order of orderList.orderList) {
       //find current price and store in order object
 
@@ -71,7 +75,9 @@ const getAllOpenOrderForFrontend = async (req, res) => {
         tradingMode
       );
     }
-    successResponse(res, 200, "Success", orderList.orderList);
+
+      // successResponse(res, 200, "Success", {TotalCountOpenOrder , orders });
+    successResponse(res, 200, "Success",orders); 
   } catch (error) {
     console.log("fetchAllOrder", error);
     return errorResponse(
@@ -488,6 +494,14 @@ const createPartialOrder = async function (req, res) {
           res
         );
 
+        const previousTrade = await dd_trades.findOne({
+          where: {
+            trade_id: previousTradeId,
+          },
+          raw: true,
+          order: [["trade_id", "DESC"]],
+        });
+
         const sellOrderTradeObject = {
           ot_order_type: "SELL",
           ot_order_status: "OPEN",
@@ -499,12 +513,12 @@ const createPartialOrder = async function (req, res) {
           ot_trading_mode: ladderDetails.lad_trading_mode,
           ot_order_units: -units,
           ot_trade_order_units: -units,
-          ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+          ot_trade_units: previousTrade.trade_unsettled_trade_units,
           ot_order_closed_units: 0,
           ot_cash_gain: 0,
           ot_realized_profit: 0,
           ot_exchange: ladderDetails.lad_exchange,
-          ot_trade_buy_price: previousTradeId.trade_execution_price,
+          ot_trade_buy_price: previousTrade.trade_execution_price,
         };
 
         let tradesToSettle = [];
@@ -595,6 +609,14 @@ const createPartialOrder = async function (req, res) {
           res
         );
 
+        const previousTrade = await dd_trades.findOne({
+          where: {
+            trade_id: previousTradeId,
+          },
+          raw: true,
+          order: [["trade_id", "DESC"]],
+        });
+
         let orderTradeObject = {
           ot_order_type: "BUY",
           ot_order_status: "OPEN",
@@ -604,7 +626,7 @@ const createPartialOrder = async function (req, res) {
           ot_automated: 1,
           ot_trade_execution_price: null,
           ot_trading_mode: ladderDetails.lad_trading_mode,
-          ot_trade_units: previousTradeId.trade_unsettled_trade_units,
+          ot_trade_units: previousTrade.trade_unsettled_trade_units,
           ot_order_units: units,
           ot_trade_order_units: units,
           ot_trade_buy_price: buyOrderObject.order_open_price,

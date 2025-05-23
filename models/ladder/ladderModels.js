@@ -296,6 +296,11 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0.0,
     },
+    estimated_extra_cash_per_month:{
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
+    }
   },
   {
     tableName: "dd_ladders_implementation",

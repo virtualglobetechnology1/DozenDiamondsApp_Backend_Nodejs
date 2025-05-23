@@ -43,6 +43,11 @@ const dd_user_configurations = sequelizeInstance.define('dd_user_configurations'
     subscription_date :{
         type: DataTypes.DATE,
         allowNull: true
+    },
+    is_real_trading_enable:{
+        type: DataTypes.TINYINT,
+        allowNull: false,
+        defaultValue: 1
     }
 }, {
     tableName: 'dd_user_configurations',
