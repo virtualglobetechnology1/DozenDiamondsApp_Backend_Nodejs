@@ -19,7 +19,7 @@ const ladderSchema = Joi.object({
   // 💡 Accept null or positive number
   estimated_extra_cash_per_month: Joi.number()
     .precision(2)
-    .positive()
+    .min(0) // Allows zero and positive numbers
     .allow(null)
     .required(),
 });

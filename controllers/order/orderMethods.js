@@ -3715,12 +3715,12 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.status == "Executed" &&
           brokerOrderDetails.orderType == "BUY" //3631 -3994 --> 37
         ) {
-          await scheduleCronJob(
-            userId,
-            orderObject.order_ladder_id,
-            res,
-            orderObject.order_id
-          );
+          // await scheduleCronJob(
+          //   userId,
+          //   orderObject.order_ladder_id,
+          //   res,
+          //   orderObject.order_id
+          // );
 
           let type = `BUY Trade Execute`;
           let jsonData = {};
@@ -4098,12 +4098,12 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.orderType == "BUY" // 3998 -  4493
         ) {
           console.log("BUY Order Executed.");
-          await scheduleCronJob(
-            userId,
-            orderObject.order_ladder_id,
-            res,
-            orderObject.order_id
-          );
+          // await scheduleCronJob(
+          //   userId,
+          //   orderObject.order_ladder_id,
+          //   res,
+          //   orderObject.order_id
+          // );
 
           let type = `BUY Trade Execute`;
           let jsonData = {};
@@ -4602,12 +4602,12 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.status == "Executed" &&
           brokerOrderDetails.orderType == "SELL" //4498 - 4981
         ) {
-          await scheduleCronJob(
-            userId,
-            orderObject.order_ladder_id,
-            res,
-            orderObject.order_id
-          );
+          // await scheduleCronJob(
+          //   userId,
+          //   orderObject.order_ladder_id,
+          //   res,
+          //   orderObject.order_id
+          // );
 
           const trade = await dd_trades.findOne({
             where: {
