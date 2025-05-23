@@ -146,7 +146,10 @@ const implementTheLadder = async (req, res, next) => {
       target_price_multiplier,
       continue_trading_after_hitting_target_price,
       lad_cash_assigned,
+      estimated_extra_cash_per_month
     } = req.body;
+ 
+    
 
     let stockDetails = {};
     let ticker = null;
@@ -204,6 +207,7 @@ const implementTheLadder = async (req, res, next) => {
         lad_cash_assigned: lad_cash_assigned,
         recent_run: recentRun?.dataValues?.recent_run_id,
         lad_inactivate_time: lad_inactivate_time,
+        estimated_extra_cash_per_month:estimated_extra_cash_per_month
       },
       { transaction }
     );
@@ -301,7 +305,7 @@ const implementTheLadder = async (req, res, next) => {
       where: { ticker_id: lad_ticker_id },
       transaction,
     });
-
+    
     await updatePrevClosePriceInDDStockTbl(
       stockDetails.ticker_security_code,
       stockExchange

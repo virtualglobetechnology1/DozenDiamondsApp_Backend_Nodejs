@@ -6,8 +6,25 @@ const { redisOptions } = require("./util/redisConfig");
 
 const queueName = `{${process.env.REDIS_INITIAL_BUY_QUEUE_NAME}}`;
 
+const queueSubscribeName = `{${process.env.REDIS_SUBSCRIPTION_EXPIRY}}`;
+
+const queueNotificationName = `{${process.env.REDIS_NOTIFICATION_QUEUE}}`;
+
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
+});
+
+const subscribeQueue = new Queue(queueSubscribeName, {
+  redis: redisOptions,
+});
+
+
+// const notificationQueue = new Queue(queueNotificationName, {
+//   redis: redisOptions,
+// });
+
+const notificationQueue = new Queue('my-notification-queue', {
+  redis: { host: '127.0.0.1', port: 6379 }
 });
 
 const redis = new Redis(redisOptions);
@@ -35,4 +52,53 @@ const getOrderFromRedis = async (orderId) => {
   }
 };
 
-module.exports = { getOrderFromRedis, orderQueue };
+
+const getExpirySubscribeUsersFromRedis = async (orderId) => {
+  try {
+    const orderData = await redis.hgetall(
+      `bull:${process.env.REDIS_SUBSCRIPTION_EXPIRY}:${orderId}`
+    );
+
+    if (!orderData) {
+      console.log(`Order ${orderId} not found in Redis.`);
+      throw new Error("orderData not found in Redis");
+    }
+    const data = JSON.parse(orderData.data);
+    return data.order_id;
+  } catch (error) {
+    console.error(`Error retrieving order from Redis: ${error.message}`);
+    throw error;
+  }
+}
+
+
+  const getNotificationFromRedis = async (userId) => {
+    try {
+        const job = await notificationQueue.getJob(userId);
+
+    if (!job) {
+      console.log(`Job with ID ${job} not found in Bull queue.`);
+      throw new Error("Job not found");
+    }
+
+    const data = job.data;
+    console.log("Job data:", data);
+
+    return data.userId;
+    //   const notificationData = await redis.hgetall(`bull:${notification}:${userId}`);
+    //   if (!notificationData || Object.keys(notificationData).length === 0) {
+    //     console.log(`Notification for user ${userId} not found in Redis.`);
+    //     throw new Error("Notification data not found in Redis");
+    //   }
+
+    //   const parsedData = JSON.parse(notificationData.data);
+      
+    // console.log("Parsed Data:", parsedData);
+    //   return parsedData.userId;
+    } catch (error) {
+      console.error(`Error retrieving notification from Redis: ${error.message}`);
+      throw error;
+    }
+  };
+
+module.exports = { getOrderFromRedis, orderQueue ,getExpirySubscribeUsersFromRedis ,subscribeQueue ,notificationQueue ,getNotificationFromRedis };

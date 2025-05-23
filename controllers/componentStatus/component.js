@@ -18,7 +18,7 @@ const {
 module.exports = {
 
   getUserConfig: async (req, res) => {
-    try {
+    try { 
       const userId = parseInt(req.params.id);
       if (isNaN(userId)) {
         return errorResponse(
@@ -40,7 +40,7 @@ module.exports = {
       });
 
       if (!userConfig) {
-        return errorResponse(
+        return errorResponse( 
           res,
           new NotFoundError(
             "User configuration not found",
@@ -58,10 +58,13 @@ module.exports = {
         },
         raw: true,
       })
-
+        
+       console.log(checkBrokerExits, "checkBrokerExits");
       if (!checkBrokerExits) {
         userConfig.broker_id = null;
       }
+    userConfig.broker_expired= checkBrokerExits?.broker_warning_status;
+      console.log(userConfig, "userConfig");
       return successResponse(
         res,
         200,

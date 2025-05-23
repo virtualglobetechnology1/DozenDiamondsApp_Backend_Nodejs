@@ -20,9 +20,7 @@ const { generateSmartApiToken } = require("./controllers/cronScheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
 const WebSocket = require("ws");
 
-const fs = require("fs");
-const path = require("path");
-const util = require("util");
+
 dotenv.config();
 const app = express();
 const server = http.createServer(app);
@@ -39,7 +37,7 @@ const {
 } = require("./helpers/crone");
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
-const { errorResponse } = require("./controllers/errorhandler/responseHandler");
+const { errorResponse, NotFoundError } = require("./controllers/errorhandler/responseHandler");
 const {
   handleSimulationPaper,
 } = require("./controllers/ladder/ladderPracticeMarketMethods");
@@ -51,7 +49,7 @@ const {
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
 
-const { getOrderFromRedis, orderQueue } = require("./checkQueue");
+const { getOrderFromRedis, orderQueue, subscribeQueue, getExpirySubscribeUsersFromRedis, notificationQueue } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { awsHealth } = require("./controllers/health/healthController");
@@ -64,7 +62,9 @@ const port = process.env.PORT || 3000;
 const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
 const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
-
+const cron = require("node-cron");
+const { runSubscriptionExpiryNotification } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
+const { processNotificationJob } = require("./services/notificationProcessor");
 app.use(express.json());
 app.use(
   session({
@@ -146,81 +146,121 @@ app.use(
 );
 app.post("/webhook", async (req, res) => {
   // const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  console.log("is this weebhook called");
-  const crypto = require("crypto");
-  const shasum = crypto.createHmac("sha256", "jcEo2iDzKAY9vRyLm3u9ITjF");
-  shasum.update(JSON.stringify(req.body));
-  const signature = shasum.digest("hex");
-  console.log("signature", signature);
-  if (signature === req.headers["x-razorpay-signature"]) {
-    const { event, payload } = req.body;
-    console.log("event", event, payload);
+  try {
+    console.log("is this weebhook called");
+    const crypto = require('crypto');
+    const shasum = crypto.createHmac('sha256', "jcEo2iDzKAY9vRyLm3u9ITjF");
+    shasum.update(JSON.stringify(req.body));
+    const signature = shasum.digest('hex');
+    console.log("signature", signature);
+    if (signature === req.headers['x-razorpay-signature']) {
+      const { event, payload } = req.body;
+      console.log("event", event, payload);
 
-    // Handle subscription status updates
-    switch (event) {
-      case "subscription.created":
-        const subscriptionCreated = payload.subscription.entity;
-        const subscriptionIdCreated = subscriptionCreated.id;
+      // Handle subscription status updates
+      switch (event) {
+        case 'subscription.created':
+          const subscriptionCreated = payload.subscription.entity;
+          const subscriptionIdCreated = subscriptionCreated.id;
 
-        console.log("subsciption.created", subscriptionCreated);
-        await dd_subscriptions.update(
-          { status: "created" },
-          {
+
+          console.log("subsciption.created", subscriptionCreated)
+          await dd_subscriptions.update({ status: "created" }, {
             where: {
-              razorpay_subscription_id: subscriptionIdCreated,
+              razorpay_subscription_id: subscriptionIdCreated
             },
-          },
-          { raw: true }
-        );
-        break;
+          }, { raw: true })
+          break;
 
-      case "subscription.paid":
-        const subscriptionPaid = payload.subscription.entity;
+        case 'subscription.paid':
+          const subscriptionPaid = payload.subscription.entity;
 
-        console.log("subsciption.created", subscriptionPaid);
-        // Update the subscription status to 'paid' in the database
-        await dd_subscriptions.update(
-          { status: "Paid" },
-          {
+
+          console.log("subsciption.created", subscriptionPaid)
+          // Update the subscription status to 'paid' in the database
+          await dd_subscriptions.update({ status: "Paid" }, {
             where: {
-              razorpay_subscription_id: payload.subscription.entity.id,
+              razorpay_subscription_id: payload.subscription.entity.id
             },
-          },
-          { raw: true }
-        );
+          }, { raw: true })
 
-        break;
+          break;
 
-      case "subscription.failed":
-        const subscriptionFailed = payload.subscription.entity;
+        case 'subscription.failed':
+          const subscriptionFailed = payload.subscription.entity;
 
-        console.log("subsciption.created", subscriptionFailed);
-        // Update the subscription status to 'failed' in the database
+          console.log("subsciption.created", subscriptionFailed)
+          // Update the subscription status to 'failed' in the database
 
-        await dd_subscriptions.update(
-          { status: "Failed" },
-          {
+
+          await dd_subscriptions.update({ status: "Failed" }, {
             where: {
-              razorpay_subscription_id: payload.subscription.entity.id,
+              razorpay_subscription_id: payload.subscription.entity.id
             },
-          },
-          { raw: true }
-        );
-        break;
+          }, { raw: true })
+          break;
 
-      default:
-        console.log("Unhandled event:", event);
-        break;
+        default:
+          console.log("Unhandled event:", event);
+          break;
+      }
+
+
+      return res.status(500).send({ status: true });
+    } else {
+      res.status(400).send('Invalid signature');
     }
-
-    return res.status(500).send({ status: true });
-  } else {
-    res.status(400).send("Invalid signature");
+  } catch (err) {
+    console.log("Error in the webbook", err);
+    return res.status(500).send({ status: false });
   }
 });
 
 app.use((req, res) => {
-  res.status(404).json({ error: "Route not found" });
+  return errorResponse(
+    res,
+    new NotFoundError(
+      "Route not found",
+      404,
+      "The requested route does not exist."
+    ),
+    req.url
+  );
+});
+
+
+cron.schedule('0 10 * * *', runSubscriptionExpiryNotification, {
+  timezone: 'Asia/Kolkata'
+});
+
+notificationQueue.process('notification',async (job) => {
+  try {
+    const jobId = job.id;
+    await processNotificationJob(job);
+   
+  } catch (error) {
+    console.error("here is the error", error);
+    throw error;
+  }
+});
+
+subscribeQueue.process(async (job) => {
+  try {
+    console.log("here is the job", job);
+    const jobId = job.id;
+
+    const orderId = await getExpirySubscribeUsersFromRedis(jobId);
+
+    console.log("user250s", orderId);
+    // const usersToNotify = job.data.usersToNotify;
+    // console.log("usersToNotify", usersToNotify);
+    // for (const user of usersToNotify) {
+    //   await sendSubscriptionExpiryNotification(user);
+    // }
+    // return Promise.resolve();
+  } catch (error) {
+    console.error("here is the error", error);
+  }
 });
 
 async function refreshSmartApiToken() {

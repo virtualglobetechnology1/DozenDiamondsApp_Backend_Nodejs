@@ -161,11 +161,6 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0,
     },
-    time_to_recover_in_month: {
-      type: DataTypes.INTEGER,
-      allowNull: true,
-      defaultValue: null,
-    },
     no_of_trades_per_month: {
       type: DataTypes.INTEGER,
       allowNull: true,
@@ -301,6 +296,11 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0.0,
     },
+    estimated_extra_cash_per_month:{
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+      defaultValue: 0.0,
+    }
   },
   {
     tableName: "dd_ladders_implementation",
