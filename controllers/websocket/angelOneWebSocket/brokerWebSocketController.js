@@ -483,7 +483,7 @@ const executeOrderForRealTrading = async (
                 );
             } else if (
                 brokerOrderDetails.status == "Executed" &&
-                orderObject.order_follow_up == "FomoBuyOrder"
+                (orderObject.order_follow_up == "FomoBuyOrder" || orderObject.order_follow_up == "FomoSellOrder")
             ) {
                 await executeOrderForFomoBuySellOrderRealTrading(
                     orderObject,

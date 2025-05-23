@@ -124,7 +124,9 @@ const dd_orders = sequelizeInstance.define(
         "replicate_trade_no_follow_up",
         "reduce_trade_no_follow_up",
         "PARTIAL_NO_FOLLOW_UP",
-        "Cash_holding_order"
+        "Cash_holding_order",
+        "FomoBuyOrder",
+        "FomoSellOrder"
       ),
       allowNull: false,
       defaultValue: "Buy&Sell",

@@ -53,6 +53,7 @@ const {
   updateLadderStatusParameters,
   updateLadderPerformanceParameters,
   updateLadderCalculatedParameters,
+  updateLadderRelationParameters,
 } = require("../ladder/ladderUpdateMethods.js");
 const { createOrUpdatePosition } = require("../position/positionMethods");
 const {
@@ -316,7 +317,7 @@ const executePartialSellOrder = async (
           };
 
           await modifyRealCashHoldingOrder(buyHoldingOrderObject);
-          const options = {orderType: "MARKET"}
+          const options = { orderType: "MARKET" }
           sellOrderDetails = await createRealTradingOrder(sellOrderObject, options);
           await createSellOrderTradeRelation(sellOrderDetails, ladderDetails, previousTradeId, res);
           let jsonData = {};
@@ -614,7 +615,7 @@ const executePartialBuyOrder = async (
 
           let type = `Open Order`;
           let jsonData = {};
-          const options = {orderType: "MARKET"}
+          const options = { orderType: "MARKET" }
           buyOrderDetails = await createRealTradingOrder(buyOrderObject, options);
           await createBuyOrderTradeRelation(buyOrderDetails, ladderDetails, previousTradeId, res);
           await create_user_activity(
@@ -1553,6 +1554,13 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
           res
         );
 
+        await updateLadderRelationParameters(
+          createdTradeDetails.data.trade_ladder_id,
+          createdTradeDetails.data.trade_id,
+          null,
+          res
+        );
+
         await updateLadderPerformanceParameters(
           orderObject.order_ladder_id,
           extraCashGenerated,
@@ -1889,6 +1897,13 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         true,
         orderObject.order_open_price,
         cashNeededForCurrentOrder,
+        res
+      );
+
+      await updateLadderRelationParameters(
+        orderDetails.order_ladder_id,
+        previousTradeId,
+        null,
         res
       );
 
