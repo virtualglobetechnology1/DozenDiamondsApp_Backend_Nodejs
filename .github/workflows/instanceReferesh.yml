@@ -20,9 +20,25 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ap-south-1
 
+      - name: Install jq (required for JSON parsing)
+        run: sudo apt-get update && sudo apt-get install -y jq
+
       - name: Trigger ASG Instance Refresh
         run: |
-          aws autoscaling start-instance-refresh \
+          echo "Checking for active instance refresh..."
+
+          IN_PROGRESS=$(aws autoscaling describe-instance-refreshes \
             --auto-scaling-group-name "dd-uat-api-asg" \
             --region "ap-south-1" \
-            --preferences '{"MinHealthyPercentage": 100, "InstanceWarmup": 0}'
+            --query "InstanceRefreshes[?Status=='InProgress']" \
+            --output json | jq length)
+
+          if [ "$IN_PROGRESS" -eq 0 ]; then
+            echo "No active refresh. Starting new instance refresh..."
+            aws autoscaling start-instance-refresh \
+              --auto-scaling-group-name "dd-uat-api-asg" \
+              --region "ap-south-1" \
+              --preferences "{\"MinHealthyPercentage\": 100, \"InstanceWarmup\": 0}"
+          else
+            echo "Instance refresh already in progress. Skipping this run."
+          fi
