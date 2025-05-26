@@ -3208,6 +3208,10 @@ const updateLadderTargetPrice = async (req, res) => {
       },
     });
 
+    if (stock_to_be_bought == 0) {
+      throw new BadRequestError("Stock to be bough must not be 0, please adjust your target price properly.");
+    }
+
     let currentPrice = null;
     if (ladder.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: id }
@@ -3337,7 +3341,7 @@ const updateLadderTargetPrice = async (req, res) => {
           order_ticker_id: ladderDetails.lad_ticker_id,
           order_stock_name: ladderDetails.lad_ticker,
           order_ladder_id: ladderDetails.lad_id,
-          order_follow_up: "FomoBuyOrder",          
+          order_follow_up: "FomoBuyOrder",
           previous_ladder_order_id: ladderDetails.lad_recent_order_id,
           cumulative_executed_orders:
             lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
