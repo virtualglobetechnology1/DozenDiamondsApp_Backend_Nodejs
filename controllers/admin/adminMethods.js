@@ -14,6 +14,7 @@ const { handleLimitOrders, createOrder } = require("../order/orderMethods.js");
 const { fetchLadderStepSize, fetchDefaultBuySellQtyOfLadder } = require("../reuse/reuseable2Methods.js");
 const { fetchLadderQuantity } = require("../reuse/reusableMethods.js");
 const { checkWithPrice } = require("../order/orderGenerationMethods.js");
+const { dd_user_account_details } = require("../../models/userAcount/userAccountModel.js");
 
 const customCsvFunctionForBackupUsersTbl = async (finalResult, userID, csv_name, res) => {
   try {
@@ -798,8 +799,188 @@ const updateCashGain = async () => {
 
 }
 
+const updatePositionParameters = async () => {
+  const positionDetails = await dd_positions.findOne({
+    where: {
+      postn_id: 2639
+    }
+  });
+
+  console.log("positionDetails.postn_ticker", positionDetails.postn_ticker);
+
+  const ladderList = await dd_ladders_implementation.findAll({
+    where: {
+      lad_status: "ACTIVE",
+      lad_position_id: 2639,
+      isDeleteLadImp: false
+    },
+    raw: true
+  });
+
+  let totalPositionQty = 0;
+  let total_postn_cash_allocated = 0;
+  let total_postn_extra_cash_generated = 0;
+  let total_postn_cash_needed = 0;
+  let total_postn_unsold_stock_cash_gain = 0;
+  let total_postn_cash_gain = 0;
+  let total_postn_realized_profit = 0;
+  let total_number_of_orders = 0;
+  for (const ladderDetails of ladderList) {
+    totalPositionQty = totalPositionQty + (convertToUnits(ladderDetails.lad_current_quantity) || 0);
+    total_postn_cash_allocated += convertToCurrency(ladderDetails.lad_cash_allocated);
+    total_postn_extra_cash_generated += convertToCurrency(ladderDetails.lad_extra_cash_generated);
+    total_postn_cash_needed += convertToCurrency(ladderDetails.lad_cash_needed);
+    total_postn_unsold_stock_cash_gain += convertToCurrency(ladderDetails.lad_unsold_stock_cash_gain);
+    total_postn_cash_gain += convertToCurrency(ladderDetails.lad_cash_gain);
+    total_postn_realized_profit += convertToCurrency(ladderDetails.lad_realized_profit);
+    total_number_of_orders += convertToCurrency(ladderDetails.lad_executed_orders);
+  }
+
+  let postn_average_purchase_price = -(total_postn_cash_gain / totalPositionQty);
+
+  console.log("totalPositionQty", totalPositionQty);
+  console.log("total_postn_cash_allocated", total_postn_cash_allocated);
+  console.log("total_postn_extra_cash_generated", total_postn_extra_cash_generated);
+  console.log("total_postn_cash_needed", total_postn_cash_needed);
+  console.log("total_postn_cash_gain", total_postn_cash_gain);
+  console.log("total_postn_realized_profit", total_postn_realized_profit);
+  console.log("total_number_of_orders", total_number_of_orders);
+  console.log("postn_average_purchase_price", postn_average_purchase_price);
+
+  positionDetails.postn_total_quantity = totalPositionQty;
+  positionDetails.total_postn_cash_allocated = total_postn_cash_allocated;
+  positionDetails.postn_extra_cash_generated = total_postn_extra_cash_generated;
+  positionDetails.postn_cash_needed = total_postn_cash_needed;
+  positionDetails.postn_unsold_stock_cash_gain = total_postn_unsold_stock_cash_gain;
+  positionDetails.postn_cash_gain = total_postn_cash_gain;
+  positionDetails.postn_realized_profit = total_postn_realized_profit;
+  positionDetails.number_of_orders = total_number_of_orders;
+
+  await positionDetails.save();
+}
+
+
+const updateAccountParameters = async () => {
+  const accountList = await dd_user_account_details.findAll({
+    where: {
+      account_trading_mode: "REALTIME-PAPER",
+      isAccountDetailsDeleted: false
+    }
+  })
+
+  console.log("accountList.length", accountList.length);
+
+  let count = 0;
+  // return;
+
+  for (const accountDetails of accountList) {
+    const userId = accountDetails.account_user_id;
+    console.log("updateAccountParameters count", count++, userId);
+
+    const positionList = await dd_positions.findAll({
+      where: {
+        postn_user_id: userId,
+        postn_position_status: "OPEN",
+        isDeletedPosition: false,
+        postn_trading_mode: "REALTIME-PAPER",
+      }
+    })
+
+    const ladderList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_status: "ACTIVE",
+        lad_deleted: false,
+        isDeleteLadImp: false,
+        lad_trading_mode: "REALTIME-PAPER",
+
+      }
+    });
+
+    const ladderInactiveList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_status: "INACTIVE",
+        lad_deleted: false,
+        isDeleteLadImp: false,
+        lad_trading_mode: "REALTIME-PAPER",
+      }
+    });
+
+    let totalRealizedProfit = 0;
+    let total_extra_cash_left = 0;
+    let total_extra_cash_generated = 0;
+    let total_unsold_stocks_cash_gain = 0;
+
+    for (const positionDetails of positionList) {
+      totalRealizedProfit += convertToCurrency(positionDetails.postn_realized_profit);
+      total_extra_cash_left += convertToCurrency(positionDetails.postn_extra_cash_generated);
+      total_extra_cash_generated += convertToCurrency(positionDetails.postn_extra_cash_generated);
+      total_unsold_stocks_cash_gain += convertToCurrency(positionDetails.postn_unsold_stock_cash_gain);
+    }
+
+    let allocatedCash = 0;
+    let total_cash_needed = 0;
+    for (const ladderDetails of ladderList) {
+      allocatedCash += convertToCurrency(ladderDetails.lad_cash_allocated);
+      total_cash_needed += convertToCurrency(ladderDetails.lad_cash_needed);
+    }
+
+    let unallocatedCash = convertToCurrency(accountDetails.account_funds_in_play) - convertToCurrency(allocatedCash);
+
+    let inactiveCashNeeded = 0;
+    for (const ladderDetails of ladderInactiveList) {
+      if (ladderDetails.lad_initial_buy_executed == false) {
+        inactiveCashNeeded = inactiveCashNeeded + convertToCurrency(ladderDetails.lad_cash_allocated);
+      } else {
+        inactiveCashNeeded = inactiveCashNeeded + convertToCurrency(ladderDetails.lad_cash_needed);
+      }
+      allocatedCash += convertToCurrency(ladderDetails.lad_cash_allocated);
+      total_cash_needed += convertToCurrency(ladderDetails.lad_cash_needed);
+    }
+
+    console.log('unallocatedCash, total_extra_cash_left, total_extra_cash_generated, totalRealizedProfit, total_unsold_stocks_cash_gain, total_cash_needed, inactiveCashNeeded',unallocatedCash, total_extra_cash_left, total_extra_cash_generated, totalRealizedProfit, total_unsold_stocks_cash_gain, total_cash_needed, inactiveCashNeeded);
+    
+
+    await dd_user_account_details.update(
+      {
+        account_cash_for_new_ladders: unallocatedCash,
+        account_unallocated_cash: unallocatedCash,
+        account_extra_cash_left: total_extra_cash_left,
+        account_extra_cash_generated: total_extra_cash_generated,
+        account_realized_profit: totalRealizedProfit,
+        account_unsold_stocks_cash_gain: total_unsold_stocks_cash_gain,
+        account_cash_needed_for_active_ladders: total_cash_needed,
+        account_cash_needed_for_inactive_ladders: inactiveCashNeeded,
+      },
+      {
+        where: {
+          account_id: accountDetails.account_id
+        }
+      }
+    );
+
+  }
+}
+
+const updateExtraCashForAccount = async () => {
+  const accountList = await dd_user_account_details.findAll({
+    where: {
+      account_trading_mode: "REALTIME-PAPER",
+      isAccountDetailsDeleted: false
+    }
+  });
+
+
+
+}
+
+
 // setTimeout(async () => {
-//   await updateCashGain()
+//   await updateAccountParameters()
+// }, 2000)
+// setTimeout(async () => {
+//   await updatePositionParameters()
 // }, 2000)
 
 module.exports = {
