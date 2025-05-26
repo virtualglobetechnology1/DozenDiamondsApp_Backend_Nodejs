@@ -3259,6 +3259,10 @@ const updateLadderTargetPrice = async (req, res) => {
 
     const ladderUpdate = await modifyLadder(lad_id, id, ladderObject, res);
 
+    if(stock_to_be_bought == 0){
+      throw new BadRequestError("Stock to be bought must not me 0, adjust target price properly..")
+    }
+
     if (ladderUpdate) {
       const ladderDetails = await dd_ladders_implementation.findOne({
         where: {
@@ -3719,7 +3723,8 @@ const updateLadderTargetPrice = async (req, res) => {
             res
           );
         }
-      } else {
+      } 
+      else if (stock_to_be_bought < 0) {
         const lastExecutedOrder = await dd_orders.findOne({
           attributes: ["order_id", "cumulative_executed_orders"],
           where: {
@@ -4196,11 +4201,7 @@ const updateLadderTargetPrice = async (req, res) => {
     );
     return errorResponse(
       res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while updating Ladder Target Price."
-      ),
+      error,
       req.url
     );
   }
