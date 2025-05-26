@@ -5,12 +5,13 @@ const { dd_orders } = require("../../../models/order/orderModel");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { dd_stock } = require("../../../models/stock/stockModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
-const { BadRequestError, errorResponse, InternalServerError, NotFoundError } = require("../../errorhandler/responseHandler");
+const { BadRequestError, errorResponse, InternalServerError, NotFoundError, AuthorizationError } = require("../../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
 const moment = require("moment");
+const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
@@ -102,7 +103,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             }
             return responseData;
         } else {
-            throw new BadRequestError(responseData?.message)
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -131,7 +132,7 @@ const angelOneIndividualOrderStatus = async (userID, uniqueorderid) => {
         if (responseData?.status == true) {
             return responseData.data;
         } else {
-            throw new BadRequestError(responseData.data?.message);
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -167,10 +168,10 @@ const angelOneCancelOrder = async (orderid, userID) => {
         if (responseData?.status == true) {
             return responseData;
         } else {
-            throw new Error(responseData?.message)
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
-        throw new InternalServerError(error.message)
+        throw error
     }
 }
 
@@ -261,7 +262,7 @@ const angelOneFundsAndMarginsMethod = async (req, next, broker_other_details, br
                 throw new BadRequestError(`The allocated cash for the ladder must be less than or equal to the ${availableCash}.`);
             }
         } else {
-            throw new BadRequestError(`${data.message}, Please log in with your broker.`);
+            await handleAngelOneErrorStatus(data);
         }
     } catch (error) {
         throw error;
@@ -340,7 +341,7 @@ const angelOneCreateRuleMethod = async (ruleDetails, orderObject) => {
             }
             return responseData;
         } else {
-            throw new BadRequestError(responseData?.message)
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -401,7 +402,7 @@ const angelOneCancelRuleMethod = async (userID, ruleDetails) => {
         if (responseData?.status == true) {
             return responseData;
         } else {
-            throw new BadRequestError(responseData?.message)
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -433,7 +434,7 @@ const angelOneListRuleMethod = async (userID, id) => {
         if (responseData?.message == "SUCCESS") {
             return responseData;
         } else {
-            throw new BadRequestError(responseData?.message)
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -498,13 +499,13 @@ const angelOneModifyRuleMethod = async (ruleDetails, orderObject) => {
 
         const responseData = await response.json();
         console.log("responseData_____", responseData);
-        
+
         if (responseData?.message == "SUCCESS") {
             orderObject.broker_gtt_id = responseData?.data?.id;
             await dd_orders.create(orderObject);
             return responseData;
         } else {
-            throw new BadRequestError(responseData?.message)
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -565,7 +566,7 @@ const getAngelOneLiveMarketData = async (req_body, user_id) => {
         if (responseData.status) {
             return responseData.data.fetched[0];
         } else {
-            throw new BadRequestError(responseData.message);
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -606,7 +607,7 @@ const angelOneOrderBookMethod = async (userId) => {
         if (responseData?.status == true) {
             return responseData;
         } else {
-            return responseData;
+            await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -638,6 +639,8 @@ const checkAngelOneCashDetails = async (new_cash_added, userId) => {
             } else {
                 throw new BadRequestError(`The new cash added must be less than or equal to the available cash balance in your AngelOne account.`);
             }
+        } else {
+            await handleAngelOneErrorStatus(data);
         }
 
 
@@ -901,7 +904,7 @@ const getAngelOneLTPData = async (requestData, userId) => {
         if (responseData?.message == "SUCCESS") {
             return responseData.data;
         } else {
-            throw new InternalServerError(responseData.message, responseData.errorcode);
+            await handleAngelOneErrorStatus(responseData);
         }
 
     } catch (error) {
@@ -948,7 +951,7 @@ const angelOneFundsAndMargins = async (userId) => {
         if (data?.status) {
             return data.data;
         } else {
-            throw new BadRequestError(`${data.message}, Please log in with your broker account.`);
+            await handleAngelOneErrorStatus(data);
         }
 
     } catch (error) {
@@ -988,7 +991,7 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (userId) => {
         if (data?.status === true) {
             return data.data;
         } else {
-            throw new BadRequestError(`${data.message}, Please log in with your broker account.`);
+            await handleAngelOneErrorStatus(data);
         }
     } catch (error) {
         throw error;
