@@ -48,6 +48,7 @@ const {
   updateLadderStatusParameters,
   updateLadderPerformanceParameters,
   updateLadderCalculatedParameters,
+  updateLadderRelationParameters,
 } = require("../ladder/ladderUpdateMethods.js");
 const { createOrUpdatePosition } = require("../position/positionMethods");
 const {
@@ -114,12 +115,13 @@ const executePartialSellOrder = async (
       await modifyLadder(lad_id, user_id, ladderObject);
       await dd_user_account_details.increment(
         {
-          account_unallocated_cash: cashWithdrawn,
-          account_cash_for_new_ladders: cashWithdrawn,
+          account_unallocated_cash: -convertToCurrency(cashWithdrawn),
+          account_cash_for_new_ladders: -convertToCurrency(cashWithdrawn),
         },
         {
           where: {
             account_user_id: user_id,
+            account_trading_mode: ladderDetails.lad_trading_mode
           },
         }
       );
@@ -147,12 +149,13 @@ const executePartialSellOrder = async (
         await modifyLadder(lad_id, user_id, ladderObject);
         await dd_user_account_details.increment(
           {
-            account_unallocated_cash: cashWithdrawn,
-            account_cash_for_new_ladders: cashWithdrawn,
+            account_unallocated_cash: -convertToCurrency(cashWithdrawn),
+            account_cash_for_new_ladders: -convertToCurrency(cashWithdrawn),
           },
           {
             where: {
               account_user_id: user_id,
+              account_trading_mode: ladderDetails.lad_trading_mode
             },
           }
         );
@@ -394,7 +397,8 @@ const executePartialBuyOrder = async (
       const account_details = await dd_user_account_details.findOne({
         where: {
           account_user_id: user_id,
-          isAccountDetailsDeleted: false
+          isAccountDetailsDeleted: false,
+          account_trading_mode: ladderDetails.lad_trading_mode
         },
       });
       if (cashAdded > account_details.account_unallocated_cash) {
@@ -409,6 +413,7 @@ const executePartialBuyOrder = async (
         {
           where: {
             account_user_id: user_id,
+            account_trading_mode: ladderDetails.lad_trading_mode
           },
         }
       );
@@ -434,7 +439,8 @@ const executePartialBuyOrder = async (
       const account_details = await dd_user_account_details.findOne({
         where: {
           account_user_id: user_id,
-          isAccountDetailsDeleted: false
+          isAccountDetailsDeleted: false,
+          account_trading_mode: ladderDetails.lad_trading_mode
         },
       });
       console.log(
@@ -466,6 +472,7 @@ const executePartialBuyOrder = async (
           {
             where: {
               account_user_id: user_id,
+              account_trading_mode: ladderDetails.lad_trading_mode
             },
           }
         );
@@ -710,11 +717,11 @@ const executeOrderForFomoBuySellOrder = async (
             });
           }
         }
-
         if (
           isInitialBuy == false &&
           brokerOrderDetails.status == "Executed" &&
-          brokerOrderDetails.orderType == "BUY"
+          brokerOrderDetails.orderType == "BUY",
+          orderObject.order_follow_up == "FomoBuyOrder"
         ) {
           let type = `BUY Trade Execute`;
           let jsonData = {};
@@ -857,6 +864,13 @@ const executeOrderForFomoBuySellOrder = async (
               true,
               orderObject.order_open_price,
               cashNeededForCurrentOrder,
+              res
+            );
+
+            await updateLadderRelationParameters(
+              createdTradeDetails.data.trade_ladder_id,
+              createdTradeDetails.data.trade_id,
+              null,
               res
             );
 
@@ -1006,7 +1020,8 @@ const executeOrderForFomoBuySellOrder = async (
         } else if (
           isInitialBuy == false &&
           brokerOrderDetails.status == "Executed" &&
-          brokerOrderDetails.orderType == "SELL"
+          brokerOrderDetails.orderType == "SELL",
+          orderObject.order_follow_up == "FomoSellOrder"
         ) {
           let type = `SELL Trade Execute`;
           let jsonData = {};
@@ -1156,6 +1171,13 @@ const executeOrderForFomoBuySellOrder = async (
             true,
             orderObject.order_open_price,
             cashNeededForCurrentOrder,
+            res
+          );
+
+          await updateLadderRelationParameters(
+            orderObject.order_ladder_id,
+            previousTradeId,
+            null,
             res
           );
 

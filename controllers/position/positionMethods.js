@@ -211,7 +211,7 @@ const createOrUpdatePosition = async (
       });
       //update the position quantity , cash-gain , realized profit , extraCashGenerated
       const newPositionQty =
-        checkTickerPositionExist.postn_total_quantity + orderUnits;
+        convertToUnits(checkTickerPositionExist.postn_total_quantity) + convertToUnits(orderUnits);
       const newCashGain =
         convertToCurrency(checkTickerPositionExist.postn_cash_gain) + cashGain;
       const newRealizedProfit =
