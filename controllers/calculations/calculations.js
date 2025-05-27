@@ -141,14 +141,26 @@ const calculateNewExtraCashGenerated = async (
     raw: true,
   });
   const orderDetails = await dd_orders.findByPk(orderId, {
-    attributes: ["order_open_price", "order_user_id"],
+    attributes: ["order_open_price", "order_user_id", "order_type", "previous_ladder_order_id"],
     raw: true,
   });
 
   const newOrderSize = ladderDetails.lad_default_buy_sell_quantity;
   const newStepSize = ladderDetails.lad_step_size;
 
-  const extraCashGeneratedForCurrentOrder = ((Math.pow(ladderDetails.lad_last_trade_order_price, 2) - Math.pow(orderDetails.order_open_price, 2)) * (newOrderSize / (2 * newStepSize))) + cashGainForCurrentOrder;
+  let extraCashGeneratedForCurrentOrder = 0;
+
+  if (orderDetails.previous_ladder_order_id == null) {
+    if (orderDetails.order_type == "BUY") {
+      const last_price = convertToCurrency(orderDetails.order_open_price) + convertToCurrency(ladderDetails.lad_step_size);
+      extraCashGeneratedForCurrentOrder = ((Math.pow(last_price, 2) - Math.pow(orderDetails.order_open_price, 2)) * (newOrderSize / (2 * newStepSize))) + cashGainForCurrentOrder;
+    } else {
+      const last_price = convertToCurrency(orderDetails.order_open_price) - convertToCurrency(ladderDetails.lad_step_size);
+      extraCashGeneratedForCurrentOrder = ((Math.pow(last_price, 2) - Math.pow(orderDetails.order_open_price, 2)) * (newOrderSize / (2 * newStepSize))) + cashGainForCurrentOrder;
+    }
+  } else {
+    extraCashGeneratedForCurrentOrder = ((Math.pow(ladderDetails.lad_last_trade_order_price, 2) - Math.pow(orderDetails.order_open_price, 2)) * (newOrderSize / (2 * newStepSize))) + cashGainForCurrentOrder;
+  }
 
   console.log("extraCashGeneratedForCurrentOrder ", extraCashGeneratedForCurrentOrder);
   await create_user_activity(

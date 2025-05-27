@@ -103,7 +103,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             }
             return responseData;
         } else {
-            await handleAngelOneErrorStatus(responseData);
+            return responseData;
         }
     } catch (error) {
         throw error;

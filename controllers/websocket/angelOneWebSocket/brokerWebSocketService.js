@@ -2,7 +2,7 @@ const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser } = require('../../brokerApis/angelOneApis/angelOneMethods');
-const { fetchOrderDetailsByBrokerOrderId, userSockets, userSocketConnecting, fetchOrderDetailsByBrokerGttOrderId } = require('./brokerWebSocketMethods');
+const { fetchOrderDetailsByBrokerOrderId, userSockets, userSocketConnecting, fetchOrderDetailsByBrokerGttOrderId, handleAngelOneErrorStatus } = require('./brokerWebSocketMethods');
 const { orderQueue } = require('../../../checkQueue');
 const { convertToCurrency } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
@@ -99,8 +99,9 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                     }
                 }
             } else {
-                console.log("Error in createRealTradingOrder", response.errorcode);
-                throw new InternalServerError(response.message, response.errorcode);
+                console.log("Error in createRealTradingOrder_____", response);
+                await handleAngelOneErrorStatus(response);
+                // throw new InternalServerError(response.message, response.errorcode);
             }
 
             if (isInitialBuy == true) {

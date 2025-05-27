@@ -301,7 +301,6 @@ const closePosition = async (req, res) => {
     });
 
     const previousOrders = await dd_orders.findAll({
-      attributes: ["order_id"],
       where: {
         order_status: "OPEN",
         order_position_id: postnId,
