@@ -5329,7 +5329,6 @@ const executeOrderForSimulation = async (
             orderObject.order_id,
             orderObject.order_ladder_id,
             res,
-            orderObject
           );
 
           await create_user_activity(
