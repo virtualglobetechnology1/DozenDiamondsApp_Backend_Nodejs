@@ -4,7 +4,7 @@ dotenv.config();
 const Queue = require("bull");
 const { redisOptions } = require("./util/redisConfig");
 
-const queueName = `{${process.env.REDIS_INITIAL_BUY_QUEUE_NAME}}`;
+const queueName = `${process.env.REDIS_INITIAL_BUY_QUEUE_NAME}`;
 
 const queueSubscribeName = `{${process.env.REDIS_SUBSCRIPTION_EXPIRY}}`;
 
@@ -18,13 +18,12 @@ const subscribeQueue = new Queue(queueSubscribeName, {
   redis: redisOptions,
 });
 
-
 // const notificationQueue = new Queue(queueNotificationName, {
 //   redis: redisOptions,
 // });
 
-const notificationQueue = new Queue('my-notification-queue', {
-  redis: { host: '127.0.0.1', port: 6379 }
+const notificationQueue = new Queue("my-notification-queue", {
+  redis: { host: "127.0.0.1", port: 6379 },
 });
 
 const redis = new Redis(redisOptions);
@@ -52,7 +51,6 @@ const getOrderFromRedis = async (orderId) => {
   }
 };
 
-
 const getExpirySubscribeUsersFromRedis = async (orderId) => {
   try {
     const orderData = await redis.hgetall(
@@ -69,12 +67,11 @@ const getExpirySubscribeUsersFromRedis = async (orderId) => {
     console.error(`Error retrieving order from Redis: ${error.message}`);
     throw error;
   }
-}
+};
 
-
-  const getNotificationFromRedis = async (userId) => {
-    try {
-        const job = await notificationQueue.getJob(userId);
+const getNotificationFromRedis = async (userId) => {
+  try {
+    const job = await notificationQueue.getJob(userId);
 
     if (!job) {
       console.log(`Job with ID ${job} not found in Bull queue.`);
@@ -92,13 +89,20 @@ const getExpirySubscribeUsersFromRedis = async (orderId) => {
     //   }
 
     //   const parsedData = JSON.parse(notificationData.data);
-      
+
     // console.log("Parsed Data:", parsedData);
     //   return parsedData.userId;
-    } catch (error) {
-      console.error(`Error retrieving notification from Redis: ${error.message}`);
-      throw error;
-    }
-  };
+  } catch (error) {
+    console.error(`Error retrieving notification from Redis: ${error.message}`);
+    throw error;
+  }
+};
 
-module.exports = { getOrderFromRedis, orderQueue ,getExpirySubscribeUsersFromRedis ,subscribeQueue ,notificationQueue ,getNotificationFromRedis };
+module.exports = {
+  getOrderFromRedis,
+  orderQueue,
+  getExpirySubscribeUsersFromRedis,
+  subscribeQueue,
+  notificationQueue,
+  getNotificationFromRedis,
+};

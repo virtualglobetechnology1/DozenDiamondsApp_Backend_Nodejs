@@ -449,9 +449,9 @@ const resetUserAccountData = async (req, res) => {
       { isDeleteWatchList: true },
       { where: { wl_reg_id: userId, trading_mode: tradingMode }, transaction }
     );
-
+    console.log("here is the watchList update");
     await deleteSelectedStock({ ss_reg_id: userId, trading_mode: tradingMode });
-
+    console.log("here is the deleting of the selected stock");
     await dd_user_account_details.update(
       { isAccountDetailsDeleted: true },
       {
@@ -459,7 +459,7 @@ const resetUserAccountData = async (req, res) => {
         transaction,
       }
     );
-
+    console.log("here is the user account details");
     const isCreated = await dd_user_account_details.create(
       {
         account_funds_in_play: 1000000,
@@ -485,7 +485,7 @@ const resetUserAccountData = async (req, res) => {
       { transaction }
     );
 
-    // console.log("isUpdated", isUpdated);
+    console.log("isUpdated", isCreated);
 
     await dd_registrations.update(
       { reg_trading_status: false },
@@ -494,11 +494,11 @@ const resetUserAccountData = async (req, res) => {
     await transaction.commit();
     return successResponse(res, 200, "Data deleted succesfully");
   } catch (error) {
-    console.log("error", error);
     await transaction.rollback();
+    console.log("error", error);
     return errorResponse(
       res,
-      new InternalServerError("Server Error", 500, err.message),
+      new InternalServerError("Server Error", 500, error.message),
       req.url
     );
   }

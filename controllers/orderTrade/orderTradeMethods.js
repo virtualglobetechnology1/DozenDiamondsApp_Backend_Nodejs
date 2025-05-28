@@ -111,11 +111,15 @@ const updateOrdersTradeRelationParameters = async (
     }
 
     //update
+    console.log("here is the updateData:", updateData);
     const isOrdersTradeDefinationParametersUpdated =
       await dd_orders_trades.update(updateData, {
         where: { ot_order_id: orderId },
       });
-
+    console.log(
+      "here is the updation: ",
+      isOrdersTradeDefinationParametersUpdated
+    );
     const updatedRow = await dd_orders_trades.findOne({
       where: { ot_order_id: orderId },
       raw: true,
@@ -127,7 +131,7 @@ const updateOrdersTradeRelationParameters = async (
         where: { trade_id: updatedRow.ot_trade_id },
         raw: true,
       });
-  
+
       updatedRow.trade_total_units = tradeDetails?.trade_total_units ?? 0;
       console.log(
         "isOrdersTradeDefinationParametersUpdated",

@@ -181,15 +181,15 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       orderObject.estimated_total_tax_cost = tax_details.total.toFixed(2);
 
       const orderDetails = await dd_orders.create(orderObject);
-      if (tradingMode == "REALTIME-PAPER") {
-        await addOrderInRedisOrderBook(
-          orderObject.order_stock_name,
-          orderObject.order_exchange,
-          orderObject.order_open_price,
-          orderDetails.order_id,
-          orderIsBuy ? "buy" : "sell"
-        );
-      }
+      // if (tradingMode == "REALTIME-PAPER") {
+      //   await addOrderInRedisOrderBook(
+      //     orderObject.order_stock_name,
+      //     orderObject.order_exchange,
+      //     orderObject.order_open_price,
+      //     orderDetails.order_id,
+      //     orderIsBuy ? "buy" : "sell"
+      //   );
+      // }
       console.log(orderDetails, "here is the orderDetails");
       createOrderList.push(orderDetails.dataValues);
       orderObject.order_id = orderDetails.dataValues.order_id;

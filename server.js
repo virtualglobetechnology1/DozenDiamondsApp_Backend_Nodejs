@@ -13,43 +13,42 @@ var http = require("http");
 const multer = require("multer");
 var responseTime = require("response-time");
 global.__basedir = __dirname;
-const { swagerSpecs, swaggerUIExpress } = require("./swagger");
 const session = require("express-session");
 const compression = require("compression");
 const { generateSmartApiToken } = require("./controllers/cronScheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
-const WebSocket = require("ws");
-
 
 dotenv.config();
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ noServer: true });
 const {
   genericWs,
   userActivityWs,
   ddStockTableWs,
 } = require("./controllers/websocket/webSocketInitializer");
-const { useTreblle } = require("treblle");
 const {
   cronScheduler,
   cronSchedulerToUpdatePreviousClosePriceOfTicker,
 } = require("./helpers/crone");
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
-const { errorResponse, NotFoundError } = require("./controllers/errorhandler/responseHandler");
 const {
-  handleSimulationPaper,
-} = require("./controllers/ladder/ladderPracticeMarketMethods");
+  errorResponse,
+  NotFoundError,
+} = require("./controllers/errorhandler/responseHandler");
 
-const { dd_stock } = require("./models/stock/stockModel");
-const { dd_selected_stocks } = require("./util/associations");
 const {
   addDeviceLog,
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
 
-const { getOrderFromRedis, orderQueue, subscribeQueue, getExpirySubscribeUsersFromRedis, notificationQueue } = require("./checkQueue");
+const {
+  getOrderFromRedis,
+  orderQueue,
+  subscribeQueue,
+  getExpirySubscribeUsersFromRedis,
+  notificationQueue,
+} = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { awsHealth } = require("./controllers/health/healthController");
@@ -63,7 +62,9 @@ const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
 const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
 const cron = require("node-cron");
-const { runSubscriptionExpiryNotification } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
+const {
+  runSubscriptionExpiryNotification,
+} = require("./controllers/cronScheduler/subscriptionExpiryNotification");
 const { processNotificationJob } = require("./services/notificationProcessor");
 app.use(express.json());
 app.use(
@@ -81,19 +82,10 @@ app.use(
   })
 );
 
-useTreblle(app, {
-  apiKey: "3GZzhcNlFbmgvx2WdRPI3FnjM2PNo7OciciK2slUsCqDLsrGzd2O4OzBls1bXA6B",
-  projectId: "5TZjlsg64jMTJX3",
-});
 app.use(compression());
 app.use(responseTime());
 app.use(upload.none());
 app.use(bodyParser.json());
-app.use(
-  "/api-docs",
-  swaggerUIExpress.serve,
-  swaggerUIExpress.setup(swagerSpecs)
-);
 
 app.use((req, res, next) => {
   console.log("here is the req in the app.use", req.params, req.query);
@@ -148,56 +140,65 @@ app.post("/webhook", async (req, res) => {
   // const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   try {
     console.log("is this weebhook called");
-    const crypto = require('crypto');
-    const shasum = crypto.createHmac('sha256', "jcEo2iDzKAY9vRyLm3u9ITjF");
+    const crypto = require("crypto");
+    const shasum = crypto.createHmac("sha256", "jcEo2iDzKAY9vRyLm3u9ITjF");
     shasum.update(JSON.stringify(req.body));
-    const signature = shasum.digest('hex');
+    const signature = shasum.digest("hex");
     console.log("signature", signature);
-    if (signature === req.headers['x-razorpay-signature']) {
+    if (signature === req.headers["x-razorpay-signature"]) {
       const { event, payload } = req.body;
       console.log("event", event, payload);
 
       // Handle subscription status updates
       switch (event) {
-        case 'subscription.created':
+        case "subscription.created":
           const subscriptionCreated = payload.subscription.entity;
           const subscriptionIdCreated = subscriptionCreated.id;
 
-
-          console.log("subsciption.created", subscriptionCreated)
-          await dd_subscriptions.update({ status: "created" }, {
-            where: {
-              razorpay_subscription_id: subscriptionIdCreated
+          console.log("subsciption.created", subscriptionCreated);
+          await dd_subscriptions.update(
+            { status: "created" },
+            {
+              where: {
+                razorpay_subscription_id: subscriptionIdCreated,
+              },
             },
-          }, { raw: true })
+            { raw: true }
+          );
           break;
 
-        case 'subscription.paid':
+        case "subscription.paid":
           const subscriptionPaid = payload.subscription.entity;
 
-
-          console.log("subsciption.created", subscriptionPaid)
+          console.log("subsciption.created", subscriptionPaid);
           // Update the subscription status to 'paid' in the database
-          await dd_subscriptions.update({ status: "Paid" }, {
-            where: {
-              razorpay_subscription_id: payload.subscription.entity.id
+          await dd_subscriptions.update(
+            { status: "Paid" },
+            {
+              where: {
+                razorpay_subscription_id: payload.subscription.entity.id,
+              },
             },
-          }, { raw: true })
+            { raw: true }
+          );
 
           break;
 
-        case 'subscription.failed':
+        case "subscription.failed":
           const subscriptionFailed = payload.subscription.entity;
 
-          console.log("subsciption.created", subscriptionFailed)
+          console.log("subsciption.created", subscriptionFailed);
           // Update the subscription status to 'failed' in the database
 
-
-          await dd_subscriptions.update({ status: "Failed" }, {
-            where: {
-              razorpay_subscription_id: payload.subscription.entity.id
+          await dd_subscriptions.update(
+            { status: "Failed" },
+            {
+              where: {
+                razorpay_subscription_id: payload.subscription.entity.id,
+              },
             },
-          }, { raw: true })
+            { raw: true }
+          );
           break;
 
         default:
@@ -205,10 +206,9 @@ app.post("/webhook", async (req, res) => {
           break;
       }
 
-
       return res.status(500).send({ status: true });
     } else {
-      res.status(400).send('Invalid signature');
+      res.status(400).send("Invalid signature");
     }
   } catch (err) {
     console.log("Error in the webbook", err);
@@ -228,16 +228,14 @@ app.use((req, res) => {
   );
 });
 
-
-cron.schedule('0 10 * * *', runSubscriptionExpiryNotification, {
-  timezone: 'Asia/Kolkata'
+cron.schedule("0 10 * * *", runSubscriptionExpiryNotification, {
+  timezone: "Asia/Kolkata",
 });
 
-notificationQueue.process('notification',async (job) => {
+notificationQueue.process("notification", async (job) => {
   try {
     const jobId = job.id;
     await processNotificationJob(job);
-   
   } catch (error) {
     console.error("here is the error", error);
     throw error;
@@ -281,6 +279,7 @@ setInterval(refreshSmartApiToken, intervalForAngelOneToken);
 orderQueue.process(async (job) => {
   try {
     const jobId = job.id;
+    console.log("here is the job id of the orderQueue: ", jobId);
     const orderId = await getOrderFromRedis(jobId);
     const orderDetail = await dd_orders.findOne({
       where: { order_id: orderId },

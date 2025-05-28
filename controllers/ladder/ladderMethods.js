@@ -273,7 +273,7 @@ const handleStartTradingMode = async (
         req.url
       );
     }
-
+    console.log("here is the code from the line 276");
     for (const ladder of allActiveLadderList) {
       let orderObject = {
         order_type: "BUY",
@@ -298,22 +298,26 @@ const handleStartTradingMode = async (
         order_unsettled_trade_units: 0,
         order_lad_unsold_stocks_cash_gain: 0.0,
       };
-
+      console.log("here is the code from the line 310");
       const checkTickerPrice = await dd_stock.findOne({
         attributes: ["ticker_price"],
         where: {
           ticker_id: ladder.lad_ticker_id,
-          ticker_name: ladder.lad_ticker,
         },
         raw: true,
       });
-
+      console.log(
+        "here is the code from the line 311",
+        checkTickerPrice,
+        ladder.lad_ticker_id,
+        ladder.lad_ticker
+      );
       if (tradingMode == "REALTIME-PAPER") {
         if (checkTickerPrice?.ticker_price == null) {
           return res.status(200).json({ message: "Waiting for order..." });
         }
       }
-
+      console.log("here is the code from the line 316");
       //create order
       const orderDetails = await createOrder(orderObject, tradingMode, true);
 
