@@ -384,8 +384,8 @@ const createPartialOrder = async function (req, res) {
     const stockData = await dd_user_stock.findOne({
       attributes: ["us_simulated_price"],
       where: {
-        user_id: orderObject.order_user_id,
-        us_ticker_id: orderObject.order_ticker_id,
+        user_id: ladderDetails?.lad_user_id,
+        us_ticker_id: ladderDetails.lad_ticker_id,
         isDeleteUserStock: false,
       },
       raw: true,
@@ -393,7 +393,7 @@ const createPartialOrder = async function (req, res) {
 
     const ltpStockPrice = await dd_stock.findOne({
       where: {
-        ticker_id: orderObject.order_ticker_id,
+        ticker_id: ladderDetails.lad_ticker_id,
       },
       attributes: ["ticker_price"],
       raw: true,
@@ -649,11 +649,7 @@ const createPartialOrder = async function (req, res) {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while creating Partial Order."
-      ),
+      error,
       req.url
     );
   }

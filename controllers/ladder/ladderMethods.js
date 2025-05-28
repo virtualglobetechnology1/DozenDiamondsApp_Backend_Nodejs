@@ -689,6 +689,7 @@ module.exports = {
   handleStopTradingMode,
   handleStartTradingMode,
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+  fetchOnlyAllActiveLadder,
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
