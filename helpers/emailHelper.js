@@ -8,7 +8,7 @@ require("dotenv").config();
 AWS.config.update({
   accessKeyId: process.env.AWS_SES_ACCESS_KEY_ID,
   secretAccessKey: process.env.AWS_SES_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION,
+  region: process.env.AWS_REGION, 
 });
 
 const handlebarOptions = {
@@ -19,15 +19,33 @@ const handlebarOptions = {
   extName: ".hbs",
 };
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: process.env.SMTP_PORT,
+  // const transporter = nodemailer.createTransport({
+  //   host: "mail.smtp2go.com",
+  //   port: 465,   // SSL supported port
+  //   secure: true,  // ✅ This time SSL is allowed
+  //   auth: {
+  //     user: "AKIA5J2VLKDRDEJGARO5",
+  //     pass: "BFrnGRQ3CDQqsghOjsi8Ng08eMekLPYLuscgThI+Rzwv",
+  //   },
+  // });
+
+  const transporter = nodemailer.createTransport({
+  host: "mail.smtp2go.com",
+  port: 465,
   secure: true,
   auth: {
-    user: process.env.AWS_SES_ACCESS_KEY_ID,
-    pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
+    user: "dozendiamonds", // ✅ This is your SMTP username
+    pass: "qWQLPi5upfZfoQd4", // ✅ This is your SMTP password
   },
 });
+
+transporter.verify(function (error, success) {
+  if (error) {
+    console.log("SMTP Error:", error);
+  } else {
+    console.log("SMTP Server is ready to take our messages");
+  }
+})
 
 transporter.use("compile", hbs(handlebarOptions));
 
@@ -49,7 +67,8 @@ const emailService = (emailId, template, subject, context, attachments) => {
     });
   }
 
-  transporter.sendMail({
+  try{
+  const info = transporter.sendMail({
     from: "social.media@dozendiamonds.com",
     to: emailId,
     subject: subject,
@@ -57,6 +76,11 @@ const emailService = (emailId, template, subject, context, attachments) => {
     context: context,
     // attachments: localAttachments,
   });
+    console.log("✅ Email sent:", info.messageId);
+} catch (error) {
+  console.error("❌ Failed to send email:", error.message);
+ 
+}
 };
 const sendEmailToDevelopers = async (
   emailId,
@@ -89,18 +113,27 @@ const sendEmailToDevelopers = async (
     });
   }
 
-  transporter.sendMail({
-    from: "social.media@dozendiamonds.com",
-    to: [
-      "prateek.aggarwal@dozendiamonds.com",
-      "saif.rahman@dozendiamonds.com",
-      "harshal.maheshram@dozendiamonds.com",
-    ],
-    subject: subject,
-    template: template,
-    context: context,
-    attachments: localAttachments,
-  });
+ try {
+    const info = await transporter.sendMail({
+      from: "social.media@dozendiamonds.com",
+      to: [
+        "prateek.aggarwal@dozendiamonds.com",
+        "saif.rahman@dozendiamonds.com",
+        "harshal.maheshram@dozendiamonds.com",
+      ],
+      subject: subject,
+      template: template,
+      context: context,
+      attachments: localAttachments,
+    });
+
+    console.log("✅ Email sent:", info.messageId);
+    return { success: true, info };
+  } catch (error) {
+    console.error("❌ Failed to send email:", error.message);
+    return { success: false, error };
+  }
+  
 };
 const receiveEmailService = (userDetails, subject) => {
   // const localAttachments = [
