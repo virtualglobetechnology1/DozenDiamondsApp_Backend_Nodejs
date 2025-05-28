@@ -9,6 +9,7 @@ const { ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_CUSTOMER_PROFILE_URL, ANGEL_ONE_
 const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 const { closeWebSocketConnection, angelOneWebsocketOrderStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
 const { notificationQueue } = require("../../../checkQueue");
+const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
 
 const angelOneCustomerLogin = async (req, res) => {
     try {
@@ -505,10 +506,10 @@ const getAngelOnePlaceOrder = async (req, res) => {
         if (data?.message == "SUCCESS") {
             return res.status(200).send({ data: data })
         } else {
-            return errorResponse(res, 400, data?.message, data?.status)
+            await handleAngelOneErrorStatus(data);
         }
     } catch (error) {
-        return errorResponse(res, 500, error.message, error);
+        return errorResponse(res, error, req.url);
     }
 }
 

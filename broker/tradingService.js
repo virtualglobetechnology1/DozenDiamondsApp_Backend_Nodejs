@@ -13,6 +13,14 @@ class TradingService {
     }
   }
 
+  async restartWebSocket2POINT0(jwtToken, feedToken) {
+    try {
+      return await this.broker.restartWebSocket2POINT0(jwtToken, feedToken);
+    } catch (error) {
+      throw error;
+    }
+  }
+
   async getFundsAndMargin() {
     try {
       return await this.broker.getFundsAndMargin();

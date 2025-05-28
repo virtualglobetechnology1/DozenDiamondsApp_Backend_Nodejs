@@ -7,6 +7,8 @@ const { convertToUnits } = require("../../reuse/conversion");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
+const webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
+let processingWebSocket2POINT0Interval = null;
 
 const fetchAllPreviousOrderCancelledByBroker = async () => {
     const ordersCancelByBroker = await dd_orders.findAll({
@@ -175,7 +177,7 @@ const handleAngelOneErrorStatus = (error) => {
             throw new BadRequestError("A user with this email already exists in Angel One.", 409);
         }
         else if (code == "AB1004") {
-            throw new InternalServerError("Something went wrong on Angel One. Please try again later.", 500);
+            throw new InternalServerError("Something went wrong on Angel One. Please try again later.", 500, "Please re-login to your broker account.");
         }
         else if (code == "AB1005") {
             throw new BadRequestError("Invalid user type. Only 'USER' type is allowed in Angel One.", 400);
@@ -357,7 +359,9 @@ const fetchGttOpenOrderListByTickerIds = async (tickerIds) => {
             order_trading_mode: "REAL",
             isDeletedOrders: false,
             order_ticker_id: tickerIds,
-            broker_gtt_id: { [Op.ne]: null }
+            broker_uid: null,
+            broker_gtt_id: { [Op.ne]: null },
+            order_follow_up: { [Op.ne]: "Cash_holding_order" }
         },
         raw: true
     });
@@ -380,5 +384,7 @@ module.exports = {
     fetchOrderDetailsByBrokerGttOrderId,
     userSockets,
     userSocketConnecting,
+    webSocket2POINT0,
+    processingWebSocket2POINT0Interval,
     handleAngelOneErrorStatus
 }

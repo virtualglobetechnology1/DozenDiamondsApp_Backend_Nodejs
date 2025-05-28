@@ -1190,7 +1190,7 @@ const softDeleteLadderApi = async (req, res) => {
           },
           {
             where: {
-              account_user_id: order.userId,
+              account_user_id: id,
               account_trading_mode: ladderDetails.lad_trading_mode,
               isAccountDetailsDeleted: false
             },
@@ -1249,7 +1249,7 @@ const softDeleteLadderApi = async (req, res) => {
           },
           {
             where: {
-              account_user_id: order.userId,
+              account_user_id: id,
               account_trading_mode: ladderDetails.lad_trading_mode,
               isAccountDetailsDeleted: false
             },
@@ -3193,11 +3193,7 @@ const updateLadderStepSize = async (req, res) => {
     );
     return errorResponse(
       res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while updating Ladder Order Size."
-      ),
+      error,
       req.url
     );
   }
@@ -4260,7 +4256,7 @@ const moveFundsToLadder = async (req, res) => {
     } else if (toLadderDetails.lad_trading_mode === "SIMULATION-PAPER") {
       currentPrice = convertToCurrency(stockData.us_simulated_price);
     } else if (toLadderDetails.lad_trading_mode === "REAL") {
-      const user = { broker: "AngelOne", userId: user_id }
+      const user = { broker: "AngelOne", userId: id }
       const traTradingService = new TradingService(user);
       const ladder = await dd_ladders_implementation.findOne({
         attributes: ["lad_ticker_id"],
@@ -4466,10 +4462,10 @@ const moveFundsToLadder = async (req, res) => {
 
           const sellPrice =
             ladderStepSize +
-            convertToCurrency(toLadderDetails.lad_last_trade_order_price);
+            convertToCurrency(currentPrice);
           const sellQty = -ladderDefaultBuySellQty;
           const buyPrice =
-            convertToCurrency(toLadderDetails.lad_last_trade_order_price) -
+            convertToCurrency(currentPrice) -
             ladderStepSize;
           const buyQty = ladderDefaultBuySellQty;
 
