@@ -18,8 +18,19 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../activity/activityMethods");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
-const { createOrder, fetchAllOpenOrder, cancelRealOrder, cancelGTTRealOrder, fetchOnlyCashHoldingOrder, cancelSimulatedOrder, createSellOrderTradeRelation, createBuyOrderTradeRelation } = require("./orderMethods");
+const {
+  createRealTradingOrder,
+} = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+const {
+  createOrder,
+  fetchAllOpenOrder,
+  cancelRealOrder,
+  cancelGTTRealOrder,
+  fetchOnlyCashHoldingOrder,
+  cancelSimulatedOrder,
+  createSellOrderTradeRelation,
+  createBuyOrderTradeRelation,
+} = require("./orderMethods");
 const { customCsvFunction } = require("../analytics/analyticsMethods");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { addOrderInRedisOrderBook } = require("./orderBookRedis");
@@ -60,6 +71,10 @@ const getAllOpenOrderForFrontend = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const tradingMode = req.current_trading_mode;
     const orderList = await fetchAllOpenOrder(userId, tradingMode);
+    const orders = orderList.orderList;
+    const TotalCountOpenOrder = orders.length;
+    console.log("TotalCountOpenOrder", orders);
+
     for (let order of orderList.orderList) {
       //find current price and store in order object
 
@@ -69,7 +84,9 @@ const getAllOpenOrderForFrontend = async (req, res) => {
         tradingMode
       );
     }
-    successResponse(res, 200, "Success", orderList.orderList);
+
+    // successResponse(res, 200, "Success", {TotalCountOpenOrder , orders });
+    successResponse(res, 200, "Success", orders);
   } catch (error) {
     console.log("fetchAllOrder", error);
     return errorResponse(
@@ -369,7 +386,7 @@ const createPartialOrder = async function (req, res) {
       where: {
         user_id: ladderDetails?.dataValues?.lad_user_id,
         us_ticker_id: ladderDetails?.dataValues?.lad_ticker_id,
-        isDeleteUserStock: false
+        isDeleteUserStock: false,
       },
       raw: true,
     });
@@ -463,7 +480,6 @@ const createPartialOrder = async function (req, res) {
           res
         );
       }
-
     }
 
     let isNoFollowUpOrder = true;
@@ -482,7 +498,7 @@ const createPartialOrder = async function (req, res) {
         where: {
           order_ladder_id: ladderDetails.lad_id,
           order_status: "CLOSED",
-          isDeletedOrders: false
+          isDeletedOrders: false,
         },
         raw: true,
         order: [["createdAt", "DESC"]],
@@ -500,19 +516,23 @@ const createPartialOrder = async function (req, res) {
         order_units: order_type == "SELL" ? -units : units,
         order_cash_gain: ladderDetails?.dataValues?.lad_cash_gain || 0,
         order_ladder_name: ladderDetails?.dataValues?.lad_name,
-        order_open_price: isNoFollowUpOrder ? price : orderToCancel.order_open_price,
+        order_open_price: isNoFollowUpOrder
+          ? price
+          : orderToCancel.order_open_price,
         order_closed_units: 0,
         order_realized_profit: 0,
         order_exchange: ladderDetails?.dataValues?.lad_exchange || "",
         order_ticker_id: ladderDetails?.dataValues?.lad_ticker_id,
         order_stock_name: ladderDetails?.dataValues?.lad_ticker,
-        order_follow_up: isNoFollowUpOrder ? "PARTIAL_NO_FOLLOW_UP" : "Buy&Sell",
+        order_follow_up: isNoFollowUpOrder
+          ? "PARTIAL_NO_FOLLOW_UP"
+          : "Buy&Sell",
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
         order_unsettled_trade_units: 0,
         order_lad_unsold_stocks_cash_gain: 0.0,
-      }
+      };
 
       const previousTradeId = await findPreviousTradeId(
         ladderDetails.lad_id,
@@ -524,9 +544,19 @@ const createPartialOrder = async function (req, res) {
       if (ladderDetails.lad_trading_mode == "REAL") {
         orderDetails = await createRealTradingOrder(orderObject);
         if (order_type == "SELL") {
-          await createSellOrderTradeRelation(orderDetails, ladderDetails, previousTradeId, res);
+          await createSellOrderTradeRelation(
+            orderDetails,
+            ladderDetails,
+            previousTradeId,
+            res
+          );
         } else {
-          await createBuyOrderTradeRelation(orderDetails, ladderDetails, previousTradeId, res);
+          await createBuyOrderTradeRelation(
+            orderDetails,
+            ladderDetails,
+            previousTradeId,
+            res
+          );
         }
       } else {
         orderDetails = await createOrder(
@@ -535,9 +565,19 @@ const createPartialOrder = async function (req, res) {
           res
         );
         if (order_type == "SELL") {
-          await createSellOrderTradeRelation(orderDetails, ladderDetails, previousTradeId, res);
+          await createSellOrderTradeRelation(
+            orderDetails,
+            ladderDetails,
+            previousTradeId,
+            res
+          );
         } else {
-          await createBuyOrderTradeRelation(orderDetails, ladderDetails, previousTradeId, res);
+          await createBuyOrderTradeRelation(
+            orderDetails,
+            ladderDetails,
+            previousTradeId,
+            res
+          );
         }
       }
 
@@ -553,7 +593,9 @@ const createPartialOrder = async function (req, res) {
       }
 
       await create_user_activity(
-        `${orderObject.order_stock_name} ${order_type == "SELL" ? "Sell" : "Buy"} Order Created. ${orderDetails.createOrderList[0].order_id}`,
+        `${orderObject.order_stock_name} ${
+          order_type == "SELL" ? "Sell" : "Buy"
+        } Order Created. ${orderDetails.createOrderList[0].order_id}`,
         orderObject.order_user_id,
         orderObject.order_ladder_id,
         jsonData,
@@ -563,7 +605,6 @@ const createPartialOrder = async function (req, res) {
         res
       );
       isNoFollowUpOrder = false;
-
     }
     successResponse(res, 200, "Successfully created partial order");
   } catch (error) {
