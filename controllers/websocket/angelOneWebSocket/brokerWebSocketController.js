@@ -1900,7 +1900,7 @@ const executeOrderForRealTrading = async (
                         null,
                         res
                     );
-                    const extraCashGenerated = await calculateExtraCashGenerated(
+                    const extraCashGenerated = await calculateNewExtraCashGenerated(
                         cashGain,
                         orderObject.order_id,
                         orderObject.order_ladder_id,

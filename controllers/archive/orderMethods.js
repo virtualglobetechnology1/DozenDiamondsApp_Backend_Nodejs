@@ -31,6 +31,7 @@ const {
   calculateCashNeededForPreviousOrder,
   calculateCashNeededForCurrentOrder,
   calculateLadderNumberOfStepsBelow,
+  calculateNewExtraCashGenerated,
 } = require("../calculations/calculations.js");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy.js");
 
@@ -579,7 +580,7 @@ const checkSellOrderForLadder = async (userId, res) => {
           brokerOrderDetails.executedUnits,
           brokerOrderDetails.executedPrice
         );
-        const extraCashGenerated = await calculateExtraCashGenerated(
+        const extraCashGenerated = await calculateNewExtraCashGenerated(
           cashGain,
           sellOrderDetails.order_id,
           sellOrderDetails.order_ladder_id,
@@ -1462,7 +1463,7 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.executedPrice
         );
 
-        const extraCashGenerated = await calculateExtraCashGenerated(
+        const extraCashGenerated = await calculateNewExtraCashGenerated(
           cashGain,
           orderObject.order_id,
           orderObject.order_ladder_id,
@@ -1749,7 +1750,7 @@ const executeOrderForSimulation = async (
           brokerOrderDetails.executedPrice
         );
 
-        const extraCashGenerated = await calculateExtraCashGenerated(
+        const extraCashGenerated = await calculateNewExtraCashGenerated(
           cashGain,
           orderObject.order_id,
           orderObject.order_ladder_id,
@@ -2074,7 +2075,7 @@ const executeOrderForSimulation = async (
             brokerOrderDetails.executedPrice
           );
 
-          const extraCashGenerated = await calculateExtraCashGenerated(
+          const extraCashGenerated = await calculateNewExtraCashGenerated(
             cashGain,
             sellOrder.order_id,
             sellOrder.order_ladder_id,
