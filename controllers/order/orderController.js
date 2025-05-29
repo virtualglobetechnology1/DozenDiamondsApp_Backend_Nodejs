@@ -27,6 +27,7 @@ const { customCsvFunction } = require("../analytics/analyticsMethods");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { addOrderInRedisOrderBook } = require("./orderBookRedis");
 const { Op } = require("sequelize");
+const { findPreviousTradeId } = require("../trade/tradeMethods");
 
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
@@ -437,7 +438,6 @@ const createPartialOrder = async function (req, res) {
           user_id: ladderDetails?.dataValues?.lad_user_id,
           trading_mode: ladderDetails?.dataValues?.lad_trading_mode,
         },
-        raw: true,
       });
 
       const lastExecutedOrder = await dd_orders.findOne({
