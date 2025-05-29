@@ -2473,17 +2473,24 @@ const startAngelOneSocketPrice = async (userId) => {
         //     console.error("Session generation error:", err);
         //     return null;
         //   });
-        const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+        const token = TOTP.generate("ZCJCXYUV64KRGCO7FK6SQOOM3E");
         let sessionData = await smart_api
-            .generateSession("AAAA921645", "0786", `${token.otp}`)
+            .generateSession("S60810286", "2244", `${token.otp}`)
             .catch((err) => {
                 console.error("Session generation error:", err);
                 return null;
             });
+        // const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+        // let sessionData = await smart_api
+        //     .generateSession("AAAA921645", "0786", `${token.otp}`)
+        //     .catch((err) => {
+        //         console.error("Session generation error:", err);
+        //         return null;
+        //     });
 
         while (!sessionData?.data) {
             sessionData = await smart_api
-                .generateSession("P481181", "2023", `${token.otp}`)
+                .generateSession("S60810286", "2244", `${token.otp}`)
                 .catch((err) => {
                     console.error("Session generation error:", err);
                     return null;
