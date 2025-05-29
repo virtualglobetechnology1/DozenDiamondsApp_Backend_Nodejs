@@ -399,8 +399,8 @@ const createPartialOrder = async function (req, res) {
       raw: true,
     });
 
+    const tradingMode = ladderDetails.lad_trading_mode; 
     let selectedStocksPrice;
-
     if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
       selectedStocksPrice = ltpStockPrice.ticker_price;
     } else if (tradingMode === "SIMULATION-PAPER") {
