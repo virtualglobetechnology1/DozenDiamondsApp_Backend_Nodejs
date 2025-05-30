@@ -2324,7 +2324,7 @@ const mergeLadders = async (req, res) => {
       order_position_id: merge_ladder_data.lad_position_id,
       order_automated: true,
       order_ladder_id: mergedLadderId,
-      order_open_price: currentPrice + merge_ladder_data.lad_step_size,
+      order_open_price: convertToCurrency(currentPrice) + convertToCurrency(merge_ladder_data.lad_step_size),
       order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: -merge_ladder_data.lad_default_buy_sell_quantity,
       order_closed_units: 0,
@@ -2419,7 +2419,7 @@ const mergeLadders = async (req, res) => {
       order_position_id: merge_ladder_data.lad_position_id,
       order_automated: true,
       order_ladder_id: mergedLadderId,
-      order_open_price: currentPrice - merge_ladder_data.lad_step_size,
+      order_open_price: convertToCurrency(currentPrice) - convertToCurrency(merge_ladder_data.lad_step_size),
       order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: merge_ladder_data.lad_default_buy_sell_quantity,
       order_closed_units: 0,
@@ -2699,22 +2699,6 @@ const updateLadderOrderSize = async (req, res) => {
       lad_num_of_steps_below: lad_num_of_steps_below,
     };
 
-    if (tradingMode == "REAL") {
-      const user = { broker: "AngelOne", userId: id };
-      const traTradingService = new TradingService(user);
-      const ladder = await dd_ladders_implementation.findOne({
-        attributes: ["lad_ticker_id"],
-        where: { lad_id: lad_id },
-        raw: true,
-      });
-      const ltp_data = await traTradingService.getLatestPrice(
-        ladder.lad_ticker_id
-      );
-      currentPrice = ltp_data.ltp;
-    } else {
-      currentPrice = await findTickerPriceByLadIdFromDB(id, lad_id);
-    }
-
     // ladderObject.lad_last_trade_order_price = currentPrice;
 
     const ladderUpdate = await modifyLadder(lad_id, id, ladderObject);
@@ -2726,6 +2710,7 @@ const updateLadderOrderSize = async (req, res) => {
           order_ladder_id: lad_id,
           order_status: "OPEN",
           order_follow_up: "Buy&Sell",
+          isDeletedOrders : false
         },
         raw: true,
       });
@@ -2838,14 +2823,6 @@ const updateLadderOrderSize = async (req, res) => {
         id,
         res
       );
-
-      const previousTrade = await dd_trades.findOne({
-        where: {
-          trade_id: previousTradeId,
-        },
-        raw: true,
-        order: [["trade_id", "DESC"]],
-      });
 
       if (tradingMode == "REAL") {
         let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
@@ -3397,7 +3374,12 @@ const updateLadderTargetPrice = async (req, res) => {
       if (stock_to_be_bought > 0) {
         const newCash =
           convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
-        await checkIsBrokerHasEnoughCash(newCash, id);
+        // await checkIsBrokerHasEnoughCash(newCash, id);
+        if (newCash > account_details.account_unallocated_cash) {
+          throw new BadRequestError(
+            "Cash Added should be smaller than Unallocated cash"
+          );
+        }
       }
     } else {
       currentPrice = await findTickerPriceByLadIdFromDB(id, lad_id);
@@ -4008,14 +3990,6 @@ const updateLadderTargetPrice = async (req, res) => {
           id,
           res
         );
-
-        const previousTrade = await dd_trades.findOne({
-          where: {
-            trade_id: previousTradeId,
-          },
-          raw: true,
-          order: [["trade_id", "DESC"]],
-        });
 
         let sellOrderDetails;
         if (ladderDetails.lad_trading_mode === "REAL") {
@@ -4985,11 +4959,12 @@ const makeCashEmpty = async (req, res) => {
         where: {
           order_ladder_id: lad_id,
           order_status: "OPEN",
+          isDeletedOrders: false
         },
         raw: true,
       });
 
-      if (tradingMode == "REAL") {
+      if (ladderDetails.lad_trading_mode == "REAL") {
         await Promise.all(
           openOrderDetails.map(async (orderToCancel) => {
             if (orderToCancel.broker_gtt_id) {

@@ -33,6 +33,7 @@ const {
   calculateCashNeededForPreviousOrder,
   calculateNewExtraCashGenerated,
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
+  calculateCashNeededForCurrentOrder,
 } = require("../calculations/calculations");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 
@@ -2095,6 +2096,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           order_ladder_id: ladderId,
           order_follow_up: "PARTIAL_NO_FOLLOW_UP",
           order_status: "OPEN",
+          isDeletedOrders: false
         },
         raw: true,
       });

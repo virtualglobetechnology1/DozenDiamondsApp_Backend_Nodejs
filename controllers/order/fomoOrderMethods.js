@@ -477,11 +477,11 @@ const executePartialBuyOrder = async (
         },
       });
 
-      if (ladderDetails.lad_trading_mode !== "REAL") {
+      // if (ladderDetails.lad_trading_mode !== "REAL") {
         if (cashAdded > account_details.account_unallocated_cash) {
           throw new Error("Cash Added should be smaller than Unallocated cash");
         }
-      }
+      // }
 
       await dd_user_account_details.decrement(
         {

@@ -647,17 +647,17 @@ const decrementLadderCount = async (tickerId) => {
 const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
   try {
     if (req.current_trading_mode == "REAL") {
-      const userId = convertToUnits(req.params.id);
-      const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
-      if (brokerDetails) {
-        const { lad_cash_allocated } = req.body;
-        const { broker_name, broker_api_credentials, broker_other_details } = brokerDetails;
-        if (broker_name == "AngelOne") {
-          await angelOneFundsAndMarginsMethod(req, next, broker_other_details, broker_api_credentials, lad_cash_allocated);
-        }
-      } else {
-        throw new NotFoundError(`Broker not found. Please log in with your broker.`);
-      }
+      // const userId = convertToUnits(req.params.id);
+      // const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
+      // if (brokerDetails) {
+      //   const { lad_cash_allocated } = req.body;
+      //   const { broker_name, broker_api_credentials, broker_other_details } = brokerDetails;
+      //   if (broker_name == "AngelOne") {
+      //     await angelOneFundsAndMarginsMethod(req, next, broker_other_details, broker_api_credentials, lad_cash_allocated);
+      //   }
+      // } else {
+      //   throw new NotFoundError(`Broker not found. Please log in with your broker.`);
+      // }      
     } else {
       next();
     }
