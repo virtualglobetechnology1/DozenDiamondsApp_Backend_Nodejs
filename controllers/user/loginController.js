@@ -470,7 +470,7 @@ const userLogin = async (req, res) => {
     const isEmailValid = emailRegex.test(useremail);
 
     if (!isEmailValid) {
-      // await transaction.rollback(); // Rollback if invalid email
+      await transaction.rollback(); // Rollback if invalid email
       return errorResponse(
         res,
         new BadRequestError(
@@ -493,6 +493,7 @@ const userLogin = async (req, res) => {
         "reg_account_status",
         "broker_admin",
         "account_deleted",
+        "reg_sms_verify"
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
@@ -500,7 +501,7 @@ const userLogin = async (req, res) => {
     console.log("user", user);
 
     if (!user) {
-      // await transaction.rollback(); // Rollback if user not found
+      await transaction.rollback(); // Rollback if user not found
       return errorResponse(
         res,
         new NotFoundError(
@@ -513,7 +514,7 @@ const userLogin = async (req, res) => {
     }
 
     if (!user.reg_create_app_account == 0) {
-      // await transaction.rollback(); // Rollback if account creation status is not valid
+      await transaction.rollback(); // Rollback if account creation status is not valid
       return errorResponse(
         res,
         new BadRequestError(
@@ -526,7 +527,7 @@ const userLogin = async (req, res) => {
     }
 
     if (!user.reg_email_verify) {
-      // await transaction.rollback(); // Rollback if email is not verified
+      await transaction.rollback(); // Rollback if email is not verified
       return res.status(400).json({
         status: false,
         error: {
@@ -537,17 +538,17 @@ const userLogin = async (req, res) => {
       });
     }
 
-    // if(!user.reg_sms_verfiy){
-    //   await transaction.rollback(); // Rollback if email is not verified
-    //   return res.status(400).json({
-    //     status: false,
-    //     error: {
-    //       description: "User's phone number is not verified.",
-    //       suggestion: "Please verify your phone number to proceed.",
-    //     },
-    //     message: "Please verify your phone number verification",
-    //   });
-    // }
+    if(!user.reg_sms_verify){
+      await transaction.rollback(); // Rollback if email is not verified
+      return res.status(400).json({
+        status: false,
+        error: {
+          description: "User's phone number is not verified.",
+          suggestion: "Please verify your phone number to proceed.",
+        },
+        message: "Please verify your phone number verification",
+      });
+    }
 
     const isSuperPasswordValid = await bcrypt.compare(
       password,
@@ -567,16 +568,16 @@ const userLogin = async (req, res) => {
         isPasswordValid = await bcrypt.compare(password, user.reg_password);
       }
       if (!isPasswordValid) {
-        // await transaction.rollback(); // Rollback if password is invalid
-        // return errorResponse(
-        //   res,
-        //   new BadRequestError(
-        //     "fieldErrors",
-        //     400,
-        //     "Invalid credentials, please provide correct email and password."
-        //   ),
-        //   req.url
-        // );
+        await transaction.rollback(); // Rollback if password is invalid
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "fieldErrors",
+            400,
+            "Invalid credentials, please provide correct email and password."
+          ),
+          req.url
+        );
       }
     }
 
@@ -653,7 +654,7 @@ const userLogin = async (req, res) => {
           email: user.reg_email,
         });
       } catch (auditError) {
-        // await transaction.rollback(); // Rollback on audit error
+        await transaction.rollback(); // Rollback on audit error
         console.error("Audit creation failed:", auditError.message);
         return errorResponse(
           res,
@@ -668,7 +669,7 @@ const userLogin = async (req, res) => {
     }
 
     // Final commit
-    // await transaction.commit(); // <-- Commit only at the end after all actions
+    await transaction.commit(); // <-- Commit only at the end after all actions
 
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
@@ -686,7 +687,7 @@ const userLogin = async (req, res) => {
       is_super: isSuperPasswordValid,
     });
   } catch (error) {
-    // await transaction.rollback(); // Rollback in case of catch block error
+    await transaction.rollback(); // Rollback in case of catch block error
     console.error("Login error:", error);
     return errorResponse(
       res,
