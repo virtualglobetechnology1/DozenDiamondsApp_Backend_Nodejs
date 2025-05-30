@@ -185,7 +185,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
                 }
                 break;
             case "AB03": // Order Rejected
-                await handleRejectedOrder(orderObject, ladderDetails, response);
+                await handleRejectedOrder(orderObject, ladderDetails, response, user_id);
                 break;
 
             case "AB04": // Order modified
@@ -232,10 +232,11 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
     }
 }
 
-async function handleRejectedOrder(orderObject, ladderDetails, response) {
+async function handleRejectedOrder(orderObject, ladderDetails, response, user_id) {
     try {
-        console.log("__orderObject_____",orderObject);
-        if (orderObject) {
+        console.log("__orderObject_____", orderObject);
+
+        if (orderObject && orderObject.order_user_id == user_id) {
             const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
             const message = response.orderData.text;
             const match = message.match(/Low Price Range:(\d+\.\d+)\s+High Price Range:(\d+\.\d+)/);
@@ -2368,8 +2369,11 @@ const recreateRealTradingOrder = async () => {
     }
 };
 
-const initializeSocketsForOpenOrders = async () => {
+const initializeSocketsForOpenOrdersAndPriceForCircuitLimit = async () => {
     try {
+        const user = { broker: "AngelOne", userId: null };
+        const traTradingService = new TradingService(user);
+        await traTradingService.startAngelOneSocketPrice()
         const userIds = await getUserIdsWithOpenOrders();
         if (userIds.length > 0) {
             for (const user_id of userIds) {
@@ -2462,17 +2466,9 @@ const verifyRangeOfStock = async () => {
     }
 }
 
-const startAngelOneSocketPrice = async (userId) => {
+const startAngelOneSocketPrice = async () => {
     try {
         const smart_api = new SmartAPI({ api_key: "ud748TlJ" });
-        // const userId = convertToUnits(8275);
-        // const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
-        // let sessionData = await smart_api
-        //   .generateSession("AAAA921645", "0786", `${token.otp}`)
-        //   .catch((err) => {
-        //     console.error("Session generation error:", err);
-        //     return null;
-        //   });
         const token = TOTP.generate("ZCJCXYUV64KRGCO7FK6SQOOM3E");
         let sessionData = await smart_api
             .generateSession("S60810286", "2244", `${token.otp}`)
@@ -2488,6 +2484,8 @@ const startAngelOneSocketPrice = async (userId) => {
         //         return null;
         //     });
 
+        console.log("_________sessionData_______", sessionData);
+
         while (!sessionData?.data) {
             sessionData = await smart_api
                 .generateSession("S60810286", "2244", `${token.otp}`)
@@ -2501,8 +2499,7 @@ const startAngelOneSocketPrice = async (userId) => {
 
         if (sessionData) {
             const { jwtToken, feedToken } = sessionData.data;
-            const user = { broker: "AngelOne", userId: userId }
-
+            const user = { broker: "AngelOne", userId: null }
             const traTradingService = new TradingService(user);
             await traTradingService.restartWebSocket2POINT0(jwtToken, feedToken);
         }
@@ -2520,6 +2517,7 @@ module.exports = {
     handleCancelOrdersByBroker,
     closeWebSocketConnection,
     handleExecutedOrdersOnRestart,
-    initializeSocketsForOpenOrders,
+    initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
     verifyRangeOfStock,
+    startAngelOneSocketPrice
 }

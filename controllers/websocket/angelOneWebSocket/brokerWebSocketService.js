@@ -2,7 +2,7 @@ const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
-const { fetchOrderDetailsByBrokerOrderId, userSockets, userSocketConnecting, fetchOrderDetailsByBrokerGttOrderId, handleAngelOneErrorStatus, webSocket2POINT0, processingWebSocket2POINT0Interval, fetchGttOpenOrderListByTickerIds, gttToLimitOrder } = require('./brokerWebSocketMethods');
+const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder } = require('./brokerWebSocketMethods');
 // const { orderQueue } = require('../../../checkQueue');
 const { convertToCurrency } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
@@ -10,6 +10,8 @@ const { dd_stock_price_range } = require('../../../models/stock/stockPriceRangeM
 const { dd_stock } = require('../../../models/stock/stockModel');
 const { Op } = require('sequelize');
 const { WebSocketV2 } = require('smartapi-javascript');
+let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
+let processingWebSocket2POINT0Interval = null;
 
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
@@ -133,201 +135,211 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
 };
 
 const startAngelOneSmartAPIWebsocketStreaming2POINT0 = async (jwtToken, feedToken, bseSecurityCodeList, nseSecurityCodeList) => {
-    webSocket2POINT0 = new WebSocketV2({
-        jwttoken: jwtToken,
-        apikey: "71VZuEnv",
-        clientcode: "S608p0286",
-        feedtype: feedToken,
-    });
-
-    const priceUpdateBuffer = new Map();
-    let isProcessing = false;
-
-    webSocket2POINT0
-        .connect()
-        .then(() => {
-            // 4a. Subscribe to market data
-            const bse_json_req = {
-                correlationID: "bse_correlation_id",
-                action: 1,
-                mode: 3,
-                exchangeType: 3,
-                tokens: bseSecurityCodeList,
-            };
-            webSocket2POINT0.fetchData(bse_json_req);
-
-            const nse_json_req = {
-                correlationID: "nse_correlation_id",
-                action: 1,
-                mode: 3,
-                exchangeType: 1,
-                tokens: nseSecurityCodeList,
-            };
-
-            webSocket2POINT0.fetchData(nse_json_req);
-
-            // 4b. Set up processing interval
-            processingWebSocket2POINT0Interval = setInterval(async () => {
-                if (isProcessing || priceUpdateBuffer.size === 0) return;
-
-                isProcessing = true;
-                const updates = Array.from(priceUpdateBuffer.values());
-                priceUpdateBuffer.clear();
-
-                try {
-                    // Process database updates
-                    const updatedCircuitLimitTickerIdList = [];
-                    for (const update of updates) {
-                        const stockDetails = await dd_stock.findOne(
-                            {
-                                attributes: ["ticker_id", "stock_security_code"],
-                                where: { stock_security_code: update.tokenInt },
-                                raw: true
-                            },
-                        );
-
-                        if (stockDetails) {
-                            const existingStockRange = await dd_stock_price_range.findOne({
-                                attributes: ["upperCircuitPrice", "lowerCircuitPrice", "ticker_id"],
-                                where: { ticker_id: stockDetails.ticker_id, deleted_stock: 0 },
-                                raw: true,
-                            });
-
-                            // console.log("existingStockRange", existingStockRange);
-                            // console.log("update", update);
-                            // return;
-
-                            if (
-                                existingStockRange &&
-                                (convertToCurrency(existingStockRange.upperCircuitPrice) !== convertToCurrency(update.upperCircuit) ||
-                                    convertToCurrency(existingStockRange.lowerCircuitPrice) !== convertToCurrency(update.lowerCircuit))
-                            ) {
-                                const [rowsUpdated] = await dd_stock_price_range.update({
-                                    price: update.lastTradedPrice,
-                                    upperCircuitPrice: update.upperCircuit,
-                                    lowerCircuitPrice: update.lowerCircuit,
-                                    updated_at: new Date(),
-                                }, { where: { ticker_id: existingStockRange.ticker_id, deleted_stock: 0 } });
-
-                                console.log("rowsUpdated___________", rowsUpdated);
-
-                                if (rowsUpdated > 0) {
-                                    updatedCircuitLimitTickerIdList.push(existingStockRange.ticker_id);
-                                }
-                            }
-                        }
-                        // await tickerQueue.add(updatedCircuitLimitTickerIdList, { delay: 1000 });
-                        if (updatedCircuitLimitTickerIdList.length > 0) {
-                            await checkToConvertGttOrderToLimitOrder(updatedCircuitLimitTickerIdList);
-                            updatedCircuitLimitTickerIdList.length = 0;
-                        }
-                    }
-
-                } catch (error) {
-                    console.error("Batch processing error:", error);
-                } finally {
-                    isProcessing = false;
-                }
-            }, 1000); // 10-second interval
-
-            // 4c. Handle incoming ticks
-            webSocket2POINT0.on("tick", (data) => {
-                if (data === "pong") return;
-                try {
-                    const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
-                    const lastTradedPrice =
-                        convertToCurrency(data.last_traded_price) / 100;
-                    const upperCircuit =
-                        convertToCurrency(data.upper_circuit) / 100;
-                    const lowerCircuit =
-                        convertToCurrency(data.lower_circuit) / 100;
-
-                    // Update buffer with latest price
-                    priceUpdateBuffer.set(tokenInt, {
-                        tickerId: data.token,
-                        tokenInt,
-                        lastTradedPrice,
-                        upperCircuit,
-                        lowerCircuit,
-                        logEntry: {
-                            timestamp: new Date().toISOString(),
-                            subscription_mode: data.subscription_mode,
-                            exchange_type: data.exchange_type,
-                            token: tokenInt,
-                            sequence_number: data.sequence_number,
-                            exchange_timestamp: data.exchange_timestamp,
-                            last_traded_price: lastTradedPrice,
-                        },
-                    });
-
-                    // Safety check for buffer size
-                    if (priceUpdateBuffer.size > 1000) {
-                        console.warn(
-                            "Buffer size exceeded 1000 entries - processing early"
-                        );
-                        processingWebSocket2POINT0Interval.refresh(); // Trigger immediate processing
-                    }
-                } catch (error) {
-                    console.error("Tick processing error:", error);
-                }
-            });
-
-            // 4d. Handle WebSocket closure
-            webSocket2POINT0.on("close", () => {
-                clearInterval(processingWebSocket2POINT0Interval);
-                priceUpdateBuffer.clear();
-                console.log("WebSocket connection closed");
-            });
-        })
-        .catch((err) => {
-            console.error("WebSocket connection failed:", err);
+    try {
+        webSocket2POINT0 = new WebSocketV2({
+            jwttoken: jwtToken,
+            apikey: "71VZuEnv",
+            clientcode: "S60810286",
+            // clientcode: "S608p0286",
+            feedtype: feedToken,
         });
 
+        const priceUpdateBuffer = new Map();
+        let isProcessing = false;
+
+        webSocket2POINT0
+            .connect()
+            .then(() => {
+                // 4a. Subscribe to market data
+                const bse_json_req = {
+                    correlationID: "bse_correlation_id",
+                    action: 1,
+                    mode: 3,
+                    exchangeType: 3,
+                    tokens: bseSecurityCodeList,
+                };
+                webSocket2POINT0.fetchData(bse_json_req);
+
+                const nse_json_req = {
+                    correlationID: "nse_correlation_id",
+                    action: 1,
+                    mode: 3,
+                    exchangeType: 1,
+                    tokens: nseSecurityCodeList,
+                };
+
+                webSocket2POINT0.fetchData(nse_json_req);
+
+                // 4b. Set up processing interval
+                processingWebSocket2POINT0Interval = setInterval(async () => {
+                    if (isProcessing || priceUpdateBuffer.size === 0) return;
+
+                    isProcessing = true;
+                    const updates = Array.from(priceUpdateBuffer.values());
+                    priceUpdateBuffer.clear();
+
+                    try {
+                        // Process database updates
+                        const updatedCircuitLimitTickerIdList = [];
+                        for (const update of updates) {
+                            const stockDetails = await dd_stock.findOne(
+                                {
+                                    attributes: ["ticker_id", "stock_security_code"],
+                                    where: { stock_security_code: update.tokenInt },
+                                    raw: true
+                                },
+                            );
+
+                            if (stockDetails) {
+                                const existingStockRange = await dd_stock_price_range.findOne({
+                                    attributes: ["upperCircuitPrice", "lowerCircuitPrice", "ticker_id"],
+                                    where: { ticker_id: stockDetails.ticker_id, deleted_stock: 0 },
+                                    raw: true,
+                                });
+
+                                // console.log("existingStockRange", existingStockRange);
+                                // console.log("update", update);
+                                // return;
+
+                                if (
+                                    existingStockRange &&
+                                    (convertToCurrency(existingStockRange.upperCircuitPrice) !== convertToCurrency(update.upperCircuit) ||
+                                        convertToCurrency(existingStockRange.lowerCircuitPrice) !== convertToCurrency(update.lowerCircuit))
+                                ) {
+                                    const [rowsUpdated] = await dd_stock_price_range.update({
+                                        price: update.lastTradedPrice,
+                                        upperCircuitPrice: update.upperCircuit,
+                                        lowerCircuitPrice: update.lowerCircuit,
+                                        updated_at: new Date(),
+                                    }, { where: { ticker_id: existingStockRange.ticker_id, deleted_stock: 0 } });
+
+                                    console.log("rowsUpdated___________", rowsUpdated);
+
+                                    if (rowsUpdated > 0) {
+                                        updatedCircuitLimitTickerIdList.push(existingStockRange.ticker_id);
+                                    }
+                                }
+                            }
+                            // await tickerQueue.add(updatedCircuitLimitTickerIdList, { delay: 1000 });
+                            if (updatedCircuitLimitTickerIdList.length > 0) {
+                                await checkToConvertGttOrderToLimitOrder(updatedCircuitLimitTickerIdList);
+                                updatedCircuitLimitTickerIdList.length = 0;
+                            }
+                        }
+
+                    } catch (error) {
+                        console.error("Batch processing error:", error);
+                    } finally {
+                        isProcessing = false;
+                    }
+                }, 1000); // 10-second interval
+
+                // 4c. Handle incoming ticks
+                webSocket2POINT0.on("tick", (data) => {
+                    if (data === "pong") return;
+                    try {
+                        const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
+                        const lastTradedPrice =
+                            convertToCurrency(data.last_traded_price) / 100;
+                        const upperCircuit =
+                            convertToCurrency(data.upper_circuit) / 100;
+                        const lowerCircuit =
+                            convertToCurrency(data.lower_circuit) / 100;
+
+                        // Update buffer with latest price
+                        priceUpdateBuffer.set(tokenInt, {
+                            tickerId: data.token,
+                            tokenInt,
+                            lastTradedPrice,
+                            upperCircuit,
+                            lowerCircuit,
+                            logEntry: {
+                                timestamp: new Date().toISOString(),
+                                subscription_mode: data.subscription_mode,
+                                exchange_type: data.exchange_type,
+                                token: tokenInt,
+                                sequence_number: data.sequence_number,
+                                exchange_timestamp: data.exchange_timestamp,
+                                last_traded_price: lastTradedPrice,
+                            },
+                        });
+
+                        // Safety check for buffer size
+                        if (priceUpdateBuffer.size > 1000) {
+                            console.warn(
+                                "Buffer size exceeded 1000 entries - processing early"
+                            );
+                            processingWebSocket2POINT0Interval.refresh(); // Trigger immediate processing
+                        }
+                    } catch (error) {
+                        console.error("Tick processing error:", error);
+                    }
+                });
+
+                // 4d. Handle WebSocket closure
+                webSocket2POINT0.on("close", () => {
+                    clearInterval(processingWebSocket2POINT0Interval);
+                    priceUpdateBuffer.clear();
+                    console.log("WebSocket connection closed");
+                });
+            })
+            .catch((err) => {
+                console.error("WebSocket connection failed:", err);
+            });
+    } catch (error) {
+        console.log("error in startAngelOneSmartAPIWebsocketStreaming2POINT0", error);
+        throw error;
+    }
 
 };
 
 async function restartWebSocket2POINT0(jwtToken, feedToken) {
-    if (webSocket2POINT0) {
-        webSocket2POINT0.close();
-        webSocket2POINT0 = null;
-    }
-    if (processingWebSocket2POINT0Interval) {
-        clearInterval(processingWebSocket2POINT0Interval);
-        processingWebSocket2POINT0Interval = null;
-    }
+    try {
+        if (webSocket2POINT0) {
+            webSocket2POINT0.close();
+            webSocket2POINT0 = null;
+        }
+        if (processingWebSocket2POINT0Interval) {
+            clearInterval(processingWebSocket2POINT0Interval);
+            processingWebSocket2POINT0Interval = null;
+        }
 
-    const tickerList = await dd_stock_price_range.findAll({
-        attributes: ["ticker_id"],
-        where: { deleted_stock: 0 },
-        raw: true,
-    });
-
-    const tickerIds = tickerList.map(t => t.ticker_id);
-
-    if (tickerList.length > 0) {
-        const stockDetails = await dd_stock.findAll({
-            attributes: [
-                "ticker_name",
-                "ticker_id",
-                "stock_security_code",
-                "stock_isin_no",
-                "ticker_exchange",
-                "ticker_price",
-            ],
-            where: { ticker_id: { [Op.in]: tickerIds } },
-            group: ["stock_security_code"],
+        const tickerList = await dd_stock_price_range.findAll({
+            attributes: ["ticker_id"],
+            where: { deleted_stock: 0 },
             raw: true,
         });
 
-        const bseSecurityCodeList = stockDetails
-            .filter((t) => t.ticker_exchange === "BSE")
-            .map((t) => t.stock_security_code);
+        const tickerIds = tickerList.map(t => t.ticker_id);
 
-        const nseSecurityCodeList = stockDetails
-            .filter((t) => t.ticker_exchange === "NSE")
-            .map((t) => t.stock_security_code);
+        if (tickerList.length > 0) {
+            const stockDetails = await dd_stock.findAll({
+                attributes: [
+                    "ticker_name",
+                    "ticker_id",
+                    "stock_security_code",
+                    "stock_isin_no",
+                    "ticker_exchange",
+                    "ticker_price",
+                ],
+                where: { ticker_id: { [Op.in]: tickerIds } },
+                group: ["stock_security_code"],
+                raw: true,
+            });
 
-        await startAngelOneSmartAPIWebsocketStreaming2POINT0(jwtToken, feedToken, bseSecurityCodeList, nseSecurityCodeList);
+            const bseSecurityCodeList = stockDetails
+                .filter((t) => t.ticker_exchange === "BSE")
+                .map((t) => t.stock_security_code);
+
+            const nseSecurityCodeList = stockDetails
+                .filter((t) => t.ticker_exchange === "NSE")
+                .map((t) => t.stock_security_code);
+
+            await startAngelOneSmartAPIWebsocketStreaming2POINT0(jwtToken, feedToken, bseSecurityCodeList, nseSecurityCodeList);
+        }
+    } catch (error) {
+        console.log("error in restartWebSocket2POINT0", error);
+        throw error;
     }
 }
 

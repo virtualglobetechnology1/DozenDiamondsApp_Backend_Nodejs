@@ -77,7 +77,7 @@ const {
   tickerQueueProcessor,
 } = require("./helpers/queues/tickerQueueProcessor");
 const {
-  initializeSocketsForOpenOrders,
+  initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { awsHealth } = require("./controllers/health/healthController");
 const {
@@ -362,7 +362,7 @@ app.get("/", function (req, res) {
 
 cronJobs();
 // tickerQueueProcessor();
-initializeSocketsForOpenOrders();
+initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
 cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
 server.on("upgrade", (request, socket, head) => {

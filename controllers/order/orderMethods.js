@@ -2568,9 +2568,6 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             partialOrderDetails.order_ladder_id
           );
 
-          await updateNumberOfTradesCountOfLadder(
-            partialOrderDetails.order_ladder_id
-          );
           await updateOrderPerformanceParameters(
             partialOrderDetails.order_id,
             null,
@@ -2696,7 +2693,6 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
     }
   } catch (error) {
     console.log("error", error);
-    errorResponse(res, 500);
   }
   return checkPartialOrderExecuted;
 };
@@ -3492,11 +3488,24 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         totalRealizedProfit,
         res
       );
-      await updateOrdersTradeRelationParameters(
+      const orderTradeData = await updateOrdersTradeRelationParameters(
         partialOrderDetails.order_id,
         null,
         partialOrderDetails.order_ladder_id,
         null,
+        res
+      );
+
+      await updateOrderStatusParameters(
+        partialOrderDetails.order_id,
+        "CLOSED",
+        brokerOrderDetails.executedUnits,
+        cashGain,
+        brokerOrderDetails.executedPrice,
+        partialOrderDetails.order_lad_current_quantity,
+        orderTradeData.trade_total_units, //total trade units
+        orderTradeData.ot_order_closed_units,
+        orderTradeData.ot_trade_units,
         res
       );
 
@@ -3721,11 +3730,24 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         null,
         res
       );
-      await updateOrdersTradeRelationParameters(
+      const orderTradeData = await updateOrdersTradeRelationParameters(
         partialOrderDetails.order_id,
         null,
         partialOrderDetails.order_ladder_id,
         null,
+        res
+      );
+
+      await updateOrderStatusParameters(
+        partialOrderDetails.order_id,
+        "CLOSED",
+        brokerOrderDetails.executedUnits,
+        cashGain,
+        brokerOrderDetails.executedPrice,
+        partialOrderDetails.order_lad_current_quantity,
+        orderTradeData.trade_total_units, //total trade units
+        orderTradeData.ot_order_closed_units,
+        orderTradeData.ot_trade_units,
         res
       );
 
@@ -7673,3 +7695,5 @@ module.exports = {
   createSellOrderTradeRelation,
   createSellOrderTradeRelationForClosePosition,
 };
+
+

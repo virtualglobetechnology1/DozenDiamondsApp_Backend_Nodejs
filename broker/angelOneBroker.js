@@ -21,6 +21,10 @@ class AngelOneBroker extends BrokerInterface {
     return await this.brokerWebSocketService.restartWebSocket2POINT0(jwtToken, feedToken);
   }
 
+  async startAngelOneSocketPrice() {
+    return await this.brokerWebSocketController.startAngelOneSocketPrice();
+  }
+
   async getFundsAndMargin() {
     try {
       return await angelOneFundsAndMargins(this.userId);

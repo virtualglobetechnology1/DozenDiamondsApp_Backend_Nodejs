@@ -18,11 +18,11 @@ const ladderSchema = Joi.object({
   lad_cash_assigned: Joi.number().precision(2).positive().required(),
 
   // 💡 Accept null or positive number
-  estimated_extra_cash_per_month: Joi.number()
-    .precision(2)
-    .min(0) // Allows zero and positive numbers
-    .allow(null)
-    .required(),
+  // estimated_extra_cash_per_month: Joi.number()
+  //   .precision(2)
+  //   .min(0) // Allows zero and positive numbers
+  //   .allow(null)
+  //   .required(),
 });
 
 const addCashToLadderSchema = Joi.object({

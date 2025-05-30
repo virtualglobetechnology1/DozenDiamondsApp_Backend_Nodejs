@@ -7,8 +7,6 @@ const { convertToUnits } = require("../../reuse/conversion");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
-const webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
-let processingWebSocket2POINT0Interval = null;
 
 const fetchAllPreviousOrderCancelledByBroker = async () => {
     const ordersCancelByBroker = await dd_orders.findAll({
@@ -384,7 +382,5 @@ module.exports = {
     fetchOrderDetailsByBrokerGttOrderId,
     userSockets,
     userSocketConnecting,
-    webSocket2POINT0,
-    processingWebSocket2POINT0Interval,
     handleAngelOneErrorStatus
 }
