@@ -148,8 +148,8 @@ const implementTheLadder = async (req, res, next) => {
       lad_cash_assigned,
       estimated_extra_cash_per_month
     } = req.body;
- 
-    
+
+
 
     let stockDetails = {};
     let ticker = null;
@@ -207,7 +207,7 @@ const implementTheLadder = async (req, res, next) => {
         lad_cash_assigned: lad_cash_assigned,
         recent_run: recentRun?.dataValues?.recent_run_id,
         lad_inactivate_time: lad_inactivate_time,
-        estimated_extra_cash_per_month:estimated_extra_cash_per_month
+        estimated_extra_cash_per_month: estimated_extra_cash_per_month
       },
       { transaction }
     );
@@ -305,7 +305,7 @@ const implementTheLadder = async (req, res, next) => {
       where: { ticker_id: lad_ticker_id },
       transaction,
     });
-    
+
     await updatePrevClosePriceInDDStockTbl(
       stockDetails.ticker_security_code,
       stockExchange
@@ -3259,7 +3259,7 @@ const updateLadderTargetPrice = async (req, res) => {
 
     const ladderUpdate = await modifyLadder(lad_id, id, ladderObject, res);
 
-    if(stock_to_be_bought == 0){
+    if (stock_to_be_bought == 0) {
       throw new BadRequestError("Stock to be bought must not me 0, adjust target price properly..")
     }
 
@@ -3308,6 +3308,21 @@ const updateLadderTargetPrice = async (req, res) => {
       }
 
       if (stock_to_be_bought > 0) {
+        const newCash =
+          convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
+        await dd_user_account_details.decrement(
+          {
+            account_unallocated_cash: newCash,
+            account_cash_for_new_ladders: newCash,
+          },
+          {
+            where: {
+              account_user_id: id,
+              isAccountDetailsDeleted: false,
+              account_trading_mode: ladderDetails.lad_trading_mode,
+            },
+          }
+        );
         const lastExecutedOrder = await dd_orders.findOne({
           attributes: ["order_id", "cumulative_executed_orders"],
           where: {
@@ -3723,8 +3738,22 @@ const updateLadderTargetPrice = async (req, res) => {
             res
           );
         }
-      } 
+      }
       else if (stock_to_be_bought < 0) {
+        const newCash = convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
+        await dd_user_account_details.increment(
+          {
+            account_unallocated_cash: -convertToCurrency(newCash),
+            account_cash_for_new_ladders: -convertToCurrency(newCash),
+          },
+          {
+            where: {
+              account_user_id: id,
+              isAccountDetailsDeleted: false,
+              account_trading_mode: ladderDetails.lad_trading_mode,
+            },
+          }
+        );
         const lastExecutedOrder = await dd_orders.findOne({
           attributes: ["order_id", "cumulative_executed_orders"],
           where: {
