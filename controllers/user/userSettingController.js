@@ -87,7 +87,7 @@ const  toggleTradingMode = async (req, res) => {
       raw: true,
     });
 
-    if (!existingAccount) {
+    if (trading_mode == "REALTIME-PAPER" && !existingAccount) {
       await dd_user_account_details.create({
         account_user_id: userId,
         account_funds_in_play: 1000000,

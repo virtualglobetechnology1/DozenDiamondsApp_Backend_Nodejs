@@ -10,6 +10,7 @@ const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 const { closeWebSocketConnection, angelOneWebsocketOrderStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
 const { notificationQueue } = require("../../../checkQueue");
 const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
+const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
 
 const angelOneCustomerLogin = async (req, res) => {
     try {
@@ -105,15 +106,30 @@ const angelOneCustomerLogin = async (req, res) => {
             const errorText = await response.text();
             throw new InternalServerError(`HTTP error ${response.status}: ${errorText}`);
         }
+
+         const recent_run = await dd_recent_run.findOne({
+              where: { user_id: userId, trading_mode: "REAL" },
+              raw: true,
+            });
+
             const FundsData = await response.json();
             console.log("Funds Data: ", FundsData);
 
             const unallocatedCash = FundsData?.data?.availablecash; 
          console.log("unallocatedCash", unallocatedCash);
+
              if (unallocatedCash !== undefined) {
-                await dd_user_account_details.update(
-                    { account_unallocated_cash: unallocatedCash },
-                    { where: { account_user_id: userId , account_trading_mode:"REAL" } }
+                await dd_user_account_details.create(
+                    {
+                        account_user_id:userId,
+                        account_funds_in_play:FundsData?.data?.net,
+                         account_cash_left: unallocatedCash,
+                         account_cash_deposit:unallocatedCash,
+                         account_unallocated_cash:unallocatedCash,
+                         account_cash_for_new_ladders:unallocatedCash,
+                         account_trading_mode:"REAL",
+                        recent_run: recent_run?.recent_run_id
+                    }
                 );
             }
             
