@@ -2484,8 +2484,6 @@ const startAngelOneSocketPrice = async () => {
         //         return null;
         //     });
 
-        console.log("_________sessionData_______", sessionData);
-
         while (!sessionData?.data) {
             sessionData = await smart_api
                 .generateSession("S60810286", "2244", `${token.otp}`)
@@ -2494,8 +2492,6 @@ const startAngelOneSocketPrice = async () => {
                     return null;
                 });
         }
-
-        console.log("sessionData_______", sessionData);
 
         if (sessionData) {
             const { jwtToken, feedToken } = sessionData.data;

@@ -8,7 +8,7 @@ module.exports = {
       console.log("In cronSchedulerToPlaceOrder scheduler");
 
       node_cron.schedule(
-        "45 10 * * *",  // Runs every day at 8:30 AM IST
+        "30 8 * * *",  // Runs every day at 8:30 AM IST
         async () => { await recreateRealTradingOrder(); },
         { timezone: "Asia/Kolkata" }
       );
@@ -21,7 +21,7 @@ module.exports = {
     try {
       console.log("In cronSchedulerToVerifyOrderBook scheduler");
       node_cron.schedule(
-        "*/1 * * * *",  // Runs every 15 minutes
+        "*/15 * * * *",  // Runs every 15 minutes
         async () => { await verifyOrderBookOfAllUser(); },
       );
     } catch (err) {

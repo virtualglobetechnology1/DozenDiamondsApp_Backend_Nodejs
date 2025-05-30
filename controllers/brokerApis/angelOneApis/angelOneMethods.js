@@ -768,7 +768,7 @@ const verifyOrderBookOfUser = async (userId) => {
 
 const verifyOrderBookOfAllUser = async () => {
     try {
-        console.log("In verifyOrderBookOfAllUser");
+        // console.log("In verifyOrderBookOfAllUser");
         const real_trading_users = await dd_broker.findAll({
             where: { broker_name: "ANGELONE" },
             attributes: ["reg_id"],
