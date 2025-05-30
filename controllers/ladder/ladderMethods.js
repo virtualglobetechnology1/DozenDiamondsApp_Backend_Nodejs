@@ -44,8 +44,10 @@ const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/an
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
-const { Sequelize } = require("sequelize");
+const { Sequelize, Op } = require("sequelize");
 const { create_user_activity } = require("../activity/activityMethods");
+const TradingService = require("../../broker/tradingService");
+const { dd_orders } = require("../../models/order/orderModel");
 
 const updateLadderParameters = async (
   ladId,
@@ -743,6 +745,88 @@ const getMarketPrice = async (ladderDetails) => {
     throw error;
   }
 }
+
+const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
+  try {
+    const user = { broker: "AngelOne", userId: userId };
+    const traTradingService = new TradingService(user);
+    const fundsAndMarginData = await traTradingService.getFundsAndMargin();
+
+    console.log("fundsAndMarginData", fundsAndMarginData);
+
+    let availableCashInBrokerAccount = convertToCurrency(fundsAndMarginData.availablecash);
+
+    const ladderList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_deleted: { [Op.eq]: 0 },
+        lad_trading_mode: "REAL",
+        isDeleteLadImp: false
+      },
+      raw: true
+    });
+
+    if (ladderList.length > 0) {
+      for (const ladderDetails of ladderList) {
+        ladderDetails.lad_initial_buy_executed // false mean initial buy not executed
+        if (ladderDetails.lad_initial_buy_executed == true) {
+          const holdingOrder = await dd_orders.findOne({
+            attributes: ["order_id", "order_open_price", "order_units"],
+            where: {
+              order_type: "BUY",
+              order_status: "OPEN",
+              order_trading_mode: "REAL",
+              isDeletedOrders: false,
+              order_follow_up: "Cash_holding_order",
+              order_ladder_id: ladderDetails.lad_id
+            },
+            raw: true
+          });
+
+          console.log("__holdingOrder", holdingOrder);
+
+          if (holdingOrder) {
+            const holdingOrderValue = convertToCurrency(holdingOrder.order_open_price) * convertToUnits(holdingOrder.order_units);
+            availableCashInBrokerAccount = availableCashInBrokerAccount - holdingOrderValue;
+          }
+
+          const replicateOrderList = await dd_orders.findAll({
+            attributes: ["order_id", "order_open_price", "order_units"],
+            where: {
+              order_type: "BUY",
+              order_status: "OPEN",
+              order_trading_mode: "REAL",
+              isDeletedOrders: false,
+              order_follow_up: "replicate_trade_no_follow_up"
+            },
+            raw: true
+          });
+
+          if (replicateOrderList.length > 0) {
+            for (const replicateOrder of replicateOrderList) {
+              const replicateOrderValue = convertToCurrency(replicateOrder.order_open_price) * convertToUnits(replicateOrder.order_units);
+              availableCashInBrokerAccount = availableCashInBrokerAccount - replicateOrderValue;
+            }
+          }
+        }
+        else {
+          if (holdingOrder) {
+            availableCashInBrokerAccount = availableCashInBrokerAccount - convertToCurrency(ladderDetails.lad_cash_allocated);
+          }
+        }
+      }
+    }
+
+    console.log("availableCashInBrokerAccount", availableCashInBrokerAccount);
+
+    const availableCash = availableCashInBrokerAccount;
+    if (convertToCurrency(availableCash) < convertToCurrency(new_cash_added)) {
+      throw new BadRequestError(`Cash must be less than or equal to the ${availableCash}.`);
+    }
+  } catch (error) {
+    throw error;
+  }
+}
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -757,5 +841,6 @@ module.exports = {
   decrementLadderCount,
   isBrokerHasEnoughCashProvideToUser,
   ordergenerator,
-  getMarketPrice
+  getMarketPrice,
+  checkIsBrokerHasEnoughCash
 };                                                                                                                                                                                                         

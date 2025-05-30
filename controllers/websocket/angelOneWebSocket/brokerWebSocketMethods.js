@@ -1,12 +1,14 @@
 const { Op } = require("sequelize");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
 const { dd_orders } = require("../../../models/order/orderModel");
-const { AuthorizationError, InternalServerError } = require("../../errorhandler/responseHandler");
+const { AuthorizationError, InternalServerError, BadRequestError, ForbiddenError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { create_user_activity } = require("../../activity/activityMethods");
 const { convertToUnits } = require("../../reuse/conversion");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
+const webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
+let processingWebSocket2POINT0Interval = null;
 
 const fetchAllPreviousOrderCancelledByBroker = async () => {
     const ordersCancelByBroker = await dd_orders.findAll({
@@ -143,6 +145,105 @@ const handleAngelOneWebSocketOrderStatusError = (error) => {
     }
 };
 
+const handleAngelOneErrorStatus = (error) => {
+    try {
+        const code = error.errorcode;
+        if (code == "AG8001") {
+            console.log("Invalid authentication token. Please log in to your Angel One account again.")
+            throw new AuthorizationError("Invalid authentication token. Please log in to your Angel One account again.", 401);
+        }
+        else if (code == "AG8002") {
+            throw new AuthorizationError("Authentication token has expired. Please log in to your Angel One account again.", 401);
+        }
+        else if (code == "AG8002") {
+            throw new AuthorizationError("Authentication token has expired. Please log in to your Angel One account again.", 401);
+        }
+        else if (code == "AG8003") {
+            throw new AuthorizationError("Authentication token is missing. Please log in to your Angel One account.", 401);
+        }
+        else if (code == "AB8050") {
+            throw new AuthorizationError("Invalid refresh token. Please log in to your Angel One account again.", 401);
+        }
+        else if (code == "AB1000") {
+            throw new AuthorizationError("Refresh token has expired. Please log in to your Angel One account again.", 401);
+        }
+        else if (code == "AB1001") {
+            throw new BadRequestError("Invalid email format. Please enter a valid email address registered with Angel One.", 400);
+        }
+        else if (code == "AB1002") {
+            throw new BadRequestError("Password length is invalid. Please follow Angel One's password requirements.", 400);
+        }
+        else if (code == "AB1003") {
+            throw new BadRequestError("A user with this email already exists in Angel One.", 409);
+        }
+        else if (code == "AB1004") {
+            throw new InternalServerError("Something went wrong on Angel One. Please try again later.", 500, "Please re-login to your broker account.");
+        }
+        else if (code == "AB1005") {
+            throw new BadRequestError("Invalid user type. Only 'USER' type is allowed in Angel One.", 400);
+        }
+        else if (code == "AB1006") {
+            throw new ForbiddenError("Your Angel One account is blocked from trading. Please contact Angel One support.", 403);
+        }
+        else if (code == "AB1007") {
+            throw new InternalServerError("Invalid Token", 502, "Invalid Token, An error occurred while processing the request through Angel One’s AMX system. Please re-login to your broker account.");
+        }
+        else if (code == "AB1008") {
+            throw new BadRequestError("Invalid order variety specified in your Angel One request.", 400);
+        }
+        else if (code == "AB1009") {
+            throw new NotFoundError("The specified symbol was not found in Angel One.", 404);
+        }
+        else if (code == "AB1010") {
+            throw new AuthorizationError("Angel One AMX session has expired. Please re-authenticate.", 401);
+        }
+        else if (code == "AB1011") {
+            throw new AuthorizationError("You are not logged in to Angel One. Please log in to continue.", 401);
+        }
+        else if (code == "AB1012") {
+            throw new BadRequestError("Invalid product type specified in the Angel One request.", 400);
+        }
+        else if (code == "AB1013") {
+            throw new NotFoundError("Order not found in your Angel One account. Please check the order ID.", 404);
+        }
+        else if (code == "AB1014") {
+            throw new NotFoundError("Trade not found in Angel One. Please verify the trade ID.", 404);
+        }
+        else if (code == "AB1015") {
+            throw new NotFoundError("Holding not found in your Angel One portfolio.", 404);
+        }
+        else if (code == "AB1016") {
+            throw new NotFoundError("Position not found in Angel One.", 404);
+        }
+        else if (code == "AB1017") {
+            throw new BadRequestError("Failed to convert position in Angel One. Please try again.", 400);
+        }
+        else if (code == "AB1018") {
+            throw new InternalServerError("Failed to retrieve symbol details from Angel One. Please try again later.", 502);
+        }
+        else if (code == "AB2000") {
+            throw new InternalServerError("An unknown error occurred on Angel One.", 500);
+        }
+        else if (code == "AB2001") {
+            throw new InternalServerError("Internal server error on Angel One. Please try again later.", 500);
+        }
+        else if (code == "AB1031") {
+            throw new BadRequestError("The old password does not match your Angel One account.", 400);
+        }
+        else if (code == "AB1032") {
+            throw new NotFoundError("User not found in Angel One. Please check the user details.", 404);
+        }
+        else if (code == "AB2002") {
+            throw new ForbiddenError("ROBO order placement is currently blocked by Angel One.", 403);
+        }
+        else if (code == "AB4008") {
+            throw new BadRequestError("Order tag must be less than 20 characters for Angel One.", 400);
+        }
+    } catch (error) {
+        throw error
+        // reject(error);
+    }
+};
 const fetchUserOpenOrder = async (user_id, trading_mode) => {
     return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode }, raw: true });
 }
@@ -258,7 +359,9 @@ const fetchGttOpenOrderListByTickerIds = async (tickerIds) => {
             order_trading_mode: "REAL",
             isDeletedOrders: false,
             order_ticker_id: tickerIds,
-            broker_gtt_id: { [Op.ne]: null }
+            broker_uid: null,
+            broker_gtt_id: { [Op.ne]: null },
+            order_follow_up: { [Op.ne]: "Cash_holding_order" }
         },
         raw: true
     });
@@ -280,5 +383,8 @@ module.exports = {
     fetchGttOpenOrderListByTickerIds,
     fetchOrderDetailsByBrokerGttOrderId,
     userSockets,
-    userSocketConnecting
+    userSocketConnecting,
+    webSocket2POINT0,
+    processingWebSocket2POINT0Interval,
+    handleAngelOneErrorStatus
 }

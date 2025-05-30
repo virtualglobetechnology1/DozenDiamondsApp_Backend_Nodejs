@@ -31,8 +31,6 @@ const StockPriceHistory = require("../../models/StockPriceHistory/StockPriceHist
 const { log } = require("console");
 const StockPriceInsertLog = require("../../models/StockPriceHistory/StockPriceInsertLog.model");
 const { dd_stock_price_range } = require("../../models/stock/stockPriceRangeModel");
-const { checkToConvertGttOrderToLimitOrder } = require("./angelOneWebSocket/brokerWebSocketController");
-const { tickerQueue } = require("../../checkQueue");
 
 const openAngelOneWebSocket = async (jwtToken, feedToken) => {
   // 1. Get user's selected stocks

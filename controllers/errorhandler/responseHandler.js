@@ -100,7 +100,7 @@ class BadRequestError extends Error {
 class SessionRequestError extends Error {
   constructor(message, statusCode = 422, description) {
     super(message);
-    this.name = "SessionRequestError"
+    this.name = "SessionRequestError";
     this.statusCode = statusCode;
     this.code = statusCode;
     this.description = description || message;
@@ -117,7 +117,7 @@ class InternalServerError extends Error {
     this.name = "InternalServerError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description ;
+    this.description = description;
   }
 }
 
@@ -140,7 +140,6 @@ class AuthorizationError extends Error {
     this.description = description || message;
   }
 }
-
 
 class ForbiddenError extends Error {
   constructor(message, statusCode = 403, description) {
@@ -171,6 +170,5 @@ module.exports = {
   ForbiddenError,
   UnauthorizedError,
   AuthorizationError,
-  SessionRequestError
+  SessionRequestError,
 };
-

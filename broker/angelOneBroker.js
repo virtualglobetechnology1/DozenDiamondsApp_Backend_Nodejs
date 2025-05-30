@@ -10,10 +10,15 @@ class AngelOneBroker extends BrokerInterface {
     super();
     this.userId = userId;
     this.brokerWebSocketController = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+    this.brokerWebSocketService = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketService");
   }
 
   async webSocketOrderStatus(userId, options) {
     return await this.brokerWebSocketController.angelOneWebsocketOrderStatus(userId);
+  }
+
+  async restartWebSocket2POINT0(jwtToken, feedToken) {
+    return await this.brokerWebSocketService.restartWebSocket2POINT0(jwtToken, feedToken);
   }
 
   async getFundsAndMargin() {
