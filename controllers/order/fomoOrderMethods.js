@@ -174,8 +174,8 @@ const executePartialSellOrder = async (
       await modifyLadder(lad_id, user_id, ladderObject);
       await dd_user_account_details.increment(
         {
-          account_unallocated_cash: cashWithdrawn,
-          account_cash_for_new_ladders: cashWithdrawn,
+          account_unallocated_cash: -convertToCurrency(cashWithdrawn),
+          account_cash_for_new_ladders: -convertToCurrency(cashWithdrawn),
         },
         {
           where: {
@@ -478,9 +478,9 @@ const executePartialBuyOrder = async (
       });
 
       // if (ladderDetails.lad_trading_mode !== "REAL") {
-        if (cashAdded > account_details.account_unallocated_cash) {
-          throw new Error("Cash Added should be smaller than Unallocated cash");
-        }
+      if (cashAdded > account_details.account_unallocated_cash) {
+        throw new BadRequestError("Cash Added should be smaller than Unallocated cash");
+      }
       // }
 
       await dd_user_account_details.decrement(

@@ -3467,6 +3467,22 @@ const updateLadderTargetPrice = async (req, res) => {
       }
 
       if (stock_to_be_bought > 0) {
+        const newCash =
+          convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
+        await dd_user_account_details.decrement(
+          {
+            account_unallocated_cash: newCash,
+            account_cash_for_new_ladders: newCash,
+          },
+          {
+            where: {
+              account_user_id: id,
+              isAccountDetailsDeleted: false,
+              account_trading_mode: ladderDetails.lad_trading_mode,
+            },
+          }
+        );
+
         const lastExecutedOrder = await dd_orders.findOne({
           where: {
             order_ladder_id: ladderDetails.lad_id,
@@ -3908,6 +3924,20 @@ const updateLadderTargetPrice = async (req, res) => {
           );
         }
       } else if (stock_to_be_bought < 0) {
+        const newCash = convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
+        await dd_user_account_details.increment(
+          {
+            account_unallocated_cash: -convertToCurrency(newCash),
+            account_cash_for_new_ladders: -convertToCurrency(newCash),
+          },
+          {
+            where: {
+              account_user_id: id,
+              isAccountDetailsDeleted: false,
+              account_trading_mode: ladderDetails.lad_trading_mode,
+            },
+          }
+        );
         const lastExecutedOrder = await dd_orders.findOne({
           where: {
             order_ladder_id: ladderDetails.lad_id,
