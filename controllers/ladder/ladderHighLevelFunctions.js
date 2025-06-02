@@ -49,9 +49,12 @@ const addFomoCash = async function (req, res) {
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: lad_user_id }
       const traTradingService = new TradingService(user);
-      await checkIsBrokerHasEnoughCash(new_cash_added, lad_user_id);
+      // await checkIsBrokerHasEnoughCash(new_cash_added, lad_user_id);
       const ltp_data = await traTradingService.getLatestPrice(ladderDetails.lad_ticker_id);
       currentPrice = ltp_data.ltp
+      if (new_cash_added > account_details.account_unallocated_cash) {
+        throw new BadRequestError("Cash Added should be smaller than Unallocated cash");
+      }
     } else {
       currentPrice = await findTickerPriceByLadIdFromDB(
         lad_user_id,

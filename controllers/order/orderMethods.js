@@ -33,6 +33,7 @@ const {
   calculateCashNeededForPreviousOrder,
   calculateNewExtraCashGenerated,
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
+  calculateCashNeededForCurrentOrder,
 } = require("../calculations/calculations");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 
@@ -2095,6 +2096,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           order_ladder_id: ladderId,
           order_follow_up: "PARTIAL_NO_FOLLOW_UP",
           order_status: "OPEN",
+          isDeletedOrders: false
         },
         raw: true,
       });
@@ -3552,6 +3554,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         null,
         res
       );
+
       const cashNeededForPreviousOrder =
         await calculateCashNeededForPreviousOrder(ladderDetails);
 
@@ -3647,6 +3650,52 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         userId,
         res
       );
+
+      const ladderData = await dd_ladders_implementation.findByPk(partialOrderDetails.order_ladder_id, { raw: true, });
+      const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+        cashHoldingOrder(
+          convertToCurrency(ladderData.lad_cash_needed),
+          convertToCurrency(ladderData.lad_initial_buy_price)
+        );
+
+      const lastExecutedOrder = await dd_orders.findOne({
+        attributes: ["order_id", "cumulative_executed_orders"],
+        where: {
+          order_ladder_id: partialOrderDetails.order_ladder_id,
+          order_status: "CLOSED",
+          isDeletedOrders: false,
+        },
+        raw: true,
+        order: [["createdAt", "DESC"]],
+      });
+
+      const buyHoldingOrderObject = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_ladder_name: ladderData.lad_name,
+        order_user_id: order.userId,
+        order_position_id: partialOrderDetails.order_position_id,
+        order_ladder_id: partialOrderDetails.order_ladder_id,
+        order_automated: 1,
+        order_open_price: actualLowerBuyOrderPrice,
+        order_trading_mode: partialOrderDetails.order_trading_mode,
+        order_units: unitsToBuyAtLowerPrice,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: partialOrderDetails.order_exchange,
+        order_ticker_id: partialOrderDetails.order_ticker_id,
+        order_stock_name: partialOrderDetails.order_stock_name,
+        previous_ladder_order_id: null,
+        order_follow_up: "Cash_holding_order",
+        cumulative_executed_orders:
+          lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
+        order_settled_trade_units: 0,
+        order_unsettled_trade_units: 0,
+      };
+
+      await modifyRealCashHoldingOrder(buyHoldingOrderObject);
     } else if (
       brokerOrderDetails.status == "Executed" &&
       brokerOrderDetails.orderType == "BUY"
@@ -3885,6 +3934,51 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         userId,
         res
       );
+
+      const ladderData = await dd_ladders_implementation.findByPk(partialOrderDetails.order_ladder_id, { raw: true, });
+      const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(
+        convertToCurrency(ladderData.lad_cash_needed),
+        convertToCurrency(ladderData.lad_initial_buy_price)
+      );
+
+      const lastExecutedOrder = await dd_orders.findOne({
+        attributes: ["order_id", "cumulative_executed_orders"],
+        where: {
+          order_ladder_id: partialOrderDetails.order_ladder_id,
+          order_status: "CLOSED",
+          isDeletedOrders: false,
+        },
+        raw: true,
+        order: [["createdAt", "DESC"]],
+      });
+
+      const buyHoldingOrderObject = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_ladder_name: ladderData.lad_name,
+        order_user_id: order.userId,
+        order_position_id: partialOrderDetails.order_position_id,
+        order_ladder_id: partialOrderDetails.order_ladder_id,
+        order_automated: 1,
+        order_open_price: actualLowerBuyOrderPrice,
+        order_trading_mode: partialOrderDetails.order_trading_mode,
+        order_units: unitsToBuyAtLowerPrice,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: partialOrderDetails.order_exchange,
+        order_ticker_id: partialOrderDetails.order_ticker_id,
+        order_stock_name: partialOrderDetails.order_stock_name,
+        previous_ladder_order_id: null,
+        order_follow_up: "Cash_holding_order",
+        cumulative_executed_orders:
+          lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
+        order_settled_trade_units: 0,
+        order_unsettled_trade_units: 0,
+      };
+
+      await modifyRealCashHoldingOrder(buyHoldingOrderObject);
     }
   } catch (error) {
     // console.log("error", error);
