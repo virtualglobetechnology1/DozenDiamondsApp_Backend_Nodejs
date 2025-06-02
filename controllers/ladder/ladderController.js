@@ -2621,6 +2621,39 @@ const updateLadderOrderSize = async (req, res) => {
       lad_num_of_steps_above: lad_num_of_steps_above,
       lad_num_of_steps_below: lad_num_of_steps_below,
     };
+
+    const ladder = await dd_ladders_implementation.findOne({
+      where: {
+        lad_id: lad_id,
+        lad_user_id: id,
+      },
+    });
+
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: {
+        user_id: id,
+        us_ticker_id: ladder.lad_ticker_id,
+        isDeleteUserStock: false,
+      },
+      raw: true,
+    });
+
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: ladder.lad_ticker_id,
+      },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+
+    let currentPrice;
+    if (ladder.lad_trading_mode == "REALTIME-PAPER") {
+      currentPrice = convertToCurrency(ltpStockPrice.ticker_price);
+    } else if (ladder.lad_trading_mode === "SIMULATION-PAPER") {
+      currentPrice = convertToCurrency(stockData.us_simulated_price);
+    }
+
     const ladderUpdate = await modifyLadder(lad_id, id, ladderObject);
     if (ladderUpdate) {
       // Cancel both the buy sell order
@@ -2630,6 +2663,7 @@ const updateLadderOrderSize = async (req, res) => {
           order_ladder_id: lad_id,
           order_status: "OPEN",
           order_follow_up: "Buy&Sell",
+          isDeletedOrders: false
         },
       });
 
@@ -2682,7 +2716,7 @@ const updateLadderOrderSize = async (req, res) => {
         order_ladder_id: ladderDetails.lad_id,
         order_automated: 1,
         order_open_price:
-          parseFloat(lad_last_trade_order_price) + ladderStepSize,
+          parseFloat(currentPrice) + ladderStepSize,
         order_trading_mode: ladderDetails.lad_trading_mode,
         order_units: -ladderDefaultBuySellQty,
         order_closed_units: 0,
@@ -2691,7 +2725,7 @@ const updateLadderOrderSize = async (req, res) => {
         order_exchange: ladderDetails.lad_exchange,
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
-        previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+        previous_ladder_order_id: null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
@@ -2810,7 +2844,7 @@ const updateLadderOrderSize = async (req, res) => {
         order_ladder_id: ladderDetails.lad_id,
         order_automated: 1,
         order_open_price:
-          convertToCurrency(lad_last_trade_order_price) -
+          convertToCurrency(currentPrice) -
           convertToCurrency(ladderStepSize),
         order_trading_mode: ladderDetails.lad_trading_mode,
         order_units: ladderDefaultBuySellQty,
@@ -2820,7 +2854,7 @@ const updateLadderOrderSize = async (req, res) => {
         order_exchange: ladderDetails.lad_exchange,
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
-        previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+        previous_ladder_order_id: null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
@@ -2939,6 +2973,36 @@ const updateLadderStepSize = async (req, res) => {
       lad_num_of_steps_below: lad_num_of_steps_below,
       lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
     };
+    const ladder = await dd_ladders_implementation.findOne({
+      where: {
+        lad_id: lad_id,
+        lad_user_id: id,
+      },
+    });
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: {
+        user_id: id,
+        us_ticker_id: ladder.lad_ticker_id,
+        isDeleteUserStock: false,
+      },
+      raw: true,
+    });
+
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: ladder.lad_ticker_id,
+      },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+
+    let currentPrice;
+    if (ladder.lad_trading_mode == "REALTIME-PAPER") {
+      currentPrice = convertToCurrency(ltpStockPrice.ticker_price);
+    } else if (ladder.lad_trading_mode === "SIMULATION-PAPER") {
+      currentPrice = convertToCurrency(stockData.us_simulated_price);
+    }
 
     const ladderUpdate = await modifyLadder(lad_id, id, ladderObject);
 
@@ -2996,7 +3060,7 @@ const updateLadderStepSize = async (req, res) => {
         order_ladder_id: ladderDetails.lad_id,
         order_automated: 1,
         order_open_price:
-          parseFloat(lad_last_trade_order_price) + ladderStepSize,
+          parseFloat(currentPrice) + ladderStepSize,
         order_trading_mode: ladderDetails.lad_trading_mode,
         order_units: -ladderDefaultBuySellQty,
         order_closed_units: 0,
@@ -3005,7 +3069,7 @@ const updateLadderStepSize = async (req, res) => {
         order_exchange: ladderDetails.lad_exchange,
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
-        previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+        previous_ladder_order_id: null,
         cumulative_executed_orders:
           lastExecutedOrder.cumulative_executed_orders,
         order_lad_unsold_stocks_cash_gain: 0.0,
@@ -3123,7 +3187,7 @@ const updateLadderStepSize = async (req, res) => {
         order_ladder_id: ladderDetails.lad_id,
         order_automated: 1,
         order_open_price:
-          parseFloat(lad_last_trade_order_price) - ladderStepSize,
+          parseFloat(currentPrice) - ladderStepSize,
         order_trading_mode: ladderDetails.lad_trading_mode,
         order_units: ladderDefaultBuySellQty,
         order_closed_units: 0,
@@ -3132,7 +3196,7 @@ const updateLadderStepSize = async (req, res) => {
         order_exchange: ladderDetails.lad_exchange,
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
-        previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+        previous_ladder_order_id: null,
         cumulative_executed_orders:
           lastExecutedOrder.cumulative_executed_orders,
         order_lad_unsold_stocks_cash_gain: 0.0,

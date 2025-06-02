@@ -5367,7 +5367,7 @@ const executeOrderForSimulation = async (
               await create_user_activity(
                 `Order to cancel is ${orderToCancel.order_id}.`,
                 userId,
-                2707,
+                ladderDetails.lad_id,
                 {},
                 "Calculate Details",
                 2,
