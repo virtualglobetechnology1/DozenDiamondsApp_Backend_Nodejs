@@ -361,6 +361,7 @@ const implementTheLadder = async (req, res, next) => {
     await transaction.commit();
     next();
   } catch (error) {
+    console.log("here is the error: ", error);
     await transaction.rollback();
     const userId = convertToUnits(req.params.id);
 
@@ -2283,7 +2284,9 @@ const mergeLadders = async (req, res) => {
       order_position_id: merge_ladder_data.lad_position_id,
       order_automated: true,
       order_ladder_id: mergedLadderId,
-      order_open_price: convertToCurrency(currentPrice) + convertToCurrency(merge_ladder_data.lad_step_size),
+      order_open_price:
+        convertToCurrency(currentPrice) +
+        convertToCurrency(merge_ladder_data.lad_step_size),
       order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: -merge_ladder_data.lad_default_buy_sell_quantity,
       order_closed_units: 0,
@@ -2378,7 +2381,9 @@ const mergeLadders = async (req, res) => {
       order_position_id: merge_ladder_data.lad_position_id,
       order_automated: true,
       order_ladder_id: mergedLadderId,
-      order_open_price: convertToCurrency(currentPrice) - convertToCurrency(merge_ladder_data.lad_step_size),
+      order_open_price:
+        convertToCurrency(currentPrice) -
+        convertToCurrency(merge_ladder_data.lad_step_size),
       order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: merge_ladder_data.lad_default_buy_sell_quantity,
       order_closed_units: 0,
@@ -2669,7 +2674,7 @@ const updateLadderOrderSize = async (req, res) => {
           order_ladder_id: lad_id,
           order_status: "OPEN",
           order_follow_up: "Buy&Sell",
-          isDeletedOrders : false
+          isDeletedOrders: false,
         },
         raw: true,
       });
@@ -3883,7 +3888,8 @@ const updateLadderTargetPrice = async (req, res) => {
           );
         }
       } else if (stock_to_be_bought < 0) {
-        const newCash = convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
+        const newCash =
+          convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
         await dd_user_account_details.increment(
           {
             account_unallocated_cash: -convertToCurrency(newCash),
@@ -4627,9 +4633,11 @@ const moveFundsToLadder = async (req, res) => {
             res
           );
 
-          const sellPrice = convertToCurrency(ladderStepSize) + convertToCurrency(currentPrice);
+          const sellPrice =
+            convertToCurrency(ladderStepSize) + convertToCurrency(currentPrice);
           const sellQty = -convertToUnits(ladderDefaultBuySellQty);
-          const buyPrice = convertToCurrency(currentPrice) - convertToCurrency(ladderStepSize);
+          const buyPrice =
+            convertToCurrency(currentPrice) - convertToCurrency(ladderStepSize);
           const buyQty = convertToUnits(ladderDefaultBuySellQty);
 
           await create_user_activity(
@@ -4944,7 +4952,7 @@ const makeCashEmpty = async (req, res) => {
         where: {
           order_ladder_id: lad_id,
           order_status: "OPEN",
-          isDeletedOrders: false
+          isDeletedOrders: false,
         },
         raw: true,
       });
