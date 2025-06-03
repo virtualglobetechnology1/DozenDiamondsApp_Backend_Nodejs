@@ -834,21 +834,21 @@ const generateMpin = async (req, res) => {
 };
 
 const validateMpin = async (req, res) => {
-  // const transaction = await sequelizeInstance.transaction({
-  //   isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED,
-  // });
+  const transaction = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED,
+  });
   try {
     const { mPinNo, userId, fcm_token } = req.body;
 
     if (isEmptyOrSpaces(mPinNo)) {
-      // await transaction.rollback();
+      await transaction.rollback();
       return errorResponse(
         res,
         new BadRequestError("Missing M-PIN", 400, "Please provide your M-PIN."),
         req.url
       );
     } else if (isEmptyOrSpaces(userId)) {
-      // await transaction.rollback();
+      await transaction.rollback();
       return errorResponse(
         res,
         new NotFoundError(
@@ -862,7 +862,7 @@ const validateMpin = async (req, res) => {
       const user = await dd_registrations.findByPk(userId);
 
       if (!user) {
-        // await transaction.rollback();
+        await transaction.rollback();
         return errorResponse(
           res,
           new NotFoundError(
@@ -887,7 +887,7 @@ const validateMpin = async (req, res) => {
       });
 
       if (!mpinExist) {
-        // await transaction.rollback();
+        await transaction.rollback();
         return errorResponse(
           res,
           new BadRequestError(
@@ -915,7 +915,7 @@ const validateMpin = async (req, res) => {
           );
         } catch (auditError) {
           console.error("Audit creation failed:", auditError.message);
-          // await transaction.rollback(); // <-- rollback here if audit fails
+          await transaction.rollback(); // <-- rollback here if audit fails
           return errorResponse(
             res,
             new InternalServerError(
@@ -928,7 +928,7 @@ const validateMpin = async (req, res) => {
         }
       }
 
-      // await transaction.commit(); // <-- Commit after everything succeeds
+      await transaction.commit(); // <-- Commit after everything succeeds
 
       return successResponse(res, 200, "M-PIN is validated successfully!", {
         description: "M-PIN validation successful",
@@ -937,7 +937,7 @@ const validateMpin = async (req, res) => {
     }
   } catch (err) {
     console.error("Validate M-PIN error:", err);
-    // await transaction.rollback(); // <-- rollback in catch
+    await transaction.rollback(); // <-- rollback in catch
     return errorResponse(
       res,
       new InternalServerError(
