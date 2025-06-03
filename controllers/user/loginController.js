@@ -920,14 +920,15 @@ const validateMpin = async (req, res) => {
             req.url
           );
         }
-        // return res.status(200).send({
-        //   status: true,
-        //   message: "M-PIN is validated successfully!",
-        //   success: {
-        //     description: "M-PIN validation successful",
-        //     suggestion: "You can now proceed with your request.",
-        //   },
-        // });
+        await transaction.commit(); // <-- Commit after everything succeeds
+        return res.status(200).send({
+          status: true,
+          message: "M-PIN is validated successfully!",
+          success: {
+            description: "M-PIN validation successful",
+            suggestion: "You can now proceed with your request.",
+          },
+        });
       } else {
         await transaction.rollback();
         return res.status(400).send({
@@ -939,13 +940,6 @@ const validateMpin = async (req, res) => {
           },
         });
       }
-
-      await transaction.commit(); // <-- Commit after everything succeeds
-
-      return successResponse(res, 200, "M-PIN is validated successfully!", {
-        description: "M-PIN validation successful",
-        suggestion: "You can now proceed with your request.",
-      });
     }
   } catch (err) {
     console.error("Validate M-PIN error:", err);
