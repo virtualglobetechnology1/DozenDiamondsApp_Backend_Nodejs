@@ -15,10 +15,11 @@ const {
   validateMaxStockLimit,
 } = require("../../middleware/validate");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
 selectedStockRouter.post(
-  "/user/:id/selected-stock/add",
-  auth,
+  "/user/selected-stock/add",
+  verifyUserToken,
   isAuthenticated,
   validateAddStockInSstbl,
   validateMaxStockLimit,
@@ -26,33 +27,32 @@ selectedStockRouter.post(
   addStockInSstbl
 );
 selectedStockRouter.delete(
-  "/user/:id/selected-stock/remove",
-  auth,
+  "/user/selected-stock/remove",
+  verifyUserToken,
   isAuthenticated,
   validateAddStockInSstbl,
   removeStockInSstbl
 );
 selectedStockRouter.get(
-  "/user/:id/selected-stock/fetch",
-  auth,
+  "/user/selected-stock/fetch",
+  verifyUserToken,
   isAuthenticated,
   checkCurrentTradingMode,
   fetchStocksInSstbl
 );
 
 selectedStockRouter.patch(
-  "/user/:id/selected-stock/update",
-  auth,
+  "/user/selected-stock/update",
+  verifyUserToken,
   isAuthenticated,
   updateCashAllocate
 );
 selectedStockRouter.get(
-  "/user/:id/selected-stock-with-ladder/fetch",
-  auth,
+  "/user/selected-stock-with-ladder/fetch",
+  verifyUserToken,
   isAuthenticated,
   fetchSsListWithLadderNames
 );
-
 
 selectedStockRouter.post("/send/otp", testSmsApi);
 

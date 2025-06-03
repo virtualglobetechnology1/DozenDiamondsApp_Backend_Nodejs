@@ -10,25 +10,30 @@ const {
   addStockInWatchList,
 } = require("../../controllers/watchList/watchListController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
 watchListRouter.post(
-  "/user/:id/watchlist/add",
-  auth,
+  "/user/watchlist/add",
+  verifyUserToken,
   isAuthenticated,
   checkCurrentTradingMode,
   addStockInWatchList
 );
 
-
 watchListRouter.get(
   "/user/:id/watchlist/fetch",
-  auth,
+  verifyUserToken,
   isAuthenticated,
   checkCurrentTradingMode,
   fetchStocksInWatchList
 );
 
-
-watchListRouter.delete("/user/:id/watchlist/remove", auth, isAuthenticated,checkCurrentTradingMode, removeStockInWatchList);
+watchListRouter.delete(
+  "/user/:id/watchlist/remove",
+  verifyUserToken,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  removeStockInWatchList
+);
 
 module.exports = watchListRouter;

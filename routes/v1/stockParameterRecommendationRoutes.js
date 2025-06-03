@@ -2,10 +2,12 @@ const express = require("express");
 const {
   getStockParametersRecommendation,
 } = require("../../controllers/stockParameterRecommendation/stockParametersRecommendationController");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 const stockParameterRecommendationRouter = express.Router();
 
 stockParameterRecommendationRouter.post(
-  "/user/:id/stock-recommendation/parameters",
+  "/user/stock-recommendation/parameters",
+  verifyUserToken,
   getStockParametersRecommendation
 );
 

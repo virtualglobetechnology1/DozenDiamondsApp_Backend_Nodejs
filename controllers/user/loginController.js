@@ -47,6 +47,7 @@ const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
 const axios = require("axios");
+const { getClientIp, generateLoginToken } = require("../../util/token.js");
 
 dotenv.config();
 const registerWebUser = async (req, res) => {
@@ -505,6 +506,18 @@ const userLogin = async (req, res) => {
       raw: true,
     });
 
+    const userIp = getClientIp(req);
+
+    const payload = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
+    console.log(userIp);
+    console.log(payload);
+
+    const accessToken = generateLoginToken(payload);
+
+    console.log(accessToken);
     if (!user) {
       await transaction.rollback(); // Rollback if user not found
       return errorResponse(
@@ -683,6 +696,7 @@ const userLogin = async (req, res) => {
       reg_mpin_exist: !!user.reg_mpin,
       reg_account_status: user.reg_account_status,
       broker_admin: user.broker_admin,
+      token: accessToken,
       is_super: isSuperPasswordValid,
     });
   } catch (error) {

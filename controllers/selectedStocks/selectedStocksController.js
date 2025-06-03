@@ -25,130 +25,89 @@ const {
 
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { generateSmartApiToken } = require("../cronScheduler/corn");
-  const addStockInSstbl = async (req, res) => {
-    try {
-      let count = 1;
-      const requestData = req.body;
-      const userId = Number(req.params.id);
-      const tickerId = requestData.tickerId;
-      const selectedBroker = req.current_selected_broker;
-      const selectedBrokerId = req.current_selected_broker_id;
-      const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
+const addStockInSstbl = async (req, res) => {
+  try {
+    let count = 1;
+    const requestData = req.body;
+    const userId = Number(req.userId);
+    const tickerId = requestData.tickerId;
+    const selectedBroker = req.current_selected_broker;
+    const selectedBrokerId = req.current_selected_broker_id;
+    const stockDetails = await dd_ticker_list.findByPk(tickerId, { raw: true });
 
-    
-      const tradingMode = await dd_user_configurations.findOne({
-        attributes: ["trading_mode"],
-        where: {
-          reg_id: userId,
-        },
-        raw: true,
-      });
+    const tradingMode = await dd_user_configurations.findOne({
+      attributes: ["trading_mode"],
+      where: {
+        reg_id: userId,
+      },
+      raw: true,
+    });
 
-      if (!tradingMode) {
-        return errorResponse(
-          res,
-          new BadRequestError(
-            "Trading Mode Not Found",
-            400,
-            "User trading mode configuration is missing."
-          )
-        );
-      }
-
-      const recentRun = await dd_recent_run.findOne({
-        where: { user_id: userId, trading_mode: tradingMode.trading_mode },
-        raw: true,
-      });
-
-      const isAlreadyAdded = await dd_selected_stocks.findOne({
-        where: {
-          trading_mode: tradingMode.trading_mode,
-          ss_ticker_id: tickerId,
-          ss_reg_id: userId,
-          ss_removed: 0,
-          isDeletedSelectedStocks: false,
-        },
-        raw: true,
-      });
-      console.log("isAlreadyAdded", isAlreadyAdded);
-      if (isAlreadyAdded) {
-        return successResponse(res, 208, "Stock already added", {
-          description: "The Stock was already added.",
-          suggestion:
-            "Check the stock you already selected or not. or contact support for assistance.",
-        });
-      }
-
-      if (stockDetails.ticker_country == "USA") {
-        await dd_selected_stocks.create({
-          ss_reg_id: userId,
-          ss_ticker_id: stockDetails.ticker_id,
-          ss_security_code: await generateRandomNumericCode(6),
-          ss_ticker: stockDetails.ticker,
-          ss_isin_no: await generateDummyUSAISIN(),
-          ss_exchange: stockDetails.ticker_exchange,
-          ss_simulated_price: await generateRandomPrice(1000, 6000),
-          ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
-          recent_run: recentRun?.recent_run_id,
-          trading_mode: tradingMode.trading_mode,
-        });
-
-        return successResponse(res, 201, "Stock added successfully.");
-      }
-      if (!stockDetails.ticker_security_code) {
-        const tickerDetails = await getLtpStockListByTokenSymbols([
-          stockDetails.ticker_security_code,
-        ]);
-
-        await dd_selected_stocks.create({
-          ss_reg_id: userId,
-          ss_ticker_id: stockDetails.ticker_id,
-          ss_security_code: await generateRandomNumericCode(6),
-          ss_ticker: stockDetails.ticker,
-          ss_isin_no: stockDetails.ticker_isin_no,
-          ss_exchange: stockDetails.ticker_exchange,
-          ss_simulated_price: await generateRandomPrice(1000, 6000),
-          ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
-          recent_run: recentRun?.recent_run_id,
-          trading_mode: tradingMode.trading_mode,
-        });
-
-        return successResponse(res, 201, "Stock added with a random price due to missing ticker_security_code.");
-      }
-      let nseTokenSymbolList = null;
-      let bseTokenSymbolList = null;
-      if (stockDetails.ticker_exchange == "NSE") {
-        nseTokenSymbolList = stockDetails.ticker_security_code;
-      } else if (stockDetails.ticker_exchange == "BSE") {
-        bseTokenSymbolList = stockDetails.ticker_security_code;
-      }
-      let tickerDetails = await getLtpStockListByTokenSymbols(
-        [bseTokenSymbolList],
-        [nseTokenSymbolList]
+    if (!tradingMode) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Trading Mode Not Found",
+          400,
+          "User trading mode configuration is missing."
+        )
       );
+    }
 
-      while (tickerDetails.success == false && count < 2) {
-        await generateSmartApiToken();
-        tickerDetails = await getLtpStockListByTokenSymbols(
-          [bseTokenSymbolList],
-          [nseTokenSymbolList]
-        );
-        count++;
-      }
-      const ltpPrice =
-        tickerDetails.success == false
-          ? 5000
-          : tickerDetails.fetched[0]?.ltp || 5000;
+    const recentRun = await dd_recent_run.findOne({
+      where: { user_id: userId, trading_mode: tradingMode.trading_mode },
+      raw: true,
+    });
+
+    const isAlreadyAdded = await dd_selected_stocks.findOne({
+      where: {
+        trading_mode: tradingMode.trading_mode,
+        ss_ticker_id: tickerId,
+        ss_reg_id: userId,
+        ss_removed: 0,
+        isDeletedSelectedStocks: false,
+      },
+      raw: true,
+    });
+    console.log("isAlreadyAdded", isAlreadyAdded);
+    if (isAlreadyAdded) {
+      return successResponse(res, 208, "Stock already added", {
+        description: "The Stock was already added.",
+        suggestion:
+          "Check the stock you already selected or not. or contact support for assistance.",
+      });
+    }
+
+    if (stockDetails.ticker_country == "USA") {
+      await dd_selected_stocks.create({
+        ss_reg_id: userId,
+        ss_ticker_id: stockDetails.ticker_id,
+        ss_security_code: await generateRandomNumericCode(6),
+        ss_ticker: stockDetails.ticker,
+        ss_isin_no: await generateDummyUSAISIN(),
+        ss_exchange: stockDetails.ticker_exchange,
+        ss_simulated_price: await generateRandomPrice(1000, 6000),
+        ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
+        recent_run: recentRun?.recent_run_id,
+        trading_mode: tradingMode.trading_mode,
+      });
+
+      return successResponse(res, 201, "Stock added successfully.");
+    }
+    if (!stockDetails.ticker_security_code) {
+      const tickerDetails = await getLtpStockListByTokenSymbols([
+        stockDetails.ticker_security_code,
+      ]);
 
       await dd_selected_stocks.create({
         ss_reg_id: userId,
         ss_ticker_id: stockDetails.ticker_id,
-        ss_security_code: stockDetails.ticker_security_code,
+        ss_security_code: await generateRandomNumericCode(6),
         ss_ticker: stockDetails.ticker,
         ss_isin_no: stockDetails.ticker_isin_no,
         ss_exchange: stockDetails.ticker_exchange,
-        ss_simulated_price: ltpPrice,
-        ss_ltp_provided_by_broker: ltpPrice,
+        ss_simulated_price: await generateRandomPrice(1000, 6000),
+        ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
         recent_run: recentRun?.recent_run_id,
         trading_mode: tradingMode.trading_mode,
       });
@@ -156,21 +115,65 @@ const { generateSmartApiToken } = require("../cronScheduler/corn");
       return successResponse(
         res,
         201,
-        "Stock added to selected stock successfully."
-      );
-    } catch (error) {
-      return errorResponse(
-        res,
-        new InternalServerError("Server Error", 500, error.message),
-        req.url
+        "Stock added with a random price due to missing ticker_security_code."
       );
     }
-  };
+    let nseTokenSymbolList = null;
+    let bseTokenSymbolList = null;
+    if (stockDetails.ticker_exchange == "NSE") {
+      nseTokenSymbolList = stockDetails.ticker_security_code;
+    } else if (stockDetails.ticker_exchange == "BSE") {
+      bseTokenSymbolList = stockDetails.ticker_security_code;
+    }
+    let tickerDetails = await getLtpStockListByTokenSymbols(
+      [bseTokenSymbolList],
+      [nseTokenSymbolList]
+    );
+
+    while (tickerDetails.success == false && count < 2) {
+      await generateSmartApiToken();
+      tickerDetails = await getLtpStockListByTokenSymbols(
+        [bseTokenSymbolList],
+        [nseTokenSymbolList]
+      );
+      count++;
+    }
+    const ltpPrice =
+      tickerDetails.success == false
+        ? 5000
+        : tickerDetails.fetched[0]?.ltp || 5000;
+
+    await dd_selected_stocks.create({
+      ss_reg_id: userId,
+      ss_ticker_id: stockDetails.ticker_id,
+      ss_security_code: stockDetails.ticker_security_code,
+      ss_ticker: stockDetails.ticker,
+      ss_isin_no: stockDetails.ticker_isin_no,
+      ss_exchange: stockDetails.ticker_exchange,
+      ss_simulated_price: ltpPrice,
+      ss_ltp_provided_by_broker: ltpPrice,
+      recent_run: recentRun?.recent_run_id,
+      trading_mode: tradingMode.trading_mode,
+    });
+
+    return successResponse(
+      res,
+      201,
+      "Stock added to selected stock successfully."
+    );
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, error.message),
+      req.url
+    );
+  }
+};
 
 const removeStockInSstbl = async (req, res) => {
   try {
     const requestData = req.body;
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tickerId = requestData.tickerId;
     if (!tickerId) {
       return errorResponse(
@@ -220,8 +223,7 @@ const removeStockInSstbl = async (req, res) => {
 };
 const fetchStocksInSstbl = async (req, res) => {
   try {
-
-    const userId = Number(req.params.id);
+    const userId = Number(req.userId);
     const tradingMode = await dd_user_configurations.findOne({
       attributes: ["trading_mode"],
       where: {
@@ -257,9 +259,8 @@ const fetchStocksInSstbl = async (req, res) => {
 const updateCashAllocate = async (req, res) => {
   try {
     const { tickerId, amount } = req.body;
-    const userId = Number(req.params.id);
-   
-    
+    const userId = Number(req.userId);
+
     if (!tickerId || !amount) {
       return errorResponse(
         res,
@@ -292,7 +293,7 @@ const updateCashAllocate = async (req, res) => {
       );
     }
 
-   return successResponse(res, 200, "Cash allocation updated successfully", {
+    return successResponse(res, 200, "Cash allocation updated successfully", {
       userId,
       tickerId,
       allocatedAmount: amount,
@@ -308,7 +309,7 @@ const updateCashAllocate = async (req, res) => {
 
 const fetchSsListWithLadderNames = async (req, res) => {
   try {
-    const userRegId = parseInt(req.params.id);
+    const userRegId = parseInt(req.userId);
 
     if (!userRegId) {
       return errorResponse(
@@ -362,7 +363,6 @@ const fetchSsListWithLadderNames = async (req, res) => {
       })
     );
     return successResponse(res, 200, "Stock List Retrieved", result);
-   
   } catch (error) {
     console.error("Error in fetchSsListWithLadderNames:", error);
     return errorResponse(

@@ -1,6 +1,5 @@
 const express = require("express");
 const accountRouter = express.Router();
-const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { validateAddFunds } = require("../../middleware/validate");
 const {
@@ -23,24 +22,27 @@ const {
 const {
   resetWithRetainLadder,
 } = require("../../controllers/resetAccount/resetAccountController");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
 accountRouter.get(
   "/user/:id/account-cash-details/fetch",
-  auth,
+  verifyUserToken,
+
   isAuthenticated,
+
   checkCurrentTradingMode,
   getUserAccountCashDetails
 );
 accountRouter.get(
   "/user/:id/account-details/fetch",
-  auth,
+  verifyUserToken,
   isAuthenticated,
   checkCurrentTradingMode,
   getUserAccountDetails
 );
 accountRouter.post(
   "/user/:id/account/addfunds",
-  auth,
+  verifyUserToken,
   isAuthenticated,
   validateAddFunds,
   checkCurrentTradingMode,
@@ -48,14 +50,14 @@ accountRouter.post(
 );
 accountRouter.delete(
   "/user/:id/account/reset",
-  auth,
+  verifyUserToken,
   isAuthenticated,
   checkCurrentTradingMode,
   resetUserAccountData
 );
 accountRouter.delete(
   "/user/:id/account/reset-retain-ladder",
-  auth,
+  verifyUserToken,
   isAuthenticated,
   checkCurrentTradingMode,
   resetWithRetainLadder

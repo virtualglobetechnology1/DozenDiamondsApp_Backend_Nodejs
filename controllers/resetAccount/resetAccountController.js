@@ -19,7 +19,7 @@ const {
 const resetWithRetainLadder = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
-    const userId = req.params.id;
+    const userId = req.userId;
     const tradingMode = req.current_trading_mode;
     const ladderDetails = await dd_ladders_implementation.findAll({
       where: {

@@ -4,51 +4,54 @@ const { testSmsApi } = require("../../controllers/sms/awsSnsController");
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const {
-    addStockInSstbl,
-    fetchStocksInSstbl,
-    updateCashAllocate,
-    fetchSsListWithLadderNames,
-    removeStockInSstbl,
+  addStockInSstbl,
+  fetchStocksInSstbl,
+  updateCashAllocate,
+  fetchSsListWithLadderNames,
+  removeStockInSstbl,
 } = require("../../controllers/selectedStocks/selectedStocksController");
 const {
-    validateAddStockInSstbl,
-    validateMaxStockLimit,
+  validateAddStockInSstbl,
+  validateMaxStockLimit,
 } = require("../../middleware/validate");
-const { addStockInUserStockTable } = require("../../controllers/userStocksUsed/userStocksUsedController");
+const {
+  addStockInUserStockTable,
+} = require("../../controllers/userStocksUsed/userStocksUsedController");
+const verifyToken = require("../../auth");
 
 userStockInUsedRouter.post(
-    "/user/:id/stock-in-used/add",
-    auth,
-    isAuthenticated,
-    validateAddStockInSstbl,
-    validateMaxStockLimit,
-    addStockInUserStockTable
+  "/user/stock-in-used/add",
+  verifyToken,
+  isAuthenticated,
+  validateAddStockInSstbl,
+  validateMaxStockLimit,
+  addStockInUserStockTable
 );
 userStockInUsedRouter.delete(
-    "/user/:id/stock-in-used/remove",
-    auth,
-    isAuthenticated,
-    validateAddStockInSstbl,
-    removeStockInSstbl
+  "/user/stock-in-used/remove",
+  verifyToken,
+  isAuthenticated,
+  validateAddStockInSstbl,
+  removeStockInSstbl
 );
 userStockInUsedRouter.get(
-    "/user/:id/stock-in-used/fetch",
-    auth,
-    isAuthenticated,
-    fetchStocksInSstbl
+  "/user/stock-in-used/fetch",
+  verifyToken,
+  isAuthenticated,
+  fetchStocksInSstbl
 );
 
 userStockInUsedRouter.patch(
-    "/user/:id/stock-in-used/update",
-    auth,
-    isAuthenticated,
-    updateCashAllocate
+  "/user/stock-in-used/update",
+  verifyToken,
+  isAuthenticated,
+  updateCashAllocate
 );
 userStockInUsedRouter.get(
-    "/user/:id/stock-in-used-with-ladder/fetch",
-    auth,
-    isAuthenticated,
-    fetchSsListWithLadderNames
+  "/user/stock-in-used-with-ladder/fetch",
+  verifyToken,
+  isAuthenticated,
+  fetchSsListWithLadderNames
 );
 
 //smsApi Test

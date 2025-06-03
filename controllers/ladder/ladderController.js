@@ -142,7 +142,7 @@ const { cashHoldingOrder } = require("../order/cashNeededholding");
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const ladderDefinitionId = req.lad_definition_id;
 
@@ -392,7 +392,7 @@ const implementTheLadder = async (req, res, next) => {
 const saveLadderDefinition = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
 
     const {
@@ -463,7 +463,7 @@ const getImplementedLaddersPostMethod = async (req, res) => {
   try {
     const tickerName = req.body.ticker_name;
     console.log("here is the ticker_name", tickerName);
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     let ladderDetails = {};
     if (tickerName == null) {
@@ -564,7 +564,7 @@ const getImplementedLaddersPostMethod = async (req, res) => {
 
 const getImplementedLadders = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const ladderDetails = await dd_ladders_implementation.findAll({
       attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
@@ -651,7 +651,7 @@ const getImplementedLadders = async (req, res) => {
 
 const getLadderdefinition = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const ladderDefinitionDetails = await dd_ladders_definition.findAll({
       where: { lad_definition_user_id: userId, lad_definition_deleted: 0 },
       raw: true,
@@ -688,7 +688,7 @@ const getLadderdefinition = async (req, res) => {
 };
 const fetchLadderCreationTickers = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
 
     let ladderCreationTickersList = await getLadderCreationTickers(
@@ -784,7 +784,7 @@ const fetchLadderCreationTickers = async (req, res) => {
 };
 const updateLadder = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const ladId = convertToUnits(req.body.lad_id);
     const allowedParametersToUpdate = [
       "lad_cash_allocated",
@@ -845,7 +845,7 @@ const updateLadderImplementationStatus = async (req, res) => {
   });
 
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const ladderId = convertToUnits(req.body.lad_id);
     const ladderStatus = req.body.lad_status;
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -1022,7 +1022,7 @@ const updateLadderImplementationStatus = async (req, res) => {
 };
 const updateLadderImplementationAllLadderStatus = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const ladderStatus = req.body.lad_status;
     const tradingMode = req.current_trading_mode;
     const userLadders = await dd_ladders_implementation.findAll({
@@ -1114,12 +1114,12 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
 
 const softDeleteLadderApi = async (req, res) => {
   try {
-    const { id } = req.params;
+    const userId = req.userId;
     const { lad_id, productType, limitPrice } = req.body;
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
-        lad_user_id: id,
+        lad_user_id: userId,
         isDeleteLadImp: false,
       },
     });
@@ -1130,7 +1130,7 @@ const softDeleteLadderApi = async (req, res) => {
     const price = await getMarketPrice(ladderDetails);
 
     const recentRun = await dd_recent_run.findOne({
-      where: { user_id: id, trading_mode: ladderDetails.lad_trading_mode },
+      where: { user_id: userId, trading_mode: ladderDetails.lad_trading_mode },
     });
 
     const previousOrders = await dd_orders.findAll({
@@ -1180,7 +1180,7 @@ const softDeleteLadderApi = async (req, res) => {
       if (ladderDetails.lad_trading_mode === "REAL") {
         const userAccount = await dd_user_account_details.findOne({
           where: {
-            account_user_id: id,
+            account_user_id: userId,
             isAccountDetailsDeleted: false,
             account_trading_mode: ladderDetails.lad_trading_mode,
           },
@@ -1206,7 +1206,7 @@ const softDeleteLadderApi = async (req, res) => {
           },
           {
             where: {
-              account_user_id: id,
+              account_user_id: userId,
               account_trading_mode: ladderDetails.lad_trading_mode,
               isAccountDetailsDeleted: false,
             },
@@ -1271,7 +1271,7 @@ const softDeleteLadderApi = async (req, res) => {
           },
           {
             where: {
-              account_user_id: id,
+              account_user_id: userId,
               account_trading_mode: ladderDetails.lad_trading_mode,
               isAccountDetailsDeleted: false,
             },
@@ -1301,7 +1301,7 @@ const softDeleteLadderApi = async (req, res) => {
     const orderData = {
       order_type: "SELL",
       order_status: "OPEN",
-      order_user_id: id,
+      order_user_id: userId,
       order_position_id: ladderDetails.lad_position_id,
       order_automated: true,
       order_open_price: productType == "LIMIT" ? limitPrice : price,
@@ -1327,7 +1327,7 @@ const softDeleteLadderApi = async (req, res) => {
 
     const previousTradeId = await findPreviousTradeId(
       ladderDetails.lad_id,
-      id,
+      userId,
       res
     );
 
@@ -1373,7 +1373,7 @@ const softDeleteLadderApi = async (req, res) => {
       productType: productType,
       orderType: sellOrderDetails.createOrderList[0].order_type,
       tickerId: sellOrderDetails.createOrderList[0].order_ticker_id,
-      userId: id,
+      userId: userId,
       tradingMode: ladderDetails.lad_trading_mode,
     };
 
@@ -1643,7 +1643,7 @@ const softDeleteLadderApi = async (req, res) => {
       );
     }
   } catch (error) {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     await create_user_activity(
       "Error from softDeleteLadderApi function",
       userId,
@@ -1667,7 +1667,7 @@ const softDeleteLadderApi = async (req, res) => {
 };
 const handleLadderStartStopStatus = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const requestedData = req.body;
     let ladderStartTradingMode = requestedData.reg_trading_status;
     let tradingMode = req.current_trading_mode;
@@ -1733,7 +1733,7 @@ const handleLadderStartStopStatus = async (req, res) => {
 
     // return successResponse(res, 200, 'Success.')
   } catch (error) {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     await create_user_activity(
       "Error from handleLadderStartStopStatus function",
       userId,
@@ -1754,7 +1754,7 @@ const handleLadderStartStopStatus = async (req, res) => {
 
 const validateCash = async (req, res, next) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const requestedCashAllocation = req.body.lad_cash_allocated;
 
     const accountCashDetails = await dd_user_account_details.findOne({
@@ -1815,7 +1815,7 @@ const validateCash = async (req, res, next) => {
 
 const updateAccountAndLadderCash = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const ladId = req.lad_id;
 
@@ -2062,7 +2062,7 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
 
 const mergeLadders = async (req, res) => {
   try {
-    const user_id = req.params.id;
+    const user_id = req.userId;
     const tradingMode = req.current_trading_mode;
     const { ladder_ids, merge_ladder_data } = req.body;
     console.log("here is the ladder_ids", ladder_ids, merge_ladder_data);
@@ -2324,7 +2324,9 @@ const mergeLadders = async (req, res) => {
       order_position_id: merge_ladder_data.lad_position_id,
       order_automated: true,
       order_ladder_id: mergedLadderId,
-      order_open_price: convertToCurrency(currentPrice) + convertToCurrency(merge_ladder_data.lad_step_size),
+      order_open_price:
+        convertToCurrency(currentPrice) +
+        convertToCurrency(merge_ladder_data.lad_step_size),
       order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: -merge_ladder_data.lad_default_buy_sell_quantity,
       order_closed_units: 0,
@@ -2419,7 +2421,9 @@ const mergeLadders = async (req, res) => {
       order_position_id: merge_ladder_data.lad_position_id,
       order_automated: true,
       order_ladder_id: mergedLadderId,
-      order_open_price: convertToCurrency(currentPrice) - convertToCurrency(merge_ladder_data.lad_step_size),
+      order_open_price:
+        convertToCurrency(currentPrice) -
+        convertToCurrency(merge_ladder_data.lad_step_size),
       order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: merge_ladder_data.lad_default_buy_sell_quantity,
       order_closed_units: 0,
@@ -2710,7 +2714,7 @@ const updateLadderOrderSize = async (req, res) => {
           order_ladder_id: lad_id,
           order_status: "OPEN",
           order_follow_up: "Buy&Sell",
-          isDeletedOrders : false
+          isDeletedOrders: false,
         },
         raw: true,
       });
@@ -3924,7 +3928,8 @@ const updateLadderTargetPrice = async (req, res) => {
           );
         }
       } else if (stock_to_be_bought < 0) {
-        const newCash = convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
+        const newCash =
+          convertToUnits(stock_to_be_bought) * convertToCurrency(currentPrice);
         await dd_user_account_details.increment(
           {
             account_unallocated_cash: -convertToCurrency(newCash),
@@ -4429,7 +4434,8 @@ const moveFundsToLadder = async (req, res) => {
       new_number_of_steps_above,
       new_number_of_steps_below,
     } = req.body;
-    const { id } = req.params;
+    const { userId } = req.params;
+    const id = userId;
 
     const toLadderDetails = await dd_ladders_implementation.findOne({
       where: {
@@ -4922,7 +4928,7 @@ const moveFundsToLadder = async (req, res) => {
       );
     }
   } catch (error) {
-    const userId = req.params.id;
+    const userId = req.userId;
     await create_user_activity(
       "Error from moveFundsToLadder function",
       userId,
@@ -4948,8 +4954,8 @@ const moveFundsToLadder = async (req, res) => {
 const makeCashEmpty = async (req, res) => {
   try {
     const { lad_id } = req.body;
-    const { id } = req.params;
-
+    const { userId } = req;
+    const id = userId;
     if (!id || !lad_id) {
       return errorResponse(
         res,
@@ -4989,7 +4995,7 @@ const makeCashEmpty = async (req, res) => {
         where: {
           order_ladder_id: lad_id,
           order_status: "OPEN",
-          isDeletedOrders: false
+          isDeletedOrders: false,
         },
         raw: true,
       });
@@ -5070,7 +5076,7 @@ const makeCashEmpty = async (req, res) => {
       return successResponse(res, 200, "Ladder cash empty successful");
     }
   } catch (error) {
-    const userId = req.params.id;
+    const userId = req.userId;
     await create_user_activity(
       "Error from makeCashEmpty function",
       userId,

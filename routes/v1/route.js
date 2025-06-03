@@ -51,7 +51,7 @@ const { withdrawFundsRoute } = require("./withdrawFundsRoutes.js");
 const profileRouter = require("./profileRoutes.js");
 
 const router = express.Router();
-
+router.use("/", profileRouter);
 router.use("/", userSettingRouter);
 router.use("/", adminRouter);
 router.use("/", searchRouter);
@@ -73,7 +73,6 @@ router.use("/", simulationRouter);
 router.use("/", activityRouter);
 router.use("/", whatsAppRouter);
 router.use("/", watchListRouter);
-router.use("/", profileRouter);
 
 //
 router.use("/", contanctSupportRouter);

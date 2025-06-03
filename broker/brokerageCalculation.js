@@ -45,24 +45,24 @@ class BrokerageCalculator {
   }
 }
 
-const calculator = new BrokerageCalculator();
+// const calculator = new BrokerageCalculator();
 
-const units = 100;
-const price = 150;
-const isBuy = true;
+// const units = 100;
+// const price = 150;
+// const isBuy = true;
 
-const brokerage = calculator.calculationBrokerage(units, price);
-const taxes = calculator.taxCalculation(units, price, brokerage, isBuy);
+// const brokerage = calculator.calculationBrokerage(units, price);
+// const taxes = calculator.taxCalculation(units, price, brokerage, isBuy);
 
-console.log(`Brokerage: ₹${brokerage}`);
-console.log("Tax Breakdown:", taxes, "on a purchase of", units * price);
+// console.log(`Brokerage: ₹${brokerage}`);
+// console.log("Tax Breakdown:", taxes, "on a purchase of", units * price);
 
-const units1 = 100;
-const price1 = 150;
-const brokerage1 = calculator.calculationBrokerage(units1, price1);
-const taxes1 = calculator.taxCalculation(units1, price1, brokerage1, false);
+// const units1 = 100;
+// const price1 = 150;
+// const brokerage1 = calculator.calculationBrokerage(units1, price1);
+// const taxes1 = calculator.taxCalculation(units1, price1, brokerage1, false);
 
-console.log(`Brokerage: ₹${brokerage1}`);
-console.log("Tax Breakdown:", taxes1, "on a sale of", units1 * price1);
+// console.log(`Brokerage: ₹${brokerage1}`);
+// console.log("Tax Breakdown:", taxes1, "on a sale of", units1 * price1);
 
 module.exports = BrokerageCalculator;
