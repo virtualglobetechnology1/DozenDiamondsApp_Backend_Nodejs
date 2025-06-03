@@ -72,117 +72,132 @@ const angelOneCustomerLogin = async (req, res) => {
 
     const data = await response.json();
 
-        if (data?.status == "302") {
-            const { jwtToken, refreshToken, feedToken } = data?.data;
-            const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })
+    if (data?.status == "302") {
+      const { jwtToken, refreshToken, feedToken } = data?.data;
+      const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })
 
-            if (isBrokerIdPresent == null) {
-                const brokerDetail = await dd_broker.create({
-                    broker_name: "AngelOne",
-                    reg_id: userId,
-                    broker_api_credentials: {
-                        client_code: client_code,
-                        password: password,
-                        totp: totp,
-                        api_key: api_key
+      if (isBrokerIdPresent == null) {
+        const brokerDetail = await dd_broker.create({
+          broker_name: "AngelOne",
+          reg_id: userId,
+          broker_api_credentials: {
+            client_code: client_code,
+            password: password,
+            totp: totp,
+            api_key: api_key
 
-                    },
-                    broker_other_details: {
-                        jwtToken: data?.data?.jwtToken,
-                        refreshToken: data?.data?.refreshToken,
-                        feedToken: data?.data?.feedToken
-                    }
-                })
-                const isBrokerIdUpdated = await dd_user_configurations.update({ broker_id: brokerDetail.dataValues?.broker_id }, { where: { reg_id: userId } })
-                //    await notificationQueue.add(
-                //         `notification:${userId}`,
-                //         { delay: 20 * 60 * 60 * 1000  },
+          },
+          broker_other_details: {
+            jwtToken: data?.data?.jwtToken,
+            refreshToken: data?.data?.refreshToken,
+            feedToken: data?.data?.feedToken
+          }
+        })
+        const isBrokerIdUpdated = await dd_user_configurations.update({ broker_id: brokerDetail.dataValues?.broker_id }, { where: { reg_id: userId } })
+        //    await notificationQueue.add(
+        //         `notification:${userId}`,
+        //         { delay: 20 * 60 * 60 * 1000  },
 
-                //       );
-            } else {
-                const updatedBrokerDetail = await dd_broker.update(
-                    {
-                        broker_api_credentials: {
-                            client_code: client_code,
-                            password: password,
-                            totp: totp,
-                            api_key: api_key
-                        },
-                        broker_other_details: {
-                            jwtToken: data?.data?.jwtToken,
-                            refreshToken: data?.data?.refreshToken,
-                            feedToken: data?.data?.feedToken
-                        }
-                    },
-                    {
-                        where: { reg_id: userId, broker_name: "AngelOne" },
-                    }
-                );
-                // my-notification-queue
-                // console.log("NotificationQueue",notificationQueue)
-
-                // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
+        //       );
+      } else {
+        const updatedBrokerDetail = await dd_broker.update(
+          {
+            broker_api_credentials: {
+              client_code: client_code,
+              password: password,
+              totp: totp,
+              api_key: api_key
+            },
+            broker_other_details: {
+              jwtToken: data?.data?.jwtToken,
+              refreshToken: data?.data?.refreshToken,
+              feedToken: data?.data?.feedToken
             }
-
-             const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL; // define in env/config
-           const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
-
-              
-            const response = await fetch(fundsUrl, {
-            method: 'GET',
-            headers
-        });
-
-         if (!response.ok) {
-            const errorText = await response.text();
-            throw new InternalServerError(`HTTP error ${response.status}: ${errorText}`);
-        }
-
-         const recent_run = await dd_recent_run.findOne({
-              where: { user_id: userId, trading_mode: "REAL" },
-              raw: true,
-            });
-
-            const FundsData = await response.json();
-            console.log("Funds Data: ", FundsData);
-
-            const unallocatedCash = FundsData?.data?.availablecash; 
-         console.log("unallocatedCash", unallocatedCash);
-
-             if (unallocatedCash !== undefined) {
-                await dd_user_account_details.create(
-                    {
-                        account_user_id:userId,
-                        account_funds_in_play:FundsData?.data?.net,
-                         account_cash_left: unallocatedCash,
-                         account_cash_deposit:unallocatedCash,
-                         account_unallocated_cash:unallocatedCash,
-                         account_cash_for_new_ladders:unallocatedCash,
-                         account_trading_mode:"REAL",
-                        recent_run: recent_run?.recent_run_id
-                    }
-                );
-            }
-            
-
-            return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
-        } else {
-            throw new BadRequestError(data?.data);
-            // return errorResponse(res, 400, data?.data, data?.status?.data)
-        }
-    }
-    catch (error) {
-        console.log(error);
-        return errorResponse(
-            res,
-            new InternalServerError(
-                error.message,
-                500,
-                "Failed to login broker account."
-            ),
-            req.url
+          },
+          {
+            where: { reg_id: userId, broker_name: "AngelOne" },
+          }
         );
+        // my-notification-queue
+        // console.log("NotificationQueue",notificationQueue)
+
+        // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
+      }
+
+      const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL; // define in env/config
+      const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
+
+
+      const response = await fetch(fundsUrl, {
+        method: 'GET',
+        headers
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new InternalServerError(`HTTP error ${response.status}: ${errorText}`);
+      }
+
+      const recent_run = await dd_recent_run.findOne({
+        where: { user_id: userId, trading_mode: "REAL" },
+        raw: true,
+      });
+
+      const FundsData = await response.json();
+      console.log("Funds Data: ", FundsData);
+
+      const unallocatedCash = FundsData?.data?.availablecash;
+      console.log("unallocatedCash", unallocatedCash);
+
+      if (unallocatedCash !== undefined) {
+        const accountExists = dd_user_account_details.findOne({ where: { account_user_id: userId, account_trading_mode: "REAL" } })
+        if (!accountExists) {
+          await dd_user_account_details.create({
+            account_user_id: userId,
+            account_funds_in_play: FundsData?.data?.net,
+            account_cash_left: unallocatedCash,
+            account_cash_deposit: unallocatedCash,
+            account_unallocated_cash: unallocatedCash,
+            account_cash_for_new_ladders: unallocatedCash,
+            account_trading_mode: "REAL",
+            recent_run: recent_run?.recent_run_id
+          });
+        } else {
+          await dd_user_account_details.update({
+            account_funds_in_play: FundsData?.data?.net,
+            account_cash_left: unallocatedCash,
+            account_cash_deposit: unallocatedCash,
+            account_unallocated_cash: unallocatedCash,
+            account_cash_for_new_ladders: unallocatedCash
+          },
+          {
+            where:{
+              account_user_id: userId,
+              account_trading_mode: "REAL"
+            }
+          })
+        }
+      }
+
+
+      return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
+    } else {
+      throw new BadRequestError(data?.data);
+      // return errorResponse(res, 400, data?.data, data?.status?.data)
     }
+  }
+  catch (error) {
+    console.log(error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "Failed to login broker account."
+      ),
+      req.url
+    );
+  }
 }
 
 const angelOneCustomerReLogin = async (req, res) => {

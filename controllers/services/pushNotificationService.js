@@ -7,7 +7,7 @@ admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
 });
 
-const sendPushNotification = async (tokens, message) => {
+const sendPushNotification = async (tokens, title, message) => {
   if (tokens.length === 0) {
     console.log("No FCM tokens found for this user.");
     return;
@@ -15,7 +15,7 @@ const sendPushNotification = async (tokens, message) => {
 
   const payload = {
     notification: {
-      title: "Login Required",
+      title:title,
       body: message,
     },
     tokens: tokens, // Multiple FCM tokens
