@@ -21,10 +21,6 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
         }
 
         console.log("IN createRealTradingOrder", orderObject)
-        if (!orderObject.order_original_id) {
-            const largestOriginalId = await dd_orders.max("order_original_id");
-            orderObject.order_original_id = largestOriginalId + 1;
-        }
 
         let duplicateOrderList = [];
         let createOrderList = [];

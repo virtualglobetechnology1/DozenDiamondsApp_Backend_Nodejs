@@ -1331,14 +1331,6 @@ const softDeleteLadderApi = async (req, res) => {
       res
     );
 
-    const previousTrade = await dd_trades.findOne({
-      where: {
-        trade_id: previousTradeId,
-      },
-      raw: true,
-      order: [["trade_id", "DESC"]],
-    });
-
     let sellOrderDetails = [];
     if (ladderDetails.lad_trading_mode === "REAL") {
       sellOrderDetails = await createRealTradingOrder(orderData, {
@@ -2277,44 +2269,11 @@ const mergeLadders = async (req, res) => {
       }
     );
 
-    const lastExecutedOrder01 = await dd_orders.findOne({
-      attributes: ["order_id", "cumulative_executed_orders"],
-      where: {
-        order_ladder_id: ladder_ids[0],
-        order_status: "CLOSED",
-        isDeletedOrders: false,
-      },
-      raw: true,
-      order: [["createdAt", "DESC"]],
-    });
-    const lastExecutedOrder02 = await dd_orders.findOne({
-      attributes: ["order_id", "cumulative_executed_orders"],
-      where: {
-        order_ladder_id: ladder_ids[1],
-        order_status: "CLOSED",
-        isDeletedOrders: false,
-      },
-      raw: true,
-      order: [["createdAt", "DESC"]],
-    });
-
-    const totalLastExecutedOrder =
-      convertToUnits(lastExecutedOrder01.cumulative_executed_orders) +
-      convertToUnits(lastExecutedOrder02.cumulative_executed_orders);
-
     const previousTradeId = await findPreviousTradeId(
       mergedLadderId,
       user_id,
       res
     );
-
-    const previousTrade = await dd_trades.findOne({
-      where: {
-        trade_id: previousTradeId,
-      },
-      raw: true,
-      order: [["trade_id", "DESC"]],
-    });
 
     let orderData = {
       order_ladder_name: newLadderName,
@@ -3552,7 +3511,7 @@ const updateLadderTargetPrice = async (req, res) => {
           order_stock_name: ladderDetails.lad_ticker,
           order_ladder_id: ladderDetails.lad_id,
           order_follow_up: "FomoBuyOrder",
-          previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+          previous_ladder_order_id: null,
           cumulative_executed_orders:
             lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
           order_settled_trade_units: 0,
@@ -4007,7 +3966,7 @@ const updateLadderTargetPrice = async (req, res) => {
           order_stock_name: ladderDetails.lad_ticker,
           order_ladder_id: ladderDetails.lad_id,
           order_follow_up: "FomoSellOrder",
-          previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+          previous_ladder_order_id: null,
           cumulative_executed_orders:
             lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
           order_settled_trade_units: 0,
@@ -4493,11 +4452,7 @@ const moveFundsToLadder = async (req, res) => {
       ) {
         if (sell_units) {
         } else {
-          return errorResponse(
-            res,
-            new BadRequestError("Bad Request", 400, "Sell Units required"),
-            req.url
-          );
+          throw new BadRequestError("Sell Units required");
         }
       } else {
         const ladderObject = {
@@ -4672,10 +4627,10 @@ const moveFundsToLadder = async (req, res) => {
             res
           );
 
-          const sellPrice = ladderStepSize + convertToCurrency(currentPrice);
-          const sellQty = -ladderDefaultBuySellQty;
-          const buyPrice = convertToCurrency(currentPrice) - ladderStepSize;
-          const buyQty = ladderDefaultBuySellQty;
+          const sellPrice = convertToCurrency(ladderStepSize) + convertToCurrency(currentPrice);
+          const sellQty = -convertToUnits(ladderDefaultBuySellQty);
+          const buyPrice = convertToCurrency(currentPrice) - convertToCurrency(ladderStepSize);
+          const buyQty = convertToUnits(ladderDefaultBuySellQty);
 
           await create_user_activity(
             `Validating new limit order: \nBuy Price: ${buyPrice} and Buy Quantity: ${buyQty}, \nSell Price: ${sellPrice} and Sell Quantity: ${sellQty}`,
