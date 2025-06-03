@@ -2,9 +2,7 @@ const express = require("express");
 const accountRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
-const {
-  validateAddFunds,
-} = require("../../middleware/validate");
+const { validateAddFunds } = require("../../middleware/validate");
 const {
   addFundToUserAccount,
 } = require("../../controllers/user/userAccountController");
@@ -13,7 +11,7 @@ const {
   getUserAccountDetails,
 } = require("../../controllers/account/accountController");
 const {
-  resetUserAccountData
+  resetUserAccountData,
 } = require("../../controllers/reuse/reusableMethods");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
