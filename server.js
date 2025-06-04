@@ -337,13 +337,13 @@ orderQueue.process(async (job) => {
       raw: true,
     });
     console.log(orderDetail, "isExecuted");
-    
     if (orderDetail.order_status === "CLOSED") {
       console.log("it is closed");
-      // return Promise.resolve();
+      return Promise.resolve();
     } else {
       await fomoInitialBuyCash(orderDetail);
     }
+
     return Promise.resolve();
   } catch (error) {
     console.error("here is the error", error);
