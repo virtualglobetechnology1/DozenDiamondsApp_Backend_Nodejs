@@ -6,7 +6,7 @@ const fetch = require('node-fetch');
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { notificationQueue } = require("../../../checkQueue");
-
+const moment = require('moment-timezone');
 
 
 const angelOneCustomerLogin = async (req, res) => {
@@ -139,7 +139,12 @@ const angelOneCustomerProfile = async (req, res) => {
 
         });
         const data = await response.json();
+        console.log("data1422",data)
         if (data?.message == "SUCCESS") {
+             data.data.lastlogintime = moment(accessToken?.updated_at)
+             .tz('Asia/Kolkata')
+            .format('DD/MM/YYYY, hh:mm:ss A');
+            data.data.broker = "Angel One";
             return res.status(200).send({ data: data });
         } else {
             return errorResponse(res, 400, data?.message, data?.status)

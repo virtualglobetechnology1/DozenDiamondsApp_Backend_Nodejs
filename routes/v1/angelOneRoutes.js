@@ -22,9 +22,9 @@ angelOneRouter.use(
 
   //Protflio and Holdings
 
-  angelOneRouter.get('/user/:id/angelOneCustomerPortflioGetHoldings',angelOneCustomerPortflioGetHoldings)
+  angelOneRouter.get('/user/:id/angelOneCustomerPortfolioGetHoldings',angelOneCustomerPortflioGetHoldings)
 
-  angelOneRouter.get('/user/:id/angelOneCustomerPortflioGetAllHoldings',getangelOneCustomerPortflioGetAllHoldings)
+  angelOneRouter.get('/user/:id/angelOneCustomerPortfolioGetAllHoldings',getangelOneCustomerPortflioGetAllHoldings)
 
   angelOneRouter.get('/user/:id/angelOneCustomerPortflioGetPosition',getangelOneCustomerPortflioGetPosition)
 
