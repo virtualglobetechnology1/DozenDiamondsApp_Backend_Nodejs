@@ -445,8 +445,10 @@ const executeOrderForRealTrading = async (
         // if (brokerOrderDetails.status == "Rejected") {
         //     await cancelRealOrder(orderObject.order_user_id, orderObject);
         // }
-
-        if (orderObject.order_ladder_id == null &&
+        if(orderObject.order_status == "CLOSED"){
+            console.log("Order is already executed...", orderObject);
+        }
+        else if (orderObject.order_ladder_id == null &&
             brokerOrderDetails.status == "Executed" &&
             orderObject.order_follow_up == "NO_FOLLOW_UP"
         ) {
@@ -1795,44 +1797,6 @@ const executeOrderForRealTrading = async (
             }
         }
         else {
-            // await create_user_activity(
-            //   `Checking if ${orderObject.order_type
-            //   } order is executable. \nIs market price (${convertToCurrency(
-            //     price
-            //   ).toFixed(2)}) has reached to ${orderObject.order_type} order ${orderObject.order_id
-            //   } price (${convertToCurrency(orderObject.order_open_price).toFixed(
-            //     2
-            //   )}).`,
-            //   userId,
-            //   ladderDetails.lad_id,
-            //   {},
-            //   "Calculate Details",
-            //   2,
-            //   null,
-            //   res
-            // );
-
-            // if (brokerOrderDetails.status == "Rejected") {
-            //   await create_user_activity(
-            //     `${orderObject.order_type} order ${orderObject.order_id
-            //     } is not executed. Because market price (${convertToCurrency(
-            //       price
-            //     ).toFixed(2)}) ${orderObject.order_type == "BUY"
-            //       ? "is not smaller than or equal"
-            //       : "is not greater than or equal"
-            //     } to ${orderObject.order_type} price (${convertToCurrency(
-            //       orderObject.order_open_price
-            //     ).toFixed(2)}).`,
-            //     userId,
-            //     ladderDetails.lad_id,
-            //     {},
-            //     "Calculate Details",
-            //     2,
-            //     null,
-            //     res
-            //   );
-            // }
-
             const buyOrder = await dd_orders.findOne({
                 where: {
                     order_type: "BUY",

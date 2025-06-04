@@ -20,7 +20,7 @@ const {
   modifyRealCashHoldingOrder,
 } = require("../order/orderMethods");
 const { createOrderTrades } = require("../orderTrade/orderTradeMethods");
-const { convertToCurrency } = require("../reuse/conversion");
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 
 const fomoInitialBuyCash = async (order, res) => {
@@ -145,7 +145,7 @@ const fomoInitialBuyCash = async (order, res) => {
           order_automated: 1,
           order_open_price: result.newInitialBuyPrice,
           order_trading_mode: order.order_trading_mode,
-          order_units: result.initialBuyQuantity,
+          order_units: convertToUnits(result.initialBuyQuantity),
           order_closed_units: 0,
           order_cash_gain: 0,
           order_realized_profit: 0,
@@ -225,11 +225,11 @@ const fomoInitialBuyCash = async (order, res) => {
 
         await transaction.commit();
 
-        if (order.order_trading_mode !== "REAL") {
-          if (ladderDetails.lad_status == "ACTIVE") {
-            const initialBuy = isInitialBuyExecuted;
-            if(orderDetails && orderDetails?.createOrderList.length > 0){
-              const openOrderList = [orderDetails.createOrderList[0]];
+        if (ladderDetails.lad_status == "ACTIVE") {
+          const initialBuy = isInitialBuyExecuted;
+          if (orderDetails && orderDetails?.createOrderList.length > 0) {
+            const openOrderList = [orderDetails.createOrderList[0]];
+            if (order.order_trading_mode !== "REAL") {
               await executeOrderForSimulation(
                 openOrderList,
                 initialBuy,
@@ -266,7 +266,7 @@ const fomoInitialBuyCash = async (order, res) => {
     }
     else {
       const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
-      if (order.order_trading_mode !== "REAL" ) {
+      if (order.order_trading_mode !== "REAL") {
         if (ladderDetails.lad_status == "ACTIVE") {
           const initialBuy = isInitialBuyExecuted;
           const openOrderList = [order];
