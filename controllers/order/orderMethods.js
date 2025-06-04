@@ -212,6 +212,10 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         //   delay: 120000,
         //   removeOnComplete: true,
         // });
+        await orderQueue.add(orderObject, {
+          delay: 1000 * 60 * process.env.FOMO_TIME_IN_MINUTES, // 5 min
+          removeOnComplete: true,
+        }); 
       }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed
