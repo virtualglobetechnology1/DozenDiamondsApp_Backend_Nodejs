@@ -11,6 +11,7 @@ const { dd_stock } = require('../../../models/stock/stockModel');
 const { Op } = require('sequelize');
 const { WebSocketV2 } = require('smartapi-javascript');
 const { orderQueue } = require('../../../checkQueue');
+const { FOMO_TIME_IN_MINUTES } = require('../../../helpers/constants/queueContant');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
@@ -111,7 +112,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 console.log("Adding order to queue for processing...");
                 // await orderQueue.add(orderObject, { delay: 120000 });
                 await orderQueue.add(orderObject, {
-                    delay: 1000 * 60 * process.env.FOMO_TIME_IN_MINUTES, // 5 min
+                    delay: 1000 * 60 * FOMO_TIME_IN_MINUTES, // 5 min
                     removeOnComplete: true,
                 }); // 5 min delay
             }

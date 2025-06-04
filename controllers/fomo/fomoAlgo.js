@@ -1,4 +1,5 @@
 const { orderQueue } = require("../../checkQueue");
+const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
@@ -258,7 +259,7 @@ const fomoInitialBuyCash = async (order, res) => {
         }
 
         await orderQueue.add(order, {
-          delay: 1000 * 60 * process.env.FOMO_TIME_IN_MINUTES, // 5 min
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES, // 5 min
           removeOnComplete: true,
         });
       }
@@ -279,7 +280,7 @@ const fomoInitialBuyCash = async (order, res) => {
         }
       }
       await orderQueue.add(order, {
-        delay: 1000 * 60 * process.env.FOMO_TIME_IN_MINUTES,
+        delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
         removeOnComplete: true,
       });
     }
