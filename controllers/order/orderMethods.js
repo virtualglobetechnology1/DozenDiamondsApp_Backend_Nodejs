@@ -118,6 +118,8 @@ const {
 } = require("./orderBookRedis.js");
 const BrokerageCalculator = require("../../broker/brokerageCalculation.js");
 const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant.js");
+const { sendPushNotification } = require("../services/pushNotificationService.js");
+const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 
 //order_lad_cash_left
 //order_lad_cash_cashneeded
@@ -204,6 +206,22 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       console.log(orderDetails, "here is the orderDetails");
       orderObject.order_id = orderDetails.dataValues.order_id;
       createOrderList.push(orderDetails.dataValues);
+
+      if(orderDetails?.dataValues?.order_trading_mode == "REALTIME-PAPER"){
+          const fcmTokenDetails = await dd_fcm_token.findOne({
+          where: {
+            fcm_user_id: orderObject?.order_user_id
+          },
+          order: [['created_at', 'DESC']],
+          raw: true
+        })
+
+        await sendPushNotification(
+          [fcmTokenDetails?.fcm_token],
+          "Order Executed",
+          `${orderDetails.dataValues.order_type} ${orderDetails.dataValues.order_units} shares of ${orderDetails.dataValues.order_stock_name} at ₹${orderDetails.dataValues.order_open_price} on ${orderDetails.dataValues.order_exchange}.`
+        )
+      }
       if (
         isInitialBuy == true &&
         orderObject.order_trading_mode == "REALTIME-PAPER"
