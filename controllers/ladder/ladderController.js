@@ -925,7 +925,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         convertToCurrency(account_cash_needed_for_inactive_ladders) -
         convertToCurrency(ladderImplementationDetails.lad_cash_needed);
     }
-    dd_user_account_details.update(updateAccountData, {
+    await dd_user_account_details.update(updateAccountData, {
       where: {
         account_user_id: userId,
         account_trading_mode: tradingMode,
@@ -956,12 +956,14 @@ const updateLadderImplementationStatus = async (req, res) => {
     );
 
     const laddersDetails = await dd_ladders_implementation.findAll({
-      attributes: ["lad_status"],
+      attributes: ["lad_status", "lad_id"],
       where: {
         lad_user_id: userId,
         lad_status: "ACTIVE",
         lad_deleted: false,
+        lad_initial_buy_executed: 0,
         isDeleteLadImp: false,
+        lad_trading_mode: tradingMode
       },
       raw: true,
       transaction: t,
@@ -973,12 +975,14 @@ const updateLadderImplementationStatus = async (req, res) => {
       raw: true,
       transaction: t,
     });
-    await t.commit();
+
+    console.log("ladderStatus, laddersDetails, userDetails.reg_trading_status userId", ladderStatus, laddersDetails, userDetails.reg_trading_status, userId);
     if (
       ladderStatus == "ACTIVE" &&
-      laddersDetails.length > 1 &&
+      laddersDetails.length >= 1 &&
       userDetails.reg_trading_status
     ) {
+      console.log("IN___trading");
       let tradingMode = req.current_trading_mode;
       await handleStartTradingMode(
         true,
@@ -989,13 +993,14 @@ const updateLadderImplementationStatus = async (req, res) => {
         userDetails.reg_trading_status
       );
     } else {
-      return successResponse(
+      successResponse(
         res,
         200,
         "ladder status updated successfully.",
         []
       );
     }
+    await t.commit();
   } catch (error) {
     console.log("error", error);
     await t.rollback();
