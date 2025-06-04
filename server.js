@@ -47,13 +47,7 @@ const {
   errorResponse,
   NotFoundError,
 } = require("./controllers/errorhandler/responseHandler");
-const {
-  errorResponse,
-  NotFoundError,
-} = require("./controllers/errorhandler/responseHandler");
 
-const { dd_stock } = require("./models/stock/stockModel");
-const { dd_selected_stocks, dd_registrations } = require("./util/associations");
 const {
   addDeviceLog,
   addPlatformActiveLog,
