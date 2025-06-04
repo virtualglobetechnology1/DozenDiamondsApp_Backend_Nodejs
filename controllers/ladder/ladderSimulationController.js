@@ -19,6 +19,7 @@ const {
 const { Op } = require("sequelize");
 const {
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+  fetchOnlyAllActiveLadder,
 } = require("./ladderMethods.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 

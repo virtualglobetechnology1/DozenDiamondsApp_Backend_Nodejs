@@ -11,7 +11,7 @@ const userSocketConnecting = {}; // to prevent multiple connections from being m
 const fetchAllPreviousOrderCancelledByBroker = async () => {
     const ordersCancelByBroker = await dd_orders.findAll({
         where: {
-            order_status: ["CANCELED"],
+            order_status: "CANCELED",
             order_trading_mode: "REAL",
             order_cancelled_by_broker: "YES",
             isDeletedOrders: false,
@@ -237,13 +237,16 @@ const handleAngelOneErrorStatus = (error) => {
         else if (code == "AB4008") {
             throw new BadRequestError("Order tag must be less than 20 characters for Angel One.", 400);
         }
+        else if (code == "AB9028") {
+            throw new BadRequestError("Order not found.", 400);
+        }
     } catch (error) {
         throw error
         // reject(error);
     }
 };
-const fetchUserOpenOrder = async (user_id, trading_mode) => {
-    return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode }, raw: true });
+const fetchUserNormalOpenOrder = async (user_id, trading_mode) => {
+    return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode, order_follow_up: { [Op.ne]: "Cash_holding_order" }, broker_uid: { [Op.ne]: null }, broker_gtt_id: null }, raw: true });
 }
 
 const getUserIdsWithOpenOrders = async () => {
@@ -372,7 +375,7 @@ module.exports = {
     fetchLadderDetails,
     processOrders,
     handleAngelOneWebSocketOrderStatusError,
-    fetchUserOpenOrder,
+    fetchUserNormalOpenOrder,
     getUserIdsWithOpenOrders,
     createAngelOneGTTOrderObject,
     gttToLimitOrder,

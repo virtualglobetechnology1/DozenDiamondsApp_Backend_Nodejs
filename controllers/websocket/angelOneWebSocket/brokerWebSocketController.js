@@ -30,7 +30,7 @@ const { fetchLadderQuantity } = require("../../reuse/reusableMethods");
 const { dd_trades } = require("../../../models/trade/tradeModels");
 const { SmartAPI } = require("smartapi-javascript");
 
-const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, fetchUserOpenOrder, getUserIdsWithOpenOrders, limitOrderToGtt, userSockets, userSocketConnecting } = require("./brokerWebSocketMethods");
+const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, fetchUserNormalOpenOrder, getUserIdsWithOpenOrders, limitOrderToGtt, userSockets, userSocketConnecting } = require("./brokerWebSocketMethods");
 const { executeOrderForFomoBuySellOrderRealTrading } = require("../../order/fomoOrderMethods");
 const { dd_stock } = require("../../../models/stock/stockModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
@@ -245,7 +245,7 @@ async function handleRejectedOrder(orderObject, ladderDetails, response, user_id
                 await handleRejectedOrderDueToCircuitLimit(orderObject, response, match)
             }
 
-            const openOrderList = await fetchUserOpenOrder(orderObject.order_user_id, "REAL");
+            const openOrderList = await fetchUserNormalOpenOrder(orderObject.order_user_id, "REAL");
             if (openOrderList.length == 0) {
                 closeWebSocketConnection(orderObject.order_user_id);
             }
@@ -271,7 +271,8 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                 order_status: "OPEN",
                 order_original_id: orderObject.order_original_id,
                 broker_gtt_id: { [Op.ne]: null },
-                order_follow_up: "Buy&Sell"
+                broker_uid: null,
+                order_follow_up: { [Op.ne]: "Cash_holding_order" }
             },
             raw: true
         })
@@ -2286,7 +2287,7 @@ const executeOrderForRealTrading = async (
             }
         }
 
-        const openOrderList = await fetchUserOpenOrder(orderObject.order_user_id, "REAL");
+        const openOrderList = await fetchUserNormalOpenOrder(orderObject.order_user_id, "REAL");
         if (openOrderList.length == 0) {
             closeWebSocketConnection(orderObject.order_user_id);
         }
@@ -2330,36 +2331,36 @@ const recreateRealTradingOrder = async () => {
         const loginDetails = await dd_broker.findAll({ where: { reg_id: userIds, broker_name: "AngelOne" }, raw: true });
 
         if (loginDetails.length > 0) {
-            for (const broker_details of loginDetails) {
-                if (broker_details?.broker_api_credentials?.api_key &&
-                    broker_details?.broker_api_credentials?.password &&
-                    broker_details?.broker_api_credentials?.client_code
-                ) {
-                    // need authenticator secret key to generate token
-                    // console.log("broker_details..",broker_details)
-                    try {
-                        const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
-                        const { client_code, password, api_key } = broker_details.broker_api_credentials;
-                        const smart_api = new SmartAPI({ api_key: api_key });
-                        const sessionData = await smart_api.generateSession(client_code, password, `${token.otp}`)
-                            .catch((err) => {
-                                throw new SessionRequestError(`Session generation error: ${err}`);
-                            });
-                        if (sessionData.status == true) {
-                            const { jwtToken, feedToken, refreshToken } = sessionData.data;
-                            await dd_broker.update(
-                                { broker_other_details: { jwtToken: jwtToken, refreshToken: refreshToken, feedToken: feedToken } },
-                                { where: { reg_id: broker_details.reg_id, broker_name: broker_details.broker_name } },
-                                { raw: true }
-                            )
-                        }
-                    } catch (error) {
-                        console.log("error in recreating order", error);
-                    }
+            // for (const broker_details of loginDetails) {
+            //     if (broker_details?.broker_api_credentials?.api_key &&
+            //         broker_details?.broker_api_credentials?.password &&
+            //         broker_details?.broker_api_credentials?.client_code
+            //     ) {
+            //         // need authenticator secret key to generate token
+            //         // console.log("broker_details..",broker_details)
+            //         try {
+            //             const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+            //             const { client_code, password, api_key } = broker_details.broker_api_credentials;
+            //             const smart_api = new SmartAPI({ api_key: api_key });
+            //             const sessionData = await smart_api.generateSession(client_code, password, `${token.otp}`)
+            //                 .catch((err) => {
+            //                     throw new SessionRequestError(`Session generation error: ${err}`);
+            //                 });
+            //             if (sessionData.status == true) {
+            //                 const { jwtToken, feedToken, refreshToken } = sessionData.data;
+            //                 await dd_broker.update(
+            //                     { broker_other_details: { jwtToken: jwtToken, refreshToken: refreshToken, feedToken: feedToken } },
+            //                     { where: { reg_id: broker_details.reg_id, broker_name: broker_details.broker_name } },
+            //                     { raw: true }
+            //                 )
+            //             }
+            //         } catch (error) {
+            //             console.log("error in recreating order", error);
+            //         }
 
 
-                }
-            }
+            //     }
+            // }
             await processOrders(sortedOrder, createRealTradingOrder);
         }
 
@@ -2404,7 +2405,7 @@ const handleExecutedOrdersOnRestart = async (user_id) => {
         if (user_id) {
             try {
                 const order_book_details = await angelOneOrderBookMethod(user_id);
-                const db_open_order = await fetchUserOpenOrder(user_id, "REAL");
+                const db_open_order = await fetchUserNormalOpenOrder(user_id, "REAL");
 
                 const order_book_set = new Set();
 

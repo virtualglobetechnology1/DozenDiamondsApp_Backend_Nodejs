@@ -74,7 +74,7 @@ const getAllOpenOrderForFrontend = async (req, res) => {
     const orderList = await fetchAllOpenOrder(userId, tradingMode);
     const orders = orderList.orderList;
     const TotalCountOpenOrder = orders.length;
-    console.log("TotalCountOpenOrder", orders);
+    // console.log("TotalCountOpenOrder", orders);
 
     for (let order of orderList.orderList) {
       //find current price and store in order object

@@ -361,6 +361,7 @@ const implementTheLadder = async (req, res, next) => {
     await transaction.commit();
     next();
   } catch (error) {
+    console.log("here is the error: ", error);
     await transaction.rollback();
     const userId = convertToUnits(req.params.id);
 
@@ -924,7 +925,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         convertToCurrency(account_cash_needed_for_inactive_ladders) -
         convertToCurrency(ladderImplementationDetails.lad_cash_needed);
     }
-    dd_user_account_details.update(updateAccountData, {
+    await dd_user_account_details.update(updateAccountData, {
       where: {
         account_user_id: userId,
         account_trading_mode: tradingMode,
@@ -955,12 +956,14 @@ const updateLadderImplementationStatus = async (req, res) => {
     );
 
     const laddersDetails = await dd_ladders_implementation.findAll({
-      attributes: ["lad_status"],
+      attributes: ["lad_status", "lad_id"],
       where: {
         lad_user_id: userId,
         lad_status: "ACTIVE",
         lad_deleted: false,
+        lad_initial_buy_executed: 0,
         isDeleteLadImp: false,
+        lad_trading_mode: tradingMode
       },
       raw: true,
       transaction: t,
@@ -972,12 +975,14 @@ const updateLadderImplementationStatus = async (req, res) => {
       raw: true,
       transaction: t,
     });
-    await t.commit();
+
+    console.log("ladderStatus, laddersDetails, userDetails.reg_trading_status userId", ladderStatus, laddersDetails, userDetails.reg_trading_status, userId);
     if (
       ladderStatus == "ACTIVE" &&
-      laddersDetails.length > 1 &&
+      laddersDetails.length >= 1 &&
       userDetails.reg_trading_status
     ) {
+      console.log("IN___trading");
       let tradingMode = req.current_trading_mode;
       await handleStartTradingMode(
         true,
@@ -988,13 +993,14 @@ const updateLadderImplementationStatus = async (req, res) => {
         userDetails.reg_trading_status
       );
     } else {
-      return successResponse(
+      successResponse(
         res,
         200,
         "ladder status updated successfully.",
         []
       );
     }
+    await t.commit();
   } catch (error) {
     console.log("error", error);
     await t.rollback();
@@ -1330,14 +1336,6 @@ const softDeleteLadderApi = async (req, res) => {
       userId,
       res
     );
-
-    const previousTrade = await dd_trades.findOne({
-      where: {
-        trade_id: previousTradeId,
-      },
-      raw: true,
-      order: [["trade_id", "DESC"]],
-    });
 
     let sellOrderDetails = [];
     if (ladderDetails.lad_trading_mode === "REAL") {
@@ -2277,44 +2275,11 @@ const mergeLadders = async (req, res) => {
       }
     );
 
-    const lastExecutedOrder01 = await dd_orders.findOne({
-      attributes: ["order_id", "cumulative_executed_orders"],
-      where: {
-        order_ladder_id: ladder_ids[0],
-        order_status: "CLOSED",
-        isDeletedOrders: false,
-      },
-      raw: true,
-      order: [["createdAt", "DESC"]],
-    });
-    const lastExecutedOrder02 = await dd_orders.findOne({
-      attributes: ["order_id", "cumulative_executed_orders"],
-      where: {
-        order_ladder_id: ladder_ids[1],
-        order_status: "CLOSED",
-        isDeletedOrders: false,
-      },
-      raw: true,
-      order: [["createdAt", "DESC"]],
-    });
-
-    const totalLastExecutedOrder =
-      convertToUnits(lastExecutedOrder01.cumulative_executed_orders) +
-      convertToUnits(lastExecutedOrder02.cumulative_executed_orders);
-
     const previousTradeId = await findPreviousTradeId(
       mergedLadderId,
       user_id,
       res
     );
-
-    const previousTrade = await dd_trades.findOne({
-      where: {
-        trade_id: previousTradeId,
-      },
-      raw: true,
-      order: [["trade_id", "DESC"]],
-    });
 
     let orderData = {
       order_ladder_name: newLadderName,
@@ -3556,7 +3521,7 @@ const updateLadderTargetPrice = async (req, res) => {
           order_stock_name: ladderDetails.lad_ticker,
           order_ladder_id: ladderDetails.lad_id,
           order_follow_up: "FomoBuyOrder",
-          previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+          previous_ladder_order_id: null,
           cumulative_executed_orders:
             lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
           order_settled_trade_units: 0,
@@ -4012,7 +3977,7 @@ const updateLadderTargetPrice = async (req, res) => {
           order_stock_name: ladderDetails.lad_ticker,
           order_ladder_id: ladderDetails.lad_id,
           order_follow_up: "FomoSellOrder",
-          previous_ladder_order_id: ladderDetails.lad_recent_order_id,
+          previous_ladder_order_id: null,
           cumulative_executed_orders:
             lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
           order_settled_trade_units: 0,
@@ -4499,11 +4464,7 @@ const moveFundsToLadder = async (req, res) => {
       ) {
         if (sell_units) {
         } else {
-          return errorResponse(
-            res,
-            new BadRequestError("Bad Request", 400, "Sell Units required"),
-            req.url
-          );
+          throw new BadRequestError("Sell Units required");
         }
       } else {
         const ladderObject = {
@@ -4678,10 +4639,12 @@ const moveFundsToLadder = async (req, res) => {
             res
           );
 
-          const sellPrice = ladderStepSize + convertToCurrency(currentPrice);
-          const sellQty = -ladderDefaultBuySellQty;
-          const buyPrice = convertToCurrency(currentPrice) - ladderStepSize;
-          const buyQty = ladderDefaultBuySellQty;
+          const sellPrice =
+            convertToCurrency(ladderStepSize) + convertToCurrency(currentPrice);
+          const sellQty = -convertToUnits(ladderDefaultBuySellQty);
+          const buyPrice =
+            convertToCurrency(currentPrice) - convertToCurrency(ladderStepSize);
+          const buyQty = convertToUnits(ladderDefaultBuySellQty);
 
           await create_user_activity(
             `Validating new limit order: \nBuy Price: ${buyPrice} and Buy Quantity: ${buyQty}, \nSell Price: ${sellPrice} and Sell Quantity: ${sellQty}`,

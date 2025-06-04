@@ -63,7 +63,6 @@ ladderRouter.post(
   checkCurrentTradingMode,
   isUserStockInSelectedStockList,
   isDuplicateLadder,
-  isBrokerHasEnoughCashProvideToUser,
   saveLadderDefinition,
   validateCash,
   implementTheLadder,
