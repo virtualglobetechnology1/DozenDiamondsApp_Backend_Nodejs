@@ -500,6 +500,7 @@ const userLogin = async (req, res) => {
         "reg_account_status",
         "broker_admin",
         "account_deleted",
+        "reg_sms_verify",
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
@@ -573,6 +574,16 @@ const userLogin = async (req, res) => {
         isPasswordValid = await bcrypt.compare(password, user.reg_password);
       }
       if (!isPasswordValid) {
+        await transaction.rollback(); // Rollback if password is invalid
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "fieldErrors",
+            400,
+            "Invalid credentials, please provide correct email and password."
+          ),
+          req.url
+        );
         await transaction.rollback(); // Rollback if password is invalid
         return errorResponse(
           res,
@@ -668,6 +679,7 @@ const userLogin = async (req, res) => {
     }
 
     // Final commit
+    await transaction.commit(); // <-- Commit only at the end after all actions
     await transaction.commit(); // <-- Commit only at the end after all actions
 
     performance.mark("end");
