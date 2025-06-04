@@ -270,7 +270,6 @@ const getUserAccountDetails = async (req, res) => {
       raw: true,
     });
 
-
     const visitedTickers = [...new Set(sSList.map((ss) => ss.us_ticker))];
 
     accountDetails.account_active_ladders_count = convertToCurrency(

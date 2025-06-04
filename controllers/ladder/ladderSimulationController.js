@@ -19,6 +19,7 @@ const {
 const { Op } = require("sequelize");
 const {
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+  fetchOnlyAllActiveLadder,
 } = require("./ladderMethods.js");
 const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 
@@ -141,7 +142,9 @@ const simualteTickerPrice = async (req, res) => {
     // console.log("is-price updated in ss", isPriceUpdatedInSS)
     //find open order of ladder whose initial buy is executed and send it to handle executeOrderForSimulation
     const initialBuyLadderList =
-      await fetchAllActiveLaddersWhoseInitialBuyisExecyted(userId, tradingMode);
+      await fetchOnlyAllActiveLadder(userId, tradingMode);
+    // const initialBuyLadderList =
+    //   await fetchAllActiveLaddersWhoseInitialBuyisExecyted(userId, tradingMode);
     // console.log("initialBuyLadderList", initialBuyLadderList)
     for (const ladder of initialBuyLadderList) {
       const openOrderList = await fetchAllOpenOrderOfLadder(

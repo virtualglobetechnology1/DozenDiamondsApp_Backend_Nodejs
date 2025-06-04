@@ -67,15 +67,7 @@ const updateOrdersTradePerformanceParameters = async (
     );
     console.log("updateData", updateData);
   } catch (error) {
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while saving Ladder Definition."
-      ),
-      req.url
-    );
+    throw error;
   }
 };
 const updateOrdersTradeRelationParameters = async (
@@ -177,21 +169,14 @@ const updateTradeOrdersStatusParameters = async (
 
 const createOrderTrades = async (orderTradeObject, tradingMode, res) => {
   try {
-    const orderTradeDetails = await dd_orders_trades.create(orderTradeObject);
-    return orderTradeDetails;
+    const orderTradeDetails = await dd_orders_trades.create(orderTradeObject)
+    return orderTradeDetails
   } catch (error) {
-    console.log(error);
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while creating order trades."
-      ),
-      req.url
-    );
+    console.log(error)
+    throw error;
+    // return errorResponse(res, 500)
   }
-};
+}
 
 module.exports = {
   createOrderTrades,

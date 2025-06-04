@@ -1,6 +1,7 @@
 const {
   errorResponse,
   successResponse,
+  NotFoundError,
   InternalServerError,
   BadRequestError,
 } = require("../errorhandler/responseHandler");
@@ -13,6 +14,7 @@ const {
   executeOrderForSimulation,
   fetchAllOpenOrder,
   fetchAllOpenOrderOfLadder,
+  createRealCashHoldingOrder,
 } = require("../order/orderMethods");
 const { dd_registrations } = require("../../util/associations");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
@@ -38,9 +40,18 @@ const {
 const {
   sendWhatsAppMessageToUser,
 } = require("../whatsApp/whatsAppApiController");
+const {
+  angelOneFundsAndMarginsMethod,
+} = require("../brokerApis/angelOneApis/angelOneMethods");
+const { dd_broker } = require("../../models/broker/brokerModel");
+const {
+  createRealTradingOrder,
+} = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
-const { Sequelize } = require("sequelize");
+const { Sequelize, Op } = require("sequelize");
 const { create_user_activity } = require("../activity/activityMethods");
+const TradingService = require("../../broker/tradingService");
+const { dd_orders } = require("../../models/order/orderModel");
 
 const updateLadderParameters = async (
   ladId,
@@ -275,6 +286,33 @@ const handleStartTradingMode = async (
     }
     console.log("here is the code from the line 276");
     for (const ladder of allActiveLadderList) {
+      const openOrder = await dd_orders.findOne({
+        attributes: ["order_id"],
+        where: {
+          order_type: "BUY",
+          order_status: "OPEN",
+          isDeletedOrders: false,
+          order_ladder_id: ladder.lad_id,
+        },
+        raw: true,
+      });
+
+      if (openOrder) {
+        // to make sure that if any initial fomo order exist
+        continue;
+      }
+
+      const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+        cashHoldingOrder(
+          convertToCurrency(ladder.lad_cash_needed),
+          convertToCurrency(ladder.lad_initial_buy_price)
+        );
+      console.log(
+        "actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice",
+        actualLowerBuyOrderPrice,
+        unitsToBuyAtLowerPrice
+      );
+
       let orderObject = {
         order_type: "BUY",
         order_status: "OPEN",
@@ -376,31 +414,35 @@ const handleStartTradingMode = async (
         ot_realized_profit: 0,
         ot_exchange: ladder.lad_exchange,
       };
-
       if (orderDetails.createOrderList.length != 0) {
-        //insert order_id in orderTradeObject
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
         //create entry in orders-trades tabel
         await createOrderTrades(orderTradeObject, tradingMode, res);
       }
-      //find all open order and send it to handle executeOrderForSimulation
-      const openOrderList = !isTradingActivated
-        ? await fetchAllOpenOrder(userId, tradingMode)
-        : await fetchAllOpenOrderOfLadder(
-            userId,
-            tradingMode,
-            ladder.lad_id,
-            ladder.lad_ticker_id,
-            res
-          );
-      const initialBuy = true;
-      await executeOrderForSimulation(
-        openOrderList.orderList,
-        initialBuy,
-        res,
-        userId,
-        tradingMode
-      );
+
+      //send openOrder list to executeOrderForSimulation
+      if (tradingMode !== "REAL") {
+        //find all open order and send it to handle executeOrderForSimulation
+        const openOrderList = !isTradingActivated
+          ? await fetchAllOpenOrder(userId, tradingMode)
+          : await fetchAllOpenOrderOfLadder(
+              userId,
+              tradingMode,
+              ladder.lad_id,
+              ladder.lad_ticker_id,
+              res
+            );
+        const initialBuy = true;
+        console.log("openOrderList_____________________", openOrderList);
+
+        await executeOrderForSimulation(
+          openOrderList.orderList,
+          initialBuy,
+          res,
+          userId,
+          tradingMode
+        );
+      }
     }
     successResponse(res, 200, "Trading status updated successfully");
   } catch (error) {
@@ -567,10 +609,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
   } catch (error) {
     // await t.rollback();
     console.error("Error modifying ladder", error);
-    return errorResponse(
-      res,
-      new InternalServerError("Failed to modify ladder", 400, error.message)
-    );
+    throw error;
   }
 };
 
@@ -649,41 +688,204 @@ const decrementLadderCount = async (tickerId) => {
   }
 };
 
-const getMarketPrice = async (userId, ladderDetails) => {
+const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
   try {
-    let market_price;
-    if (
-      ladderDetails.lad_trading_mode === "REALTIME-PAPER" ||
-      ladderDetails.lad_trading_mode === "REAL"
-    ) {
-      const ltpStockPrice = await dd_stock.findOne({
-        where: {
-          ticker_id: ladderDetails.lad_ticker_id,
-        },
-        attributes: ["ticker_price"],
-        raw: true,
-      });
-      market_price = ltpStockPrice.ticker_price;
-    } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
-      const stockData = await dd_user_stock.findOne({
-        attributes: ["us_simulated_price"],
-        where: {
-          user_id: userId,
-          us_ticker_id: ladderDetails.lad_ticker_id,
-          isDeleteUserStock: false,
-        },
-        raw: true,
-      });
-
-      market_price = stockData.us_simulated_price;
+    if (req.current_trading_mode == "REAL") {
+      // const userId = convertToUnits(req.params.id);
+      // const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
+      // if (brokerDetails) {
+      //   const { lad_cash_allocated } = req.body;
+      //   const { broker_name, broker_api_credentials, broker_other_details } = brokerDetails;
+      //   if (broker_name == "AngelOne") {
+      //     await angelOneFundsAndMarginsMethod(req, next, broker_other_details, broker_api_credentials, lad_cash_allocated);
+      //   }
+      // } else {
+      //   throw new NotFoundError(`Broker not found. Please log in with your broker.`);
+      // }
+    } else {
+      next();
     }
+  } catch (error) {
+    return errorResponse(res, error, req.url);
+  }
+};
 
-    return market_price;
+const ordergenerator = async (lad_id, tradingMode) => {
+  try {
+    const ladderDetails = await dd_ladders_implementation.findOne({
+      where: { lad_id: lad_id, lad_trading_mode: tradingMode },
+      raw: true,
+    });
+    const currentPrice = await findCurrentPrice(
+      ladderDetails.lad_ticker_id,
+      ladderDetails.lad_user_id,
+      ladderDetails.lad_trading_mode
+    );
+    let orderObject = {
+      order_type: "BUY",
+      order_status: "OPEN",
+      order_ladder_name: ladderDetails.lad_name,
+      order_user_id: ladderDetails.lad_user_id,
+      order_position_id: null,
+      order_ladder_id: ladderDetails.lad_id,
+      order_automated: 1,
+      order_open_price: currentPrice,
+      order_trading_mode: tradingMode,
+      order_units: ladderDetails.lad_initial_buy_quantity,
+      order_closed_units: 0,
+      order_cash_gain: 0,
+      order_realized_profit: 0,
+      order_exchange: ladderDetails.lad_exchange,
+      order_ticker_id: ladderDetails.lad_ticker_id,
+      order_stock_name: ladderDetails.lad_ticker,
+      isDeletedOrders: false,
+    };
+    if (tradingMode == "REAL") {
+      // Crate order function
+      const options = { orderType: "MARKET" };
+      await createRealTradingOrder(orderObject, options);
+    } else {
+      // simultion/ Real-time paper
+      let openOrderList = createOrder(orderObject, tradingMode);
+      const initialBuy = false;
+      await executeOrderForSimulation(
+        openOrderList,
+        initialBuy,
+        res,
+        ladderDetails.lad_user_id,
+        ladderDetails.lad_trading_mode
+      );
+    }
   } catch (error) {
     throw error;
   }
 };
 
+const getMarketPrice = async (ladderDetails) => {
+  try {
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: {
+        user_id: ladderDetails.lad_user_id,
+        us_ticker_id: ladderDetails.lad_ticker_id,
+        isDeleteUserStock: false,
+      },
+      raw: true,
+    });
+
+    const ltpStockPrice = await dd_stock.findOne({
+      where: { ticker_id: ladderDetails.lad_ticker_id },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
+
+    let price;
+    if (
+      ladderDetails.lad_trading_mode === "REALTIME-PAPER" ||
+      ladderDetails.lad_trading_mode === "REAL"
+    ) {
+      price = ltpStockPrice?.ticker_price;
+    } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
+      price = stockData?.us_simulated_price;
+    }
+    return price;
+  } catch (error) {
+    throw error;
+  }
+};
+
+const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
+  try {
+    const user = { broker: "AngelOne", userId: userId };
+    const traTradingService = new TradingService(user);
+    const fundsAndMarginData = await traTradingService.getFundsAndMargin();
+
+    console.log("fundsAndMarginData", fundsAndMarginData);
+
+    let availableCashInBrokerAccount = convertToCurrency(
+      fundsAndMarginData.availablecash
+    );
+
+    const ladderList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_deleted: { [Op.eq]: 0 },
+        lad_trading_mode: "REAL",
+        isDeleteLadImp: false,
+      },
+      raw: true,
+    });
+
+    if (ladderList.length > 0) {
+      for (const ladderDetails of ladderList) {
+        ladderDetails.lad_initial_buy_executed; // false mean initial buy not executed
+        if (ladderDetails.lad_initial_buy_executed == true) {
+          const holdingOrder = await dd_orders.findOne({
+            attributes: ["order_id", "order_open_price", "order_units"],
+            where: {
+              order_type: "BUY",
+              order_status: "OPEN",
+              order_trading_mode: "REAL",
+              isDeletedOrders: false,
+              order_follow_up: "Cash_holding_order",
+              order_ladder_id: ladderDetails.lad_id,
+            },
+            raw: true,
+          });
+
+          console.log("__holdingOrder", holdingOrder);
+
+          if (holdingOrder) {
+            const holdingOrderValue =
+              convertToCurrency(holdingOrder.order_open_price) *
+              convertToUnits(holdingOrder.order_units);
+            availableCashInBrokerAccount =
+              availableCashInBrokerAccount - holdingOrderValue;
+          }
+
+          const replicateOrderList = await dd_orders.findAll({
+            attributes: ["order_id", "order_open_price", "order_units"],
+            where: {
+              order_type: "BUY",
+              order_status: "OPEN",
+              order_trading_mode: "REAL",
+              isDeletedOrders: false,
+              order_follow_up: "replicate_trade_no_follow_up",
+            },
+            raw: true,
+          });
+
+          if (replicateOrderList.length > 0) {
+            for (const replicateOrder of replicateOrderList) {
+              const replicateOrderValue =
+                convertToCurrency(replicateOrder.order_open_price) *
+                convertToUnits(replicateOrder.order_units);
+              availableCashInBrokerAccount =
+                availableCashInBrokerAccount - replicateOrderValue;
+            }
+          }
+        } else {
+          if (holdingOrder) {
+            availableCashInBrokerAccount =
+              availableCashInBrokerAccount -
+              convertToCurrency(ladderDetails.lad_cash_allocated);
+          }
+        }
+      }
+    }
+
+    console.log("availableCashInBrokerAccount", availableCashInBrokerAccount);
+
+    const availableCash = availableCashInBrokerAccount;
+    if (convertToCurrency(availableCash) < convertToCurrency(new_cash_added)) {
+      throw new BadRequestError(
+        `Cash must be less than or equal to the ${availableCash}.`
+      );
+    }
+  } catch (error) {
+    throw error;
+  }
+};
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -693,8 +895,12 @@ module.exports = {
   handleStopTradingMode,
   handleStartTradingMode,
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+  fetchOnlyAllActiveLadder,
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
+  isBrokerHasEnoughCashProvideToUser,
+  ordergenerator,
   getMarketPrice,
+  checkIsBrokerHasEnoughCash,
 };

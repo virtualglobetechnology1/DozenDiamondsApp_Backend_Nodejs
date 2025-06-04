@@ -17,7 +17,18 @@ const session = require("express-session");
 const compression = require("compression");
 const { generateSmartApiToken } = require("./controllers/cronScheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
+const WebSocket = require("ws");
+const nodemailer = require("nodemailer");
+const AWS = require("aws-sdk");
 
+AWS.config.update({
+  accessKeyId: "AKIA5J2VLKDRGVCIKD3V",
+  secretAccessKey: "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",
+  region: "ap-south-1",
+});
+const fs = require("fs");
+const path = require("path");
+const util = require("util");
 dotenv.config();
 const app = express();
 const server = http.createServer(app);
@@ -36,7 +47,13 @@ const {
   errorResponse,
   NotFoundError,
 } = require("./controllers/errorhandler/responseHandler");
+const {
+  errorResponse,
+  NotFoundError,
+} = require("./controllers/errorhandler/responseHandler");
 
+const { dd_stock } = require("./models/stock/stockModel");
+const { dd_selected_stocks, dd_registrations } = require("./util/associations");
 const {
   addDeviceLog,
   addPlatformActiveLog,
@@ -47,10 +64,17 @@ const {
   orderQueue,
   subscribeQueue,
   getExpirySubscribeUsersFromRedis,
+  getNotificationFromRedis,
+  userQueue,
   notificationQueue,
 } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
+const { cronJobs } = require("./helpers/cronJobs/cronJobs");
+
+const {
+  initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
+} = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { awsHealth } = require("./controllers/health/healthController");
 const {
   dd_subscriptions,
@@ -61,11 +85,21 @@ const port = process.env.PORT || 3000;
 const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
 const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
+const Queue = require("bull");
+const { redisOptions } = require("./util/redisConfig");
+const {
+  processNotificationJob,
+} = require("./controllers/services/notificationProcessor");
+// const notificationQueue = new Queue("notificationQueue", {
+//   redis:redisOptions
+// });
 const cron = require("node-cron");
 const {
   runSubscriptionExpiryNotification,
 } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
-const { processNotificationJob } = require("./services/notificationProcessor");
+const {
+  initializeFunctionsForRealTradingWhenServerRestart,
+} = require("./helpers/initializeFunctionsForRealTrading");
 app.use(express.json());
 app.use(
   session({
@@ -263,6 +297,7 @@ subscribeQueue.process(async (job) => {
 
 async function refreshSmartApiToken() {
   try {
+    // await userQueue.obliterate({ force: true });
     let newToken = await generateSmartApiToken();
 
     if (!newToken || newToken === "undefined") {
@@ -273,8 +308,16 @@ async function refreshSmartApiToken() {
     console.error("Error refreshing Smart API Token:", error);
   }
 }
-
 setInterval(refreshSmartApiToken, intervalForAngelOneToken);
+
+notificationQueue.process(async (job) => {
+  try {
+    await processNotificationJob(job);
+  } catch (error) {
+    console.error("here is the error", error);
+    throw error;
+  }
+});
 
 orderQueue.process(async (job) => {
   try {
@@ -298,6 +341,7 @@ orderQueue.process(async (job) => {
     console.error("here is the error", error);
   }
 });
+
 // changeTimeToRecoverInLadder();
 setInterval(addDeviceLog, intervalForSocketData);
 setInterval(addPlatformActiveLog, intervalForSocketData);
@@ -307,6 +351,9 @@ app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
 
+cronJobs();
+initializeFunctionsForRealTradingWhenServerRestart();
+initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
 cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
 server.on("upgrade", (request, socket, head) => {
@@ -337,3 +384,4 @@ server.listen(port, "0.0.0.0", function () {
 });
 
 module.exports = { app, genericWs, orderQueue };
+// here is the comment that i am pushing
