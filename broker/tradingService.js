@@ -20,6 +20,14 @@ class TradingService {
       throw error;
     }
   }
+  
+  async startAngelOneSocketPrice() {
+    try {
+      return await this.broker.startAngelOneSocketPrice();
+    } catch (error) {
+      throw error;
+    }
+  }
 
   async getFundsAndMargin() {
     try {

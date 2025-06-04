@@ -36,6 +36,7 @@ const { dd_trades } = require("../../models/trade/tradeModels");
 const { addOrderInRedisOrderBook } = require("./orderBookRedis");
 const { Op } = require("sequelize");
 const { findPreviousTradeId } = require("../trade/tradeMethods");
+const TradingService = require("../../broker/tradingService");
 
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
@@ -73,7 +74,7 @@ const getAllOpenOrderForFrontend = async (req, res) => {
     const orderList = await fetchAllOpenOrder(userId, tradingMode);
     const orders = orderList.orderList;
     const TotalCountOpenOrder = orders.length;
-    console.log("TotalCountOpenOrder", orders);
+    // console.log("TotalCountOpenOrder", orders);
 
     for (let order of orderList.orderList) {
       //find current price and store in order object
@@ -400,10 +401,17 @@ const createPartialOrder = async function (req, res) {
     });
 
     let selectedStocksPrice;
-    if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
+    if (tradingMode === "REALTIME-PAPER") {
       selectedStocksPrice = ltpStockPrice.ticker_price;
-    } else if (tradingMode === "SIMULATION-PAPER") {
+    }
+    else if (tradingMode === "SIMULATION-PAPER") {
       selectedStocksPrice = stockData.us_simulated_price;
+    }
+    else if (tradingMode === "REAL") {
+      const user = { broker: "AngelOne", userId: ladderDetails.lad_user_id }
+      const traTradingService = new TradingService(user);
+      const ltp_data = await traTradingService.getLatestPrice(ladderDetails.lad_ticker_id);
+      selectedStocksPrice = ltp_data.ltp;
     }
 
     if (!selectedStocksPrice) {
@@ -593,8 +601,7 @@ const createPartialOrder = async function (req, res) {
       }
 
       await create_user_activity(
-        `${orderObject.order_stock_name} ${
-          order_type == "SELL" ? "Sell" : "Buy"
+        `${orderObject.order_stock_name} ${order_type == "SELL" ? "Sell" : "Buy"
         } Order Created. ${orderDetails.createOrderList[0].order_id}`,
         orderObject.order_user_id,
         orderObject.order_ladder_id,
@@ -610,11 +617,7 @@ const createPartialOrder = async function (req, res) {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while creating Partial Order."
-      ),
+      error,
       req.url
     );
   }

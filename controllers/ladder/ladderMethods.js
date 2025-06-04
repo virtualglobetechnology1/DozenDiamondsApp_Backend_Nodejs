@@ -273,6 +273,21 @@ const handleStartTradingMode = async (
     }
 
     for (const ladder of allActiveLadderList) {
+      const openOrder = await dd_orders.findOne({
+        attributes: ["order_id"],
+        where: {
+          order_type: "BUY",
+          order_status: "OPEN",
+          isDeletedOrders: false,
+          order_ladder_id: ladder.lad_id,
+        },
+        raw: true
+      });
+
+      if (openOrder) { // to make sure that if any initial fomo order exist
+        continue;
+      }
+
       const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(convertToCurrency(ladder.lad_cash_needed), convertToCurrency(ladder.lad_initial_buy_price));
       console.log("actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice",actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice);
       
@@ -647,17 +662,17 @@ const decrementLadderCount = async (tickerId) => {
 const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
   try {
     if (req.current_trading_mode == "REAL") {
-      const userId = convertToUnits(req.params.id);
-      const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
-      if (brokerDetails) {
-        const { lad_cash_allocated } = req.body;
-        const { broker_name, broker_api_credentials, broker_other_details } = brokerDetails;
-        if (broker_name == "AngelOne") {
-          await angelOneFundsAndMarginsMethod(req, next, broker_other_details, broker_api_credentials, lad_cash_allocated);
-        }
-      } else {
-        throw new NotFoundError(`Broker not found. Please log in with your broker.`);
-      }
+      // const userId = convertToUnits(req.params.id);
+      // const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
+      // if (brokerDetails) {
+      //   const { lad_cash_allocated } = req.body;
+      //   const { broker_name, broker_api_credentials, broker_other_details } = brokerDetails;
+      //   if (broker_name == "AngelOne") {
+      //     await angelOneFundsAndMarginsMethod(req, next, broker_other_details, broker_api_credentials, lad_cash_allocated);
+      //   }
+      // } else {
+      //   throw new NotFoundError(`Broker not found. Please log in with your broker.`);
+      // }      
     } else {
       next();
     }
@@ -836,6 +851,7 @@ module.exports = {
   handleStopTradingMode,
   handleStartTradingMode,
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+  fetchOnlyAllActiveLadder,
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,

@@ -73,11 +73,9 @@ const {
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { cronJobs } = require("./helpers/cronJobs/cronJobs");
+
 const {
-  tickerQueueProcessor,
-} = require("./helpers/queues/tickerQueueProcessor");
-const {
-  initializeSocketsForOpenOrders,
+  initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { awsHealth } = require("./controllers/health/healthController");
 const {
@@ -101,6 +99,7 @@ const cron = require("node-cron");
 const {
   runSubscriptionExpiryNotification,
 } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
+const { initializeFunctionsForRealTradingWhenServerRestart } = require("./helpers/initializeFunctionsForRealTrading");
 app.use(express.json());
 app.use(
   session({
@@ -329,27 +328,27 @@ notificationQueue.process(async (job) => {
   }
 });
 
-// orderQueue.process(async (job) => {
-//   try {
-//     const jobId = job.id;
-//     const orderId = await getOrderFromRedis(jobId);
-//     const orderDetail = await dd_orders.findOne({
-//       where: { order_id: orderId },
-//       raw: true,
-//     });
-//     console.log(orderDetail, "isExecuted");
-//     if (orderDetail.order_status === "CLOSED") {
-//       console.log("it is closed");
-//       return Promise.resolve();
-//     } else {
-//       await fomoInitialBuyCash(orderDetail);
-//     }
+orderQueue.process(async (job) => {
+  try {
+    const jobId = job.id;
+    const orderId = await getOrderFromRedis(jobId);
+    const orderDetail = await dd_orders.findOne({
+      where: { order_id: orderId },
+      raw: true,
+    });
+    console.log(orderDetail, "isExecuted");
+    if (orderDetail.order_status === "CLOSED") {
+      console.log("it is closed");
+      return Promise.resolve();
+    } else {
+      await fomoInitialBuyCash(orderDetail);
+    }
 
-//     return Promise.resolve();
-//   } catch (error) {
-//     console.error("here is the error", error);
-//   }
-// });
+    return Promise.resolve();
+  } catch (error) {
+    console.error("here is the error", error);
+  }
+});
 
 // changeTimeToRecoverInLadder();
 setInterval(addDeviceLog, intervalForSocketData);
@@ -361,8 +360,8 @@ app.get("/", function (req, res) {
 });
 
 cronJobs();
-// tickerQueueProcessor();
-initializeSocketsForOpenOrders();
+initializeFunctionsForRealTradingWhenServerRestart();
+initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
 cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
 server.on("upgrade", (request, socket, head) => {

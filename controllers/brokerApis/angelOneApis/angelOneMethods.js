@@ -98,7 +98,10 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             if (orderObject) {
                 orderObject.broker_order_id = responseData.data.orderid;
                 orderObject.broker_uid = responseData.data.uniqueorderid;
-                await dd_orders.create(orderObject);
+                const order = await dd_orders.create(orderObject);
+                if (!orderObject.order_original_id) {
+                    await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
+                }
                 return responseData;
             }
             return responseData;
@@ -336,7 +339,10 @@ const angelOneCreateRuleMethod = async (ruleDetails, orderObject) => {
         if (responseData?.status == true) {
             if (orderObject) {
                 orderObject.broker_gtt_id = responseData.data.id;
-                await dd_orders.create(orderObject);
+                const order = await dd_orders.create(orderObject);
+                if (!orderObject.order_original_id) {
+                    await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
+                }
                 return responseData;
             }
             return responseData;
@@ -402,6 +408,7 @@ const angelOneCancelRuleMethod = async (userID, ruleDetails) => {
         if (responseData?.status == true) {
             return responseData;
         } else {
+            console.log("__responseData__", responseData);
             await handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
@@ -768,7 +775,7 @@ const verifyOrderBookOfUser = async (userId) => {
 
 const verifyOrderBookOfAllUser = async () => {
     try {
-        console.log("In verifyOrderBookOfAllUser");
+        // console.log("In verifyOrderBookOfAllUser");
         const real_trading_users = await dd_broker.findAll({
             where: { broker_name: "ANGELONE" },
             attributes: ["reg_id"],
@@ -801,8 +808,8 @@ const verifyOrderBookOfAllUser = async () => {
     }
 }
 
-const fetchUserOpenOrder = async (user_id, trading_mode) => {
-    return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode }, raw: true });
+const fetchUserNormalOpenOrder = async (user_id, trading_mode) => {
+    return await dd_orders.findAll({ where: { order_user_id: user_id, order_status: "OPEN", isDeletedOrders: false, order_trading_mode: trading_mode, order_follow_up: { [Op.ne]: "Cash_holding_order" }, broker_uid: { [Op.ne]: null }, broker_gtt_id: null }, raw: true });
 }
 
 const getUserIdsWithOpenOrders = async () => {
@@ -835,7 +842,7 @@ const verifyOrderCancelledByBroker = async () => {
         if (userIds.length > 0) {
             for (const user_id of userIds) {
                 try {
-                    const openOrderList = await fetchUserOpenOrder(user_id, "REAL");
+                    const openOrderList = await fetchUserNormalOpenOrder(user_id, "REAL");
                     console.log("openOrderList__", openOrderList)
                     if (openOrderList.length > 0) {
                         const order_book_details = await angelOneOrderBookMethod(user_id);
