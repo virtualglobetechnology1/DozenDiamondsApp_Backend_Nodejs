@@ -150,7 +150,11 @@ const angelOneCustomerLogin = async (req, res) => {
       console.log("unallocatedCash", unallocatedCash);
 
       if (unallocatedCash !== undefined) {
-        const accountExists = dd_user_account_details.findOne({ where: { account_user_id: userId, account_trading_mode: "REAL" } })
+        const accountExists =  await dd_user_account_details.findOne({
+           where: { account_user_id: userId, account_trading_mode: "REAL" , isAccountDetailsDeleted:0 }, 
+           raw:true
+           })
+        console.log("accountExists",accountExists)
         if (!accountExists) {
           await dd_user_account_details.create({
             account_user_id: userId,
