@@ -75,6 +75,17 @@ const dd_registrations = sequelizeInstance.define(
     reg_otp: {
       type: DataTypes.TEXT,
     },
+    reg_sms_otp: {
+      type: DataTypes.TEXT,
+    },
+    reg_sms_otp_exp: {
+      type: DataTypes.DATE,
+      defaultValue: "0000-00-00 00:00:00",
+    },
+    reg_sms_verify: {
+      type: DataTypes.TINYINT,
+      defaultValue: 0,
+    },
     reg_email_verify: {
       type: DataTypes.TINYINT,
       defaultValue: 0,
