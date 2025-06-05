@@ -1502,19 +1502,28 @@ const executeDeleteLadderSellOrderForRealTrading = async (
             cashHoldingPrice * cashHoldingUnits
           ).toFixed(2)
         );
-        await dd_user_account_details.update(
-          {
-            account_unallocated_cash: updatedUnallocatedCash,
-            account_cash_for_new_ladders: updatedCashForLadders,
-          },
-          {
-            where: {
-              account_user_id: order.userId,
-              isAccountDetailsDeleted: false,
-              account_trading_mode: ladderDetails.lad_trading_mode,
-            },
-          }
-        );
+        
+
+         await dd_user_account_details.update(
+                {
+                  account_unallocated_cash: Sequelize.literal(
+                    `account_unallocated_cash + ${cashGain} + ${cashNeededForCurrentOrder}`
+                  ),
+                  account_cash_for_new_ladders: Sequelize.literal(
+                    `account_cash_for_new_ladders + ${cashGain} + ${cashNeededForCurrentOrder}`
+                  ),
+                  account_cash_needed_for_active_ladders: Sequelize.literal(
+                    `account_cash_needed_for_active_ladders - ${cashNeededForCurrentOrder}`
+                  ),
+                },
+                {
+                  where: {
+                    account_user_id: order.userId,
+                    account_trading_mode: ladderDetails.lad_trading_mode,
+                    isAccountDetailsDeleted: false,
+                  },
+                }
+              );
       }
 
       await create_user_activity(

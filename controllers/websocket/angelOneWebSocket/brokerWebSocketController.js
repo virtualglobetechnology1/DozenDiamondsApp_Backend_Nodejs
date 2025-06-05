@@ -414,7 +414,7 @@ const sendOrderExecutionNotification = async (orderObject, userId) => {
   try {
     const fcmTokenDetails = await dd_fcm_token.findOne({
       where: {
-        fcm_user_id: 8261,
+        fcm_user_id: userId
       },
       order: [['created_at', 'DESC']],
       raw: true,

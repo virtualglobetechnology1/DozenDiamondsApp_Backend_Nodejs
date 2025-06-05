@@ -166,21 +166,8 @@ const angelOneCustomerLogin = async (req, res) => {
             account_trading_mode: "REAL",
             recent_run: recent_run?.recent_run_id
           });
-        } else {
-          await dd_user_account_details.update({
-            account_funds_in_play: FundsData?.data?.net,
-            account_cash_left: unallocatedCash,
-            account_cash_deposit: unallocatedCash,
-            account_unallocated_cash: unallocatedCash,
-            account_cash_for_new_ladders: unallocatedCash
-          },
-          {
-            where:{
-              account_user_id: userId,
-              account_trading_mode: "REAL"
-            }
-          })
-        }
+        } 
+        
       }
 
 
