@@ -2131,77 +2131,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
         } else if (tradingMode === "SIMULATION-PAPER") {
           simulatedPrice = stockData.us_simulated_price;
         }
-
-        // if (partialOrderDetails) {
-        //   await create_user_activity(
-        //     `Checking if PARTIAL_NO_FOLLOW_UP order ID ${partialOrderDetails.order_id} is executable.`,
-        //     userId,
-        //     partialOrderDetails.order_ladder_id,
-        //     {},
-        //     "Fetch Details",
-        //     2,
-        //     null,
-        //     res
-        //   );
-        //   if (partialOrderDetails.order_type == "SELL") {
-        //     if (
-        //       simulatedPrice <
-        //       convertToCurrency(partialOrderDetails.order_open_price)
-        //     ) {
-        //       checkPartialOrderExecuted = false;
-        //     } else {
-        //       console.log(
-        //         "simulatedPrice convertToCurrency(partialOrderDetails.order_open_price)",
-        //         simulatedPrice,
-        //         convertToCurrency(partialOrderDetails.order_open_price)
-        //       );
-        //       checkPartialOrderExecuted = true;
-        //       isPartialOrderExecuted = true;
-        //     }
-        //   } else {
-        //     if (
-        //       simulatedPrice >
-        //       convertToCurrency(partialOrderDetails.order_open_price)
-        //     ) {
-        //       checkPartialOrderExecuted = false;
-        //     } else {
-        //       console.log(
-        //         "simulatedPrice convertToCurrency(partialOrderDetails.order_open_price)",
-        //         simulatedPrice,
-        //         convertToCurrency(partialOrderDetails.order_open_price)
-        //       );
-        //       checkPartialOrderExecuted = true;
-        //       isPartialOrderExecuted = true;
-        //     }
-        //   }
-        // } else {
-        //   isPartialOrderExecuted = false;
-        // }
-
-        // if (!isPartialOrderExecuted) {
-        //   continue;
-        // }
-
-        // let orderDetails = {
-        //   order_id: partialOrderDetails.order_id,
-        //   order_type: partialOrderDetails.order_type,
-        //   order_status: partialOrderDetails.order_status,
-        //   order_ladder_name: partialOrderDetails.order_ladder_name,
-        //   order_user_id: userId,
-        //   order_position_id: partialOrderDetails.order_position_id,
-        //   order_ladder_id: partialOrderDetails.order_ladder_id,
-        //   order_automated: 1,
-        //   order_open_price: simulatedPrice,
-        //   order_trading_mode: partialOrderDetails.order_trading_mode,
-        //   order_units: partialOrderDetails.order_units,
-        //   order_closed_units: 0,
-        //   order_cash_gain: 0,
-        //   order_realized_profit: 0,
-        //   order_exchange: partialOrderDetails.order_exchange,
-        //   order_ticker_id: partialOrderDetails.order_ticker_id,
-        //   order_stock_name: partialOrderDetails.order_stock_name,
-        // };
-
+        
         const order = {
           id: partialOrderDetails.order_id,
           units: partialOrderDetails.order_units,
@@ -2363,9 +2293,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             res
           );
 
-          let previousTradeId = null;
-
-          previousTradeId = await findPreviousTradeId(
+          const previousTradeId = await findPreviousTradeId(
             partialOrderDetails.order_ladder_id,
             partialOrderDetails.order_user_id,
             res
@@ -7594,6 +7522,8 @@ const createSellOrderTradeRelation = async (
       raw: true,
       order: [["trade_id", "DESC"]],
     });
+
+    console.log("____previousTrade___",previousTrade);
 
     const sellOrderTradeObject = {
       ot_order_type: "SELL",

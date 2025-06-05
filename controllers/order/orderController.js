@@ -354,25 +354,16 @@ const downloadOrdersCsv = async (req, res) => {
 
 const createPartialOrder = async function (req, res) {
   try {
-    const { order_id, lad_id, order_type, partial_order } = req.body;
+    const { order_, lad_id, order_type, partial_order } = req.body;
+    const order_id = order_;
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
         isDeleteLadImp: false,
       },
-      attributes: [
-        "lad_user_id",
-        "lad_ticker",
-        "lad_position_id",
-        "lad_id",
-        "lad_initial_buy_price",
-        "lad_trading_mode",
-        "lad_cash_gain",
-        "lad_name",
-        "lad_exchange",
-        "lad_ticker_id",
-      ],
     });
+
+    const tradingMode = ladderDetails.lad_trading_mode;
 
     if (!ladderDetails) {
       return errorResponse(
@@ -394,7 +385,7 @@ const createPartialOrder = async function (req, res) {
 
     const ltpStockPrice = await dd_stock.findOne({
       where: {
-        ticker_id: orderObject.order_ticker_id,
+        ticker_id: ladderDetails.lad_ticker_id,
       },
       attributes: ["ticker_price"],
       raw: true,
@@ -514,7 +505,7 @@ const createPartialOrder = async function (req, res) {
 
       const orderObject = {
         order_type: order_type,
-        recent_run: recentRun?.dataValues?.recent_run_id,
+        // recent_run: recentRun?.dataValues?.recent_run_id,
         order_status: "OPEN",
         order_user_id: ladderDetails?.dataValues?.lad_user_id,
         order_position_id: ladderDetails?.dataValues?.lad_position_id,
@@ -535,6 +526,7 @@ const createPartialOrder = async function (req, res) {
         order_follow_up: isNoFollowUpOrder
           ? "PARTIAL_NO_FOLLOW_UP"
           : "Buy&Sell",
+        previous_ladder_order_id: orderToCancel.previous_ladder_order_id,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
