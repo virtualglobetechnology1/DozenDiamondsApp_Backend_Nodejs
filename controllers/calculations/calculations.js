@@ -202,6 +202,28 @@ const calculateNewExtraCashGenerated = async (
   );
   return extraCashGeneratedForCurrentOrder;
 };
+const calculateFutureStockToBuy = async (
+  price,
+  order_size,
+  order_units,
+  order_type,
+  ladderId
+) => {
+  if (order_type == "SELL") {
+    if (Math.abs(convertToUnits(order_units)) < convertToUnits(order_size)) {
+      const ladder = await dd_ladders_implementation.findByPk(ladderId, { attributes: ["future_stock_to_buy"], raw: true });
+      const previousFutureStockToBuy = convertToUnits(ladder.future_stock_to_buy);
+      const currentFutureStockToBuy = previousFutureStockToBuy - convertToUnits(order_units);
+      return currentFutureStockToBuy;
+    } else {
+      const currentFutureStockToBuy = convertToCurrency(price) * convertToUnits(order_size);
+      return currentFutureStockToBuy;
+    }
+  } else {
+    const currentFutureStockToBuy = convertToCurrency(price) * convertToUnits(order_size);
+    return currentFutureStockToBuy;
+  }
+};
 
 const calculateRealizedProfitAndUnsoldStocksCashGain = async (
   soldUnits,
@@ -455,4 +477,5 @@ module.exports = {
   calculateAmountAlreadyRecovered,
   calculateNewExtraCashGenerated,
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
+  calculateFutureStockToBuy
 };
