@@ -286,17 +286,20 @@ orderQueue.process(async (job) => {
       where: { order_id: orderId },
       raw: true,
     });
-    console.log(orderDetail, "isExecuted");
-    if (orderDetail.order_status === "CLOSED") {
-      console.log("it is closed");
-      return Promise.resolve();
-    } else {
-      await fomoInitialBuyCash(orderDetail);
+    if (!orderDetail) {
+      console.warn("Order not found for ID:", orderId);
+      return; // job completes and is removed
     }
-
-    return Promise.resolve();
+    console.log("is_order_executed", orderDetail);
+    if (orderDetail.order_status === "CLOSED") {
+      console.log("Order is CLOSED. Removing from queue.");
+      return; // resolves -> job removed from queue
+    }
+    // Order is not executed — take action
+    await fomoInitialBuyCash(orderDetail); // might requeue internally
+    return;
   } catch (error) {
-    console.error("here is the error", error);
+    console.error("Error in orderQueue process:", error);
   }
 });
 // changeTimeToRecoverInLadder();

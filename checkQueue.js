@@ -4,7 +4,7 @@ dotenv.config();
 const Queue = require("bull");
 const { redisOptions } = require("./util/redisConfig");
 
-const queueName = `{${process.env.REDIS_INITIAL_BUY_QUEUE_NAME}}`;
+const queueName = `${process.env.REDIS_INITIAL_BUY_QUEUE_NAME}`;
 
 const queueSubscribeName = `{${process.env.REDIS_SUBSCRIPTION_EXPIRY}}`;
 
