@@ -355,7 +355,7 @@ orderQueue.process(async (job) => {
     const jobId = job.id;
     const orderId = await getOrderFromRedis(jobId);
     const orderDetail = await dd_orders.findOne({
-      where: { order_id: orderId },
+      where: { order_id: orderId, isDeletedOrders: false },
       raw: true,
     });
     if (!orderDetail) {
