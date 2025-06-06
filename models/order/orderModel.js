@@ -27,7 +27,7 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
     },
     order_status: {
-      type: DataTypes.ENUM("OPEN", "CLOSED", "CANCELED"),
+      type: DataTypes.ENUM("OPEN", "CLOSED", "CANCELED", "CANCELLED_BY_BROKER", "REJECTED_BY_BROKER"),
       allowNull: false,
     },
     order_user_id: {
@@ -103,6 +103,11 @@ const dd_orders = sequelizeInstance.define(
         key: "ticker_id",
       },
     },
+    broker_gtt_id:{
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+    },
     order_stock_name: {
       type: DataTypes.STRING(255),
       allowNull: false,
@@ -119,7 +124,9 @@ const dd_orders = sequelizeInstance.define(
         "replicate_trade_no_follow_up",
         "reduce_trade_no_follow_up",
         "PARTIAL_NO_FOLLOW_UP",
-        "Cash_holding_order"
+        "Cash_holding_order",
+        "FomoBuyOrder",
+        "FomoSellOrder"
       ),
       allowNull: false,
       defaultValue: "Buy&Sell",
@@ -147,9 +154,28 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0.0,
     },
+    broker_order_id: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    broker_uid: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    order_cancelled_by_broker: {
+      type: DataTypes.ENUM(
+        "YES", "NO"
+      ),
+      allowNull: false,
+      defaultValue: "NO",
+    },
+    order_original_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
     cumulative_executed_orders: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
       defaultValue: null,
     },
     // total cash gain
@@ -164,11 +190,13 @@ const dd_orders = sequelizeInstance.define(
     },
     order_settled_trade_units: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
+      defaultValue: null,
     },
     order_unsettled_trade_units: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
+      defaultValue: null,
     },
     order_lad_current_quantity: {
       type: DataTypes.INTEGER,

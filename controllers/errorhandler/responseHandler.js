@@ -97,6 +97,16 @@ class BadRequestError extends Error {
   }
 }
 
+class SessionRequestError extends Error {
+  constructor(message, statusCode = 422, description) {
+    super(message);
+    this.name = "SessionRequestError";
+    this.statusCode = statusCode;
+    this.code = statusCode;
+    this.description = description || message;
+  }
+}
+
 class InternalServerError extends Error {
   constructor(
     message = "Internal server error",
@@ -107,7 +117,7 @@ class InternalServerError extends Error {
     this.name = "InternalServerError";
     this.statusCode = statusCode;
     this.code = statusCode;
-    this.description = description ;
+    this.description = description;
   }
 }
 
@@ -115,6 +125,16 @@ class NotFoundError extends Error {
   constructor(message = "Resource not found", statusCode = 404, description) {
     super(message);
     this.name = "NotFoundError";
+    this.statusCode = statusCode;
+    this.code = statusCode;
+    this.description = description || message;
+  }
+}
+
+class AuthorizationError extends Error {
+  constructor(message = "Authorization error", statusCode, description) {
+    super(message);
+    this.name = "AuthorizationError";
     this.statusCode = statusCode;
     this.code = statusCode;
     this.description = description || message;
@@ -149,4 +169,6 @@ module.exports = {
   NotFoundError,
   ForbiddenError,
   UnauthorizedError,
+  AuthorizationError,
+  SessionRequestError,
 };

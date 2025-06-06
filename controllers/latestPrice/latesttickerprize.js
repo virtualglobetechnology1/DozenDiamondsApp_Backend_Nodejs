@@ -11,12 +11,16 @@ const {
 // Function to fetch and process stock data
 const checkAndFetchStockPrices = async (req, res) => {
   try {
-    const userId = req.params.id;
-    const tradingMode = req.current_trading_mode
+    const userId = req.userId;
+    const tradingMode = req.current_trading_mode;
 
     const userStocks = await dd_user_stock.findAll({
       attributes: ["us_ticker_id"], // Only fetch ticker_id
-      where: { user_id: userId, isDeleteUserStock: false ,trading_mode:tradingMode },
+      where: {
+        user_id: userId,
+        isDeleteUserStock: false,
+        trading_mode: tradingMode,
+      },
       raw: true,
     });
 

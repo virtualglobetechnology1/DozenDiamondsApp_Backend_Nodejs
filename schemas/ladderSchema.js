@@ -12,6 +12,7 @@ const ladderSchema = Joi.object({
   lad_cash_needed: Joi.number().precision(2).positive().required(),
   lad_initial_buy_price: Joi.number().precision(2).positive().required(),
   lad_step_size: Joi.number().precision(2).positive().required(),
+  lad_cash_assigned: Joi.number().precision(2).positive().required(),
   target_price_multiplier: Joi.number().precision(2).positive().required(),
   continue_trading_after_hitting_target_price: Joi.boolean().required(),
   lad_cash_assigned: Joi.number().precision(2).positive().required(),
@@ -19,7 +20,7 @@ const ladderSchema = Joi.object({
   // 💡 Accept null or positive number
   estimated_extra_cash_per_month: Joi.number()
     .precision(2)
-    .positive()
+    .min(0) // Allows zero and positive numbers
     .allow(null)
     .required(),
 });

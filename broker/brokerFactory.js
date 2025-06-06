@@ -1,10 +1,10 @@
 const AngelOneBroker = require("./angelOneBroker");
 
 class BrokerFactory {
-  static getBrokerInstance(brokerName, apiKey) {
+  static getBrokerInstance(brokerName, userId) {
     switch (brokerName) {
-      case "ANGEL1":
-        return new AngelOneBroker(apiKey);
+      case "AngelOne":
+        return new AngelOneBroker(userId);
       // Add more brokers here
       default:
         throw new Error("Broker not supported");

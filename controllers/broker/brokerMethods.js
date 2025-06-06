@@ -7,8 +7,10 @@ const {
     WebSocketV2,
 } = require("smartapi-javascript");
 const { TOTP } = require("totp-generator");
-const { placeSimulateOrder } = require('../../simulated-broker-apis/simulated-broker-operations');
-const { dd_ticker_list } = require('../../../models/symbolModels/symbolModel');
+const TradingService = require('../../broker/tradingService');
+// const { placeSimulateOrder } = require('../../simulated-broker-apis/simulated-broker-operations');
+// const { dd_ticker_list } = require('../../../models/symbolModels/symbolModel');
+// const { angelOneIndividualOrderStatus } = require('../brokerApis/angelOneApis/angelOneMethods');
 
 let smart_api = new SmartAPI({
     api_key: process.env.API_KEY, // PROVIDE YOUR API KEY HERE
@@ -64,26 +66,71 @@ const placeLimitOrder = async (transactiontype, tradingsymbol, symboltoken, exch
 }
 
 
-const handleSimulatedBrokerOrders = async (userId, orderDetails) => {
+// const handleSimulatedBrokerOrders = async (userId, orderDetails) => {
+//     try {
+//         console.log("orderDetails", orderDetails)
+//         const symbol = await dd_ticker_list.findByPk(orderDetails.order_ticker_id, { raw: true })
+//         const tradingsymbol = symbol.ticker
+//         const symboltoken = orderDetails.order_stock_name
+//         const transactiontype = orderDetails.order_type
+//         const exchange = orderDetails.order_exchange
+//         const ordertype = 'LIMIT'
+//         const producttype = 'INTRADAY'
+//         const price = orderDetails.order_open_price
+//         const quantity = orderDetails.order_units
+
+//         const result = await placeSimulateOrder(userId, tradingsymbol, symboltoken, transactiontype, exchange, ordertype, producttype, price, quantity)
+
+//         return result
+//     }
+//     catch (error) {
+//         return { status: false, error: error }
+//     }
+// }
+
+const realTradingBroker = async (order) => {
+    const {
+        orderType,
+        userId,
+        broker_uid,
+        order_status
+    } = order;
+
     try {
-        console.log("orderDetails", orderDetails)
-        const symbol = await dd_ticker_list.findByPk(orderDetails.order_ticker_id, { raw: true })
-        const tradingsymbol = symbol.ticker
-        const symboltoken = orderDetails.order_stock_name
-        const transactiontype = orderDetails.order_type
-        const exchange = orderDetails.order_exchange
-        const ordertype = 'LIMIT'
-        const producttype = 'INTRADAY'
-        const price = orderDetails.order_open_price
-        const quantity = orderDetails.order_units
+        const user = {
+            broker: "AngelOne",
+            userId: userId
+        }
+        const traTradingService = new TradingService(user);
 
-        const result = await placeSimulateOrder(userId, tradingsymbol, symboltoken, transactiontype, exchange, ordertype, producttype, price, quantity)
+        let executedUnits = 0;
+        let executedPrice = null;
+        let status = "Pending";
+        const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
+        if (order_status == "PARTIALLY_CLOSED") {
+            status = "Partially Executed";
+            executedUnits = orderType == "BUY" ? orderDetailsRes.filledshares : -orderDetailsRes.filledshares;
+        } else if (orderDetailsRes.status == "complete" || orderDetailsRes.orderstatus == "complete") {
+            status = "Executed";
+            executedUnits = orderType == "BUY" ? orderDetailsRes.filledshares : -orderDetailsRes.filledshares;
+        } else if (orderDetailsRes.status == "rejected") {
+            status = "Rejected";
+        }
+        executedPrice = orderDetailsRes.averageprice;
+        return {
+            executedUnits,
+            executedPrice: executedPrice,
+            orderType,
+            status,
+        };
+    } catch (error) {
+        console.error("Error in realTradingBroker:", error);
+        throw error;
+    }
+};
 
-        return result
-    }
-    catch (error) {
-        return { status: false, error: error }
-    }
+
+module.exports = {
+    placeLimitOrder,
+    realTradingBroker
 }
-
-module.exports = { placeLimitOrder, handleSimulatedBrokerOrders }

@@ -8,7 +8,8 @@ const {
 
 const isAuthenticated = async (req, res, next) => {
   try {
-    const requestedRegId = parseInt(req.params.id);
+    console.log("here is the authenticated");
+    const requestedRegId = parseInt(req.userId);
     let retries = 0;
     const maxRetries = 3;
 
@@ -28,6 +29,7 @@ const isAuthenticated = async (req, res, next) => {
             req.url
           );
         }
+        console.log("here is the authenticated");
         return next();
       } catch (error) {
         if (

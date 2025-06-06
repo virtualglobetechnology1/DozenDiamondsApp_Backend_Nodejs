@@ -1,6 +1,5 @@
 const express = require("express");
 const positionRouter = express.Router();
-const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -14,8 +13,6 @@ const { validateTradingIsEnable } = require("../../middleware/validate");
 
 positionRouter.post(
   "/user/:id/open-positions/fetch-all",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   fetchAllOpenPositionsPostMethod
@@ -23,8 +20,6 @@ positionRouter.post(
 
 positionRouter.get(
   "/user/:id/open-positions/fetch-all",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   fetchAllOpenPositions
@@ -32,15 +27,14 @@ positionRouter.get(
 
 positionRouter.post(
   "/user/:id/position/close",
-  auth,
-  isAuthenticated,
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
   ClosePositions
 );
 
 positionRouter.get(
   "/user/:id/position/downloadCsv",
-  auth,
-  isAuthenticated,
+  validateTradingIsEnable,
   checkCurrentTradingMode,
   downloadPositionCsv
 );

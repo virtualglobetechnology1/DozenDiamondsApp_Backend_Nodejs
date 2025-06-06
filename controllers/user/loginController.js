@@ -26,6 +26,9 @@ const { web_personal } = require("../../models/web/webNotifyAboutModel.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 const {
+  dd_broker_agents,
+} = require("../../models/brokerAgent/brokerAgentModel.js");
+const {
   errorResponse,
   successResponse,
   InternalServerError,
@@ -34,13 +37,17 @@ const {
   UnauthorizedError,
   ForbiddenError,
 } = require("../errorhandler/responseHandler.js");
-
+const {
+  dd_broker_customer_agents,
+} = require("../../models/brokerCustomerAgent/brokerCustomerAgentModel.js");
+const { fcm } = require("googleapis/build/src/apis/fcm/index.js");
 const { OAuth2Client } = require("google-auth-library");
 const { Sequelize } = require("sequelize");
 const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
 const axios = require("axios");
+const { getClientIp, generateLoginToken } = require("../../util/token.js");
 
 dotenv.config();
 const registerWebUser = async (req, res) => {
@@ -448,6 +455,7 @@ const loginWebUser = async (req, res) => {
       reg_user_city: user.reg_user_city,
     });
   } catch (error) {
+    console.log("here is the error", error);
     return errorResponse(
       res,
       new InternalServerError("Internal Server error", 500, error.message),
@@ -498,8 +506,19 @@ const userLogin = async (req, res) => {
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
     });
-    console.log("user", user);
 
+    const userIp = getClientIp(req);
+
+    const payload = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
+    console.log(userIp);
+    console.log(payload);
+
+    const accessToken = generateLoginToken(payload);
+
+    console.log(accessToken);
     if (!user) {
       await transaction.rollback(); // Rollback if user not found
       return errorResponse(
@@ -538,17 +557,19 @@ const userLogin = async (req, res) => {
       });
     }
 
-    if(!user.reg_sms_verify){
-      await transaction.rollback(); // Rollback if email is not verified
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "User's phone number is not verified.",
-          suggestion: "Please verify your phone number to proceed.",
-        },
-        message: "Please verify your phone number verification",
-      });
-    }
+
+    // if (!user.reg_sms_verfiy) {
+    //   await transaction.rollback(); // Rollback if email is not verified
+    //   return res.status(400).json({
+    //     status: false,
+    //     error: {
+    //       description: "User's phone number is not verified.",
+    //       suggestion: "Please verify your phone number to proceed.",
+    //     },
+    //     message: "Please verify your phone number verification",
+    //   });
+    // }
+
 
     const isSuperPasswordValid = await bcrypt.compare(
       password,
@@ -595,24 +616,18 @@ const userLogin = async (req, res) => {
     }
 
     if (!checkDetails) {
-      await dd_user_account_details.create(
-        {
-          account_user_id: user.reg_id,
-          account_funds_in_play: 1000000,
-          account_cash_left: 1000000,
-          account_cash_deposit: 1000000,
-          account_unallocated_cash: 1000000,
-          account_cash_for_new_ladders: 1000000,
-          account_trading_mode: "SIMULATION-PAPER",
-          recent_run: recent_run?.recent_run_id,
-        },
-       
-      );
+      await dd_user_account_details.create({
+        account_user_id: user.reg_id,
+        account_funds_in_play: 1000000,
+        account_cash_left: 1000000,
+        account_cash_deposit: 1000000,
+        account_unallocated_cash: 1000000,
+        account_cash_for_new_ladders: 1000000,
+        account_trading_mode: "SIMULATION-PAPER",
+        recent_run: recent_run?.recent_run_id,
+      });
 
-      await dd_user_configurations.create(
-        { reg_id: user.reg_id },
-        
-      );
+      await dd_user_configurations.create({ reg_id: user.reg_id });
     }
 
     // Handling trading modes
@@ -684,6 +699,7 @@ const userLogin = async (req, res) => {
       reg_mpin_exist: !!user.reg_mpin,
       reg_account_status: user.reg_account_status,
       broker_admin: user.broker_admin,
+      token: accessToken,
       is_super: isSuperPasswordValid,
     });
   } catch (error) {
@@ -834,21 +850,21 @@ const generateMpin = async (req, res) => {
 };
 
 const validateMpin = async (req, res) => {
-  // const transaction = await sequelizeInstance.transaction({
-  //   isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED,
-  // });
+  const transaction = await sequelizeInstance.transaction({
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED,
+  });
   try {
     const { mPinNo, userId, fcm_token } = req.body;
-
+    console.log("here is the userId ", userId);
     if (isEmptyOrSpaces(mPinNo)) {
-      // await transaction.rollback();
+      await transaction.rollback();
       return errorResponse(
         res,
         new BadRequestError("Missing M-PIN", 400, "Please provide your M-PIN."),
         req.url
       );
     } else if (isEmptyOrSpaces(userId)) {
-      // await transaction.rollback();
+      await transaction.rollback();
       return errorResponse(
         res,
         new NotFoundError(
@@ -862,7 +878,7 @@ const validateMpin = async (req, res) => {
       const user = await dd_registrations.findByPk(userId);
 
       if (!user) {
-        // await transaction.rollback();
+        await transaction.rollback();
         return errorResponse(
           res,
           new NotFoundError(
@@ -883,11 +899,10 @@ const validateMpin = async (req, res) => {
           reg_mpin: mPinNo,
           reg_id: userId,
         },
-        
       });
 
       if (!mpinExist) {
-        // await transaction.rollback();
+        await transaction.rollback();
         return errorResponse(
           res,
           new BadRequestError(
@@ -901,21 +916,17 @@ const validateMpin = async (req, res) => {
 
       const emailExists = await web_personal.findOne({
         where: { CompanyEmail: mpinExist?.dataValues?.reg_email },
-        
       });
 
       if (!emailExists) {
         try {
-          await dd_login_audit.create(
-            {
-              type: "M-PIN Login",
-              email: mpinExist?.dataValues?.reg_email,
-            },
-           
-          );
+          await dd_login_audit.create({
+            type: "M-PIN Login",
+            email: mpinExist?.dataValues?.reg_email,
+          });
         } catch (auditError) {
           console.error("Audit creation failed:", auditError.message);
-          // await transaction.rollback(); // <-- rollback here if audit fails
+          await transaction.rollback(); // <-- rollback here if audit fails
           return errorResponse(
             res,
             new InternalServerError(
@@ -926,9 +937,27 @@ const validateMpin = async (req, res) => {
             req.url
           );
         }
+        // return res.status(200).send({
+        //   status: true,
+        //   message: "M-PIN is validated successfully!",
+        //   success: {
+        //     description: "M-PIN validation successful",
+        //     suggestion: "You can now proceed with your request.",
+        //   },
+        // });
+      } else {
+        await transaction.rollback();
+        return res.status(400).send({
+          status: false,
+          message: "Invalid M-PIN. Please provide the correct M-PIN.",
+          error: {
+            description: "Invalid M-PIN",
+            suggestion: "Please ensure you have entered the correct M-PIN.",
+          },
+        });
       }
 
-      // await transaction.commit(); // <-- Commit after everything succeeds
+      await transaction.commit(); // <-- Commit after everything succeeds
 
       return successResponse(res, 200, "M-PIN is validated successfully!", {
         description: "M-PIN validation successful",
@@ -937,7 +966,7 @@ const validateMpin = async (req, res) => {
     }
   } catch (err) {
     console.error("Validate M-PIN error:", err);
-    // await transaction.rollback(); // <-- rollback in catch
+    await transaction.rollback(); // <-- rollback in catch
     return errorResponse(
       res,
       new InternalServerError(

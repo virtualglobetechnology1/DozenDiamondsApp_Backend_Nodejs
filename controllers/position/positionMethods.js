@@ -1,11 +1,3 @@
-/*
-Author: Saif Rahman
-To Do 
-1. Whenever a order is executed, and the position is updated. Before updating the position check with the previously executed order
-its total cash gain matches with the cash gain of the order (sum the latest orders of the ladders of that stock). Then update it
-2. Send Email if error.
-3. Cumulative Cash Gain and cumulative unsold stocks cash gain take the difference of the both and check with the realized profit in the ladder and the position. For position take the sum of the orders.
-*/
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
@@ -25,13 +17,20 @@ const {
   updateOrdersTradeRelationParameters,
 } = require("../orderTrade/orderTradeMethods");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const {
-  dd_user_configurations,
-  dd_registrations,
-} = require("../../util/associations");
+const { dd_user_configurations } = require("../../util/associations");
 const { create_user_activity } = require("../activity/activityMethods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
+/*
+Author: Saif Rahman
+To Do 
+1. Whenever a order is executed, and the position is updated. Before updating the position check with the previously executed order
+its total cash gain matches with the cash gain of the order (sum the latest orders of the ladders of that stock). Then update it
+2. Send Email if error.
+3. Cumulative Cash Gain and cumulative unsold stocks cash gain take the difference of the both and check with the realized profit in the ladder and the position. For position take the sum of the orders.
+*/
+
+const { dd_registrations } = require("../../util/associations");
 
 const getPositionValueRequiredParameterList = async (userId) => {
   try {
@@ -152,7 +151,10 @@ const createOrUpdatePosition = async (
         { where: { order_id: orderDetails.order_id } }
       );
 
-      console.log("positionDetails in createOrUpdate", positionDetails.dataValues);
+      console.log(
+        "positionDetails in createOrUpdate",
+        positionDetails.dataValues
+      );
 
       //update position id in realation paramerts
       await updateLadderRelationParameters(
@@ -162,22 +164,33 @@ const createOrUpdatePosition = async (
         res
       );
 
-      const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
-        where: {
-          lad_position_id: positionDetails.postn_id,
-          isDeleteLadImp: false,
+      const total_tax_cost = await dd_ladders_implementation.sum(
+        "total_tax_cost",
+        {
+          where: {
+            lad_position_id: positionDetails.postn_id,
+            isDeleteLadImp: false,
+          },
         }
-      });
+      );
 
-      const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
-        where: {
-          lad_position_id: positionDetails.postn_id,
-          isDeleteLadImp: false,
+      const actual_brokerage_cost = await dd_ladders_implementation.sum(
+        "actual_brokerage_cost",
+        {
+          where: {
+            lad_position_id: positionDetails.postn_id,
+            isDeleteLadImp: false,
+          },
         }
-      });
+      );
 
       await dd_positions.update(
-        { total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2), actual_brokerage_cost: (convertToCurrency(actual_brokerage_cost)).toFixed(2) },
+        {
+          total_tax_cost: convertToCurrency(total_tax_cost).toFixed(2),
+          actual_brokerage_cost: convertToCurrency(
+            actual_brokerage_cost
+          ).toFixed(2),
+        },
         { where: { postn_id: positionDetails.postn_id } }
       );
 
@@ -211,7 +224,8 @@ const createOrUpdatePosition = async (
       });
       //update the position quantity , cash-gain , realized profit , extraCashGenerated
       const newPositionQty =
-        checkTickerPositionExist.postn_total_quantity + orderUnits;
+        convertToUnits(checkTickerPositionExist.postn_total_quantity) +
+        convertToUnits(orderUnits);
       const newCashGain =
         convertToCurrency(checkTickerPositionExist.postn_cash_gain) + cashGain;
       const newRealizedProfit =
@@ -226,19 +240,25 @@ const createOrUpdatePosition = async (
         ) + unsoldStockCashGain;
       const newPositionAvgPurchasePrice = -(newCashGain / newPositionQty);
 
-      const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
-        where: {
-          lad_position_id: positionDetails.postn_id,
-          isDeleteLadImp: false,
+      const total_tax_cost = await dd_ladders_implementation.sum(
+        "total_tax_cost",
+        {
+          where: {
+            lad_position_id: positionDetails.postn_id,
+            isDeleteLadImp: false,
+          },
         }
-      });
+      );
 
-      const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
-        where: {
-          lad_position_id: positionDetails.postn_id,
-          isDeleteLadImp: false,
+      const actual_brokerage_cost = await dd_ladders_implementation.sum(
+        "actual_brokerage_cost",
+        {
+          where: {
+            lad_position_id: positionDetails.postn_id,
+            isDeleteLadImp: false,
+          },
         }
-      });
+      );
 
       await dd_positions.update(
         {
@@ -248,8 +268,10 @@ const createOrUpdatePosition = async (
           postn_realized_profit: newRealizedProfit,
           postn_extra_cash_generated: newExtraCashGenerated,
           postn_unsold_stock_cash_gain: newUnsoldStocksCashGain,
-          total_tax_cost: (convertToCurrency(total_tax_cost)).toFixed(2),
-          actual_brokerage_cost: (convertToCurrency(actual_brokerage_cost)).toFixed(2)
+          total_tax_cost: convertToCurrency(total_tax_cost).toFixed(2),
+          actual_brokerage_cost: convertToCurrency(
+            actual_brokerage_cost
+          ).toFixed(2),
         },
         {
           where: {
@@ -299,39 +321,43 @@ const createOrUpdatePosition = async (
     }
   } catch (error) {
     console.log("error", error);
-    return errorResponse(res, 500);
+    throw error;
   }
 };
 
 const getMarketPrice = async (ladder) => {
-  const stockData = await dd_user_stock.findOne({
-    attributes: ["us_simulated_price"],
-    where: {
-      user_id: ladder.lad_user_id,
-      us_ticker_id: ladder.lad_ticker_id,
-      isDeleteUserStock: false,
-    },
-    raw: true,
-  });
+  try {
+    const stockData = await dd_user_stock.findOne({
+      attributes: ["us_simulated_price"],
+      where: {
+        user_id: ladder.lad_user_id,
+        us_ticker_id: ladder.lad_ticker_id,
+        isDeleteUserStock: false,
+      },
+      raw: true,
+    });
 
-  const ltpStockPrice = await dd_stock.findOne({
-    where: {
-      ticker_id: ladder.lad_ticker_id,
-    },
-    attributes: ["ticker_price"],
-    raw: true,
-  });
+    const ltpStockPrice = await dd_stock.findOne({
+      where: {
+        ticker_id: ladder.lad_ticker_id,
+      },
+      attributes: ["ticker_price"],
+      raw: true,
+    });
 
-  let price;
-  if (
-    ladder.lad_trading_mode === "REALTIME-PAPER" ||
-    ladder.lad_trading_mode === "REAL"
-  ) {
-    price = ltpStockPrice.ticker_price;
-  } else if (ladder.lad_trading_mode === "SIMULATION-PAPER") {
-    price = stockData.us_simulated_price;
+    let price;
+    if (
+      ladder.lad_trading_mode === "REALTIME-PAPER" ||
+      ladder.lad_trading_mode === "REAL"
+    ) {
+      price = ltpStockPrice.ticker_price;
+    } else if (ladder.lad_trading_mode === "SIMULATION-PAPER") {
+      price = stockData.us_simulated_price;
+    }
+    return price;
+  } catch (error) {
+    throw error;
   }
-  return price;
 };
 
 const updateUnsoldCashGainOfAllPosition = async () => {
@@ -428,47 +454,72 @@ const updatePositionLastExecutionPrice = async (
   }
 };
 
-const updatePositionParametersForClosePosition = async (postnId, executedUnits, totalRealizedProfit, totalUnsoldStockCashGain, cashGain) => {
+const updatePositionParametersForClosePosition = async (
+  postnId,
+  executedUnits,
+  totalRealizedProfit,
+  totalUnsoldStockCashGain,
+  cashGain
+) => {
   const positionDetails = await dd_positions.findOne({
     where: {
       postn_id: postnId,
       isDeletedPosition: false,
-    }
+    },
   });
-  positionDetails.postn_total_quantity = convertToUnits(positionDetails.postn_total_quantity) + convertToUnits(executedUnits);
+  positionDetails.postn_total_quantity =
+    convertToUnits(positionDetails.postn_total_quantity) +
+    convertToUnits(executedUnits);
 
-  console.log("convertToCurrency(positionDetails.postn_cash_gain) + convertToCurrency(cashGain)", convertToCurrency(positionDetails.postn_cash_gain), convertToCurrency(cashGain));
+  console.log(
+    "convertToCurrency(positionDetails.postn_cash_gain) + convertToCurrency(cashGain)",
+    convertToCurrency(positionDetails.postn_cash_gain),
+    convertToCurrency(cashGain)
+  );
 
-  positionDetails.postn_cash_gain = convertToCurrency(positionDetails.postn_cash_gain) + convertToCurrency(cashGain);
-  positionDetails.postn_realized_profit = convertToCurrency(positionDetails.postn_realized_profit) +
+  positionDetails.postn_cash_gain =
+    convertToCurrency(positionDetails.postn_cash_gain) +
+    convertToCurrency(cashGain);
+  positionDetails.postn_realized_profit =
+    convertToCurrency(positionDetails.postn_realized_profit) +
     convertToCurrency(totalRealizedProfit);
 
-  positionDetails.postn_unsold_stock_cash_gain = convertToCurrency(
-    positionDetails.postn_unsold_stock_cash_gain
-  ) + convertToCurrency(totalUnsoldStockCashGain);
+  positionDetails.postn_unsold_stock_cash_gain =
+    convertToCurrency(positionDetails.postn_unsold_stock_cash_gain) +
+    convertToCurrency(totalUnsoldStockCashGain);
 
-  positionDetails.postn_average_purchase_price = -(positionDetails.postn_cash_gain / convertToUnits(positionDetails.postn_total_quantity));
+  positionDetails.postn_average_purchase_price = -(
+    positionDetails.postn_cash_gain /
+    convertToUnits(positionDetails.postn_total_quantity)
+  );
 
-  const total_tax_cost = await dd_ladders_implementation.sum('total_tax_cost', {
-    where: { lad_position_id: positionDetails.postn_id, isDeleteLadImp: false }
+  const total_tax_cost = await dd_ladders_implementation.sum("total_tax_cost", {
+    where: { lad_position_id: positionDetails.postn_id, isDeleteLadImp: false },
   });
-  const actual_brokerage_cost = await dd_ladders_implementation.sum('actual_brokerage_cost', {
-    where: { lad_position_id: positionDetails.postn_id, isDeleteLadImp: false }
-  });
+  const actual_brokerage_cost = await dd_ladders_implementation.sum(
+    "actual_brokerage_cost",
+    {
+      where: {
+        lad_position_id: positionDetails.postn_id,
+        isDeleteLadImp: false,
+      },
+    }
+  );
 
-  positionDetails.total_tax_cost = (convertToCurrency(total_tax_cost)).toFixed(2);
-  positionDetails.actual_brokerage_cost = (convertToCurrency(actual_brokerage_cost)).toFixed(2);
-  if(positionDetails.postn_total_quantity == 0){
+  positionDetails.total_tax_cost = convertToCurrency(total_tax_cost).toFixed(2);
+  positionDetails.actual_brokerage_cost = convertToCurrency(
+    actual_brokerage_cost
+  ).toFixed(2);
+  if (positionDetails.postn_total_quantity == 0) {
     positionDetails.postn_position_status = "CLOSED";
   }
   await positionDetails.save();
-}
-
+};
 
 module.exports = {
   createOrUpdatePosition,
   getPositionValueRequiredParameterList,
   updatePositionLastExecutionPrice,
   getMarketPrice,
-  updatePositionParametersForClosePosition
+  updatePositionParametersForClosePosition,
 };

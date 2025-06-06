@@ -77,7 +77,8 @@ const updateCurrentTradeIdInPrevTrade = async (
     // console.log("isNextTradeIdUpdated", isNextTradeIdUpdated)
   } catch (error) {
     console.log("next_trade_id", error);
-    return errorResponse(res, 500);
+    throw error;
+    // return errorResponse(res, 500);
   }
 };
 const createTrade = async (
@@ -155,7 +156,8 @@ const createTrade = async (
     return { status: true, data: tradeDetails.dataValues };
   } catch (error) {
     console.log(error);
-    return errorResponse(res, 500, error);
+    throw error;
+    // return errorResponse(res, 500, error);
   }
 };
 
@@ -166,7 +168,6 @@ const updateTradeRelationParameters = async (tradeId, positionId, res) => {
 
     if (positionId !== null && positionId !== undefined) {
       updateData.trade_position_id = positionId;
-
     }
     //update
     const isTradeRelationParameters = await dd_trades.update(updateData, {

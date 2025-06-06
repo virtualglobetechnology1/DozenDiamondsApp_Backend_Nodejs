@@ -103,11 +103,10 @@ module.exports = {
     const request_time = moment().format("HH:mm:ss");
     try {
       let data = req.body;
-      
-      const userId = parseInt(req.params.id);
+
+      const userId = parseInt(req.userId);
       const tradingMode = req.current_trading_mode;
- 
-    
+
       if (!req.params.id) {
         return errorResponse(
           res,
@@ -140,9 +139,8 @@ module.exports = {
             "Please provide a positive amount."
           ),
           req.url
-        )  
+        );
       }
-     
 
       const userAccDetails = await dd_user_account_details.findOne({
         attributes: [
@@ -152,7 +150,11 @@ module.exports = {
           "account_unallocated_cash",
           "account_cash_for_new_ladders",
         ],
-        where: { account_user_id: userId, account_trading_mode: tradingMode, isAccountDetailsDeleted: false },
+        where: {
+          account_user_id: userId,
+          account_trading_mode: tradingMode,
+          isAccountDetailsDeleted: false,
+        },
         raw: true,
       });
 
@@ -220,7 +222,7 @@ module.exports = {
           raw: true,
         }
       );
-      
+
       return successResponse(res, 200, "Fund Added Successfully");
     } catch (err) {
       const userId = req.params.id;
@@ -260,7 +262,7 @@ module.exports = {
 
       const getUserTotalAmount = await dd_user_account_details.findOne({
         attributes: ["account_cash_left", "account_cash_deposit"],
-        where: { user_id: UserId ,isAccountDetailsDeleted:false},
+        where: { user_id: UserId, isAccountDetailsDeleted: false },
         raw: true,
       });
 
