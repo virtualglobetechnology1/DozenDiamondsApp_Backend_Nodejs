@@ -12,10 +12,8 @@ const { dd_registrations } = require('../../util/associations');
 // });
 
 const razorpay = new Razorpay({
-    // key_id: 'rzp_test_q7aB5O2oetukBz',
-    key_id:'rzp_live_obtwaSdefyy35Y',
-    key_secret:'9eCjO00YKFqG7TDiIwWcVGrc',
-    // key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+    key_id: 'rzp_test_7xgb6XiL2s3DFC',
+    key_secret: 'dt7yHp44IXYP4MVbPklyoIWD',
 });
 
 const getPlanDetails = async (planId) => {

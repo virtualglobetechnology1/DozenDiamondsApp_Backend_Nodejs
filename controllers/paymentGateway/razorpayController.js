@@ -6,16 +6,16 @@ const { dd_subscription_plans } = require('../../models/subscriptionPlan/ddSubsc
 const { dd_transactions } = require('../../models/transactions/ddTransactionModel');
 const { convertToUnits } = require('../reuse/conversion');
 const { dd_razorpay_transactions } = require('../../models/transactions/ddRazorpayModel');
-// const Subscription = require('../models/Subscription');
 
-const razorpay = new Razorpay({
-    key_id: 'rzp_live_obtwaSdefyy35Y',
-    key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
-});
+
 // const razorpay = new Razorpay({
-//     key_id: 'rzp_test_q7aB5O2oetukBz',
-//     key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+//     key_id: 'rzp_live_obtwaSdefyy35Y',
+//     key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
 // });
+const razorpay = new Razorpay({
+    key_id: 'rzp_test_7xgb6XiL2s3DFC',
+    key_secret: 'dt7yHp44IXYP4MVbPklyoIWD',
+});
 
 const createSubscription = async (userId, planId) => {
     try {
