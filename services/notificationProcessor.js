@@ -66,9 +66,11 @@ const scheduleHourlyNotifications = (userId, userName, fcmTokens) => {
             message_template: messageText,
             sms_guid: smsGuid
         });
+        
         if (fcmTokens.length > 0) {
             await sendPushNotification(
                 fcmTokens,
+                "Login Required"
                 `Dear ${userName.reg_username}, Please login to AngelOne to continue stress-free trading.`
             );
         }
@@ -162,6 +164,7 @@ const processNotificationJob = async (job) => {
                 if (fcmTokens.length > 0) {
                     await sendPushNotification(
                         fcmTokens,
+                        "Login Required",
                         `Dear ${userName.reg_username}, Please login to AngelOne to continue stress-free trading.`
                     );
                 } else {
