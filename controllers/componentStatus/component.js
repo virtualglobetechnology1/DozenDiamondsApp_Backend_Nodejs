@@ -69,7 +69,7 @@ module.exports = {
         where:{
           reg_id:userId
         },
-        raw:true
+        raw:true   
       })
     userConfig.broker_expired= checkBrokerExits?.broker_warning_status;
     userConfig.phone_number_verify = checkSMSVerfiy?.reg_sms_verify == 1 ? true:false
