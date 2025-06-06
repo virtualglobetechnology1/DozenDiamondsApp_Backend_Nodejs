@@ -1,3 +1,4 @@
+const TradingService = require("../../broker/tradingService");
 const { orderQueue } = require("../../checkQueue");
 const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant");
 const {
@@ -5,7 +6,6 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { dd_selected_stocks } = require("../../util/associations");
 const { sequelizeInstance } = require("../../util/database");
 const { calculateCashNeededForCurrentOrder } = require("../calculations/calculations");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
@@ -61,8 +61,22 @@ const fomoInitialBuyCash = async (order, res) => {
     if (order.order_trading_mode === "SIMULATION-PAPER") {
       price = currentPrice.us_simulated_price;
     }
-    else if (order.order_trading_mode === "REALTIME-PAPER" || order.order_trading_mode === "REAL") {
+    else if (order.order_trading_mode === "REALTIME-PAPER") {
       price = currentPrice.ticker_price;
+    }
+    else if (order.order_trading_mode === "REAL") {
+      try {
+        const user = { broker: "AngelOne", userId: order.order_user_id }
+        const tradingService = new TradingService(user);
+        const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
+        price = ltp_data.ltp;
+      } catch (error) {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+        console.log("error while fetching latest_price from angelOne latest price", error);
+      }
     }
 
     const differenceBetweenOrderPriceAndCurrentPrice =

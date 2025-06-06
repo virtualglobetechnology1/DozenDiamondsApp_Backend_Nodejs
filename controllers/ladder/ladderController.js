@@ -961,7 +961,6 @@ const updateLadderImplementationStatus = async (req, res) => {
         lad_user_id: userId,
         lad_status: "ACTIVE",
         lad_deleted: false,
-        lad_initial_buy_executed: 0,
         isDeleteLadImp: false,
         lad_trading_mode: tradingMode
       },
@@ -975,15 +974,15 @@ const updateLadderImplementationStatus = async (req, res) => {
       raw: true,
       transaction: t,
     });
-
+    await t.commit();
     console.log("ladderStatus, laddersDetails, userDetails.reg_trading_status userId", ladderStatus, laddersDetails, userDetails.reg_trading_status, userId);
     if (
       ladderStatus == "ACTIVE" &&
-      laddersDetails.length >= 1 &&
+      laddersDetails.length > 1 &&
       userDetails.reg_trading_status
     ) {
       console.log("IN___trading");
-      let tradingMode = req.current_trading_mode;
+      console.log("tradingMode", tradingMode);
       await handleStartTradingMode(
         true,
         userId,
@@ -1000,7 +999,6 @@ const updateLadderImplementationStatus = async (req, res) => {
         []
       );
     }
-    await t.commit();
   } catch (error) {
     console.log("error", error);
     await t.rollback();
