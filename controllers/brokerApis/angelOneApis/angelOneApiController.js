@@ -43,6 +43,7 @@ const {
   angelOneWebsocketOrderStatus,
 } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
 const { notificationQueue } = require("../../../checkQueue");
+const moment = require('moment-timezone');
 const {
   handleAngelOneErrorStatus,
 } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
@@ -236,17 +237,23 @@ const angelOneCustomerProfile = async (req, res) => {
     const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
     const headers = ANGEL_ONE_HEADER(token, apiKey);
 
-    const response = await fetch(url, {
-      method: "GET",
-      headers: headers,
-    });
-    const data = await response.json();
-    if (data?.message == "SUCCESS") {
-      return res.status(200).send({ data: data });
-      return res.status(200).send({ data: data });
-    } else {
-      return errorResponse(res, 400, data?.message, data?.status);
-    }
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: headers
+
+        });
+        const data = await response.json();
+        console.log("data1422",data)
+        if (data?.message == "SUCCESS") {
+             data.data.lastlogintime = moment(accessToken?.updated_at)
+             .tz('Asia/Kolkata')
+            .format('DD/MM/YYYY, hh:mm:ss A');
+            data.data.broker = "Angel One";
+            return res.status(200).send({ data: data });
+        } else {
+            return errorResponse(res, 400, data?.message, data?.status)
+        }
+    
   } catch (err) {
     console.log(err);
     return errorResponse(
