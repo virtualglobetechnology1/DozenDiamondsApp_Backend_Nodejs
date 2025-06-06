@@ -9,21 +9,17 @@ const {
 } = require("../../controllers/orderTrade/orderTradeController");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 
-orderTradeRouter.use(
-  "/user/:id/",
-  auth,
-  isAuthenticated,
-  validateTradingIsEnable,
-  checkCurrentTradingMode
-);
-
 orderTradeRouter.get(
   "/user/:id/order-trade/fetch-all",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
   fetAllDataFromOrderTradesTbl
 );
 
 orderTradeRouter.get(
   "/user/:id/closed-order-trade/fetch-all",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
   fetchAllClosedOrderTrades
 );
 

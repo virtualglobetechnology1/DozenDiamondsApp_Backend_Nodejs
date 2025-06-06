@@ -102,6 +102,9 @@ const {
 const {
   initializeFunctionsForRealTradingWhenServerRestart,
 } = require("./helpers/initializeFunctionsForRealTrading");
+const {
+  scheduleUpdateOfTickerListInDBCron,
+} = require("./controllers/cronScheduler/updateTickerListDB");
 app.use(express.json());
 app.use(
   session({
@@ -395,7 +398,7 @@ server.on("upgrade", (request, socket, head) => {
     socket.destroy();
   }
 });
-
+// scheduleUpdateOfTickerListInDBCron();
 refreshSmartApiToken();
 
 server.listen(port, "0.0.0.0", function () {

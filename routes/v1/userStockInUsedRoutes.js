@@ -21,36 +21,21 @@ const verifyToken = require("../../auth");
 
 userStockInUsedRouter.post(
   "/user/stock-in-used/add",
-  verifyToken,
-  isAuthenticated,
+
   validateAddStockInSstbl,
   validateMaxStockLimit,
   addStockInUserStockTable
 );
 userStockInUsedRouter.delete(
   "/user/stock-in-used/remove",
-  verifyToken,
-  isAuthenticated,
   validateAddStockInSstbl,
   removeStockInSstbl
 );
-userStockInUsedRouter.get(
-  "/user/stock-in-used/fetch",
-  verifyToken,
-  isAuthenticated,
-  fetchStocksInSstbl
-);
+userStockInUsedRouter.get("/user/stock-in-used/fetch", fetchStocksInSstbl);
 
-userStockInUsedRouter.patch(
-  "/user/stock-in-used/update",
-  verifyToken,
-  isAuthenticated,
-  updateCashAllocate
-);
+userStockInUsedRouter.patch("/user/stock-in-used/update", updateCashAllocate);
 userStockInUsedRouter.get(
   "/user/stock-in-used-with-ladder/fetch",
-  verifyToken,
-  isAuthenticated,
   fetchSsListWithLadderNames
 );
 

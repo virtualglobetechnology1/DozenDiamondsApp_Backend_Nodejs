@@ -43,39 +43,20 @@ const {
 } = require("../brokerCustomerAgent/brokerCustomerAgentRoutes.js");
 const { recentRunRouter } = require("./recentRunRoutes.js");
 const stockParameterRecommendationRouter = require("./stockParameterRecommendationRoutes.js");
-const {
-  handleWebsocket,
-} = require("../../controllers/websocket/websocketController.js");
+
 const adminRouter = require("./adminRoutes.js");
 const { withdrawFundsRoute } = require("./withdrawFundsRoutes.js");
 const profileRouter = require("./profileRoutes.js");
+const { isAuthenticated } = require("../../controllers/authentication.js");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware.js");
 
 const router = express.Router();
-router.use("/", profileRouter);
-router.use("/", userSettingRouter);
-router.use("/", adminRouter);
-router.use("/", searchRouter);
-router.use("/", selectedStockRouter);
-router.use("/", userStockInUsedRouter);
-router.use("/", watchListRouter);
-router.use("/", accountRouter);
+router.use("/", historicalDataRoutes);
 router.use("/", smartApiRouters);
-router.use("/", latestPriceRouter);
 router.use("/", healthRouter);
 //midleware
 
-router.use("/", ladderRouter);
-router.use("/", orderRouter);
-router.use("/", orderTradeRouter);
-router.use("/", tradeRouter);
-router.use("/", positionRouter);
-router.use("/", simulationRouter);
-router.use("/", activityRouter);
-router.use("/", whatsAppRouter);
-router.use("/", watchListRouter);
-
 //
-router.use("/", contanctSupportRouter);
 
 //broker apis
 // <<<<<<< chaitanya
@@ -89,7 +70,7 @@ router.use("/", sharkhanRouter);
 router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
 router.use("/", cron);
-router.use("/", withdrawFundsRoute);
+
 // =======
 // router.use("/", upstocksRouter);
 // router.use("/", iiflRouter);
@@ -103,12 +84,11 @@ router.use("/", withdrawFundsRoute);
 router.use("/", appConfigRouter);
 router.use("/", subscriptionRouter);
 
-router.use("/", historicalDataRoutes);
 // router.use('/users', userRoutes);
 // router.use('/positions', positionRoutes);
 
 //analytics routers
-router.use("/", analyticsRoutes);
+router.use("/", analyticsRoutes); //here is the code
 
 //websocket routers
 router.use("/", websocketRouter);
@@ -124,7 +104,35 @@ router.use("/", brokerCustomerAgentRouter);
 router.use("/", recentRunRouter);
 
 //parameters recommendation
-router.use("/", stockParameterRecommendationRouter);
 
 router.use("/", temporaryRouter);
+
+router.use("/", profileRouter);
+router.use("/", searchRouter);
+
+// contains verification token
+router.use("/user", verifyUserToken, isAuthenticated);
+router.use("/", userSettingRouter);
+router.use("/", accountRouter);
+router.use("/", stockParameterRecommendationRouter);
+router.use("/", ladderRouter);
+router.use("/", adminRouter);
+router.use("/", selectedStockRouter);
+router.use("/", userStockInUsedRouter);
+router.use("/", watchListRouter);
+
+router.use("/", latestPriceRouter);
+
+router.use("/", orderRouter);
+router.use("/", orderTradeRouter);
+router.use("/", tradeRouter);
+router.use("/", positionRouter);
+router.use("/", simulationRouter);
+router.use("/", activityRouter);
+router.use("/", whatsAppRouter);
+router.use("/", watchListRouter);
+
+router.use("/", withdrawFundsRoute);
+
+router.use("/", contanctSupportRouter);
 module.exports = { router };

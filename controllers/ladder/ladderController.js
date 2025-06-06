@@ -963,7 +963,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         lad_deleted: false,
         lad_initial_buy_executed: 0,
         isDeleteLadImp: false,
-        lad_trading_mode: tradingMode
+        lad_trading_mode: tradingMode,
       },
       raw: true,
       transaction: t,
@@ -976,7 +976,13 @@ const updateLadderImplementationStatus = async (req, res) => {
       transaction: t,
     });
 
-    console.log("ladderStatus, laddersDetails, userDetails.reg_trading_status userId", ladderStatus, laddersDetails, userDetails.reg_trading_status, userId);
+    console.log(
+      "ladderStatus, laddersDetails, userDetails.reg_trading_status userId",
+      ladderStatus,
+      laddersDetails,
+      userDetails.reg_trading_status,
+      userId
+    );
     if (
       ladderStatus == "ACTIVE" &&
       laddersDetails.length >= 1 &&
@@ -993,12 +999,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         userDetails.reg_trading_status
       );
     } else {
-      successResponse(
-        res,
-        200,
-        "ladder status updated successfully.",
-        []
-      );
+      successResponse(res, 200, "ladder status updated successfully.", []);
     }
     await t.commit();
   } catch (error) {
@@ -1969,7 +1970,7 @@ const updateAccountAndLadderCash = async (req, res) => {
 const fetchAllActiveSimulationTickers = async (req, res) => {
   try {
     const tradingMode = req.current_trading_mode;
-    let userId = convertToUnits(req.params.id);
+    let userId = convertToUnits(req.userId);
 
     const activeSimulationTickers = await dd_ladders_implementation.findAll({
       attributes: [
@@ -2496,6 +2497,7 @@ const mergeLadders = async (req, res) => {
 
 const downloadLadderCsv = async (req, res) => {
   try {
+    const userId = req.userId;
     let laddder_data = await dd_ladders_implementation.findAll({
       attributes: [
         "lad_ticker",
@@ -2513,7 +2515,7 @@ const downloadLadderCsv = async (req, res) => {
         "lad_exchange",
       ],
       where: {
-        lad_user_id: req.params.id,
+        lad_user_id: userId,
         lad_trading_mode: req.current_trading_mode,
         isDeleteLadImp: false,
       },
@@ -2572,13 +2574,13 @@ const downloadLadderCsv = async (req, res) => {
     }
     //  console.log("ladder--data-->", laddder_data)
     console.log("filtered ladder--data-->", filteredCsvLadData);
-    // const userData = await dd_registrations.findOne({ where: { reg_id: convertToUnits(req.params.id) } ,raw:true})
+    // const userData = await dd_registrations.findOne({ where: { reg_id: convertToUnits(userId) } ,raw:true})
     // let userEmail = userDetails.reg_email
     // // console.log(userEmail)
     // let emailSubject = "user ladder Details"
 
     const userDetails = await dd_registrations.findOne({
-      where: { reg_id: convertToUnits(req.params.id) },
+      where: { reg_id: convertToUnits(userId) },
       raw: true,
     });
     let userData = {};
@@ -2659,7 +2661,8 @@ const updateLadderOrderSize = async (req, res) => {
       lad_num_of_steps_below,
       lad_step_size,
     } = req.body;
-    const { id } = req.params;
+    const { userId } = req;
+    const id = userId;
     const ladderObject = {
       lad_step_size: parseFloat(lad_step_size),
       lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
@@ -2981,7 +2984,8 @@ const updateLadderStepSize = async (req, res) => {
       lad_num_of_steps_below,
       lad_default_buy_sell_quantity,
     } = req.body;
-    const { id } = req.params;
+    const { userId } = req;
+    const id = req.userId;
     const ladderObject = {
       lad_step_size: parseFloat(lad_step_size),
       lad_cash_needed: lad_cash_needed,
@@ -3306,8 +3310,8 @@ const updateLadderTargetPrice = async (req, res) => {
       lad_num_of_steps_above,
       lad_num_of_steps_below,
     } = req.body;
-
-    const { id } = req.params;
+    const { userId } = req;
+    const id = userId;
 
     const ladder = await dd_ladders_implementation.findOne({
       where: {
@@ -5064,7 +5068,8 @@ const makeCashEmpty = async (req, res) => {
 
 const putCashEmptyLadder = async (req, res) => {
   try {
-    const { id } = req.params;
+    const { userId } = req;
+    const id = userId;
     const { lad_id } = req.body;
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
@@ -5097,7 +5102,7 @@ const putCashEmptyLadder = async (req, res) => {
 };
 const getIndividualLadderDetails = async (req, res) => {
   try {
-    const userId = req.params.id;
+    const userId = req.userId;
     const ladId = req.body.lad_id;
 
     const ladderDetails = await dd_ladders_implementation.findOne({

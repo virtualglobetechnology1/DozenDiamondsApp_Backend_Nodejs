@@ -19,8 +19,7 @@ const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
 selectedStockRouter.post(
   "/user/selected-stock/add",
-  verifyUserToken,
-  isAuthenticated,
+
   validateAddStockInSstbl,
   validateMaxStockLimit,
   checkCurrentTradingMode,
@@ -28,29 +27,25 @@ selectedStockRouter.post(
 );
 selectedStockRouter.delete(
   "/user/selected-stock/remove",
-  verifyUserToken,
-  isAuthenticated,
+
   validateAddStockInSstbl,
   removeStockInSstbl
 );
 selectedStockRouter.get(
   "/user/selected-stock/fetch",
-  verifyUserToken,
-  isAuthenticated,
+
   checkCurrentTradingMode,
   fetchStocksInSstbl
 );
 
 selectedStockRouter.patch(
   "/user/selected-stock/update",
-  verifyUserToken,
-  isAuthenticated,
+
   updateCashAllocate
 );
 selectedStockRouter.get(
   "/user/selected-stock-with-ladder/fetch",
-  verifyUserToken,
-  isAuthenticated,
+
   fetchSsListWithLadderNames
 );
 

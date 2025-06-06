@@ -5,16 +5,16 @@ const {
   withdrawExtraCash,
   withdrawAvailableCash,
 } = require("../../controllers/user/withdrawFundsController");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
+const { isAuthenticated } = require("../../controllers/authentication");
 
 withdrawFundsRoute.post(
   "/user/:id/withdrawFunds/available-cash",
-  auth,
   withdrawAvailableCash
 );
 
 withdrawFundsRoute.post(
   "/user/:id/withdrawFunds/extra-cash",
-  auth,
   withdrawExtraCash
 );
 

@@ -48,13 +48,6 @@ const {
   successResponse,
 } = require("../../controllers/errorhandler/responseHandler");
 const ladder = require("../../validation/ladder");
-const {
-  isBrokerHasEnoughCashProvideToUser,
-} = require("../../controllers/ladder/ladderMethods");
-const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
-// const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
-
-ladderRouter.use("/user/:id/", verifyUserToken, isAuthenticated);
 
 ladderRouter.post(
   "/user/:id/ladder/create",

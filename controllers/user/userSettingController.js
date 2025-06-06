@@ -156,6 +156,7 @@ const authenicationCSDLNSDL = async (req, res) => {
     console.log("nsdl_csdl_status", tradingMode);
 
     const userId = convertToUnits(req.userId);
+    console.log("here is the user in the function:", userId);
     const authStatus = await dd_broker.findOne({
       where: { reg_id: userId, broker_name: "AngelOne" },
       raw: true,
@@ -166,23 +167,23 @@ const authenicationCSDLNSDL = async (req, res) => {
       userId: userId,
     };
     const traTradingService = new TradingService(user);
-
+    console.log("here are we in the code ");
     if (authStatus?.auth_status == "authorized") {
       return successResponse(res, 200, "Broker Already Authorized", {
         broker_status: "authorized",
       });
     }
-
+    console.log("here are we in the code ");
     if (
       tradingMode == "REAL" &&
       authStatus?.auth_status == "not_authorized" &&
       nsdl_csdl_status == "YES"
     ) {
+      console.log("here are we in the code ", userId);
       const ladderDetails = await dd_ladders_implementation.findAll({
         attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
         where: {
           lad_user_id: userId,
-          lad_trading_mode: "REAL",
           lad_trading_mode: tradingMode,
           isDeleteLadImp: false,
           lad_deleted: 0,
@@ -191,8 +192,9 @@ const authenicationCSDLNSDL = async (req, res) => {
       });
 
       console.log("ladderDetails", ladderDetails);
-
+      console.log("here are we in the code ");
       if (ladderDetails.length > 0) {
+        console.log("here are we in the code ");
         await dd_broker.update(
           { auth_status: "in-process" },
           { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
@@ -260,6 +262,7 @@ const authenicationCSDLNSDL = async (req, res) => {
             broker_status: "authorized",
           });
         } else {
+          console.log("here are we in the code ");
           await dd_broker.update(
             { auth_status: "in-process" },
             { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
@@ -342,6 +345,7 @@ const authenicationCSDLNSDL = async (req, res) => {
         }
       }
     }
+    console.log("here are we in the code ");
   } catch (error) {
     console.log("error", error);
     return errorResponse(
