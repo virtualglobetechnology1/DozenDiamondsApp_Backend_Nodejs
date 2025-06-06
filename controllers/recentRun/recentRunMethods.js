@@ -290,8 +290,6 @@ const findRunIds = async (findAllDeleted, userId) => {
       raw: true,
     });
 
-
-    console.log("runIds", runIds);
     if (runIds.length === 0) {
       return []; 
     }

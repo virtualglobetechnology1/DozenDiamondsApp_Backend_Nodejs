@@ -9,17 +9,17 @@ let smart_api = new SmartAPI({
 
 const generateSmartApiToken = async () => {
   try {
-    const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
+    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
 
     let sessionData = await smart_api.generateSession(
-      "P481181",
-      "2023",
+      "AAAA921645",
+      "0786",
       `${token.otp}`
     );
 
     while (!sessionData.data) {
       sessionData = await smart_api
-        .generateSession("P481181", "2023", `${token.otp}`)
+        .generateSession("AAAA921645", "0786", `${token.otp}`)
         .catch((err) => {
           console.error("Session generation error:", err);
           return null;

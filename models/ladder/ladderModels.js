@@ -89,6 +89,10 @@ const dd_ladders_implementation = sequelizeInstance.define(
       type: DataTypes.DECIMAL(13, 2), //I updated
       allowNull: false,
     },
+    lad_cash_assigned: {
+      type: DataTypes.DECIMAL(13, 2), //I updated
+      allowNull: true,
+    },
     lad_cash_left: {
       type: DataTypes.DECIMAL(13, 2), //I updated pluse in //request
       allowNull: false,
@@ -166,7 +170,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0.0,
     },
-    time_to_recover_losses_in_days:{
+    time_to_recover_losses_in_days: {
       type: DataTypes.INTEGER, // percentage value
       allowNull: true,
       defaultValue: 0,
@@ -306,11 +310,11 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0.0,
     },
-    estimated_extra_cash_per_month:{
-      type: DataTypes.DECIMAL(15,4),
+    estimated_extra_cash_per_month: {
+      type: DataTypes.DECIMAL(15, 4),
       allowNull: true,
       defaultValue: 0.0,
-    }
+    },
   },
   {
     tableName: "dd_ladders_implementation",

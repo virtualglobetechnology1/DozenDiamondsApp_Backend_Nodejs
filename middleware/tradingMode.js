@@ -8,12 +8,13 @@ const { dd_user_configurations } = require("../util/associations");
 
 const checkCurrentTradingMode = async (req, res, next) => {
   try {
+    console.log("here is the check current trading mode first");
     const allowedTradingModeForDashboard = {
       REAL: 1,
       "REALTIME-PAPER": 1,
       "SIMULATION-PAPER": 1,
     };
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId ?? req.params.id);
     const currentTradingMode = await dd_user_configurations.findOne({
       attributes: ["trading_mode"],
       where: { reg_id: userId },
@@ -31,8 +32,10 @@ const checkCurrentTradingMode = async (req, res, next) => {
     // console.log(`Base URL: ${baseUrl}`);
 
     req.base_url = baseUrl;
+    console.log("here is the check current trading mode");
     next();
   } catch (error) {
+    console.log("here is the error: ", error);
     return errorResponse(
       res,
       new InternalServerError("Server Error", 500, error.message),

@@ -1,41 +1,41 @@
 const express = require("express");
 const adminRouter = express.Router();
-const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
-const { backupTableById, modifyTableByLadderId, softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated, createAnotherLadderForWronglyCreatedInitialOrder } = require("../../controllers/admin/adminController");
+const {
+  backupTableById,
+  modifyTableByLadderId,
+  softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated,
+  createAnotherLadderForWronglyCreatedInitialOrder,
+} = require("../../controllers/admin/adminController");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
 adminRouter.post(
-  "/user/:id/admin/backupTblById",
-  auth,
-  isAuthenticated,
+  "/user/admin/backupTblById",
+
   validateTradingIsEnable,
   checkCurrentTradingMode,
   backupTableById
 );
 
 adminRouter.post(
-  "/user/:id/admin/modifyTblByLadId",
-  auth,
-  isAuthenticated,
+  "/user/admin/modifyTblByLadId",
+
   validateTradingIsEnable,
   checkCurrentTradingMode,
   modifyTableByLadderId
 );
 
 adminRouter.post(
-  "/user/:id/admin/softDeleteWrongOrders",
-  auth,
-  isAuthenticated,
+  "/user/admin/softDeleteWrongOrders",
   validateTradingIsEnable,
   checkCurrentTradingMode,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated
 );
 adminRouter.post(
-  "/user/:id/admin/createLadderForWrongOrder",
-  auth,
-  isAuthenticated,
+  "/user/admin/createLadderForWrongOrder",
+
   validateTradingIsEnable,
   checkCurrentTradingMode,
   createAnotherLadderForWronglyCreatedInitialOrder

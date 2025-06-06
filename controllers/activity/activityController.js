@@ -20,7 +20,7 @@ const {
 
 const downloadActivityCsv = async (req, res) => {
   try {
-    const userID = parseInt(req.params.id);
+    const userID = parseInt(req.userId);
     const tradingMode = req.current_trading_mode;
     const result = await dd_user_activity.findAll({
       where: {
@@ -155,15 +155,15 @@ const downloadActivityCsv = async (req, res) => {
     console.log("finalResult", finalResult);
 
     if (finalResult.length == 0) {
-    return  errorResponse(
+      return errorResponse(
         res,
         new BadRequestError(
           "No activity data found",
           400,
-           "We could not find any activity data matching your request." ),
-            req.url
+          "We could not find any activity data matching your request."
+        ),
+        req.url
       );
-   
     }
     nodemailer.nodemailer(
       finalResult,
@@ -173,10 +173,15 @@ const downloadActivityCsv = async (req, res) => {
       selectedTemplate,
       otherAttachments
     );
-    return successResponse(res, 200, "The activity CSV file has been generated and sent to your email.", {
-      suggestion: "",
-      description: "",
-    });
+    return successResponse(
+      res,
+      200,
+      "The activity CSV file has been generated and sent to your email.",
+      {
+        suggestion: "",
+        description: "",
+      }
+    );
   } catch (err) {
     return errorResponse(
       res,
@@ -192,7 +197,7 @@ const downloadActivityCsv = async (req, res) => {
 
 const fetchAllActivityList = async (req, res) => {
   try {
-    const userID = parseInt(req.params.id, 10);
+    const userID = parseInt(req.userId, 10);
     const tradingMode = req.current_trading_mode;
     const sortType = req.query.sortType || "Date";
     const sortAs = req.query.sortAs?.toUpperCase() || "ASC";
@@ -289,14 +294,13 @@ const fetchAllActivityList = async (req, res) => {
         ),
         req.url
       );
-     
     }
   }
 };
 
 const getActivityByDate = async (req, res) => {
   try {
-    const userId = req.body?.userId;
+    const userId = req.userId;
     const startDate = req.body?.startDate;
     const endDate = req.body?.endDate;
     const act_lad_id = req.body?.act_lad_id;
@@ -315,12 +319,11 @@ const getActivityByDate = async (req, res) => {
         // act_lad_id: act_lad_id
         createdAt: {
           [Op.gte]: start,
-          [Op.lte]: end
+          [Op.lte]: end,
         },
-
       },
-      raw: true
-    })
+      raw: true,
+    });
 
     return successResponse(res, 200, "Success", userActivity);
   } catch (error) {
@@ -333,8 +336,10 @@ const getActivityByDate = async (req, res) => {
       ),
       req.url
     );
-
   }
 };
-
-module.exports = { fetchAllActivityList, downloadActivityCsv, getActivityByDate };
+module.exports = {
+  fetchAllActivityList,
+  downloadActivityCsv,
+  getActivityByDate,
+};

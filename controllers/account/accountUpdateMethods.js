@@ -114,15 +114,8 @@ const addLadderCashNeededInAccountUnallocatedCash = async (ladderCashNeeded, use
         console.log("isAccountUnallocatedCashUpdated", isAccountUnallocatedCashUpdated)
     } catch (error) {
         console.log("error", error)
-        return errorResponse(
-            res,
-            new InternalServerError(
-              error.message,
-              500,
-              "An unexpected error occurred while saving Ladder Definition."
-            ),
-            req.url
-          );
+        // return errorResponse(res, 500, error)
+        throw error;
     }
 }
 module.exports = { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters, updateAccountStatusParameters, addLadderCashNeededInAccountUnallocatedCash }
