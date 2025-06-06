@@ -89,9 +89,7 @@ const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
 const Queue = require("bull");
 const { redisOptions } = require("./util/redisConfig");
-const {
-  processNotificationJob,
-} = require("./controllers/services/notificationProcessor");
+const { processNotificationJob } = require("./services/notificationProcessor");
 // const notificationQueue = new Queue("notificationQueue", {
 //   redis:redisOptions
 // });
