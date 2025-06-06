@@ -117,7 +117,11 @@ const {
   removeOrderFromRedisOrderBook,
 } = require("./orderBookRedis.js");
 const BrokerageCalculator = require("../../broker/brokerageCalculation.js");
+
+const { sendPushNotification } = require("../../services/pushNotificationService.js");
+const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant.js");
+
 
 //order_lad_cash_left
 //order_lad_cash_cashneeded
@@ -141,6 +145,8 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       },
       raw: true,
     });
+
+
 
     console.log("here is the isDuplicatedOrder", isDuplicateOrder);
 
@@ -201,7 +207,29 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
           orderIsBuy ? "buy" : "sell"
         );
       }
+
+      //worked on Account Calculations APIs  in real-trade and tested. Currently worked on Push Notification when order is execute in real-time paper and real trade mode.
       console.log(orderDetails, "here is the orderDetails");
+
+      createOrderList.push(orderDetails.dataValues);
+
+      if (orderDetails.dataValues.order_trading_mode == "REALTIME-PAPER") {
+
+        const fcmTokenDetails = await dd_fcm_token.findOne({
+          where: {
+            fcm_user_id: orderObject?.order_user_id
+          },
+          order: [['created_at', 'DESC']],
+          raw: true
+        })
+
+        await sendPushNotification(
+          [fcmTokenDetails?.fcm_token],
+          "Order Executed",
+          `${orderDetails.dataValues.order_type} ${orderDetails.dataValues.order_units} shares of ${orderDetails.dataValues.order_stock_name} at ₹${orderDetails.dataValues.order_open_price} on ${orderDetails.dataValues.order_exchange}.`
+        )
+      }
+
       orderObject.order_id = orderDetails.dataValues.order_id;
       createOrderList.push(orderDetails.dataValues);
       if (
@@ -5367,8 +5395,9 @@ const executeOrderForSimulation = async (
 
           console.log(
             "cashNeededForCurrentOrder3776",
-            orderObject.order_ladder_id
-          );
+            orderObject.order_ladder_id);
+
+
 
           const cashNeededForPreviousOrder = ladderDetails.lad_cash_needed;
 
@@ -5767,8 +5796,8 @@ const executeOrderForSimulation = async (
 
           console.log(
             "cashNeededForCurrentOrder3776",
-            orderObject.order_ladder_id
-          );
+            orderObject.order_ladder_id);
+
 
           const cashNeededForPreviousOrder =
             await calculateCashNeededForPreviousOrder(ladderDetails);
@@ -5831,7 +5860,8 @@ const executeOrderForSimulation = async (
             orderObject.order_id
           );
 
-          await updateLadderTimeToRecoverInMonth(orderObject.order_ladder_id);
+          await updateLadderTimeToRecoverInMonth(orderObject.order_ladder_id)
+
           const positionDetails = await createOrUpdatePosition(
             cashGain,
             brokerOrderDetails.executedUnits,
@@ -6330,7 +6360,9 @@ const executeOrderForSimulation = async (
           );
 
           console.log("at line number 3694");
-          await updateLadderTimeToRecoverInMonth(orderObject.order_ladder_id);
+
+          await updateLadderTimeToRecoverInMonth(orderObject.order_ladder_id)
+
           const positionDetails = await createOrUpdatePosition(
             cashGain,
             brokerOrderDetails.executedUnits,

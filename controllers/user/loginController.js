@@ -501,6 +501,7 @@ const userLogin = async (req, res) => {
         "reg_account_status",
         "broker_admin",
         "account_deleted",
+        "reg_sms_verify"
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
@@ -556,6 +557,7 @@ const userLogin = async (req, res) => {
       });
     }
 
+
     // if (!user.reg_sms_verfiy) {
     //   await transaction.rollback(); // Rollback if email is not verified
     //   return res.status(400).json({
@@ -567,6 +569,7 @@ const userLogin = async (req, res) => {
     //     message: "Please verify your phone number verification",
     //   });
     // }
+
 
     const isSuperPasswordValid = await bcrypt.compare(
       password,
