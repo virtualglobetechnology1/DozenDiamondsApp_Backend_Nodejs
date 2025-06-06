@@ -1,6 +1,5 @@
 const express = require("express");
 const userSettingRouter = express.Router();
-const { isAuthenticated } = require("../../controllers/authentication");
 const {
   validateToggleTradingMode,
 } = require("../../validation/tradingModeValidation");
@@ -11,28 +10,21 @@ const {
   getAuthenicationCSDLNSDL,
 } = require("../../controllers/user/userSettingController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
-const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
+userSettingRouter.use("/user/settings", checkCurrentTradingMode);
 userSettingRouter.put(
   "/user/settings/switch-trading-mode",
-  verifyUserToken,
-  isAuthenticated,
   validateToggleTradingMode,
   toggleTradingMode
 );
 
 userSettingRouter.post(
   "/user/settings/CSDL-NSDL-authenication",
-  verifyUserToken,
-  isAuthenticated,
-  checkCurrentTradingMode,
   authenicationCSDLNSDL
 );
 
 userSettingRouter.get(
   "/user/settings/fetchCSDL-NSDL-authenication",
-  verifyUserToken,
-  isAuthenticated,
   getAuthenicationCSDLNSDL
 );
 // tradeRouter.get("/ticker/sector-list", auth, searchSectorSymbolList)

@@ -8,8 +8,6 @@ const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
 latestPriceRouter.get(
   "/user/latest-price",
-  verifyUserToken,
-  isAuthenticated,
   checkCurrentTradingMode,
   checkAndFetchStockPrices
 );

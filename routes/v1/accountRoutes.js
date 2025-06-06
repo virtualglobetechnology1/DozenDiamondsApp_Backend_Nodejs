@@ -22,43 +22,30 @@ const {
 const {
   resetWithRetainLadder,
 } = require("../../controllers/resetAccount/resetAccountController");
-const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
 accountRouter.get(
   "/user/:id/account-cash-details/fetch",
-  verifyUserToken,
-
-  isAuthenticated,
-
   checkCurrentTradingMode,
   getUserAccountCashDetails
 );
 accountRouter.get(
   "/user/:id/account-details/fetch",
-  verifyUserToken,
-  isAuthenticated,
   checkCurrentTradingMode,
   getUserAccountDetails
 );
 accountRouter.post(
   "/user/:id/account/addfunds",
-  verifyUserToken,
-  isAuthenticated,
   validateAddFunds,
   checkCurrentTradingMode,
   addFundToUserAccount
 );
 accountRouter.delete(
   "/user/:id/account/reset",
-  verifyUserToken,
-  isAuthenticated,
   checkCurrentTradingMode,
   resetUserAccountData
 );
 accountRouter.delete(
   "/user/:id/account/reset-retain-ladder",
-  verifyUserToken,
-  isAuthenticated,
   checkCurrentTradingMode,
   resetWithRetainLadder
 );

@@ -73,9 +73,7 @@ const {
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
 const { cronJobs } = require("./helpers/cronJobs/cronJobs");
-const {
-  tickerQueueProcessor,
-} = require("./helpers/queues/tickerQueueProcessor");
+
 const {
   initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
@@ -101,6 +99,12 @@ const cron = require("node-cron");
 const {
   runSubscriptionExpiryNotification,
 } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
+const {
+  initializeFunctionsForRealTradingWhenServerRestart,
+} = require("./helpers/initializeFunctionsForRealTrading");
+const {
+  scheduleUpdateOfTickerListInDBCron,
+} = require("./controllers/cronScheduler/updateTickerListDB");
 app.use(express.json());
 app.use(
   session({
@@ -370,7 +374,7 @@ app.get("/", function (req, res) {
 });
 
 cronJobs();
-// tickerQueueProcessor();
+initializeFunctionsForRealTradingWhenServerRestart();
 initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
 cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
@@ -394,7 +398,7 @@ server.on("upgrade", (request, socket, head) => {
     socket.destroy();
   }
 });
-
+// scheduleUpdateOfTickerListInDBCron();
 refreshSmartApiToken();
 
 server.listen(port, "0.0.0.0", function () {

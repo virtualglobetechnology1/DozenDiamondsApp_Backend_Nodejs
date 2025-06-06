@@ -117,6 +117,7 @@ const {
   removeOrderFromRedisOrderBook,
 } = require("./orderBookRedis.js");
 const BrokerageCalculator = require("../../broker/brokerageCalculation.js");
+const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant.js");
 
 //order_lad_cash_left
 //order_lad_cash_cashneeded
@@ -212,6 +213,10 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         //   delay: 120000,
         //   removeOnComplete: true,
         // });
+        await orderQueue.add(orderObject, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES, // 5 min
+          removeOnComplete: true,
+        }); 
       }
 
       // Call updateCountFieldsInAccountTbl AFTER transaction is committed

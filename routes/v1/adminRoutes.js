@@ -13,8 +13,7 @@ const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
 adminRouter.post(
   "/user/admin/backupTblById",
-  verifyUserToken,
-  isAuthenticated,
+
   validateTradingIsEnable,
   checkCurrentTradingMode,
   backupTableById
@@ -22,8 +21,7 @@ adminRouter.post(
 
 adminRouter.post(
   "/user/admin/modifyTblByLadId",
-  verifyUserToken,
-  isAuthenticated,
+
   validateTradingIsEnable,
   checkCurrentTradingMode,
   modifyTableByLadderId
@@ -31,16 +29,13 @@ adminRouter.post(
 
 adminRouter.post(
   "/user/admin/softDeleteWrongOrders",
-  verifyUserToken,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated
 );
 adminRouter.post(
   "/user/admin/createLadderForWrongOrder",
-  verifyUserToken,
-  isAuthenticated,
+
   validateTradingIsEnable,
   checkCurrentTradingMode,
   createAnotherLadderForWronglyCreatedInitialOrder

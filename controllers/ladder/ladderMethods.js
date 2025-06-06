@@ -273,6 +273,21 @@ const handleStartTradingMode = async (
     }
 
     for (const ladder of allActiveLadderList) {
+      const openOrder = await dd_orders.findOne({
+        attributes: ["order_id"],
+        where: {
+          order_type: "BUY",
+          order_status: "OPEN",
+          isDeletedOrders: false,
+          order_ladder_id: ladder.lad_id,
+        },
+        raw: true
+      });
+
+      if (openOrder) { // to make sure that if any initial fomo order exist
+        continue;
+      }
+
       const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(convertToCurrency(ladder.lad_cash_needed), convertToCurrency(ladder.lad_initial_buy_price));
       console.log("actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice",actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice);
       
@@ -836,6 +851,7 @@ module.exports = {
   handleStopTradingMode,
   handleStartTradingMode,
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
+  fetchOnlyAllActiveLadder,
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
