@@ -28,6 +28,7 @@ const { dd_trades } = require("../../models/trade/tradeModels");
 const { addOrderInRedisOrderBook } = require("./orderBookRedis");
 const { Op } = require("sequelize");
 const { findPreviousTradeId } = require("../trade/tradeMethods");
+const { createOrderTrades } = require("../orderTrade/orderTradeMethods");
 
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
@@ -346,23 +347,12 @@ const downloadOrdersCsv = async (req, res) => {
 const createPartialOrder = async function (req, res) {
   try {
     const { order_id, lad_id, order_type, partial_order } = req.body;
+    // const order_id = order_;
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
         isDeleteLadImp: false,
-      },
-      attributes: [
-        "lad_user_id",
-        "lad_ticker",
-        "lad_position_id",
-        "lad_id",
-        "lad_initial_buy_price",
-        "lad_trading_mode",
-        "lad_cash_gain",
-        "lad_name",
-        "lad_exchange",
-        "lad_ticker_id",
-      ],
+      }
     });
 
     if (!ladderDetails) {

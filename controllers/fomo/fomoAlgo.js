@@ -215,6 +215,7 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
       const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
       if (order.order_trading_mode !== "REAL") {
         if (ladderDetails.lad_status == "ACTIVE") {
+          const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
           const initialBuy = isInitialBuyExecuted;
           const openOrderList = [order];
           await executeOrderForSimulation(

@@ -311,6 +311,11 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0.0,
     },
+    future_stock_to_buy: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: 0,
+    },
   },
   {
     tableName: "dd_ladders_implementation",
