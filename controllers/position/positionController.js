@@ -56,6 +56,8 @@ const {
   calculateCashNeededForPreviousOrder,
   calculateNewExtraCashGenerated,
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
+  calculateFutureStockToBuyAndUpdate,
+  calculateNewCashNeededForCurrentOrder,
 } = require("../calculations/calculations");
 const {
   updateOrderTradesParameters,
@@ -912,10 +914,26 @@ const ClosePositions = async (req, res) => {
 
           const cashGain = await calculateCashGain(-units, brokerOrderDetails.executedPrice);
 
+          const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, -units, ladderDetails.lad_id);
+
+          await create_user_activity(
+            `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
+            order.userId,
+            ladderDetails.lad_id,
+            {},
+            "Calculate Details",
+            2,
+            null,
+            res
+          );
+
           const cashNeededForCurrentOrder =
-            await calculateCashNeededForCurrentOrder(
-              sellOrderDetails.createOrderList[0],
-              ladderDetails
+            await calculateNewCashNeededForCurrentOrder(
+              orderData,
+              currentFutureStockToBuy,
+              false,
+              -units,
+              ladderDetails.lad_id
             );
 
           const newCashGain = convertToCurrency(ladderDetails.lad_cash_gain) + cashGain;
@@ -928,6 +946,7 @@ const ClosePositions = async (req, res) => {
               actual_brokerage_cost: ladder_brokerage.toFixed(2),
               total_tax_cost: ladder_tax_details.toFixed(2),
               lad_cash_needed: cashNeededForCurrentOrder,
+              future_stock_to_buy: currentFutureStockToBuy
             },
             { where: { lad_id: ladderDetails.lad_id } }
           );
