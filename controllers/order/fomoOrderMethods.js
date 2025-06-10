@@ -138,6 +138,7 @@ const executePartialSellOrder = async (
       const ladderObject = {
         lad_initial_buy_quantity: new_initial_buy_quantity,
         lad_step_size: new_step_size,
+        future_stock_to_buy: currentFutureStockToBuy,
         lad_default_buy_sell_quantity: new_order_size,
         lad_cash_needed:
           cashNeededForCurrentOrder,
@@ -171,21 +172,10 @@ const executePartialSellOrder = async (
       if (!orderDetails) {
         const currentFutureStockToBuy = convertToUnits(ladderDetails.future_stock_to_buy);
 
-        const initialExecutedOrder = await dd_orders.findOne({
-          attributes: ["order_open_price", "order_closed_units"],
-          where: {
-            order_status: "CLOSED",
-            order_ladder_id: lad_id,
-            isDeletedOrders: false,
-          },
-          order: [["createdAt", "ASC"]],
-          raw: true
-        });
-
-        const ladderData = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity", "lad_current_quantity"], raw: true });
+        const ladderData = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity", "lad_current_quantity","lad_initial_buy_price","lad_initial_buy_quantity"], raw: true });
         const currentStockOwn = convertToUnits(ladderData.lad_current_quantity);
 
-        const averagePurchasePrice = (convertToCurrency(initialExecutedOrder.order_open_price) - (currentStockOwn - convertToUnits(initialExecutedOrder.order_closed_units)) * convertToCurrency(new_step_size) / convertToUnits(new_order_size)) / 2;
+        const averagePurchasePrice = (convertToCurrency(ladderData.lad_initial_buy_price) - (currentStockOwn - convertToUnits(ladderData.lad_initial_buy_quantity)) * convertToCurrency(new_step_size) / convertToUnits(new_order_size)) / 2;
 
         const cashNeededForCurrentOrder = averagePurchasePrice * convertToUnits(currentFutureStockToBuy);
 
@@ -468,6 +458,7 @@ const executePartialBuyOrder = async (
 
       const ladderObject = {
         lad_initial_buy_quantity: new_initial_buy_quantity,
+        future_stock_to_buy: currentFutureStockToBuy,
         lad_step_size: new_step_size,
         lad_default_buy_sell_quantity: new_order_size,
         lad_cash_needed:
@@ -510,21 +501,10 @@ const executePartialBuyOrder = async (
 
       const currentFutureStockToBuy = convertToUnits(old_lad_cash_allocated.future_stock_to_buy);
 
-      const initialExecutedOrder = await dd_orders.findOne({
-        attributes: ["order_open_price", "order_closed_units"],
-        where: {
-          order_status: "CLOSED",
-          order_ladder_id: lad_id,
-          isDeletedOrders: false,
-        },
-        order: [["createdAt", "ASC"]],
-        raw: true
-      });
-
-      const ladderData = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity", "lad_current_quantity"], raw: true });
+      const ladderData = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity", "lad_current_quantity","lad_initial_buy_price","lad_initial_buy_quantity"], raw: true });
       const currentStockOwn = convertToUnits(ladderData.lad_current_quantity);
 
-      const averagePurchasePrice = (convertToCurrency(initialExecutedOrder.order_open_price) - (currentStockOwn - convertToUnits(initialExecutedOrder.order_closed_units)) * convertToCurrency(new_step_size) / convertToUnits(new_order_size)) / 2;
+      const averagePurchasePrice = (convertToCurrency(ladderData.lad_initial_buy_price) - (currentStockOwn - convertToUnits(ladderData.lad_initial_buy_quantity)) * convertToCurrency(new_step_size) / convertToUnits(new_order_size)) / 2;
 
       const cashNeededForCurrentOrder = averagePurchasePrice * convertToUnits(currentFutureStockToBuy);
 
