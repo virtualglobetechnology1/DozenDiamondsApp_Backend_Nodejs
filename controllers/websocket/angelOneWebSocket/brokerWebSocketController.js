@@ -12,7 +12,7 @@ const { realTradingBroker } = require("../../broker/brokerMethods");
 const { scheduleCronJob } = require("../../cronScheduler/cronMethods");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { create_user_activity } = require("../../activity/activityMethods");
-const { calculateCashGain, calculateCashNeededForCurrentOrder, calculateCashNeededForPreviousOrder, calculateRealizedProfitAndUnsoldStocksCashGain, calculateExtraCashGenerated, calculateNewExtraCashGenerated } = require("../../calculations/calculations");
+const { calculateCashGain, calculateCashNeededForCurrentOrder, calculateCashNeededForPreviousOrder, calculateRealizedProfitAndUnsoldStocksCashGain, calculateExtraCashGenerated, calculateNewExtraCashGenerated, calculateFutureStockToBuyAndUpdate, calculateNewCashNeededForCurrentOrder } = require("../../calculations/calculations");
 const { updateOrdersTradeStatusParameters, updateOrderTradesParameters } = require("../../orderTrade/orderUpdateMethods");
 const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParameters, createOrderTrades } = require("../../orderTrade/orderTradeMethods");
 const { createTrade, updateTradeRelationParameters, findPreviousTradeId } = require("../../trade/tradeMethods");
@@ -445,7 +445,7 @@ const executeOrderForRealTrading = async (
         // if (brokerOrderDetails.status == "Rejected") {
         //     await cancelRealOrder(orderObject.order_user_id, orderObject);
         // }
-        if(orderObject.order_status == "CLOSED"){
+        if (orderObject.order_status == "CLOSED") {
             console.log("Order is already executed...", orderObject);
         }
         else if (orderObject.order_ladder_id == null &&
@@ -580,6 +580,38 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
+                const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderObject.order_ladder_id, isInitialBuy);
+
+                await create_user_activity(
+                    `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
+                    order.userId,
+                    orderObject.order_ladder_id,
+                    {},
+                    "Calculate Details",
+                    2,
+                    null,
+                    res
+                );
+
+                const cashNeededForCurrentOrder =
+                    await calculateNewCashNeededForCurrentOrder(
+                        orderObject,
+                        currentFutureStockToBuy,
+                        isInitialBuy,
+                        brokerOrderDetails.executedUnits
+                    );
+
+                await create_user_activity(
+                    `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
+                    order.userId,
+                    orderObject.order_ladder_id,
+                    {},
+                    "Calculate Details",
+                    2,
+                    null,
+                    res
+                );
+
                 const extraCashGenerated = 0;
 
                 await create_user_activity(
@@ -657,21 +689,6 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const cashNeededForCurrentOrder =
-                    await calculateCashNeededForCurrentOrder(
-                        orderObject,
-                        ladderDetails
-                    );
-                await create_user_activity(
-                    `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
-                    order.userId,
-                    orderObject.order_ladder_id,
-                    {},
-                    "Calculate Details",
-                    2,
-                    null,
-                    res
-                );
                 const cashNeededForPreviousOrder = ladderDetails.lad_cash_needed;
 
                 await create_user_activity(
@@ -929,11 +946,44 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
+                const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderObject.order_ladder_id);
+
+                await create_user_activity(
+                    `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
+                    order.userId,
+                    orderObject.order_ladder_id,
+                    {},
+                    "Calculate Details",
+                    2,
+                    null,
+                    res
+                );
+
+                const cashNeededForCurrentOrder =
+                    await calculateNewCashNeededForCurrentOrder(
+                        orderObject,
+                        currentFutureStockToBuy,
+                        false,
+                        brokerOrderDetails.executedUnits
+                    );
+
+                await create_user_activity(
+                    `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
+                    order.userId,
+                    orderObject.order_ladder_id,
+                    {},
+                    "Calculate Details",
+                    2,
+                    null,
+                    res
+                );
+
                 const extraCashGenerated = await calculateNewExtraCashGenerated(
                     cashGain,
                     orderObject.order_id,
                     orderObject.order_ladder_id,
-                    res
+                    res,
+                    cashNeededForCurrentOrder
                 );
 
                 await create_user_activity(
@@ -1017,22 +1067,6 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const cashNeededForCurrentOrder =
-                    await calculateCashNeededForCurrentOrder(
-                        orderObject,
-                        ladderDetails
-                    );
-
-                await create_user_activity(
-                    `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
-                    order.userId,
-                    orderObject.order_ladder_id,
-                    {},
-                    "Calculate Details",
-                    2,
-                    null,
-                    res
-                );
                 const cashNeededForPreviousOrder =
                     await calculateCashNeededForPreviousOrder(ladderDetails);
 
@@ -1399,7 +1433,8 @@ const executeOrderForRealTrading = async (
                     cashGain,
                     orderObject.order_id,
                     orderObject.order_ladder_id,
-                    res
+                    res,
+                    cashNeededForCurrentOrder
                 );
 
                 await create_user_activity(
@@ -1866,11 +1901,45 @@ const executeOrderForRealTrading = async (
                         null,
                         res
                     );
+
+                    const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderObject.order_ladder_id);
+
+                    await create_user_activity(
+                        `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
+                        order.userId,
+                        orderObject.order_ladder_id,
+                        {},
+                        "Calculate Details",
+                        2,
+                        null,
+                        res
+                    );
+
+                    const cashNeededForCurrentOrder =
+                        await calculateNewCashNeededForCurrentOrder(
+                            orderObject,
+                            currentFutureStockToBuy,
+                            false,
+                            brokerOrderDetails.executedUnits
+                        );
+
+                    await create_user_activity(
+                        `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
+                        order.userId,
+                        orderObject.order_ladder_id,
+                        {},
+                        "Calculate Details",
+                        2,
+                        null,
+                        res
+                    );
+
                     const extraCashGenerated = await calculateNewExtraCashGenerated(
                         cashGain,
                         orderObject.order_id,
                         orderObject.order_ladder_id,
-                        res
+                        res,
+                        cashNeededForCurrentOrder
                     );
 
                     await create_user_activity(
@@ -1951,22 +2020,6 @@ const executeOrderForRealTrading = async (
                         res
                     );
 
-                    const cashNeededForCurrentOrder =
-                        await calculateCashNeededForCurrentOrder(
-                            orderObject,
-                            ladderDetails
-                        );
-
-                    await create_user_activity(
-                        `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
-                        order.userId,
-                        orderObject.order_ladder_id,
-                        {},
-                        "Calculate Details",
-                        2,
-                        null,
-                        res
-                    );
                     const cashNeededForPreviousOrder =
                         await calculateCashNeededForPreviousOrder(ladderDetails);
 

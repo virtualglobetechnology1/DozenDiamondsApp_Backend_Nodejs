@@ -58,6 +58,8 @@ const {
   calculateCashNeededForPreviousOrder,
   calculateNewExtraCashGenerated,
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
+  calculateFutureStockToBuyAndUpdate,
+  calculateNewCashNeededForCurrentOrder,
 } = require("../calculations/calculations");
 const {
   updateOrderTradesParameters,
@@ -82,6 +84,7 @@ const BrokerageCalculator = require("../../broker/brokerageCalculation");
 const {
   createRealTradingOrder,
 } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+const TradingService = require("../../broker/tradingService");
 
 const fetchAllOpenPositions = async (req, res) => {
   try {
@@ -706,7 +709,15 @@ const ClosePositions = async (req, res) => {
       throw NotFoundError("No active ladders found for the position.");
     }
 
-    const price = await getMarketPrice(laders[0]);
+    let price = null;
+    if (laders[0].lad_trading_mode == "REAL") {
+      const user = { broker: "AngelOne", userId: id };
+      const traTradingService = new TradingService(user);
+      const ltp_data = await traTradingService.getLatestPrice(laders[0].lad_ticker_id);
+      price = ltp_data.ltp;
+    } else {
+      price = await getMarketPrice(laders[0]);
+    }
 
     // calculate total unsold stocks
     let ladderInfoAccordingToExchange = {};
@@ -972,10 +983,26 @@ const ClosePositions = async (req, res) => {
             brokerOrderDetails.executedPrice
           );
 
+          const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, -units, ladderDetails.lad_id);
+
+          await create_user_activity(
+            `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
+            order.userId,
+            ladderDetails.lad_id,
+            {},
+            "Calculate Details",
+            2,
+            null,
+            res
+          );
+
           const cashNeededForCurrentOrder =
-            await calculateCashNeededForCurrentOrder(
-              sellOrderDetails.createOrderList[0],
-              ladderDetails
+            await calculateNewCashNeededForCurrentOrder(
+              orderData,
+              currentFutureStockToBuy,
+              false,
+              -units,
+              ladderDetails.lad_id
             );
 
           const newCashGain =

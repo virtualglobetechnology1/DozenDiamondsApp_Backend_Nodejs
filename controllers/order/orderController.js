@@ -354,8 +354,8 @@ const downloadOrdersCsv = async (req, res) => {
 
 const createPartialOrder = async function (req, res) {
   try {
-    const { order_, lad_id, order_type, partial_order } = req.body;
-    const order_id = order_;
+    const { order_id, lad_id, order_type, partial_order } = req.body;
+    // const order_id = order_;
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
@@ -585,10 +585,10 @@ const createPartialOrder = async function (req, res) {
       const jsonData = {};
 
       if (order_type == "SELL") {
-        jsonData.sell_entry = convertToCurrency(orderObject.order_open_price);
+        jsonData.sell_entry = convertToCurrency(orderDetails.createOrderList[0].order_open_price);
         jsonData.sellQuantity = convertToUnits(orderObject.order_units);
       } else {
-        jsonData.buy_entry = convertToCurrency(orderObject.order_open_price);
+        jsonData.buy_entry = convertToCurrency(orderDetails.createOrderList[0].order_open_price);
         jsonData.buyQuantity = convertToUnits(orderObject.order_units);
       }
 

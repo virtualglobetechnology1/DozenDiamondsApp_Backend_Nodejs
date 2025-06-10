@@ -46,6 +46,26 @@ const calculateCashNeededForCurrentOrder = async (
     convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
   return cashNeededForCurrentOrder;
 };
+const calculateNewCashNeededForCurrentOrder = async (
+  orderDetails,
+  stockToBuyInFuture,
+  isInitialBuy = false,
+  executedUnits,
+  lad_id
+) => {
+  if (isInitialBuy == true) {
+    const averagePurchasePrice = (convertToCurrency(orderDetails.order_open_price) / 2);
+    const cashNeededForCurrentOrder = averagePurchasePrice * convertToUnits(stockToBuyInFuture);
+    return cashNeededForCurrentOrder;
+  } else {
+    const ladder = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity", "lad_current_quantity","lad_initial_buy_price","lad_initial_buy_quantity"], raw: true });
+    const currentStockOwn = convertToUnits(ladder.lad_current_quantity) + convertToUnits(executedUnits);
+    const averagePurchasePrice = (convertToCurrency(ladder.lad_initial_buy_price) - (currentStockOwn - convertToUnits(ladder.lad_initial_buy_quantity)) * convertToCurrency(ladder.lad_step_size) / convertToUnits(ladder.lad_default_buy_sell_quantity))/ 2;
+    const cashNeededForCurrentOrder = averagePurchasePrice * convertToUnits(stockToBuyInFuture);
+    
+    return cashNeededForCurrentOrder;
+  }
+};
 const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
   let cashNeededOfPreviousOrder =
     (Math.pow(convertToCurrency(ladderDetails.lad_last_trade_order_price), 2) *
@@ -130,7 +150,8 @@ const calculateNewExtraCashGenerated = async (
   cashGainForCurrentOrder,
   orderId,
   ladderId,
-  res
+  res,
+  cashNeededForCurrentOrder
 ) => {
   const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
     attributes: [
@@ -155,31 +176,32 @@ const calculateNewExtraCashGenerated = async (
 
   let extraCashGeneratedForCurrentOrder = 0;
 
-  if (orderDetails.previous_ladder_order_id == null) {
-    if (orderDetails.order_type == "BUY") {
-      const last_price =
-        convertToCurrency(orderDetails.order_open_price) +
-        convertToCurrency(ladderDetails.lad_step_size);
-      extraCashGeneratedForCurrentOrder =
-        (Math.pow(last_price, 2) - Math.pow(orderDetails.order_open_price, 2)) *
-          (newOrderSize / (2 * newStepSize)) +
-        cashGainForCurrentOrder;
-    } else {
-      const last_price =
-        convertToCurrency(orderDetails.order_open_price) -
-        convertToCurrency(ladderDetails.lad_step_size);
-      extraCashGeneratedForCurrentOrder =
-        (Math.pow(last_price, 2) - Math.pow(orderDetails.order_open_price, 2)) *
-          (newOrderSize / (2 * newStepSize)) +
-        cashGainForCurrentOrder;
-    }
-  } else {
-    extraCashGeneratedForCurrentOrder =
-      (Math.pow(ladderDetails.lad_last_trade_order_price, 2) -
-        Math.pow(orderDetails.order_open_price, 2)) *
-        (newOrderSize / (2 * newStepSize)) +
-      cashGainForCurrentOrder;
-  }
+  // if (orderDetails.previous_ladder_order_id == null) {
+  //   if (orderDetails.order_type == "BUY") {
+  //     const last_price =
+  //       convertToCurrency(orderDetails.order_open_price) +
+  //       convertToCurrency(ladderDetails.lad_step_size);
+  //     extraCashGeneratedForCurrentOrder =
+  //       (Math.pow(last_price, 2) - Math.pow(orderDetails.order_open_price, 2)) *
+  //         (newOrderSize / (2 * newStepSize)) +
+  //       cashGainForCurrentOrder;
+  //   } else {
+  //     const last_price =
+  //       convertToCurrency(orderDetails.order_open_price) -
+  //       convertToCurrency(ladderDetails.lad_step_size);
+  //     extraCashGeneratedForCurrentOrder =
+  //       (Math.pow(last_price, 2) - Math.pow(orderDetails.order_open_price, 2)) *
+  //         (newOrderSize / (2 * newStepSize)) +
+  //       cashGainForCurrentOrder;
+  //   }
+  // } else {
+  //   extraCashGeneratedForCurrentOrder =
+  //     (Math.pow(ladderDetails.lad_last_trade_order_price, 2) -
+  //       Math.pow(orderDetails.order_open_price, 2)) *
+  //       (newOrderSize / (2 * newStepSize)) +
+  //     cashGainForCurrentOrder;
+  // }
+  extraCashGeneratedForCurrentOrder = convertToCurrency(ladderDetails.lad_cash_needed) - convertToCurrency(cashNeededForCurrentOrder) + convertToCurrency(cashGainForCurrentOrder);
 
   console.log(
     "extraCashGeneratedForCurrentOrder ",
@@ -202,25 +224,24 @@ const calculateNewExtraCashGenerated = async (
   );
   return extraCashGeneratedForCurrentOrder;
 };
-const calculateFutureStockToBuy = async (
+const calculateFutureStockToBuyAndUpdate = async (
   price,
   order_size,
+  step_size,
   order_units,
-  order_type,
-  ladderId
+  ladderId,
+  isInitialBuy = false
 ) => {
-  if (order_type == "SELL") {
-    if (Math.abs(convertToUnits(order_units)) < convertToUnits(order_size)) {
-      const ladder = await dd_ladders_implementation.findByPk(ladderId, { attributes: ["future_stock_to_buy"], raw: true });
-      const previousFutureStockToBuy = convertToUnits(ladder.future_stock_to_buy);
-      const currentFutureStockToBuy = previousFutureStockToBuy - convertToUnits(order_units);
-      return currentFutureStockToBuy;
-    } else {
-      const currentFutureStockToBuy = convertToCurrency(price) * convertToUnits(order_size);
-      return currentFutureStockToBuy;
-    }
+  if (isInitialBuy == false) {
+    const ladder = await dd_ladders_implementation.findByPk(ladderId, { attributes: ["future_stock_to_buy"], raw: true });
+    const previousFutureStockToBuy = convertToUnits(ladder.future_stock_to_buy);
+    const currentFutureStockToBuy = previousFutureStockToBuy - convertToUnits(order_units);
+    await dd_ladders_implementation.update({ future_stock_to_buy: currentFutureStockToBuy }, { where: { lad_id: ladderId } });
+    return currentFutureStockToBuy;
   } else {
-    const currentFutureStockToBuy = convertToCurrency(price) * convertToUnits(order_size);
+    const currentFutureStockToBuy = Math.floor((convertToCurrency(price) / convertToCurrency(step_size)) * convertToUnits(order_size));
+
+    await dd_ladders_implementation.update({ future_stock_to_buy: currentFutureStockToBuy }, { where: { lad_id: ladderId } });
     return currentFutureStockToBuy;
   }
 };
@@ -477,5 +498,6 @@ module.exports = {
   calculateAmountAlreadyRecovered,
   calculateNewExtraCashGenerated,
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
-  calculateFutureStockToBuy
+  calculateFutureStockToBuyAndUpdate,
+  calculateNewCashNeededForCurrentOrder
 };
