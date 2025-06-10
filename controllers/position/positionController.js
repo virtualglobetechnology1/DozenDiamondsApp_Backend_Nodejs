@@ -1018,6 +1018,7 @@ const ClosePositions = async (req, res) => {
               actual_brokerage_cost: ladder_brokerage.toFixed(2),
               total_tax_cost: ladder_tax_details.toFixed(2),
               lad_cash_needed: cashNeededForCurrentOrder,
+              future_stock_to_buy: currentFutureStockToBuy
             },
             { where: { lad_id: ladderDetails.lad_id } }
           );
