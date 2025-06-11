@@ -502,6 +502,7 @@ const userLogin = async (req, res) => {
         "broker_admin",
         "account_deleted",
         "reg_sms_verify"
+
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
@@ -556,7 +557,6 @@ const userLogin = async (req, res) => {
         message: "Please verify your email address",
       });
     }
-
 
     // if (!user.reg_sms_verfiy) {
     //   await transaction.rollback(); // Rollback if email is not verified
@@ -683,14 +683,16 @@ const userLogin = async (req, res) => {
       }
     }
 
-    // Final commit
+
     await transaction.commit(); // <-- Commit only at the end after all actions
+
 
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
     const duration = performance.getEntriesByName("registerUser")[0].duration;
 
     performanceLogger.info(`registerUser took ${duration}ms`);
+    // <-- Commit only at the end after all actions
 
     return successResponse(res, 200, "User has been logged in successfully.", {
       reg_id: user.reg_id,
@@ -906,7 +908,7 @@ const validateMpin = async (req, res) => {
         return errorResponse(
           res,
           new BadRequestError(
-            "Invalid M-PIN",
+            "Invalid M-PIN asdas",
             400,
             "Please provide the correct M-PIN."
           ),
@@ -957,11 +959,25 @@ const validateMpin = async (req, res) => {
         });
       }
 
+      // } else {
+      //   await transaction.rollback();
+      //   return res.status(400).send({
+      //     status: false,
+      //     message: "Invalid M-PIN.asda Please provide the correct M-PIN.",
+      //     error: {
+      //       description: "Invalid M-PIN",
+      //       suggestion: "Please ensure you have entered the correct M-PIN.",
+      //     },
+      //   });
+      // }
       await transaction.commit(); // <-- Commit after everything succeeds
-
-      return successResponse(res, 200, "M-PIN is validated successfully!", {
-        description: "M-PIN validation successful",
-        suggestion: "You can now proceed with your request.",
+      return res.status(200).send({
+        status: true,
+        message: "M-PIN is validated successfully!",
+        success: {
+          description: "M-PIN validation successful",
+          suggestion: "You can now proceed with your request.",
+        },
       });
     }
   } catch (err) {

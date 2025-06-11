@@ -117,6 +117,10 @@ const {
   removeOrderFromRedisOrderBook,
 } = require("./orderBookRedis.js");
 const BrokerageCalculator = require("../../broker/brokerageCalculation.js");
+const {
+  sendPushNotification,
+} = require("../../services/pushNotificationService.js");
+const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 
 const { sendPushNotification } = require("../../services/pushNotificationService.js");
 const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
@@ -215,6 +219,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
 
       if (orderDetails.dataValues.order_trading_mode == "REALTIME-PAPER") {
 
+
         const fcmTokenDetails = await dd_fcm_token.findOne({
           where: {
             fcm_user_id: orderObject?.order_user_id
@@ -223,12 +228,15 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
           raw: true
         })
 
+
         await sendPushNotification(
           [fcmTokenDetails?.fcm_token],
           "Order Executed",
           `${orderDetails.dataValues.order_type} ${orderDetails.dataValues.order_units} shares of ${orderDetails.dataValues.order_stock_name} at ₹${orderDetails.dataValues.order_open_price} on ${orderDetails.dataValues.order_exchange}.`
+
         )
       }
+
 
       orderObject.order_id = orderDetails.dataValues.order_id;
       createOrderList.push(orderDetails.dataValues);

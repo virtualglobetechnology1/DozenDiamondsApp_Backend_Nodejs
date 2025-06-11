@@ -85,6 +85,7 @@ const dd_registrations = sequelizeInstance.define(
     reg_sms_verify:{
       type:DataTypes.TINYINT,
       defaultValue:0
+
     },
     reg_email_verify: {
       type: DataTypes.TINYINT,

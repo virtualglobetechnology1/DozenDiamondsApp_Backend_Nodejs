@@ -23,6 +23,7 @@ try {
 }
 
 
+
 const sendPushNotification = async (tokens, message) => {
   if (!firebaseInitialized) {
     console.warn("Firebase not initialized. Cannot send push notifications.");
@@ -30,6 +31,7 @@ const sendPushNotification = async (tokens, message) => {
   }
 
   if (!Array.isArray(tokens) || tokens.length === 0) {
+
     console.log("No FCM tokens found for this user.");
     return;
   }

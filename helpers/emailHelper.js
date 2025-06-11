@@ -19,19 +19,20 @@ const handlebarOptions = {
   extName: ".hbs",
 };
 
-  // const transporter = nodemailer.createTransport({
-  //   host: "mail.smtp2go.com",
-  //   port: 465,   // SSL supported port
-  //   secure: true,  // ✅ This time SSL is allowed
-  //   auth: {
-  //     user: "AKIA5J2VLKDRDEJGARO5",
-  //     pass: "BFrnGRQ3CDQqsghOjsi8Ng08eMekLPYLuscgThI+Rzwv",
-  //   },
-  // });
 
-  const transporter = nodemailer.createTransport({
-  host: "mail.smtp2go.com",
-  port: 465,
+// const transporter = nodemailer.createTransport({
+//   host: "mail.smtp2go.com",
+//   port: 465,   // SSL supported port
+//   secure: true,  // ✅ This time SSL is allowed
+//   auth: {
+//     user: "AKIA5J2VLKDRDEJGARO5",
+//     pass: "BFrnGRQ3CDQqsghOjsi8Ng08eMekLPYLuscgThI+Rzwv",
+//   },
+// });
+
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: process.env.SMTP_PORT,
   secure: true,
   auth: {
     user: "dozendiamonds", // ✅ This is your SMTP username
@@ -46,6 +47,7 @@ transporter.verify(function (error, success) {
     console.log("SMTP Server is ready to take our messages");
   }
 })
+
 
 transporter.use("compile", hbs(handlebarOptions));
 
@@ -67,6 +69,7 @@ const emailService = (emailId, template, subject, context, attachments) => {
     });
   }
 
+
   try{
   const info = transporter.sendMail({
     from: "social.media@dozendiamonds.com",
@@ -81,6 +84,7 @@ const emailService = (emailId, template, subject, context, attachments) => {
   console.error("❌ Failed to send email:", error.message);
  
 }
+
 };
 const sendEmailToDevelopers = async (
   emailId,
@@ -114,6 +118,7 @@ const sendEmailToDevelopers = async (
   }
 
  try {
+
     const info = await transporter.sendMail({
       from: "social.media@dozendiamonds.com",
       to: [
@@ -133,7 +138,6 @@ const sendEmailToDevelopers = async (
     console.error("❌ Failed to send email:", error.message);
     return { success: false, error };
   }
-  
 };
 const receiveEmailService = (userDetails, subject) => {
   // const localAttachments = [
