@@ -62,7 +62,6 @@ const verifyRazorpayPayment = async (order_id, payment_id, signature) => {
 };
 
 const createSubscriptionPlan = async (req, res) => {
-
   try {
     const userId = convertToUnits(req.userId);
     const planId = req.body.plan_id;
@@ -77,32 +76,6 @@ const createSubscriptionPlan = async (req, res) => {
         description: "User subscribed to a plan",
       },
     });
-
-
-        console.log("subscription", subscription)
-
-        const createdAt = new Date(subscription.created_at * 1000);
-
-        // Create a new subscription record in your database
-        await dd_subscriptions.create({
-            reg_id: userId,                          // User's ID (from your system)
-            razorpay_subscription_id: subscription.id,   // Razorpay subscription ID
-            razorpay_plan_id: subscription.plan_id,      // Razorpay plan ID
-            status: subscription.status,                          // Default status
-            payment_issue_flag: false,                // No payment issue initially
-            last_payment_failed_at: null,             // No payment failure at the moment
-            next_billing_at: null,                    // You can calculate this if needed
-            created_at: createdAt,                    // Map the creation time
-        });
-
-        console.log('Subscription created successfully:', subscription);
-        return successResponse(res, 200, 'Subscription created successfully:', subscription);
-    } catch (error) {
-        console.error(error);
-        return errorResponse(res, new InternalServerError('Subscription creation failed'), req.url);
-    }
-}
-
 
     console.log("subscription", subscription);
 
@@ -119,7 +92,6 @@ const createSubscriptionPlan = async (req, res) => {
       next_billing_at: null, // You can calculate this if needed
       created_at: createdAt, // Map the creation time
     });
-
 
     console.log("Subscription created successfully:", subscription);
     return successResponse(

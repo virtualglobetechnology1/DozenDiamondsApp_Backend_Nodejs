@@ -107,7 +107,6 @@ const {
 const {
   dd_razorpay_transactions,
 } = require("./models/transactions/ddRazorpayModel");
-const { processNotificationJob } = require("./services/notificationProcessor");
 app.use(express.json());
 
 function validateWebhookSignature(payload, signature, secret) {
