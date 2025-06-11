@@ -875,10 +875,10 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
-    if (ladderStatus == "ACTIVE") {
-      const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
-      console.log(ladderLimit, "ladderLimit")
-    }
+    // if (ladderStatus == "ACTIVE") {
+    //   const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
+    //   console.log(ladderLimit, "ladderLimit")
+    // }
     const updateObject = {};
     if (ladderStatus !== null && ladderStatus !== undefined) {
       const lad_time = new Date();

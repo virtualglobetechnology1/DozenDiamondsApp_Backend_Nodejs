@@ -6,14 +6,12 @@ const { isAuthenticated } = require("../../controllers/authentication");
 const {
   initiatRazorpayOrder,
   razorpayVerifyOrder,
-  createOneTimeOrder,
   getAllSubscriptionPlans,
   createPlanSubscription,
   getRazorPayPlaneDetails,
   getUserSubscriptionDetails,
 } = require("../../controllers/paymentGateway/razorpayController");
 const {
-  getPlanDetails,
   createSubscriptionPlan,
   verfiysubscribeUser,
 } = require("../../controllers/paymentGateway/razorpayMethods");
