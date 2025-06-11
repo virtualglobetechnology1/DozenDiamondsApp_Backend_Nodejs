@@ -65,80 +65,68 @@ const searchStockSymbol = async (req, res) => {
             ticker_instrument: { [Op.ne]: "AMXIDX" },
             ticker: {
               [Op.or]: {
-                [Op.startsWith]: `${
-                  data.numInWords ||
+                [Op.startsWith]: `${data.numInWords ||
                   data.onlyChar ||
                   data.onlyNum ||
                   data.ingSpace
-                }%`,
-                [Op.like]: `%${
-                  data.numInWords ||
+                  }%`,
+                [Op.like]: `%${data.numInWords ||
                   data.onlyChar ||
                   data.onlyNum ||
                   data.ingSpace
-                }%`,
+                  }%`,
               },
-              [Op.endsWith]: `%${
-                data.numInWords ||
+              [Op.endsWith]: `%${data.numInWords ||
                 data.onlyChar ||
                 data.onlyNum ||
                 data.ingSpace
-              }`,
+                }`,
             },
           },
           {
             ticker_issuer_name: {
               [Op.or]: {
-                [Op.startsWith]: `${
-                  data.numInWords ||
+                [Op.startsWith]: `${data.numInWords ||
                   data.onlyChar ||
                   data.onlyNum ||
                   data.ingSpace
-                }%`,
-                [Op.like]: `%${
-                  data.numInWords ||
+                  }%`,
+                [Op.like]: `%${data.numInWords ||
                   data.onlyChar ||
                   data.onlyNum ||
                   data.ingSpace
-                }%`,
+                  }%`,
               },
-              [Op.endsWith]: `%${
-                data.numInWords ||
+              [Op.endsWith]: `%${data.numInWords ||
                 data.onlyChar ||
                 data.onlyNum ||
                 data.ingSpace
-              }`,
+                }`,
             },
           },
 
           {
             ticker: {
               [Op.or]: {
-                [Op.startsWith]: `${
-                  data.onlyChar || data.onlyNum || data.ingSpace
-                }%`,
-                [Op.like]: `%${
-                  data.onlyChar || data.onlyNum || data.ingSpace
-                }%`,
+                [Op.startsWith]: `${data.onlyChar || data.onlyNum || data.ingSpace
+                  }%`,
+                [Op.like]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                  }%`,
               },
-              [Op.endsWith]: `%${
-                data.onlyChar || data.onlyNum || data.ingSpace
-              }`,
+              [Op.endsWith]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                }`,
             },
           },
           {
             ticker_issuer_name: {
               [Op.or]: {
-                [Op.startsWith]: `${
-                  data.onlyChar || data.onlyNum || data.ingSpace
-                }%`,
-                [Op.like]: `%${
-                  data.onlyChar || data.onlyNum || data.ingSpace
-                }%`,
+                [Op.startsWith]: `${data.onlyChar || data.onlyNum || data.ingSpace
+                  }%`,
+                [Op.like]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                  }%`,
               },
-              [Op.endsWith]: `%${
-                data.onlyChar || data.onlyNum || data.ingSpace
-              }`,
+              [Op.endsWith]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                }`,
             },
           },
 
@@ -164,29 +152,43 @@ const searchStockSymbol = async (req, res) => {
       },
       order: [
         [
-          Sequelize.literal(
-            `CASE WHEN ticker LIKE '${
-              data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-            }%' THEN 1  WHEN ticker LIKE '%${
-              data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-            }%' THEN 2 WHEN ticker LIKE '%${
-              data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-            }' THEN 3  ELSE 0 END`
-          ),
-          "ASC",
+          Sequelize.literal(`
+      CASE
+        WHEN ticker = '${data.ingSpace}' THEN 0
+        WHEN ticker_issuer_name = '${data.ingSpace}' THEN 1
+        WHEN ticker LIKE '${data.ingSpace}%' THEN 2
+        WHEN ticker_issuer_name LIKE '${data.ingSpace}%' THEN 3
+        WHEN ticker LIKE '%${data.ingSpace}%' THEN 4
+        WHEN ticker_issuer_name LIKE '%${data.ingSpace}%' THEN 5
+        ELSE 6
+      END
+    `),
+          'ASC'
         ],
-        [
-          Sequelize.literal(
-            `CASE WHEN ticker_issuer_name LIKE '${
-              data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-            }%' THEN 1  WHEN ticker_issuer_name LIKE '%${
-              data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-            }%' THEN 2 WHEN ticker_issuer_name LIKE '%${
-              data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-            }' THEN 3  ELSE 0 END`
-          ),
-          "ASC",
-        ],
+        // [
+        //   Sequelize.literal(
+        //     `CASE WHEN ticker LIKE '${
+        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+        //     }%' THEN 1  WHEN ticker LIKE '%${
+        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+        //     }%' THEN 2 WHEN ticker LIKE '%${
+        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+        //     }' THEN 3  ELSE 0 END`
+        //   ),
+        //   "ASC",
+        // ],
+        // [
+        //   Sequelize.literal(
+        //     `CASE WHEN ticker_issuer_name LIKE '${
+        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+        //     }%' THEN 1  WHEN ticker_issuer_name LIKE '%${
+        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+        //     }%' THEN 2 WHEN ticker_issuer_name LIKE '%${
+        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+        //     }' THEN 3  ELSE 0 END`
+        //   ),
+        //   "ASC",
+        // ],
       ],
     };
     if (sector != "") {
@@ -272,80 +274,68 @@ const searchStockAndIndices = async (req, res) => {
           {
             ticker: {
               [Op.or]: {
-                [Op.startsWith]: `${
-                  data.numInWords ||
+                [Op.startsWith]: `${data.numInWords ||
                   data.onlyChar ||
                   data.onlyNum ||
                   data.ingSpace
-                }%`,
-                [Op.like]: `%${
-                  data.numInWords ||
+                  }%`,
+                [Op.like]: `%${data.numInWords ||
                   data.onlyChar ||
                   data.onlyNum ||
                   data.ingSpace
-                }%`,
+                  }%`,
               },
-              [Op.endsWith]: `%${
-                data.numInWords ||
+              [Op.endsWith]: `%${data.numInWords ||
                 data.onlyChar ||
                 data.onlyNum ||
                 data.ingSpace
-              }`,
+                }`,
             },
           },
           {
             ticker_issuer_name: {
               [Op.or]: {
-                [Op.startsWith]: `${
-                  data.numInWords ||
+                [Op.startsWith]: `${data.numInWords ||
                   data.onlyChar ||
                   data.onlyNum ||
                   data.ingSpace
-                }%`,
-                [Op.like]: `%${
-                  data.numInWords ||
+                  }%`,
+                [Op.like]: `%${data.numInWords ||
                   data.onlyChar ||
                   data.onlyNum ||
                   data.ingSpace
-                }%`,
+                  }%`,
               },
-              [Op.endsWith]: `%${
-                data.numInWords ||
+              [Op.endsWith]: `%${data.numInWords ||
                 data.onlyChar ||
                 data.onlyNum ||
                 data.ingSpace
-              }`,
+                }`,
             },
           },
 
           {
             ticker: {
               [Op.or]: {
-                [Op.startsWith]: `${
-                  data.onlyChar || data.onlyNum || data.ingSpace
-                }%`,
-                [Op.like]: `%${
-                  data.onlyChar || data.onlyNum || data.ingSpace
-                }%`,
+                [Op.startsWith]: `${data.onlyChar || data.onlyNum || data.ingSpace
+                  }%`,
+                [Op.like]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                  }%`,
               },
-              [Op.endsWith]: `%${
-                data.onlyChar || data.onlyNum || data.ingSpace
-              }`,
+              [Op.endsWith]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                }`,
             },
           },
           {
             ticker_issuer_name: {
               [Op.or]: {
-                [Op.startsWith]: `${
-                  data.onlyChar || data.onlyNum || data.ingSpace
-                }%`,
-                [Op.like]: `%${
-                  data.onlyChar || data.onlyNum || data.ingSpace
-                }%`,
+                [Op.startsWith]: `${data.onlyChar || data.onlyNum || data.ingSpace
+                  }%`,
+                [Op.like]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                  }%`,
               },
-              [Op.endsWith]: `%${
-                data.onlyChar || data.onlyNum || data.ingSpace
-              }`,
+              [Op.endsWith]: `%${data.onlyChar || data.onlyNum || data.ingSpace
+                }`,
             },
           },
 
@@ -369,7 +359,7 @@ const searchStockAndIndices = async (req, res) => {
           },
         ],
       },
-      order:[
+      order: [
         [
           Sequelize.literal(
             `CASE 

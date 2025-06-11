@@ -3,12 +3,12 @@ const dbConfig = require("../config/config");
 const { customDataBaseQueryLogger } = require("./logger");
 
 const sequelizeInstance = new Sequelize(
-  dbConfig.database || "prod_dozendiamonds",
-  dbConfig.username || "dbadmin",
+  dbConfig.database ||  "dev_dozen_diamonds",
+  dbConfig.username || "admin",
   dbConfig.password || "123#dozenDiamonds",
   {
-    dialect: dbConfig.dialect,
-    host: dbConfig.host || "dd-rds-production-final-v1.czawuikwk0ob.ap-south-1.rds.amazonaws.com",
+    dialect: dbConfig.dialect || "mysql",
+    host: dbConfig.host ||  "database-1.czawuikwk0ob.ap-south-1.rds.amazonaws.com",
     port: 3306,
     pool: {
       max: 30,

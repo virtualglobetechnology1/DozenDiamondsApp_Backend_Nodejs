@@ -48,7 +48,7 @@ angelOneRouter.post('/user/:id/angelOneCustomerGetLTPData', getAngelOneLTPData)
 
 angelOneRouter.post('/user/:id/angelOneCustomerIndividualOrderStatus', getAngelOneIndividualOrderStatus)
 
-angelOneRouter.post('/user/:id/angelOneCustomerLiveMarketData', getAngelOneLiveMarketData)
+angelOneRouter.post('/user/:id/angelOneCustomerLiveMarketData', getAngelOneLiveMarketData);
 
 angelOneRouter.post('/user/:id/order/angelOneCreateRule', angelOneCreateRule);
 
@@ -60,6 +60,6 @@ angelOneRouter.post('/user/:id/order/angelOneCancelRule', angelOneCancelRule);
 
 angelOneRouter.post('/user/:id/order/handleAngelOneOrderStatusWS', handleAngelOneOrderStatusWS );
 
-angelOneRouter.post('/user/:id/getAngelOnePreviousDayCloseTickerPrice', getAngelOnePreviousDayCloseTickerPrice );
+angelOneRouter.post('/user/:id/getAngelOnePreviousDayCloseTickerPrice', getAngelOnePreviousDayCloseTickerPrice);
 
 module.exports = angelOneRouter;

@@ -29,7 +29,7 @@
     "kosh_url": "https://images.ctfassets.net/yadj1kx9rmg0/wtrHxeu3zEoEce2MokCSi/cf6f68efdcf625fdc060607df0f3baef/quwowooybuqbl6ntboz3.jpg",
     "dd_url": "https://dozendiamonds.com/app/favicon.webp"
   },
-  "subscription_enable": false,
+  "subscription_enable": true,
   "real_trading_enable": true,
   "developer": {
     "name": "Dozen Diamonds",

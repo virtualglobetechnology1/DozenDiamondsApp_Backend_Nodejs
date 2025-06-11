@@ -38,6 +38,8 @@ const { dd_stock_price_range } = require("../../../models/stock/stockPriceRangeM
 const { currentTime } = require("../../../helpers/moment");
 const { createRealTradingOrder } = require("./brokerWebSocketService");
 const TradingService = require("../../../broker/tradingService");
+const { dd_fcm_token } = require("../../../models/firebase/ddFCMTokenModel");
+const { sendPushNotification } = require("../../services/pushNotificationService");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -408,6 +410,36 @@ async function handlePartialOrder(orderObject, ladderDetails) {
     }
 }
 
+const sendOrderExecutionNotification = async (orderObject, userId) => {
+  try {
+    const fcmTokenDetails = await dd_fcm_token.findOne({
+      where: {
+        fcm_user_id: userId
+      },
+      order: [['created_at', 'DESC']],
+      raw: true,
+    });
+
+    if (!fcmTokenDetails?.fcm_token) {
+      console.warn(`No FCM token found for user ID: ${userId}`);
+      return;
+    }
+
+    const message = `Your ${orderObject.order_type} order for ${orderObject.order_stock_name} at ₹${orderObject.order_open_price} (${orderObject.order_units} units) has been executed on ${orderObject.order_exchange} under Ladder ${orderObject.order_ladder_name}. It was executed with Broker Order ID ${orderObject.broker_order_id}.`;
+
+    await sendPushNotification(
+      [fcmTokenDetails.fcm_token],
+      "Order Executed",
+      message
+    );
+
+    console.log(`Push notification sent to user ID ${userId}`);
+  } catch (error) {
+    console.error(`Failed to send order execution notification:`, error);
+  }
+};
+
+
 const executeOrderForRealTrading = async (
     orderObject,
     isInitialBuy,
@@ -433,6 +465,7 @@ const executeOrderForRealTrading = async (
 
         console.log("orderObject in executeOrderForRealTrading", orderObject)
 
+
         const ladderDetails = await dd_ladders_implementation.findByPk(
             orderObject.order_ladder_id, { raw: true }
         );
@@ -445,7 +478,8 @@ const executeOrderForRealTrading = async (
         // if (brokerOrderDetails.status == "Rejected") {
         //     await cancelRealOrder(orderObject.order_user_id, orderObject);
         // }
-        if (orderObject.order_status == "CLOSED") {
+        sendOrderExecutionNotification(orderObject,orderObject.order_user_id)
+        if(orderObject.order_status == "CLOSED"){
             console.log("Order is already executed...", orderObject);
         }
         else if (orderObject.order_ladder_id == null &&
@@ -2426,7 +2460,7 @@ const handleExecutedOrdersOnRestart = async (user_id) => {
 
                 const order_book_set = new Set();
 
-                if (order_book_details.data) {
+                if (order_book_details?.data) {
                     for (const order of order_book_details.data) {
                         if (order.status == "complete" || order.orderstatus == "complete") {
                             order_book_set.add(order.uniqueorderid);
@@ -2519,7 +2553,7 @@ const startAngelOneSocketPrice = async () => {
         }
     } catch (error) {
         console.log("error in startAngelOneSocketPrice", error);
-        
+
     }
 }
 

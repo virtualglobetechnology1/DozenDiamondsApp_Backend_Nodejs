@@ -78,6 +78,7 @@ const isDifferenceGreaterThan20Hours = (timeStr1, timeStr2) => {
       if (fcmTokens.length > 0) {
         await sendPushNotification(
           fcmTokens,
+          "Login Required",
           `Dear ${userName.reg_username}, Please login to AngelOne to continue stress-free trading.`
         );
       }
@@ -147,6 +148,7 @@ const isDifferenceGreaterThan20Hours = (timeStr1, timeStr2) => {
           if (fcmTokens.length > 0) {
             await sendPushNotification(
               fcmTokens,
+              "Login Required",
               `Dear ${userName.reg_username}, Please login to AngelOne to continue stress-free trading.`
             );
           } else {
