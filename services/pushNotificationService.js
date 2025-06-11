@@ -22,7 +22,8 @@ try {
   console.warn("Warning: Failed to initialize Firebase:", error.message);
 }
 
-const sendPushNotification = async (tokens, message) => {
+
+const sendPushNotification = async (tokens, title, message) => {
   if (!firebaseInitialized) {
     console.warn("Firebase not initialized. Cannot send push notifications.");
     return;

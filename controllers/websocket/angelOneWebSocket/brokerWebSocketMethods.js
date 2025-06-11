@@ -145,7 +145,7 @@ const handleAngelOneWebSocketOrderStatusError = (error) => {
 
 const handleAngelOneErrorStatus = (error) => {
     try {
-        const code = error.errorcode;
+        const code = error.errorcode || error.errorCode;
         if (code == "AG8001") {
             console.log("Invalid authentication token. Please log in to your Angel One account again.")
             throw new AuthorizationError("Invalid authentication token. Please log in to your Angel One account again.", 401);

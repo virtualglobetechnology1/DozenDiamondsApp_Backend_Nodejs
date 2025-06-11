@@ -327,31 +327,29 @@ const createOrUpdatePosition = async (
 
 const getMarketPrice = async (ladder) => {
   try {
-    const stockData = await dd_user_stock.findOne({
-      attributes: ["us_simulated_price"],
-      where: {
-        user_id: ladder.lad_user_id,
-        us_ticker_id: ladder.lad_ticker_id,
-        isDeleteUserStock: false,
-      },
-      raw: true,
-    });
-
-    const ltpStockPrice = await dd_stock.findOne({
-      where: {
-        ticker_id: ladder.lad_ticker_id,
-      },
-      attributes: ["ticker_price"],
-      raw: true,
-    });
-
     let price;
     if (
       ladder.lad_trading_mode === "REALTIME-PAPER" ||
       ladder.lad_trading_mode === "REAL"
     ) {
+      const ltpStockPrice = await dd_stock.findOne({
+        where: {
+          ticker_id: ladder.lad_ticker_id,
+        },
+        attributes: ["ticker_price"],
+        raw: true,
+      });
       price = ltpStockPrice.ticker_price;
     } else if (ladder.lad_trading_mode === "SIMULATION-PAPER") {
+      const stockData = await dd_user_stock.findOne({
+        attributes: ["us_simulated_price"],
+        where: {
+          user_id: ladder.lad_user_id,
+          us_ticker_id: ladder.lad_ticker_id,
+          isDeleteUserStock: false,
+        },
+        raw: true,
+      });
       price = stockData.us_simulated_price;
     }
     return price;
