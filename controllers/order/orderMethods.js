@@ -939,17 +939,6 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
               res
             );
 
-            await create_user_activity(
-              `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
-              order.userId,
-              sellOrder.order_ladder_id,
-              {},
-              "Calculate Details",
-              2,
-              null,
-              res
-            );
-
             const extraCashGenerated = 0;
             const { totalRealizedProfit, totalUnsoldStockCashGain } =
               await calculateRealizedProfitAndUnsoldStocksCashGain(
@@ -959,17 +948,6 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
                 extraCashGenerated,
                 res
               );
-
-            await create_user_activity(
-              `Calculated totalRealizedProfit: ${totalRealizedProfit} & totalUnsoldStockCashGain: ${totalUnsoldStockCashGain} for current order ${order.id}`,
-              order.userId,
-              sellOrder.order_ladder_id,
-              {},
-              "Calculate Details",
-              2,
-              null,
-              res
-            );
 
             await create_user_activity(
               `Calculated totalRealizedProfit: ${totalRealizedProfit} & totalUnsoldStockCashGain: ${totalUnsoldStockCashGain} for current order ${order.id}`,
@@ -1030,17 +1008,6 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
               res
             );
 
-            const cashNeededForCurrentOrder =
-              await calculateCashNeededForCurrentOrder(
-                sellOrder,
-                ladderDetails
-              );
-
-            const cashNeededForPreviousOrder =
-              await calculateCashNeededForPreviousOrder(ladderDetails);
-            const differenceInPrevAndCurrentcashNeededOfALadder =
-              cashNeededForCurrentOrder - cashNeededForPreviousOrder;
-
             await updateLadderStatusParameters(
               sellOrder.order_ladder_id,
               cashGain,
@@ -1048,7 +1015,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
               sellOrder.order_units,
               true,
               sellOrder.order_open_price,
-              cashNeededForCurrentOrder,
+              null,
               res
             );
 
@@ -1134,7 +1101,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
             await updateAccountCalculatedValuesParameters(
               sellOrder,
               totalUnsoldStockCashGain,
-              differenceInPrevAndCurrentcashNeededOfALadder
+              null
             );
 
             await updateTradeRelationParameters(
@@ -1156,13 +1123,13 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
             await dd_user_account_details.update(
               {
                 account_unallocated_cash: Sequelize.literal(
-                  `account_unallocated_cash + ${cashGain} + ${cashNeededForCurrentOrder}`
+                  `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
                 ),
                 account_cash_for_new_ladders: Sequelize.literal(
-                  `account_cash_for_new_ladders + ${cashGain} + ${cashNeededForCurrentOrder}`
+                  `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
                 ),
                 account_cash_needed_for_active_ladders: Sequelize.literal(
-                  `account_cash_needed_for_active_ladders - ${cashNeededForCurrentOrder}`
+                  `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
                 ),
               },
               {
@@ -1225,38 +1192,6 @@ const executeDeleteLadderSellOrderForRealTrading = async (
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
-        order.userId,
-        orderObject.order_ladder_id,
-        {},
-        "Calculate Details",
-        2,
-        null,
-        res
-      );
-
-      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderObject.order_ladder_id);
-
-      await create_user_activity(
-        `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
-        order.userId,
-        orderObject.order_ladder_id,
-        {},
-        "Calculate Details",
-        2,
-        null,
-        res
-      );
-
-      const cashNeededForCurrentOrder =
-        await calculateNewCashNeededForCurrentOrder(
-          orderObject,
-          currentFutureStockToBuy,
-          false,
-          brokerOrderDetails.executedUnits
-        );
-
-      await create_user_activity(
-        `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
         order.userId,
         orderObject.order_ladder_id,
         {},
@@ -1336,11 +1271,6 @@ const executeDeleteLadderSellOrderForRealTrading = async (
         res
       );
 
-      const cashNeededForPreviousOrder =
-        await calculateCashNeededForPreviousOrder(ladderDetails);
-      const differenceInPrevAndCurrentcashNeededOfALadder =
-        cashNeededForCurrentOrder - cashNeededForPreviousOrder;
-
       await updateLadderStatusParameters(
         orderObject.order_ladder_id,
         cashGain,
@@ -1348,7 +1278,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
         orderObject.order_units,
         true,
         orderObject.order_open_price,
-        cashNeededForCurrentOrder,
+        null,
         res
       );
 
@@ -1434,7 +1364,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       await updateAccountCalculatedValuesParameters(
         orderObject,
         totalUnsoldStockCashGain,
-        differenceInPrevAndCurrentcashNeededOfALadder
+        null
       );
 
       await updateTradeRelationParameters(
@@ -1456,90 +1386,16 @@ const executeDeleteLadderSellOrderForRealTrading = async (
 
       await decrementLadderCount(ladderDetails.lad_ticker_id);
 
-      // const userAccount = await dd_user_account_details.findOne({
-      //   where: {
-      //     account_user_id: order.userId,
-      //     isAccountDetailsDeleted: false,
-      //     account_trading_mode: ladderDetails.lad_trading_mode,
-      //   },
-      //   raw: true,
-      // });
-
-      // const cashHoldingOrders = await dd_orders.findAll({
-      //   where: {
-      //     order_user_id: order.userId,
-      //     order_trading_mode: "REAL",
-      //     order_ladder_id: ladderDetails.lad_id,
-      //     isDeletedOrders: false,
-      //     order_follow_up: "Cash_holding_order",
-      //   },
-      //   order: [["createdAt", "DESC"]],
-      //   raw: true,
-      // });
-
-      // if (userAccount) {
-      //   let cashHoldingPrice = 0;
-      //   let cashHoldingUnits = 0;
-
-      //   if (cashHoldingOrders.length > 0) {
-      //     cashHoldingPrice = cashHoldingOrders.reduce(
-      //       (sum, order) =>
-      //         sum + convertToCurrency(order.order_open_price || 0),
-      //       0
-      //     );
-      //     cashHoldingUnits = cashHoldingOrders.reduce(
-      //       (sum, order) => sum + convertToUnits(order.order_units || 0),
-      //       0
-      //     );
-      //   }
-
-      //   const openPriceNum =
-      //     convertToCurrency(orderObject.order_open_price) || 0;
-      //   const unitsNum =
-      //     convertToUnits(ladderDetails.lad_current_quantity) || 0;
-      //   const accountUnallocatedCash =
-      //     convertToCurrency(userAccount.account_unallocated_cash) || 0;
-      //   const accountCashForLadders =
-      //     convertToCurrency(userAccount.account_cash_for_new_ladders) || 0;
-      //   const updatedUnallocatedCash = convertToCurrency(
-      //     (
-      //       openPriceNum * unitsNum +
-      //       accountUnallocatedCash +
-      //       cashHoldingPrice * cashHoldingUnits
-      //     ).toFixed(2)
-      //   );
-      //   const updatedCashForLadders = convertToCurrency(
-      //     (
-      //       accountCashForLadders +
-      //       openPriceNum * unitsNum +
-      //       cashHoldingPrice * cashHoldingUnits
-      //     ).toFixed(2)
-      //   );
-      //   await dd_user_account_details.update(
-      //     {
-      //       account_unallocated_cash: updatedUnallocatedCash,
-      //       account_cash_for_new_ladders: updatedCashForLadders,
-      //     },
-      //     {
-      //       where: {
-      //         account_user_id: order.userId,
-      //         isAccountDetailsDeleted: false,
-      //         account_trading_mode: ladderDetails.lad_trading_mode,
-      //       },
-      //     }
-      //   );
-      // }
-
       await dd_user_account_details.update(
         {
           account_unallocated_cash: Sequelize.literal(
-            `account_unallocated_cash + ${cashGain} + ${cashNeededForCurrentOrder}`
+            `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
           ),
           account_cash_for_new_ladders: Sequelize.literal(
-            `account_cash_for_new_ladders + ${cashGain} + ${cashNeededForCurrentOrder}`
+            `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
           ),
           account_cash_needed_for_active_ladders: Sequelize.literal(
-            `account_cash_needed_for_active_ladders - ${cashNeededForCurrentOrder}`
+            `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
           ),
         },
         {
@@ -1755,41 +1611,15 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
                 brokerOrderDetails.executedPrice
               );
 
-              const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, -units, ladderDetails.lad_id);
-
-              await create_user_activity(
-                `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
-                order.userId,
-                ladderDetails.lad_id,
-                {},
-                "Calculate Details",
-                2,
-                null,
-                res
-              );
-
-              const cashNeededForCurrentOrder =
-                await calculateNewCashNeededForCurrentOrder(
-                  orderObject,
-                  currentFutureStockToBuy,
-                  false,
-                  -units,
-                  ladderDetails.lad_id
-                );
-
               const newCashGain =
                 convertToCurrency(ladderDetails.lad_cash_gain) + cashGain;
               await dd_ladders_implementation.update(
                 {
                   lad_cash_gain: newCashGain,
-                  lad_cash_left:
-                    convertToCurrency(ladderDetails.lad_cash_allocated) -
-                    newCashGain,
+                  lad_cash_left: convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
                   lad_current_quantity: 0,
                   actual_brokerage_cost: ladder_brokerage.toFixed(2),
                   total_tax_cost: ladder_tax_details.toFixed(2),
-                  lad_cash_needed: cashNeededForCurrentOrder,
-                  future_stock_to_buy: currentFutureStockToBuy
                 },
                 { where: { lad_id: ladderDetails.lad_id } }
               );
@@ -1797,13 +1627,13 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
               await dd_user_account_details.update(
                 {
                   account_unallocated_cash: Sequelize.literal(
-                    `account_unallocated_cash + ${cashGain} + ${cashNeededForCurrentOrder}`
+                    `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
                   ),
                   account_cash_for_new_ladders: Sequelize.literal(
-                    `account_cash_for_new_ladders + ${cashGain} + ${cashNeededForCurrentOrder}`
+                    `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
                   ),
                   account_cash_needed_for_active_ladders: Sequelize.literal(
-                    `account_cash_needed_for_active_ladders - ${cashNeededForCurrentOrder}`
+                    `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
                   ),
                 },
                 {
@@ -2013,41 +1843,15 @@ const executeClosePositionSellOrderForRealTrading = async (
               brokerOrderDetails.executedPrice
             );
 
-            const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, -units, ladderDetails.lad_id);
-
-            await create_user_activity(
-              `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
-              order.userId,
-              ladderDetails.lad_id,
-              {},
-              "Calculate Details",
-              2,
-              null,
-              res
-            );
-
-            const cashNeededForCurrentOrder =
-              await calculateNewCashNeededForCurrentOrder(
-                orderObject,
-                currentFutureStockToBuy,
-                false,
-                -units,
-                ladderDetails.lad_id
-              );
-
             const newCashGain =
               convertToCurrency(ladderDetails.lad_cash_gain) + cashGain;
             await dd_ladders_implementation.update(
               {
                 lad_cash_gain: newCashGain,
-                lad_cash_left:
-                  convertToCurrency(ladderDetails.lad_cash_allocated) -
-                  newCashGain,
+                lad_cash_left: convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
                 lad_current_quantity: 0,
                 actual_brokerage_cost: ladder_brokerage.toFixed(2),
                 total_tax_cost: ladder_tax_details.toFixed(2),
-                lad_cash_needed: cashNeededForCurrentOrder,
-                future_stock_to_buy: currentFutureStockToBuy
               },
               { where: { lad_id: ladderDetails.lad_id } }
             );
@@ -2055,13 +1859,13 @@ const executeClosePositionSellOrderForRealTrading = async (
             await dd_user_account_details.update(
               {
                 account_unallocated_cash: Sequelize.literal(
-                  `account_unallocated_cash + ${cashGain} + ${cashNeededForCurrentOrder}`
+                  `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
                 ),
                 account_cash_for_new_ladders: Sequelize.literal(
-                  `account_cash_for_new_ladders + ${cashGain} + ${cashNeededForCurrentOrder}`
+                  `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
                 ),
                 account_cash_needed_for_active_ladders: Sequelize.literal(
-                  `account_cash_needed_for_active_ladders - ${cashNeededForCurrentOrder}`
+                  `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
                 ),
               },
               {

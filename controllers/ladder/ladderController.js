@@ -1380,38 +1380,6 @@ const softDeleteLadderApi = async (req, res) => {
         res
       );
 
-      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderData.order_ladder_id);
-
-      await create_user_activity(
-        `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
-        order.userId,
-        orderData.order_ladder_id,
-        {},
-        "Calculate Details",
-        2,
-        null,
-        res
-      );
-
-      const cashNeededForCurrentOrder =
-        await calculateNewCashNeededForCurrentOrder(
-          orderData,
-          currentFutureStockToBuy,
-          false,
-          brokerOrderDetails.executedUnits
-        );
-
-      await create_user_activity(
-        `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
-        order.userId,
-        orderData.order_ladder_id,
-        {},
-        "Calculate Details",
-        2,
-        null,
-        res
-      );
-
       const extraCashGenerated = 0;
       const { totalRealizedProfit, totalUnsoldStockCashGain } =
         await calculateRealizedProfitAndUnsoldStocksCashGain(
@@ -1480,11 +1448,6 @@ const softDeleteLadderApi = async (req, res) => {
         res
       );
 
-      const cashNeededForPreviousOrder =
-        await calculateCashNeededForPreviousOrder(ladderDetails);
-      const differenceInPrevAndCurrentcashNeededOfALadder =
-        cashNeededForCurrentOrder - cashNeededForPreviousOrder;
-
       await updateLadderStatusParameters(
         orderData.order_ladder_id,
         cashGain,
@@ -1492,7 +1455,7 @@ const softDeleteLadderApi = async (req, res) => {
         orderData.order_units,
         true,
         orderData.order_open_price,
-        cashNeededForCurrentOrder,
+        null,
         res
       );
 
@@ -1580,7 +1543,7 @@ const softDeleteLadderApi = async (req, res) => {
       await updateAccountCalculatedValuesParameters(
         sellOrderDetails.createOrderList[0],
         totalUnsoldStockCashGain,
-        differenceInPrevAndCurrentcashNeededOfALadder
+        null
       );
 
       await updateTradeRelationParameters(
@@ -1603,13 +1566,13 @@ const softDeleteLadderApi = async (req, res) => {
       await dd_user_account_details.update(
         {
           account_unallocated_cash: Sequelize.literal(
-            `account_unallocated_cash + ${cashGain} + ${cashNeededForCurrentOrder}`
+            `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
           ),
           account_cash_for_new_ladders: Sequelize.literal(
-            `account_cash_for_new_ladders + ${cashGain} + ${cashNeededForCurrentOrder}`
+            `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
           ),
           account_cash_needed_for_active_ladders: Sequelize.literal(
-            `account_cash_needed_for_active_ladders - ${cashNeededForCurrentOrder}`
+            `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
           ),
         },
         {
