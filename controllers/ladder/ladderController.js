@@ -2873,7 +2873,7 @@ const updateLadderOrderSize = async (req, res) => {
 
         let type = "Open Order";
         let jsonData = {};
-        jsonData.sell_entry = convertToCurrency(sellOrderData.order_open_price);
+        jsonData.sell_entry = convertToCurrency(sellOrderDetails.createOrderList[0].order_open_price);
         jsonData.sellQuantity = convertToUnits(sellOrderData.order_units);
         await create_user_activity(
           `${sellOrderData.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
@@ -2901,7 +2901,7 @@ const updateLadderOrderSize = async (req, res) => {
 
         type = "Open Order";
         jsonData = {};
-        jsonData.buy_entry = convertToCurrency(buyOrderData.order_open_price);
+        jsonData.buy_entry = convertToCurrency(buyorderDetails.createOrderList[0].order_open_price);
         jsonData.buyQuantity = convertToUnits(buyOrderData.order_units);
         await create_user_activity(
           `${buyOrderData.order_stock_name} Buy Order Created. ${buyorderDetails.createOrderList[0].order_id}`,
@@ -3227,7 +3227,7 @@ const updateLadderStepSize = async (req, res) => {
         );
         type = `Open Order`;
         jsonData = {};
-        jsonData.buy_entry = convertToCurrency(buyOrderData.order_open_price);
+        jsonData.buy_entry = convertToCurrency(buyorderDetails.createOrderList[0].order_open_price);
         jsonData.buyQuantity = convertToUnits(buyOrderData.order_units);
         await create_user_activity(
           `${buyOrderData.order_stock_name} Buy Order Created. ${buyorderDetails.createOrderList[0].order_id}`,
@@ -3536,7 +3536,7 @@ const updateLadderTargetPrice = async (req, res) => {
           let jsonData = {};
           let type = `Open Order`;
           jsonData.sell_entry = convertToCurrency(
-            buyOrderObject.order_open_price
+            orderObject.createOrderList[0].order_open_price
           );
           jsonData.sellQuantity = convertToUnits(buyOrderObject.order_units);
           await create_user_activity(
@@ -4012,7 +4012,7 @@ const updateLadderTargetPrice = async (req, res) => {
           let jsonData = {};
           let type = `Open Order`;
           jsonData.sell_entry = convertToCurrency(
-            sellOrderObject.order_open_price
+            sellOrderDetails.createOrderList[0].order_open_price
           );
           jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
           await create_user_activity(
@@ -4044,7 +4044,7 @@ const updateLadderTargetPrice = async (req, res) => {
         let type = `Open Order`;
         let jsonData = {};
         jsonData.sell_entry = convertToCurrency(
-          sellOrderObject.order_open_price
+          sellOrderDetails.createOrderList[0].order_open_price
         );
         jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
         await create_user_activity(
@@ -4822,7 +4822,7 @@ const moveFundsToLadder = async (req, res) => {
           type = `Open Order`;
           jsonData = {};
           jsonData.sell_entry = convertToCurrency(
-            sellOrderObject.order_open_price
+            sellOrderDetails.createOrderList[0].order_open_price
           );
           jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
           await create_user_activity(
@@ -4880,7 +4880,7 @@ const moveFundsToLadder = async (req, res) => {
           );
           type = `Open Order`;
           jsonData = {};
-          jsonData.buy_entry = convertToCurrency(buyOrderObject.buyPrice);
+          jsonData.buy_entry = convertToCurrency(buyOrderDetails.createOrderList[0].buyPrice);
           jsonData.buyQuantity = convertToUnits(buyOrderObject.buyQty);
           await create_user_activity(
             `${buyOrderObject.order_stock_name} Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
@@ -5300,7 +5300,7 @@ const resetLadder = async (req, res) => {
 
     let type = `Open Order`;
     let jsonData = {};
-    jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
+    jsonData.sell_entry = convertToCurrency(sellOrderDetails.createOrderList[0].order_open_price);
     jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
 
     await create_user_activity(

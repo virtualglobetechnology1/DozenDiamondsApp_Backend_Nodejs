@@ -346,10 +346,10 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                 const jsonData = {};
 
                 if (gttOrderObject.order_type == "BUY") {
-                    jsonData.buy_entry = convertToCurrency(gttOrderObject.order_open_price);
+                    jsonData.buy_entry = convertToCurrency(orderDetails.order_open_price);
                     jsonData.buyQuantity = convertToUnits(gttOrderObject.order_units);
                 } else {
-                    jsonData.sell_entry = convertToCurrency(gttOrderObject.order_open_price);
+                    jsonData.sell_entry = convertToCurrency(orderDetails.order_open_price);
                     jsonData.sellQuantity = convertToUnits(gttOrderObject.order_units);
                 }
 
@@ -2278,7 +2278,7 @@ const executeOrderForRealTrading = async (
 
                     type = `Open Order`;
                     jsonData = {};
-                    jsonData.buy_entry = convertToCurrency(open_price);
+                    jsonData.buy_entry = convertToCurrency(buyOrderDetails.createOrderList[0].order_open_price);
                     jsonData.buyQuantity = convertToUnits(
                         ladderDetails.lad_default_buy_sell_quantity
                     );
