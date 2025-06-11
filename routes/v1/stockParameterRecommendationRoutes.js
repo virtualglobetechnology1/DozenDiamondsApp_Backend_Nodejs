@@ -5,7 +5,7 @@ const {
 const stockParameterRecommendationRouter = express.Router();
 
 stockParameterRecommendationRouter.post(
-  "/user/:id/stock-recommendation/parameters",
+  "/user/stock-recommendation/parameters",
   getStockParametersRecommendation
 );
 

@@ -47,6 +47,7 @@ const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
 const axios = require("axios");
+const { getClientIp, generateLoginToken } = require("../../util/token.js");
 
 dotenv.config();
 const registerWebUser = async (req, res) => {
@@ -500,12 +501,25 @@ const userLogin = async (req, res) => {
         "reg_account_status",
         "broker_admin",
         "account_deleted",
-        // "reg_sms_verify",
+        "reg_sms_verify"
+
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
     });
 
+    const userIp = getClientIp(req);
+
+    const payload = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
+    console.log(userIp);
+    console.log(payload);
+
+    const accessToken = generateLoginToken(payload);
+
+    console.log(accessToken);
     if (!user) {
       await transaction.rollback(); // Rollback if user not found
       return errorResponse(
@@ -555,6 +569,7 @@ const userLogin = async (req, res) => {
     //     message: "Please verify your phone number verification",
     //   });
     // }
+
 
     const isSuperPasswordValid = await bcrypt.compare(
       password,
@@ -668,8 +683,10 @@ const userLogin = async (req, res) => {
       }
     }
 
-    // Final commit // <-- Commit only at the end after all actions
-    await transaction.commit();
+
+    await transaction.commit(); // <-- Commit only at the end after all actions
+
+
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
     const duration = performance.getEntriesByName("registerUser")[0].duration;
@@ -684,6 +701,7 @@ const userLogin = async (req, res) => {
       reg_mpin_exist: !!user.reg_mpin,
       reg_account_status: user.reg_account_status,
       broker_admin: user.broker_admin,
+      token: accessToken,
       is_super: isSuperPasswordValid,
     });
   } catch (error) {
@@ -921,7 +939,26 @@ const validateMpin = async (req, res) => {
             req.url
           );
         }
+        // return res.status(200).send({
+        //   status: true,
+        //   message: "M-PIN is validated successfully!",
+        //   success: {
+        //     description: "M-PIN validation successful",
+        //     suggestion: "You can now proceed with your request.",
+        //   },
+        // });
+      } else {
+        await transaction.rollback();
+        return res.status(400).send({
+          status: false,
+          message: "Invalid M-PIN. Please provide the correct M-PIN.",
+          error: {
+            description: "Invalid M-PIN",
+            suggestion: "Please ensure you have entered the correct M-PIN.",
+          },
+        });
       }
+
       // } else {
       //   await transaction.rollback();
       //   return res.status(400).send({

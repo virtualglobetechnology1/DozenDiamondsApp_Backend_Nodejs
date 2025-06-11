@@ -47,7 +47,7 @@ const scheduleCronJob = async (userId, ladId, res, executedOrderId) => {
     }
 
   } catch (error) {
-    return errorResponse(res, 500, "Server Error", error);
+    throw error;
   }
 };
 const sendEmailNotification = (userDetails, actionType, additionalDetails) => {

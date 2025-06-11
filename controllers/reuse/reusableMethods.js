@@ -344,7 +344,7 @@ const checkCurrentSimulationMode = async (userId) => {
 const resetUserAccountData = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(req.userId);
     const tradingMode = req.current_trading_mode;
 
     await dd_run.update(

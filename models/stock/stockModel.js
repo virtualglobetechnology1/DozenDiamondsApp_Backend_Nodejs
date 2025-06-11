@@ -81,7 +81,11 @@ const dd_stock = sequelizeInstance.define(
       type: DataTypes.DECIMAL(10, 2),
       allowNull: true,
     },
-    Timestamp: {
+    previous_close:{
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: true
+    },
+    Timestamp:{
       type: DataTypes.DATE,
       allowNull: true,
     },

@@ -25,6 +25,8 @@ const {
   optForResetPassword,
   resetPasswordNew,
   accountDelete,
+  smsVerify,
+  smsV,
 } = require("../../controllers/user/forgotPassword");
 
 const {
@@ -103,6 +105,11 @@ userRoute.patch("/emailverify/:token", emailLimiter, auth, emailVerify);
 
 userRoute.post("/resendotp", emailLimiter, auth, forgetPassword);
 
+userRoute.post("/:id/phoneverify", auth ,smsVerify)
+
+userRoute.get("/:id/Sendsms" , auth,smsV)
+
+
 userRoute.get("/jwt-test", generateToken);
 
 userRoute.get("/:id/getUserConfig", auth, getUserConfig);
@@ -112,9 +119,7 @@ userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 userRoute.put("/:id/update-account-status", auth, accountDelete);
 
 userRoute.post("/questions", auth, AddQuestions);
-userRoute.post("/questions", AddQuestions);
 
-userRoute.get("/getQuestions", getQuestions);
 userRoute.get("/getQuestions", auth, getQuestions);
 
 userRoute.post("/:id/responseQuestions", auth, addUserQuestionResponse);

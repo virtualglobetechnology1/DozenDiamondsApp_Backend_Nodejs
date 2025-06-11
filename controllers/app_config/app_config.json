@@ -30,7 +30,7 @@
     "dd_url": "https://dozendiamonds.com/app/favicon.webp"
   },
   "subscription_enable": false,
-  "real_trading_enable": false,
+  "real_trading_enable": true,
   "developer": {
     "name": "Dozen Diamonds",
     "contact_email": "contact@dozendiamonds.com",

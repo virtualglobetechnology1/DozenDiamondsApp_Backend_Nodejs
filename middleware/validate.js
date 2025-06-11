@@ -71,7 +71,7 @@ const validateCreateLadderdata = (req, res, next) => {
 };
 const isUserStockInSelectedStockList = async (req, res, next) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const ladtickerId = req.body.lad_ticker_id;
     const result = await dd_selected_stocks.findOne({
       where: {
@@ -110,7 +110,7 @@ const isUserStockInSelectedStockList = async (req, res, next) => {
 };
 const isDuplicateLadder = async (req, res, next) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     let requestedData = req.body;
     requestedData.lad_user_id = userId;
     requestedData.isDeleteLadImp = false;
@@ -146,7 +146,7 @@ const { dd_user_stock } = require("../models/stock/userStocksModel");
 
 const validateUpdateLadStatus = (req, res, next) => {
   const { error } = updateLadderStatusSchema.validate({
-    lad_user_id: req.params.id,
+    lad_user_id: req.userId,
     lad_id: req.body.lad_id,
     lad_status: req.body.lad_status,
   });
@@ -166,7 +166,7 @@ const validateUpdateLadStatus = (req, res, next) => {
 };
 const validateUpdateAllLadderStatus = (req, res, next) => {
   const { error } = updateAllLadderStatusSchema.validate({
-    lad_user_id: req.params.id,
+    lad_user_id: req.userId,
     lad_status: req.body.lad_status,
   });
   if (error) {
@@ -410,7 +410,7 @@ const validateAddStockInSstbl = (req, res, next) => {
 };
 const validateMaxStockLimit = async (req, res, next) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const stockInUsedCount = await dd_selected_stocks.count({
       where: {
         ss_reg_id: userId,
@@ -444,7 +444,7 @@ const validateMaxStockLimit = async (req, res, next) => {
 
 const validateTradingIsEnable = async (req, res, next) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const userDetails = await dd_registrations.findByPk(userId, { raw: true });
 
     if (!userDetails) {

@@ -11,12 +11,12 @@ const {
   upstoxConvertPosition,
 } = require("../../controllers/brokerApis/upstocksApis/upstocksApiController");
 
-upstocksRouter.use(
-  "/user/:id/",
-  auth,
-  isAuthenticated,
-  checkCurrentTradingMode
-);
+// upstocksRouter.use(
+//   "/user/:id/",
+//   auth,
+//   isAuthenticated,
+//   checkCurrentTradingMode
+// );
 
 upstocksRouter.post("/user/:id/upstox/login", upstoxLogin);
 upstocksRouter.post("/user/:id/upstox/fetch-market-price", upstoxFetchMarket);

@@ -8,7 +8,7 @@ require("dotenv").config();
 AWS.config.update({
   accessKeyId: process.env.AWS_SES_ACCESS_KEY_ID,
   secretAccessKey: process.env.AWS_SES_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION,
+  region: process.env.AWS_REGION, 
 });
 
 const handlebarOptions = {
@@ -18,6 +18,7 @@ const handlebarOptions = {
   viewPath: path.resolve("./views"),
   extName: ".hbs",
 };
+
 
 // const transporter = nodemailer.createTransport({
 //   host: "mail.smtp2go.com",
@@ -34,8 +35,8 @@ const transporter = nodemailer.createTransport({
   port: process.env.SMTP_PORT,
   secure: true,
   auth: {
-    user: process.env.AWS_SES_ACCESS_KEY_ID,
-    pass: process.env.AWS_SES_SECRET_ACCESS_KEY,
+    user: "dozendiamonds", // ✅ This is your SMTP username
+    pass: "qWQLPi5upfZfoQd4", // ✅ This is your SMTP password
   },
 });
 
@@ -45,7 +46,8 @@ transporter.verify(function (error, success) {
   } else {
     console.log("SMTP Server is ready to take our messages");
   }
-});
+})
+
 
 transporter.use("compile", hbs(handlebarOptions));
 
@@ -67,19 +69,22 @@ const emailService = (emailId, template, subject, context, attachments) => {
     });
   }
 
-  try {
-    const info = transporter.sendMail({
-      from: "social.media@dozendiamonds.com",
-      to: emailId,
-      subject: subject,
-      template: template,
-      context: context,
-      // attachments: localAttachments,
-    });
+
+  try{
+  const info = transporter.sendMail({
+    from: "social.media@dozendiamonds.com",
+    to: emailId,
+    subject: subject,
+    template: template,
+    context: context,
+    // attachments: localAttachments,
+  });
     console.log("✅ Email sent:", info.messageId);
-  } catch (error) {
-    console.error("❌ Failed to send email:", error.message);
-  }
+} catch (error) {
+  console.error("❌ Failed to send email:", error.message);
+ 
+}
+
 };
 const sendEmailToDevelopers = async (
   emailId,
@@ -112,7 +117,8 @@ const sendEmailToDevelopers = async (
     });
   }
 
-  try {
+ try {
+
     const info = await transporter.sendMail({
       from: "social.media@dozendiamonds.com",
       to: [
