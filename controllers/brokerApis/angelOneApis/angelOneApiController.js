@@ -43,7 +43,11 @@ const {
   angelOneWebsocketOrderStatus,
 } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
 const { notificationQueue } = require("../../../checkQueue");
-const moment = require('moment-timezone');
+const moment = require("moment-timezone");
+const {
+  dd_user_account_details,
+} = require("../../../models/userAcount/userAccountModel");
+const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
 const {
   handleAngelOneErrorStatus,
 } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
@@ -75,6 +79,7 @@ const angelOneCustomerLogin = async (req, res) => {
     const data = await response.json();
 
     if (data?.status == "302") {
+      const { jwtToken, refreshToken, feedToken } = data?.data;
       const isBrokerIdPresent = await dd_broker.findOne({
         where: { reg_id: userId, broker_name: "AngelOne" },
         raw: true,
@@ -100,12 +105,11 @@ const angelOneCustomerLogin = async (req, res) => {
           { broker_id: brokerDetail.dataValues?.broker_id },
           { where: { reg_id: userId } }
         );
+        //    await notificationQueue.add(
+        //         `notification:${userId}`,
+        //         { delay: 20 * 60 * 60 * 1000  },
 
-        await notificationQueue.add(
-          `notification`,
-          { userId },
-          { delay: 20 * 60 * 60 * 1000 }
-        );
+        //       );
       } else {
         const updatedBrokerDetail = await dd_broker.update(
           {
@@ -125,12 +129,62 @@ const angelOneCustomerLogin = async (req, res) => {
             where: { reg_id: userId, broker_name: "AngelOne" },
           }
         );
-        await notificationQueue.add(
-          `notification`,
-          { userId },
-          { delay: 20 * 60 * 60 * 1000 }
+        // my-notification-queue
+        // console.log("NotificationQueue",notificationQueue)
+
+        // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
+      }
+
+      const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL; // define in env/config
+      const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
+
+      const response = await fetch(fundsUrl, {
+        method: "GET",
+        headers,
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new InternalServerError(
+          `HTTP error ${response.status}: ${errorText}`
         );
       }
+
+      const recent_run = await dd_recent_run.findOne({
+        where: { user_id: userId, trading_mode: "REAL" },
+        raw: true,
+      });
+
+      const FundsData = await response.json();
+      console.log("Funds Data: ", FundsData);
+
+      const unallocatedCash = FundsData?.data?.availablecash;
+      console.log("unallocatedCash", unallocatedCash);
+
+      if (unallocatedCash !== undefined) {
+        const accountExists = await dd_user_account_details.findOne({
+          where: {
+            account_user_id: userId,
+            account_trading_mode: "REAL",
+            isAccountDetailsDeleted: 0,
+          },
+          raw: true,
+        });
+        console.log("accountExists", accountExists);
+        if (!accountExists) {
+          await dd_user_account_details.create({
+            account_user_id: userId,
+            account_funds_in_play: FundsData?.data?.net,
+            account_cash_left: unallocatedCash,
+            account_cash_deposit: unallocatedCash,
+            account_unallocated_cash: unallocatedCash,
+            account_cash_for_new_ladders: unallocatedCash,
+            account_trading_mode: "REAL",
+            recent_run: recent_run?.recent_run_id,
+          });
+        }
+      }
+
       return successResponse(res, 200, "Success", { broker_name: "AngelOne" });
     } else {
       throw new BadRequestError(data?.data);
@@ -237,23 +291,21 @@ const angelOneCustomerProfile = async (req, res) => {
     const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
     const headers = ANGEL_ONE_HEADER(token, apiKey);
 
-        const response = await fetch(url, {
-            method: 'GET',
-            headers: headers
-
-        });
-        const data = await response.json();
-        console.log("data1422",data)
-        if (data?.message == "SUCCESS") {
-             data.data.lastlogintime = moment(accessToken?.updated_at)
-             .tz('Asia/Kolkata')
-            .format('DD/MM/YYYY, hh:mm:ss A');
-            data.data.broker = "Angel One";
-            return res.status(200).send({ data: data });
-        } else {
-            return errorResponse(res, 400, data?.message, data?.status)
-        }
-    
+    const response = await fetch(url, {
+      method: "GET",
+      headers: headers,
+    });
+    const data = await response.json();
+    console.log("data1422", data);
+    if (data?.message == "SUCCESS") {
+      data.data.lastlogintime = moment(accessToken?.updated_at)
+        .tz("Asia/Kolkata")
+        .format("DD/MM/YYYY, hh:mm:ss A");
+      data.data.broker = "Angel One";
+      return res.status(200).send({ data: data });
+    } else {
+      return errorResponse(res, 400, data?.message, data?.status);
+    }
   } catch (err) {
     console.log(err);
     return errorResponse(

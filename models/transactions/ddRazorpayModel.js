@@ -14,6 +14,11 @@ const dd_razorpay_transactions = sequelizeInstance.define('dd_razorpay_transacti
         allowNull: false,
         comment: 'Foreign key referencing the subscription plan associated with the transaction',
     },
+    reg_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        allowNull: false,
+        comment: 'Foreign key referencing the user registration ID associated with the transaction',
+    },
     razorpay_order_id: {
         type: DataTypes.STRING(255),
         allowNull: false,

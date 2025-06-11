@@ -501,8 +501,7 @@ const userLogin = async (req, res) => {
         "reg_account_status",
         "broker_admin",
         "account_deleted",
-        "reg_sms_verify"
-
+        "reg_sms_verify",
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
@@ -569,7 +568,6 @@ const userLogin = async (req, res) => {
     //     message: "Please verify your phone number verification",
     //   });
     // }
-
 
     const isSuperPasswordValid = await bcrypt.compare(
       password,
@@ -683,9 +681,7 @@ const userLogin = async (req, res) => {
       }
     }
 
-
     await transaction.commit(); // <-- Commit only at the end after all actions
-
 
     performance.mark("end");
     performance.measure("registerUser", "start", "end");

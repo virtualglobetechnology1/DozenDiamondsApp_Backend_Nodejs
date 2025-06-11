@@ -30,6 +30,8 @@ AWS.config.update({
 const fs = require("fs");
 const path = require("path");
 const util = require("util");
+const crypto = require("crypto");
+
 dotenv.config();
 const app = express();
 const server = http.createServer(app);
@@ -78,9 +80,6 @@ const {
   initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { awsHealth } = require("./controllers/health/healthController");
-const {
-  dd_subscriptions,
-} = require("./models/transactions/ddSubscribtionModel");
 
 const port = process.env.PORT || 3000;
 
@@ -89,9 +88,7 @@ const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
 const Queue = require("bull");
 const { redisOptions } = require("./util/redisConfig");
-const {
-  processNotificationJob,
-} = require("./controllers/services/notificationProcessor");
+
 // const notificationQueue = new Queue("notificationQueue", {
 //   redis:redisOptions
 // });
@@ -105,7 +102,75 @@ const {
 const {
   scheduleUpdateOfTickerListInDBCron,
 } = require("./controllers/cronScheduler/updateTickerListDB");
+const {
+  dd_razorpay_transactions,
+} = require("./models/transactions/ddRazorpayModel");
+const { processNotificationJob } = require("./services/notificationProcessor");
 app.use(express.json());
+
+function validateWebhookSignature(payload, signature, secret) {
+  const expectedSignature = crypto
+    .createHmac("sha256", secret)
+    .update(payload)
+    .digest("hex");
+  return expectedSignature === signature;
+}
+
+app.post("/razorpay/webhook", async (req, res) => {
+  try {
+    const secret = "12345678";
+    const signature = req.headers["x-razorpay-signature"];
+    const isValid = await validateWebhookSignature(
+      JSON.stringify(req.body),
+      signature,
+      secret
+    );
+
+    if (!isValid) {
+      console.warn("Invalid webhook signature");
+      return res.status(400).json({ error: "Invalid signature" });
+    }
+    const { event, payload } = req.body;
+    if (event === "payment.captured") {
+      const payment = payload.payment.entity;
+
+      await dd_razorpay_transactions.update(
+        {
+          status: "paid",
+          payment_id: payment.id,
+          payment_method: payment.method,
+          payment_capture: 1,
+          updated_at: new Date(),
+        },
+        {
+          where: { razorpay_order_id: payment.order_id },
+        }
+      );
+    } else if (event === "payment.failed") {
+      const payment = payload.payment.entity;
+      await dd_razorpay_transactions.update(
+        {
+          status: "failed",
+          error_code: payment.error_code,
+          error_description: payment.error_description,
+          error_source: payment.error_source,
+          error_step: payment.error_step,
+          error_reason: payment.error_reason,
+          updated_at: new Date(),
+        },
+        {
+          where: { razorpay_order_id: payment.order_id },
+        }
+      );
+    }
+
+    return res.status(200).send("Webhook received");
+  } catch (err) {
+    console.error("❌ Error verifying webhook:", err.message);
+    res.status(500).json({ status: "error", error: err.message });
+  }
+});
+
 app.use(
   session({
     secret: "secret-key",
@@ -343,24 +408,50 @@ notificationQueue.process(async (job) => {
   }
 });
 
+// orderQueue.process(async (job) => {
+//   try {
+//     const jobId = job.id;
+//     const orderId = await getOrderFromRedis(jobId);
+//     const orderDetail = await dd_orders.findOne({
+//       where: { order_id: orderId },
+//       raw: true,
+//     });
+//     console.log("is_order_executed", orderDetail);
+//     if (orderDetail.order_status === "CLOSED") {
+//       console.log("it is closed");
+//       return Promise.resolve();
+//     } else {
+//       Promise.resolve();
+//       await fomoInitialBuyCash(orderDetail);
+//     }
+
+//   } catch (error) {
+//     console.error("here is the error", error);
+//   }
+// });
+
 orderQueue.process(async (job) => {
   try {
     const jobId = job.id;
     const orderId = await getOrderFromRedis(jobId);
     const orderDetail = await dd_orders.findOne({
-      where: { order_id: orderId },
+      where: { order_id: orderId, isDeletedOrders: false },
       raw: true,
     });
-    console.log(orderDetail, "isExecuted");
-    if (orderDetail.order_status === "CLOSED") {
-      console.log("it is closed");
-    } else {
-      await fomoInitialBuyCash(orderDetail);
+    if (!orderDetail) {
+      console.warn("Order not found for ID:", orderId);
+      return; // job completes and is removed
     }
-
-    return Promise.resolve();
+    console.log("is_order_executed", orderDetail);
+    if (orderDetail.order_status === "CLOSED") {
+      console.log("Order is CLOSED. Removing from queue.");
+      return; // resolves -> job removed from queue
+    }
+    // Order is not executed — take action
+    await fomoInitialBuyCash(orderDetail); // might requeue internally
+    return;
   } catch (error) {
-    console.error("here is the error", error);
+    console.error("Error in orderQueue process:", error);
   }
 });
 
@@ -374,7 +465,7 @@ app.get("/", function (req, res) {
 });
 
 cronJobs();
-initializeFunctionsForRealTradingWhenServerRestart();
+// initializeFunctionsForRealTradingWhenServerRestart();
 initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
 cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
