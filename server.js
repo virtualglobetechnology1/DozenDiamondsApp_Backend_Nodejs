@@ -30,6 +30,8 @@ AWS.config.update({
 const fs = require("fs");
 const path = require("path");
 const util = require("util");
+const crypto = require('crypto');
+
 dotenv.config();
 const app = express();
 const server = http.createServer(app);
@@ -78,9 +80,7 @@ const {
   initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { awsHealth } = require("./controllers/health/healthController");
-const {
-  dd_subscriptions,
-} = require("./models/transactions/ddSubscribtionModel");
+
 
 const port = process.env.PORT || 3000;
 
@@ -100,7 +100,67 @@ const {
   runSubscriptionExpiryNotification,
 } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
 const { initializeFunctionsForRealTradingWhenServerRestart } = require("./helpers/initializeFunctionsForRealTrading");
+const { dd_razorpay_transactions } = require("./models/transactions/ddRazorpayModel");
 app.use(express.json());
+
+function validateWebhookSignature(payload, signature, secret) {
+  const expectedSignature = crypto
+    .createHmac("sha256", secret)
+    .update(payload)
+    .digest("hex");
+  return expectedSignature === signature;
+}
+
+app.post("/razorpay/webhook", async (req, res) => {
+  try {
+    const secret = "12345678";
+    const signature = req.headers["x-razorpay-signature"];
+    const isValid = await validateWebhookSignature(
+      JSON.stringify(req.body),
+      signature,
+      secret
+    );
+
+    if (!isValid) {
+      console.warn("Invalid webhook signature");
+      return res.status(400).json({ error: "Invalid signature" });
+    }
+    const { event, payload } = req.body;
+    if (event === "payment.captured") {
+      const payment = payload.payment.entity;
+
+      await dd_razorpay_transactions.update({
+        status: 'paid',
+        payment_id: payment.id,
+        payment_method: payment.method,
+        payment_capture: 1,
+        updated_at: new Date(),
+      }, {
+        where: { razorpay_order_id: payment.order_id }
+      });
+
+    } else if (event === "payment.failed") {
+      const payment = payload.payment.entity;
+      await dd_razorpay_transactions.update({
+        status: 'failed',
+        error_code: payment.error_code,
+        error_description: payment.error_description,
+        error_source: payment.error_source,
+        error_step: payment.error_step,
+        error_reason: payment.error_reason,
+        updated_at: new Date(),
+      }, {
+        where: { razorpay_order_id: payment.order_id }
+      });
+    }
+
+    return res.status(200).send("Webhook received");
+  } catch (err) {
+    console.error("❌ Error verifying webhook:", err.message);
+    res.status(500).json({ status: "error", error: err.message });
+  }
+});
+
 app.use(
   session({
     secret: "secret-key",
@@ -179,85 +239,7 @@ app.use(
     extended: true,
   })
 );
-app.post("/webhook", async (req, res) => {
-  // const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  try {
-    console.log("is this weebhook called");
-    const crypto = require("crypto");
-    const shasum = crypto.createHmac("sha256", "jcEo2iDzKAY9vRyLm3u9ITjF");
-    shasum.update(JSON.stringify(req.body));
-    const signature = shasum.digest("hex");
-    console.log("signature", signature);
-    if (signature === req.headers["x-razorpay-signature"]) {
-      const { event, payload } = req.body;
-      console.log("event", event, payload);
 
-      // Handle subscription status updates
-      switch (event) {
-        case "subscription.created":
-          const subscriptionCreated = payload.subscription.entity;
-          const subscriptionIdCreated = subscriptionCreated.id;
-
-          console.log("subsciption.created", subscriptionCreated);
-          await dd_subscriptions.update(
-            { status: "created" },
-            {
-              where: {
-                razorpay_subscription_id: subscriptionIdCreated,
-              },
-            },
-            { raw: true }
-          );
-          break;
-
-        case "subscription.paid":
-          const subscriptionPaid = payload.subscription.entity;
-
-          console.log("subsciption.created", subscriptionPaid);
-          // Update the subscription status to 'paid' in the database
-          await dd_subscriptions.update(
-            { status: "Paid" },
-            {
-              where: {
-                razorpay_subscription_id: payload.subscription.entity.id,
-              },
-            },
-            { raw: true }
-          );
-
-          break;
-
-        case "subscription.failed":
-          const subscriptionFailed = payload.subscription.entity;
-
-          console.log("subsciption.created", subscriptionFailed);
-          // Update the subscription status to 'failed' in the database
-
-          await dd_subscriptions.update(
-            { status: "Failed" },
-            {
-              where: {
-                razorpay_subscription_id: payload.subscription.entity.id,
-              },
-            },
-            { raw: true }
-          );
-          break;
-
-        default:
-          console.log("Unhandled event:", event);
-          break;
-      }
-
-      return res.status(500).send({ status: true });
-    } else {
-      res.status(400).send("Invalid signature");
-    }
-  } catch (err) {
-    console.log("Error in the webbook", err);
-    return res.status(500).send({ status: false });
-  }
-});
 
 app.use((req, res) => {
   return errorResponse(

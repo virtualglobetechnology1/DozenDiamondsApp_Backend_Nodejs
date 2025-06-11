@@ -15,6 +15,7 @@ const {
   ordergenerator,
   getMarketPrice,
   checkIsBrokerHasEnoughCash,
+  checkLadderLimitForUser,
 } = require("./ladderMethods");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -138,6 +139,8 @@ const {
 const { addOrderInRedisOrderBook } = require("../order/orderBookRedis");
 const TradingService = require("../../broker/tradingService");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
+const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
+const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -687,6 +690,7 @@ const getLadderdefinition = async (req, res) => {
     );
   }
 };
+
 const fetchLadderCreationTickers = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -783,6 +787,7 @@ const fetchLadderCreationTickers = async (req, res) => {
     );
   }
 };
+
 const updateLadder = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -840,6 +845,7 @@ const updateLadder = async (req, res) => {
     );
   }
 };
+
 const updateLadderImplementationStatus = async (req, res) => {
   const t = await sequelizeInstance.transaction({
     isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
@@ -869,6 +875,10 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
+    if (ladderStatus == "ACTIVE") {
+      const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
+      console.log(ladderLimit, "ladderLimit")
+    }
     const updateObject = {};
     if (ladderStatus !== null && ladderStatus !== undefined) {
       const lad_time = new Date();
@@ -1026,6 +1036,7 @@ const updateLadderImplementationStatus = async (req, res) => {
     );
   }
 };
+
 const updateLadderImplementationAllLadderStatus = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -1046,6 +1057,28 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         req.url
       );
     }
+
+      const currentActiveCount = await dd_ladders_implementation.count({
+      where: {
+        lad_user_id: userId,
+        lad_status: 'ACTIVE',
+        lad_trading_mode: tradingMode,
+        isDeleteLadImp: false,
+        lad_deleted: false,
+      },
+    });
+
+    let allowedLimit;
+    const checkSubscribePlan = await dd_subscriptions.findOne({where:{reg_id : userId },raw:true});
+    if(checkSubscribePlan?.status == "created"){
+      const planDetails = await dd_subscription_plans.findOne({
+        where: { subscription_id: checkSubscribePlan?.razorpay_plan_id },
+        raw: true,
+      });
+      allowedLimit = planDetails?.subscription_plan_amount === 300 ? 2 : 15;
+    }
+
+    let newActivating = 0;
     const updateLadderData = {};
     const updateAccountData = {};
 
@@ -1069,6 +1102,20 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
           convertToCurrency(account_cash_needed_for_inactive_ladders) +
           convertToCurrency(userLadders[i].lad_cash_needed);
       } else {
+         if (ladderStatus === "ACTIVE" && userLadders.lad_status !== "ACTIVE") {
+          newActivating++;
+          if (currentActiveCount + newActivating > allowedLimit) {
+            return errorResponse(
+              res,
+              new BadRequestError(
+                `You can create a maximum of ${allowedLimit} active ladders for this subscription plan.`,
+                400,
+                ""
+              ),
+              req.url
+            );
+          }
+        }
         const lad_activate_time = new Date();
         updateLadderData.lad_status = "ACTIVE";
         updateLadderData.lad_activate_time = lad_activate_time;
@@ -1663,6 +1710,7 @@ const softDeleteLadderApi = async (req, res) => {
     );
   }
 };
+
 const handleLadderStartStopStatus = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -2464,9 +2512,9 @@ const mergeLadders = async (req, res) => {
     jsonData.ladder_02 = fetchLadders[0].lad_name;
     await create_user_activity(
       "Created a merged ladder: " +
-        fetchLadders[0].lad_ticker +
-        " " +
-        newLadderName,
+      fetchLadders[0].lad_ticker +
+      " " +
+      newLadderName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -2559,8 +2607,8 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].continue_trading_after_hitting_target_price == true
           ? parseFloat(laddder_data[i].lad_cash_gain)
-              // parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-              .toFixed(2)
+            // parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+            .toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
@@ -4459,7 +4507,7 @@ const moveFundsToLadder = async (req, res) => {
       if (
         convertToCurrency(new_cash_needed) <
         convertToCurrency(toLadderCashNeeded) +
-          convertToCurrency(fromLadderCashNeeded)
+        convertToCurrency(fromLadderCashNeeded)
       ) {
         if (sell_units) {
         } else {
@@ -5361,7 +5409,7 @@ const resetLadder = async (req, res) => {
 
       const newUnallocatedCash =
         convertToCurrency(sellOrderObject.order_open_price) *
-          convertToUnits(ladderDetails.lad_current_quantity) +
+        convertToUnits(ladderDetails.lad_current_quantity) +
         convertToCurrency(ladderDetails.lad_cash_needed);
       const userAccountDetails = await dd_user_account_details.findOne({
         attributes: ["account_unallocated_cash"],

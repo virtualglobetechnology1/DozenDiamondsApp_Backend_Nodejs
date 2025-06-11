@@ -14,7 +14,7 @@ const { dd_razorpay_transactions } = require('../../models/transactions/ddRazorp
 // });
 const razorpay = new Razorpay({
     key_id: 'rzp_test_7xgb6XiL2s3DFC',
-    key_secret: 'dt7yHp44IXYP4MVbPklyoIWD',
+    key_secret: 'dt7yHp44IXYP4MVbPklyoIWD'
 });
 
 const createSubscription = async (userId, planId) => {
@@ -45,8 +45,10 @@ const createSubscription = async (userId, planId) => {
 };
 
 const initiatRazorpayOrder = async (req, res) => {
-    const planId = req.body.plan_id
+   
     try {
+         const userId = convertToUnits(req.params.id);
+    const planId = req.body.plan_id
         // Find the plan by ID
         const plan = await dd_subscription_plans.findByPk(planId);
         if (!plan) {
@@ -63,7 +65,8 @@ const initiatRazorpayOrder = async (req, res) => {
             amount: plan.subscription_plan_amount,
             currency: 'INR',
             receipt_id: order.receipt,
-            status: 'created'
+            status: 'created',
+            reg_id:userId,
         });
 
         
@@ -230,7 +233,7 @@ const createPlanSubscription = async (req, res) => {
           description,
         },
       });
-      console.log("plan230", plan);
+      console.log("plan230", plan?.id);
   
       await dd_subscription_plans.create({
         subscription_plan_name:plan.item.name,
@@ -256,5 +259,41 @@ const createPlanSubscription = async (req, res) => {
       });
     }
   };
+
+
+  const getUserSubscriptionDetails = async(req,res) => {
+    try {
+
+        const userId = convertToUnits(req.params.id);
+
+        const transactionsDetails = await dd_razorpay_transactions.findAll({
+            where: {
+                reg_id: userId,
+
+            },
+            order: [['created_at', 'DESC']],
+            raw: true
+        });
+
+        
+    if (!subscription) {
+      return successResponse(res, 200, 'No active subscription found', null);
+    }
+
+    const subscription = await dd_subscription_plans.findOne({
+      where: { reg_id: us },
+    });
+
+        
+    } catch (error) {
+        console.error("error", error);
+  
+      return res.status(500).json({
+        success: false,
+        message: "An unexpected error occurred on the server.",
+        error: error.message,
+      });
+    }
+  }
 
 module.exports = { createSubscription, createPlanSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder, getAllSubscriptionPlans }

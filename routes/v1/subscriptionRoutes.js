@@ -58,6 +58,12 @@ subscriptionRoutes.post(
   isAuthenticated,
   initiatRazorpayOrder
 );
+
+// subscriptionRoutes.get(
+//    "/user/:id/get",
+//    auth,
+//     isAuthenticated,
+
 subscriptionRoutes.post("/order/webhook", razorpayOrderWebhook);
 subscriptionRoutes.post(
   "/user/:id/verify-payment",

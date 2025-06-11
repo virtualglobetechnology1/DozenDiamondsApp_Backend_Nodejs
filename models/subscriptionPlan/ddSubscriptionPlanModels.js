@@ -9,10 +9,10 @@ const dd_subscription_plans = sequelizeInstance.define(
             primaryKey: true,
             autoIncrement: true,
         },
-        // subscription_id:{
-        //     type: DataTypes.STRING,
-        //     allowNull: false
-        // },
+        subscription_id:{
+            type: DataTypes.STRING,
+            allowNull: false
+        },
         subscription_plan_name: {
             type: DataTypes.STRING,
             allowNull: false,

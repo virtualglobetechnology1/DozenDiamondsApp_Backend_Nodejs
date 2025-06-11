@@ -2407,7 +2407,7 @@ const handleExecutedOrdersOnRestart = async (user_id) => {
 
                 const order_book_set = new Set();
 
-                if (order_book_details.data) {
+                if (order_book_details?.data) {
                     for (const order of order_book_details.data) {
                         if (order.status == "complete" || order.orderstatus == "complete") {
                             order_book_set.add(order.uniqueorderid);

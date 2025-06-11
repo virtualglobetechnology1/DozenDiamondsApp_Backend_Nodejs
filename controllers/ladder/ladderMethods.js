@@ -48,6 +48,8 @@ const { Sequelize, Op } = require("sequelize");
 const { create_user_activity } = require("../activity/activityMethods");
 const TradingService = require("../../broker/tradingService");
 const { dd_orders } = require("../../models/order/orderModel");
+const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
+const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
 
 const updateLadderParameters = async (
   ladId,
@@ -289,8 +291,8 @@ const handleStartTradingMode = async (
       }
 
       const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(convertToCurrency(ladder.lad_cash_needed), convertToCurrency(ladder.lad_initial_buy_price));
-      console.log("actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice",actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice);
-      
+      console.log("actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice", actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice);
+
       let orderObject = {
         order_type: "BUY",
         order_status: "OPEN",
@@ -348,7 +350,7 @@ const handleStartTradingMode = async (
         },
         raw: true,
       });
-    
+
       if (tradingMode == "REALTIME-PAPER") {
         if (checkTickerPrice?.ticker_price == null) {
           return res.status(200).json({ message: "Waiting for order..." });
@@ -741,13 +743,13 @@ const getMarketPrice = async (ladderDetails) => {
       },
       raw: true,
     });
-  
+
     const ltpStockPrice = await dd_stock.findOne({
       where: { ticker_id: ladderDetails.lad_ticker_id },
       attributes: ["ticker_price"],
       raw: true,
     });
-  
+
     let price;
     if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
       price = ltpStockPrice?.ticker_price;
@@ -755,7 +757,7 @@ const getMarketPrice = async (ladderDetails) => {
       price = stockData?.us_simulated_price;
     }
     return price
-    
+
   } catch (error) {
     throw error;
   }
@@ -842,6 +844,37 @@ const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
     throw error;
   }
 }
+
+
+const checkLadderLimitForUser = async (tradingMode, userId) => {
+  try {
+
+    const checkSubscribePlan = await dd_subscriptions.findOne({ where: { reg_id: userId }, raw: true })
+    if (checkSubscribePlan?.status == "created") {
+      const planDetails = await dd_subscription_plans.findOne({ where: { subscription_id: checkSubscribePlan?.razorpay_plan_id } , raw:true})
+      const activeLadderCount = await dd_ladders_implementation.count({
+        where: {
+          lad_user_id: userId,
+          lad_status: 'ACTIVE',
+          lad_trading_mode: tradingMode,
+          isDeleteLadImp: false,
+          lad_deleted: false,
+        },
+      });
+          
+       const allowedLimit = planDetails?.subscription_plan_amount === 300 ? 2 : 15
+        console.log(activeLadderCount , allowedLimit ,"activeLadderCount")
+       if (activeLadderCount >= allowedLimit) {
+        console.log(`You can create a maximum of ${allowedLimit} active ladders for this subscription plan`)
+       throw new Error(`You can create a maximum of ${allowedLimit} active ladders for this subscription plan`);
+       } 
+     return true
+  }
+  } catch (error) {
+    throw error;
+  }
+}
+
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -852,6 +885,7 @@ module.exports = {
   handleStartTradingMode,
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
   fetchOnlyAllActiveLadder,
+  checkLadderLimitForUser,
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
