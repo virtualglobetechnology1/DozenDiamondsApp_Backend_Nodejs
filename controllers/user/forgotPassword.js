@@ -569,7 +569,7 @@ module.exports = {
       );
 
       return successResponse(res, 200, "Email successfully verified",
-       user,
+        user,
       );
     } catch (err) {
       return errorResponse(
@@ -584,86 +584,108 @@ module.exports = {
     }
   },
 
-  smsV: async (phone) => {
-  try {
-    let user = await dd_registrations.findOne({ where: { reg_id: "1108" } });
-    console.log("user", user);
-    if (!user) {
-      return res.status(400).send({
-        status: false,
-        message: "User does not exist",
-        error: {
-          description: "The user with the provided phone number does not exist.",
-          suggestion: "Please verify the phone number or register for an account.",
+
+  smsV: async (req, res) => {
+    let updatePassResetToken;
+    try {
+      const {id} = req.params
+      let user = await dd_registrations.findOne({ where: { reg_id: id } ,raw:true});
+
+      if (!user) {
+        return res.status(400).send({
+          status: false,
+          message: "User does not exist",
+          error: {
+            description: "The user with the provided phone number does not exist.",
+            suggestion: "Please verify the phone number or register for an account.",
+          },
+        });
+      }
+
+      let gOpt = await optgenrator();
+
+      let resetPasswordOtp = crypto
+        .createHash("sha256")
+        .update(gOpt)
+        .digest("hex");
+
+      console.log(resetPasswordOtp)
+      let passWordResetTokenExp = addTimeInUtc(currentTime()).add(10, "minute");
+
+      console.log("gOpt", gOpt, passWordResetTokenExp)
+
+      // make sure we need to create another column to store smsToken.
+
+       await dd_registrations.update(
+
+        {
+          reg_sms_otp: resetPasswordOtp,
+          reg_sms_otp_exp: passWordResetTokenExp,
+        },
+        { where: { reg_mobile: user?.reg_mobile } }
+
+      );
+
+      const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds`;
+
+      const smsResponse = await sendSMS(user?.reg_mobile , messageText);
+
+      console.log("SMS Response:", smsResponse);
+      const paramsObj = new URLSearchParams(smsResponse);
+      const smsGuid = paramsObj.get('guid');
+
+      await dd_sms_notification.create({
+        reg_id: user.reg_id,
+        reg_mobile: user.reg_mobile,
+        message_template: messageText,
+        sms_guid: smsGuid
+      });
+
+
+
+      return res.status(200).send({
+        status: true,
+        message: "Verification SMS OTP has been sent to the user's registered phone number",
+        success: {
+          description: "SMS verification OTP has been sent successfully.",
+          suggestion: "Please check your SMS and enter the OTP to verify your account.",
         },
       });
+    } catch (err) {
+      updatePassResetToken.dataValues.reg_sms_otp = undefined;
+      updatePassResetToken.dataValues.reg_sms_otp_exp = undefined;
+
+      return res.status(500).send({
+        status: false,
+        message: "Server error",
+        error: {
+          description: "An unexpected error occurred on the server.",
+          suggestion: "Please try again later or contact support if the issue persists.",
+        },
+        err: err.message,
+      });
     }
+  },
 
-   let gOpt = await optgenrator();
-
-    let resetPasswordOtp = crypto
-      .createHash("sha256")
-      .update(gOpt)
-      .digest("hex");
-    // console.log(resetPasswordOtp)
-    let passWordResetTokenExp = addTimeInUtc(currentTime()).add(10, "minute");
-
-    // console.log(gOpt)
-    // make sure we need to create another column to store smsToken.
-    // let updatePassResetToken = await user.update(
-    //   {
-    //     reg_otp: resetPasswordOtp,
-    //     reg_pass_reset_token_exp: passWordResetTokenExp,
-    //   },
-    //   { where: { reg_mobile: phone } }
-    // );
-
-     const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds`;
-          const mobile = "918600264697"// Use user's actual mobile
-    
-          const smsResponse = await sendSMS(mobile, messageText);
-           console.log("SMS Response:", smsResponse);
-          const paramsObj = new URLSearchParams(smsResponse);
-          const smsGuid = paramsObj.get('guid');
-    
-          await dd_sms_notification.create({
-            reg_id: user.reg_id,
-            reg_mobile: user.reg_mobile,
-            message_template: messageText,
-            sms_guid: smsGuid
-          });
-
-
-
-    return res.status(200).send({
-      status: true,
-      message: "Verification SMS OTP has been sent to the user's registered phone number",
-      success: {
-        description: "SMS verification OTP has been sent successfully.",
-        suggestion: "Please check your SMS and enter the OTP to verify your account.",
-      },
-    });
-  } catch (err) {
-    // return res.status(500).send({
-    //   status: false,
-    //   message: "Server error",
-    //   error: {
-    //     description: "An unexpected error occurred on the server.",
-    //     suggestion: "Please try again later or contact support if the issue persists.",
-    //   },
-    //   err: err.message,
-    // });
-  }
-},
-  smsVerify:async(req,res) => {
+  smsVerify: async (req,res ) => {
     try {
-      const user = await dd_registrations.findOne({
+      
+      const {id} = req.params
+      const { otp } = req.body
+      console.log("id",id, otp )
+      let token = crypto.createHash("sha256").update(otp).digest("hex");
+
+      //  console.log("token",token)
+      let user = await dd_registrations.findOne({
         where: {
-          reg_otp: req.body.otp,
-          reg_pass_reset_token_exp: { [Op.gt]: currentTime() },
+          reg_sms_otp: token,
+          reg_sms_otp_exp: { [Op.gt]: currentTime() },
+          reg_id:id
+
         },
         raw: true,
       });
+      // console.log("user",user)
       if (!user) {
         return errorResponse(
           res,
@@ -676,11 +698,11 @@ module.exports = {
         );
       }
 
-      let isOtpExpired =
-        new Date(subTimeInUtc(user.reg_pass_reset_token_exp)).getTime() <
+      let isSmsOtpExpired =
+        new Date(subTimeInUtc(user.reg_sms_otp_exp)).getTime() <
         new Date(currentTime()).getTime();
-
-      if (isOtpExpired) {
+      console.log("isSmsOtpExpired", isSmsOtpExpired)
+      if (isSmsOtpExpired) {
         return errorResponse(
           res,
           new BadRequestError(
@@ -693,14 +715,12 @@ module.exports = {
       }
 
       let result = await dd_registrations.update(
-        { reg_smsverify: true },
-        { where: { reg_phone: user.reg_phone } }
+        { reg_sms_verify: true },
+        { where: { reg_mobile: user.reg_mobile } }
       );
 
       return successResponse(res, 200, "Phone successfully verified", {
-        description: "The phone has been verified successfully.",
-        suggestion: "You can now login with your verified phone number.",
-        data: user,
+        user
       });
     } catch (err) {
       return errorResponse(

@@ -180,7 +180,7 @@ const fetchAllActiveLadder = async (userId, tradingMode) => {
       },
       raw: true,
     });
-    console.log("allActiveladderList", allActiveladderList);
+    console.log("FetchallActiveladderList", allActiveladderList);
     return allActiveladderList;
   } catch (error) {
     throw error;
@@ -687,6 +687,28 @@ const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
     );
   }
 }
+const isUserBrokerAccountLogin = async (req, res, next) => {
+  try {
+    if (req.current_trading_mode == "REAL") {
+      console.log("AngelOne__");
+      
+      const userId = convertToUnits(req.params.id);
+      const user = { broker: "AngelOne", userId: userId }
+      const traTradingService = new TradingService(user);
+      const brokerAccountFundsDetails = await traTradingService.getFundsAndMargin();
+      // console.log("brokerAccountFundsDetails",brokerAccountFundsDetails);
+      next();
+    } else {
+      next();
+    }
+  } catch (error) {
+    return errorResponse(
+      res,
+      error,
+      req.url
+    );
+  }
+}
 
 
 const ordergenerator = async (lad_id, tradingMode) => {
@@ -915,5 +937,6 @@ module.exports = {
   isBrokerHasEnoughCashProvideToUser,
   ordergenerator,
   getMarketPrice,
-  checkIsBrokerHasEnoughCash
+  checkIsBrokerHasEnoughCash,
+  isUserBrokerAccountLogin
 };                                                                                                                                                                                                         

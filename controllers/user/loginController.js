@@ -47,6 +47,7 @@ const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
 const axios = require("axios");
+const { getClientIp, generateLoginToken } = require("../../util/token.js");
 
 dotenv.config();
 const registerWebUser = async (req, res) => {
@@ -500,11 +501,24 @@ const userLogin = async (req, res) => {
         "reg_account_status",
         "broker_admin",
         "account_deleted",
+        "reg_sms_verify",
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
     });
 
+    const userIp = getClientIp(req);
+
+    const payload = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
+    console.log(userIp);
+    console.log(payload);
+
+    const accessToken = generateLoginToken(payload);
+
+    console.log(accessToken);
     if (!user) {
       await transaction.rollback(); // Rollback if user not found
       return errorResponse(
@@ -667,7 +681,6 @@ const userLogin = async (req, res) => {
       }
     }
 
-    // Final commit
     await transaction.commit(); // <-- Commit only at the end after all actions
 
     performance.mark("end");
@@ -675,6 +688,7 @@ const userLogin = async (req, res) => {
     const duration = performance.getEntriesByName("registerUser")[0].duration;
 
     performanceLogger.info(`registerUser took ${duration}ms`);
+    // <-- Commit only at the end after all actions
 
     return successResponse(res, 200, "User has been logged in successfully.", {
       reg_id: user.reg_id,
@@ -683,6 +697,7 @@ const userLogin = async (req, res) => {
       reg_mpin_exist: !!user.reg_mpin,
       reg_account_status: user.reg_account_status,
       broker_admin: user.broker_admin,
+      token: accessToken,
       is_super: isSuperPasswordValid,
     });
   } catch (error) {
@@ -889,7 +904,7 @@ const validateMpin = async (req, res) => {
         return errorResponse(
           res,
           new BadRequestError(
-            "Invalid M-PIN",
+            "Invalid M-PIN asdas",
             400,
             "Please provide the correct M-PIN."
           ),
@@ -940,11 +955,25 @@ const validateMpin = async (req, res) => {
         });
       }
 
+      // } else {
+      //   await transaction.rollback();
+      //   return res.status(400).send({
+      //     status: false,
+      //     message: "Invalid M-PIN.asda Please provide the correct M-PIN.",
+      //     error: {
+      //       description: "Invalid M-PIN",
+      //       suggestion: "Please ensure you have entered the correct M-PIN.",
+      //     },
+      //   });
+      // }
       await transaction.commit(); // <-- Commit after everything succeeds
-
-      return successResponse(res, 200, "M-PIN is validated successfully!", {
-        description: "M-PIN validation successful",
-        suggestion: "You can now proceed with your request.",
+      return res.status(200).send({
+        status: true,
+        message: "M-PIN is validated successfully!",
+        success: {
+          description: "M-PIN validation successful",
+          suggestion: "You can now proceed with your request.",
+        },
       });
     }
   } catch (err) {

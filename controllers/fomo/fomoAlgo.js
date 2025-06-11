@@ -1,3 +1,4 @@
+const TradingService = require("../../broker/tradingService");
 const { orderQueue } = require("../../checkQueue");
 const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant");
 const {
@@ -5,7 +6,6 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { dd_selected_stocks } = require("../../util/associations");
 const { sequelizeInstance } = require("../../util/database");
 const { calculateCashNeededForCurrentOrder } = require("../calculations/calculations");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
@@ -61,8 +61,22 @@ const fomoInitialBuyCash = async (order, res) => {
     if (order.order_trading_mode === "SIMULATION-PAPER") {
       price = currentPrice.us_simulated_price;
     }
-    else if (order.order_trading_mode === "REALTIME-PAPER" || order.order_trading_mode === "REAL") {
+    else if (order.order_trading_mode === "REALTIME-PAPER") {
       price = currentPrice.ticker_price;
+    }
+    else if (order.order_trading_mode === "REAL") {
+      try {
+        const user = { broker: "AngelOne", userId: order.order_user_id }
+        const tradingService = new TradingService(user);
+        const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
+        price = ltp_data.ltp;
+      } catch (error) {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+        console.log("error while fetching latest_price from angelOne latest price", error);
+      }
     }
 
     const differenceBetweenOrderPriceAndCurrentPrice =
@@ -198,8 +212,6 @@ const fomoInitialBuyCash = async (order, res) => {
           orderDetails = await createOrder(buyOrderObject, order.order_trading_mode, true);
         }
 
-        console.log("orderDetails_____", orderDetails);
-
         let orderTradeObject = {
           ot_order_type: "BUY",
           ot_order_status: "OPEN",
@@ -222,7 +234,6 @@ const fomoInitialBuyCash = async (order, res) => {
           orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
           await createOrderTrades(orderTradeObject, order.order_trading_mode, res);
         }
-
         await transaction.commit();
 
         if (ladderDetails.lad_status == "ACTIVE") {
@@ -242,7 +253,6 @@ const fomoInitialBuyCash = async (order, res) => {
         }
       }
       else {
-        console.log("_______________order___________", order);
         const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
         if (order.order_trading_mode !== "REAL") {
           if (ladderDetails.lad_status == "ACTIVE") {
@@ -268,6 +278,7 @@ const fomoInitialBuyCash = async (order, res) => {
       const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
       if (order.order_trading_mode !== "REAL") {
         if (ladderDetails.lad_status == "ACTIVE") {
+          const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
           const initialBuy = isInitialBuyExecuted;
           const openOrderList = [order];
           await executeOrderForSimulation(
