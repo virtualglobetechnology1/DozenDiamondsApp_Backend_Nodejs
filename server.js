@@ -89,6 +89,8 @@ const intervalForAngelOneToken =
 const Queue = require("bull");
 const { redisOptions } = require("./util/redisConfig");
 
+const { processNotificationJob } = require("./services/notificationProcessor");
+
 // const notificationQueue = new Queue("notificationQueue", {
 //   redis:redisOptions
 // });
