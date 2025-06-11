@@ -325,7 +325,7 @@ const executePartialSellOrder = async (
 
         let type = `Open Order`;
         let jsonData = {};
-        jsonData.sell_entry = convertToCurrency(sellOrderObject.buyPrice);
+        jsonData.sell_entry = convertToCurrency(sellOrderDetails.createOrderList[0].order_open_price);
         jsonData.sellQuantity = convertToUnits(sellOrderObject.buyQty);
         await create_user_activity(
           `${sellOrderObject.order_stock_name} Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
@@ -656,7 +656,7 @@ const executePartialBuyOrder = async (
 
         let type = `Open Order`;
         let jsonData = {};
-        jsonData.buy_entry = convertToCurrency(buyOrderObject.buyPrice);
+        jsonData.buy_entry = convertToCurrency(buyOrderDetails.createOrderList[0].order_open_price);
         jsonData.buyQuantity = convertToUnits(buyOrderObject.buyQty);
         await create_user_activity(
           `${buyOrderObject.order_stock_name} Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,

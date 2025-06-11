@@ -347,7 +347,7 @@ const replicateTradeController = async function (req, res) {
 
     type = `Open Order`;
     jsonData = {};
-    jsonData.buy_entry = convertToCurrency(buyOrderObject.order_open_price);
+    jsonData.buy_entry = convertToCurrency(buyOrderDetails.createOrderList[0].order_open_price);
     jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
 
     await create_user_activity(
@@ -655,7 +655,7 @@ const reduceTradeController = async function (req, res) {
 
     type = `Open Order`;
     jsonData = {};
-    jsonData.sell_entry = convertToCurrency(sellOrderObject.order_open_price);
+    jsonData.sell_entry = convertToCurrency(sellOrderDetails.createOrderList[0].order_open_price);
     jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
 
     await create_user_activity(
