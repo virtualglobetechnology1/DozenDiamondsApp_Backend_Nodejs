@@ -17,8 +17,8 @@ const checkWithPricesDummy = async (orderOpenPrice, stepSize, defaultBuySellQty,
         return { buyPrice: newBuyPrice, buyQty: newBuyQty, sellPrice: newSellPrice, sellQty: newSellQty }
 
     } catch (error) {
-
-        return errorResponse(res, 500)
+        throw error;
+        // return errorResponse(res, 500)
     }
 }
 

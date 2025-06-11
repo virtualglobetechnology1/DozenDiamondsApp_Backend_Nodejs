@@ -12,10 +12,8 @@ const { dd_registrations } = require('../../util/associations');
 // });
 
 const razorpay = new Razorpay({
-    // key_id: 'rzp_test_q7aB5O2oetukBz',
-    key_id:'rzp_live_obtwaSdefyy35Y',
-    key_secret:'9eCjO00YKFqG7TDiIwWcVGrc',
-    // key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+    key_id: 'rzp_test_7xgb6XiL2s3DFC',
+    key_secret: 'dt7yHp44IXYP4MVbPklyoIWD',
 });
 
 const getPlanDetails = async (planId) => {
@@ -59,10 +57,10 @@ const createSubscriptionPlan = async (req, res) => {
     try {
         const userId = convertToUnits(req.params.id)
         const planId = req.body.plan_id
-             console.log(planId,userId)
+             console.log("planId,userId", planId ,userId)
         // Create a Razorpay subscription
         const subscription = await razorpay.subscriptions.create({
-            plan_id: planId,
+           plan_id: "plan_QOS00DqmHsB3Md",
             total_count: 5, 
             customer_notify: 1,
             notes: {
@@ -106,7 +104,7 @@ const verfiysubscribeUser = async(req,res) =>{
           }
 
           const subscription = await razorpay.subscriptions.fetch(subscriptionId);
-       console.log(subscription,"subscription")
+            console.log(subscription,"subscription")
           await dd_subscriptions.update({ status: subscription.status }, {
             where: {
               razorpay_subscription_id: subscriptionId,

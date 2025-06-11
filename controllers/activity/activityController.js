@@ -317,7 +317,6 @@ const getActivityByDate = async (req, res) => {
           [Op.gte]: start,
           [Op.lte]: end
         },
-
       },
       raw: true
     })
@@ -336,5 +335,4 @@ const getActivityByDate = async (req, res) => {
 
   }
 };
-
 module.exports = { fetchAllActivityList, downloadActivityCsv, getActivityByDate };

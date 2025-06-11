@@ -88,6 +88,7 @@ const dd_positions = sequelizeInstance.define(
     postn_last_executed_price: {
       type: DataTypes.DECIMAL(13, 2),
       allowNull: false,
+      defaultValue: 0.0,
     },
     postn_number_of_ladders: {
       type: DataTypes.INTEGER,

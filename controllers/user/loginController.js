@@ -668,8 +668,9 @@ const userLogin = async (req, res) => {
       }
     }
 
-    // Final commit // <-- Commit only at the end after all actions
-    await transaction.commit();
+    // Final commit
+    await transaction.commit(); // <-- Commit only at the end after all actions
+
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
     const duration = performance.getEntriesByName("registerUser")[0].duration;
@@ -921,6 +922,24 @@ const validateMpin = async (req, res) => {
             req.url
           );
         }
+        // return res.status(200).send({
+        //   status: true,
+        //   message: "M-PIN is validated successfully!",
+        //   success: {
+        //     description: "M-PIN validation successful",
+        //     suggestion: "You can now proceed with your request.",
+        //   },
+        // });
+      } else {
+        await transaction.rollback();
+        return res.status(400).send({
+          status: false,
+          message: "Invalid M-PIN. Please provide the correct M-PIN.",
+          error: {
+            description: "Invalid M-PIN",
+            suggestion: "Please ensure you have entered the correct M-PIN.",
+          },
+        });
       }
       // } else {
       //   await transaction.rollback();

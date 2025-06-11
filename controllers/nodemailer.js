@@ -77,7 +77,7 @@ module.exports.nodemailer = async (
     }
   }
 
-  console.log("Ladder--data", LadderData);
+  // console.log("Ladder--data", LadderData);
   csvWriter.writeRecords(LadderData).then(async (resolved) => {
     console.log("CSV file created successfully");
     //Sending mail

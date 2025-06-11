@@ -19,7 +19,18 @@ const compression = require("compression");
 const { generateSmartApiToken } = require("./controllers/cronScheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
 const WebSocket = require("ws");
+const nodemailer = require("nodemailer");
+const AWS = require("aws-sdk");
 
+AWS.config.update({
+  accessKeyId: "AKIA5J2VLKDRGVCIKD3V",
+  secretAccessKey: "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",
+  region: "ap-south-1",
+});
+const fs = require("fs");
+const path = require("path");
+const util = require("util");
+const crypto = require('crypto');
 
 dotenv.config();
 const app = express();
@@ -37,35 +48,118 @@ const {
 } = require("./helpers/crone");
 const { userRoute } = require("./routes/user/userRoute");
 const { router } = require("./routes/v1/route");
-const { errorResponse, NotFoundError } = require("./controllers/errorhandler/responseHandler");
+const {
+  errorResponse,
+  NotFoundError,
+} = require("./controllers/errorhandler/responseHandler");
 const {
   handleSimulationPaper,
 } = require("./controllers/ladder/ladderPracticeMarketMethods");
 
 const { dd_stock } = require("./models/stock/stockModel");
-const { dd_selected_stocks } = require("./util/associations");
+const { dd_selected_stocks, dd_registrations } = require("./util/associations");
 const {
   addDeviceLog,
   addPlatformActiveLog,
 } = require("./controllers/device/deviceLogController");
 
-const { getOrderFromRedis, orderQueue, subscribeQueue, getExpirySubscribeUsersFromRedis, notificationQueue } = require("./checkQueue");
+const {
+  getOrderFromRedis,
+  orderQueue,
+  subscribeQueue,
+  getExpirySubscribeUsersFromRedis,
+  getNotificationFromRedis,
+  userQueue,
+  notificationQueue,
+} = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
-const { awsHealth } = require("./controllers/health/healthController");
+const { cronJobs } = require("./helpers/cronJobs/cronJobs");
+
 const {
-  dd_subscriptions,
-} = require("./models/transactions/ddSubscribtionModel");
+  initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
+} = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const { awsHealth } = require("./controllers/health/healthController");
+
 
 const port = process.env.PORT || 3000;
 
 const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
 const intervalForAngelOneToken =
   process.env.INTERVALFORANGELONETOKEN || 36000000;
+const Queue = require("bull");
+const { redisOptions } = require("./util/redisConfig");
+
+// const notificationQueue = new Queue("notificationQueue", {
+//   redis:redisOptions
+// });
 const cron = require("node-cron");
-const { runSubscriptionExpiryNotification } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
+const {
+  runSubscriptionExpiryNotification,
+} = require("./controllers/cronScheduler/subscriptionExpiryNotification");
+const { initializeFunctionsForRealTradingWhenServerRestart } = require("./helpers/initializeFunctionsForRealTrading");
+const { dd_razorpay_transactions } = require("./models/transactions/ddRazorpayModel");
 const { processNotificationJob } = require("./services/notificationProcessor");
 app.use(express.json());
+
+function validateWebhookSignature(payload, signature, secret) {
+  const expectedSignature = crypto
+    .createHmac("sha256", secret)
+    .update(payload)
+    .digest("hex");
+  return expectedSignature === signature;
+}
+
+app.post("/razorpay/webhook", async (req, res) => {
+  try {
+    const secret = "12345678";
+    const signature = req.headers["x-razorpay-signature"];
+    const isValid = await validateWebhookSignature(
+      JSON.stringify(req.body),
+      signature,
+      secret
+    );
+
+    if (!isValid) {
+      console.warn("Invalid webhook signature");
+      return res.status(400).json({ error: "Invalid signature" });
+    }
+    const { event, payload } = req.body;
+    if (event === "payment.captured") {
+      const payment = payload.payment.entity;
+
+      await dd_razorpay_transactions.update({
+        status: 'paid',
+        payment_id: payment.id,
+        payment_method: payment.method,
+        payment_capture: 1,
+        updated_at: new Date(),
+      }, {
+        where: { razorpay_order_id: payment.order_id }
+      });
+
+    } else if (event === "payment.failed") {
+      const payment = payload.payment.entity;
+      await dd_razorpay_transactions.update({
+        status: 'failed',
+        error_code: payment.error_code,
+        error_description: payment.error_description,
+        error_source: payment.error_source,
+        error_step: payment.error_step,
+        error_reason: payment.error_reason,
+        updated_at: new Date(),
+      }, {
+        where: { razorpay_order_id: payment.order_id }
+      });
+    }
+
+    return res.status(200).send("Webhook received");
+  } catch (err) {
+    console.error("❌ Error verifying webhook:", err.message);
+    res.status(500).json({ status: "error", error: err.message });
+  }
+});
+
 app.use(
   session({
     secret: "secret-key",
@@ -144,77 +238,7 @@ app.use(
     extended: true,
   })
 );
-app.post("/webhook", async (req, res) => {
-  // const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  try {
-    console.log("is this weebhook called");
-    const crypto = require('crypto');
-    const shasum = crypto.createHmac('sha256', "jcEo2iDzKAY9vRyLm3u9ITjF");
-    shasum.update(JSON.stringify(req.body));
-    const signature = shasum.digest('hex');
-    console.log("signature", signature);
-    if (signature === req.headers['x-razorpay-signature']) {
-      const { event, payload } = req.body;
-      console.log("event", event, payload);
 
-      // Handle subscription status updates
-      switch (event) {
-        case 'subscription.created':
-          const subscriptionCreated = payload.subscription.entity;
-          const subscriptionIdCreated = subscriptionCreated.id;
-
-
-          console.log("subsciption.created", subscriptionCreated)
-          await dd_subscriptions.update({ status: "created" }, {
-            where: {
-              razorpay_subscription_id: subscriptionIdCreated
-            },
-          }, { raw: true })
-          break;
-
-        case 'subscription.paid':
-          const subscriptionPaid = payload.subscription.entity;
-
-
-          console.log("subsciption.created", subscriptionPaid)
-          // Update the subscription status to 'paid' in the database
-          await dd_subscriptions.update({ status: "Paid" }, {
-            where: {
-              razorpay_subscription_id: payload.subscription.entity.id
-            },
-          }, { raw: true })
-
-          break;
-
-        case 'subscription.failed':
-          const subscriptionFailed = payload.subscription.entity;
-
-          console.log("subsciption.created", subscriptionFailed)
-          // Update the subscription status to 'failed' in the database
-
-
-          await dd_subscriptions.update({ status: "Failed" }, {
-            where: {
-              razorpay_subscription_id: payload.subscription.entity.id
-            },
-          }, { raw: true })
-          break;
-
-        default:
-          console.log("Unhandled event:", event);
-          break;
-      }
-
-
-      return res.status(500).send({ status: true });
-    } else {
-      res.status(400).send('Invalid signature');
-    }
-  } catch (err) {
-    console.log("Error in the webbook", err);
-    return res.status(500).send({ status: false });
-  }
-});
 
 app.use((req, res) => {
   return errorResponse(
@@ -228,16 +252,14 @@ app.use((req, res) => {
   );
 });
 
-
-cron.schedule('0 10 * * *', runSubscriptionExpiryNotification, {
-  timezone: 'Asia/Kolkata'
+cron.schedule("0 10 * * *", runSubscriptionExpiryNotification, {
+  timezone: "Asia/Kolkata",
 });
 
-notificationQueue.process('notification',async (job) => {
+notificationQueue.process("notification", async (job) => {
   try {
     const jobId = job.id;
     await processNotificationJob(job);
-   
   } catch (error) {
     console.error("here is the error", error);
     throw error;
@@ -265,6 +287,7 @@ subscribeQueue.process(async (job) => {
 
 async function refreshSmartApiToken() {
   try {
+    // await userQueue.obliterate({ force: true });
     let newToken = await generateSmartApiToken();
 
     if (!newToken || newToken === "undefined") {
@@ -275,15 +298,45 @@ async function refreshSmartApiToken() {
     console.error("Error refreshing Smart API Token:", error);
   }
 }
-
 setInterval(refreshSmartApiToken, intervalForAngelOneToken);
+
+notificationQueue.process(async (job) => {
+  try {
+    await processNotificationJob(job);
+  } catch (error) {
+    console.error("here is the error", error);
+    throw error;
+  }
+});
+
+// orderQueue.process(async (job) => {
+//   try {
+//     const jobId = job.id;
+//     const orderId = await getOrderFromRedis(jobId);
+//     const orderDetail = await dd_orders.findOne({
+//       where: { order_id: orderId },
+//       raw: true,
+//     });
+//     console.log("is_order_executed", orderDetail);
+//     if (orderDetail.order_status === "CLOSED") {
+//       console.log("it is closed");
+//       return Promise.resolve();
+//     } else {
+//       Promise.resolve();
+//       await fomoInitialBuyCash(orderDetail);
+//     }
+
+//   } catch (error) {
+//     console.error("here is the error", error);
+//   }
+// });
 
 orderQueue.process(async (job) => {
   try {
     const jobId = job.id;
     const orderId = await getOrderFromRedis(jobId);
     const orderDetail = await dd_orders.findOne({
-      where: { order_id: orderId },
+      where: { order_id: orderId, isDeletedOrders: false },
       raw: true,
     });
     if (!orderDetail) {
@@ -302,6 +355,7 @@ orderQueue.process(async (job) => {
     console.error("Error in orderQueue process:", error);
   }
 });
+
 // changeTimeToRecoverInLadder();
 setInterval(addDeviceLog, intervalForSocketData);
 setInterval(addPlatformActiveLog, intervalForSocketData);
@@ -311,6 +365,9 @@ app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
 
+cronJobs();
+// initializeFunctionsForRealTradingWhenServerRestart();
+initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
 cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
 server.on("upgrade", (request, socket, head) => {
@@ -341,3 +398,4 @@ server.listen(port, "0.0.0.0", function () {
 });
 
 module.exports = { app, genericWs, orderQueue };
+// here is the comment that i am pushing

@@ -1,26 +1,31 @@
+const TradingService = require("../../broker/tradingService");
 const { orderQueue } = require("../../checkQueue");
 const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
-const { dd_orders } = require("../../models/order/orderModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { dd_selected_stocks } = require("../../util/associations");
 const { sequelizeInstance } = require("../../util/database");
 const { calculateCashNeededForCurrentOrder } = require("../calculations/calculations");
+const { cashHoldingOrder } = require("../order/cashNeededholding");
 const {
   createOrder,
   fetchAllOpenOrder,
   fetchAllOpenOrderOfLadder,
   executeOrderForSimulation,
+  cancelGTTRealOrder,
+  cancelRealOrder,
   cancelSimulatedOrder,
+  modifyRealCashHoldingOrder,
 } = require("../order/orderMethods");
 const { createOrderTrades } = require("../orderTrade/orderTradeMethods");
-const { convertToCurrency } = require("../reuse/conversion");
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
+const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 
-const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
+const fomoInitialBuyCash = async (order, res) => {
   const transaction = await sequelizeInstance.transaction();
+  console.log("In fomoInitialBuyCash", order);
 
   try {
     let currentPrice;
@@ -45,6 +50,7 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
       });
     }
 
+
     if (!currentPrice) {
       throw new Error(
         "❌ Current price not found for the given ticker and exchange."
@@ -55,12 +61,27 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
     if (order.order_trading_mode === "SIMULATION-PAPER") {
       price = currentPrice.us_simulated_price;
     }
-    else if (order.order_trading_mode === "REALTIME-PAPER" || order.order.order_trading_mode === "REAL") {
+    else if (order.order_trading_mode === "REALTIME-PAPER") {
       price = currentPrice.ticker_price;
+    }
+    else if (order.order_trading_mode === "REAL") {
+      try {
+        const user = { broker: "AngelOne", userId: order.order_user_id }
+        const tradingService = new TradingService(user);
+        const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
+        price = ltp_data.ltp;
+      } catch (error) {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+        console.log("error while fetching latest_price from angelOne latest price", error);
+      }
     }
 
     const differenceBetweenOrderPriceAndCurrentPrice =
       convertToCurrency(price) - convertToCurrency(order.order_open_price);
+
 
     if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
       const ladderParameters = await dd_ladders_implementation.findOne({
@@ -70,7 +91,6 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
       });
 
       const isInitialBuyExecuted = ladderParameters?.lad_initial_buy_executed ? false : true;
-
       if (!isInitialBuyExecuted) {
         await transaction.commit();
         return;
@@ -88,6 +108,8 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
       const stepMultipler = Math.ceil(
         differenceBetweenOrderPriceAndCurrentPrice / lad_step_size
       );
+
+      console.log("stepMultipler", stepMultipler);
 
       if (stepMultipler > 0) {
         const newInitialBuyPrice =
@@ -113,13 +135,19 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
           { where: { lad_id: order.order_ladder_id }, raw: true, transaction }
         );
 
-        await cancelSimulatedOrder(order.order_id, res);
-        // await dd_orders.update(
-        //   {
-        //     order_status: "CANCELED",
-        //   },
-        //   { where: { order_id: order.order_id }, raw: true, transaction }
-        // );
+        if (order.order_trading_mode == "REAL") {
+          if (order.broker_gtt_id) {
+            await cancelGTTRealOrder(order);
+          } else {
+            await cancelRealOrder(order);
+          }
+        } else {
+          await cancelSimulatedOrder(order.order_id, res);
+          // await dd_orders.update(
+          //   { order_status: "CANCELED" },
+          //   { where: { order_id: order.order_id }, raw: true, transaction }
+          // );
+        }
 
         let buyOrderObject = {
           order_type: "BUY",
@@ -131,7 +159,7 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
           order_automated: 1,
           order_open_price: result.newInitialBuyPrice,
           order_trading_mode: order.order_trading_mode,
-          order_units: result.initialBuyQuantity,
+          order_units: convertToUnits(result.initialBuyQuantity),
           order_closed_units: 0,
           order_cash_gain: 0,
           order_realized_profit: 0,
@@ -146,7 +174,43 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
         };
         let orderDetails = []
         const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { raw: true });
-        orderDetails = await createOrder(buyOrderObject, order.order_trading_mode, true);
+        if (order.order_trading_mode == "REAL") {
+          const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+            cashHoldingOrder(
+              convertToCurrency(ladderDetails.lad_cash_needed),
+              convertToCurrency(ladderDetails.lad_initial_buy_price)
+            );
+          const buyHoldingOrderObject = {
+            order_type: "BUY",
+            order_status: "OPEN",
+            order_ladder_name: ladderDetails.lad_name,
+            order_user_id: order.order_user_id,
+            order_position_id: order.order_position_id,
+            order_ladder_id: order.order_ladder_id,
+            order_automated: 1,
+            order_open_price: actualLowerBuyOrderPrice,
+            order_trading_mode: order.order_trading_mode,
+            order_units: unitsToBuyAtLowerPrice,
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: order.order_exchange,
+            order_ticker_id: order.order_ticker_id,
+            order_stock_name: order.order_stock_name,
+            previous_ladder_order_id: null,
+            order_follow_up: "Cash_holding_order",
+            cumulative_executed_orders: 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+          };
+
+          await modifyRealCashHoldingOrder(buyHoldingOrderObject);
+          const options = { isInitialBuy: true }
+          orderDetails = await createRealTradingOrder(buyOrderObject, options);
+        } else {
+          orderDetails = await createOrder(buyOrderObject, order.order_trading_mode, true);
+        }
 
         let orderTradeObject = {
           ot_order_type: "BUY",
@@ -189,7 +253,6 @@ const fomoInitialBuyCash = async (order, isTradingActivated, res) => {
         }
       }
       else {
-        console.log("_______________order___________", order);
         const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
         if (order.order_trading_mode !== "REAL") {
           if (ladderDetails.lad_status == "ACTIVE") {
@@ -256,11 +319,10 @@ const fomoInitialBuyCashAlgo = async (
       initialBuyQuantity / ((targetPrice - newInitialBuyPrice) / stepSize)
     );
 
-    if (orderSize <= 0) {
+    if(orderSize <= 0){
       orderSize = 1;
       stepSize = ((targetPrice - newInitialBuyPrice) * orderSize) / initialBuyQuantity;
     }
-
     const orderDetails = { order_open_price: newInitialBuyPrice }
     const ladderDetails = { lad_step_size: stepSize, lad_default_buy_sell_quantity: orderSize }
     const newCashNeeded = await calculateCashNeededForCurrentOrder(orderDetails, ladderDetails);

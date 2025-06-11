@@ -31,6 +31,7 @@ const {
   updateLadderTargetPrice,
   updateLadderStepSize,
   updateLadderOrderSize,
+  putCashEmptyLadder,
   downloadLadderCsv,
   getIndividualLadderDetails,
   resetLadder,
@@ -47,6 +48,9 @@ const {
 const {
   successResponse,
 } = require("../../controllers/errorhandler/responseHandler");
+const ladder = require("../../validation/ladder");
+const { isBrokerHasEnoughCashProvideToUser, isUserBrokerAccountLogin } = require("../../controllers/ladder/ladderMethods");
+// const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 ladderRouter.use("/user/:id/", auth, isAuthenticated);
 
@@ -103,6 +107,7 @@ ladderRouter.patch(
   validateTradingIsEnable,
   validateUpdateLadStatus,
   checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
   updateLadderImplementationStatus
 );
 ladderRouter.patch(
@@ -110,6 +115,7 @@ ladderRouter.patch(
   validateTradingIsEnable,
   validateUpdateAllLadderStatus,
   checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
   updateLadderImplementationAllLadderStatus
 );
 ladderRouter.delete(
@@ -125,6 +131,7 @@ ladderRouter.patch(
   "/user/:id/ladder/start-stop-trading",
   validateTradingIsEnable,
   checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
   handleLadderStartStopStatus
 );
 
@@ -145,7 +152,14 @@ ladderRouter.patch(
   checkCurrentTradingMode,
   makeCashEmpty
 );
-
+ladderRouter.patch(
+  "/user/:id/ladder/update/put-cash-empty-ladder",
+  auth,
+  isAuthenticated,
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  putCashEmptyLadder
+);
 ladderRouter.post(
   "/user/:id/ladder/add-cash",
   auth,
@@ -164,6 +178,7 @@ ladderRouter.patch(
   "/user/:id/ladder/update/ladder-target-price",
   auth,
   isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderTargetPrice
 );
 
@@ -171,6 +186,7 @@ ladderRouter.patch(
   "/user/:id/ladder/update/ladder-orderSize",
   auth,
   isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderOrderSize
 );
 
@@ -178,6 +194,7 @@ ladderRouter.patch(
   "/user/:id/ladder/update/ladder-stepSize",
   auth,
   isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderStepSize
 );
 

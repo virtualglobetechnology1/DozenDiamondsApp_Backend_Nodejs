@@ -6,16 +6,16 @@ const { dd_subscription_plans } = require('../../models/subscriptionPlan/ddSubsc
 const { dd_transactions } = require('../../models/transactions/ddTransactionModel');
 const { convertToUnits } = require('../reuse/conversion');
 const { dd_razorpay_transactions } = require('../../models/transactions/ddRazorpayModel');
-// const Subscription = require('../models/Subscription');
+const moment = require('moment');
 
-const razorpay = new Razorpay({
-    key_id: 'rzp_live_obtwaSdefyy35Y',
-    key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
-});
 // const razorpay = new Razorpay({
-//     key_id: 'rzp_test_q7aB5O2oetukBz',
-//     key_secret: 'jcEo2iDzKAY9vRyLm3u9ITjF',
+//     key_id: 'rzp_live_obtwaSdefyy35Y',
+//     key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
 // });
+const razorpay = new Razorpay({
+    key_id: 'rzp_test_7xgb6XiL2s3DFC',
+    key_secret: 'dt7yHp44IXYP4MVbPklyoIWD'
+});
 
 const createSubscription = async (userId, planId) => {
     try {
@@ -45,8 +45,10 @@ const createSubscription = async (userId, planId) => {
 };
 
 const initiatRazorpayOrder = async (req, res) => {
-    const planId = req.body.plan_id
+   
     try {
+         const userId = convertToUnits(req.params.id);
+    const planId = req.body.plan_id
         // Find the plan by ID
         const plan = await dd_subscription_plans.findByPk(planId);
         if (!plan) {
@@ -63,7 +65,8 @@ const initiatRazorpayOrder = async (req, res) => {
             amount: plan.subscription_plan_amount,
             currency: 'INR',
             receipt_id: order.receipt,
-            status: 'created'
+            status: 'created',
+            reg_id:userId,
         });
 
         
@@ -230,7 +233,7 @@ const createPlanSubscription = async (req, res) => {
           description,
         },
       });
-      console.log("plan230", plan);
+      console.log("plan230", plan?.id);
   
       await dd_subscription_plans.create({
         subscription_plan_name:plan.item.name,
@@ -257,4 +260,52 @@ const createPlanSubscription = async (req, res) => {
     }
   };
 
-module.exports = { createSubscription, createPlanSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder, getAllSubscriptionPlans }
+const getUserSubscriptionDetails = async (req, res) => {
+  try {
+    const userId = convertToUnits(req.params.id);
+
+    const transactionsDetails = await dd_razorpay_transactions.findAll({
+      where: { reg_id: userId },
+      order: [['created_at', 'DESC']],
+      raw: true
+    });
+
+    if (!transactionsDetails || transactionsDetails.length === 0) {
+      return successResponse(res, 200, 'No active subscription found', null);
+    }
+
+    const plan = await dd_subscription_plans.findOne({
+      where: { subscription_plan_id: transactionsDetails[0]?.plan_id },
+      raw: true
+    });
+
+    if (!plan) {
+      return successResponse(res, 200, 'No subscription plan found for transaction', null);
+    }
+
+      const nextBillingDate = moment(transactionsDetails[0].created_at).add(1, 'months').format('DD.MM.YYYY');
+   
+    const response = {
+      plan_name: plan.subscription_plan_name,
+      description: plan.subscription_plan_description,
+      next_billing_date: nextBillingDate,
+      duration: "Monthly",
+      amount: Number(plan.subscription_plan_amount),
+      status: transactionsDetails[0].status,
+    //   cancel_url: `/api/subscription/${transactionsDetails[0].razorpay_order_id}/cancel`
+    };
+
+    return successResponse(res, 200, 'Subscription details fetched', response);
+
+  } catch (error) {
+    console.error("error", error);
+    return res.status(500).json({
+      success: false,
+      message: "An unexpected error occurred on the server.",
+      error: error.message,
+    });
+  }
+};
+
+
+module.exports = {getUserSubscriptionDetails, createSubscription, createPlanSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder, getAllSubscriptionPlans }

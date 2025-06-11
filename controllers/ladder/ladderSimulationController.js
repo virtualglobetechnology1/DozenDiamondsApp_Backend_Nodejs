@@ -143,6 +143,8 @@ const simualteTickerPrice = async (req, res) => {
     //find open order of ladder whose initial buy is executed and send it to handle executeOrderForSimulation
     const initialBuyLadderList =
       await fetchOnlyAllActiveLadder(userId, tradingMode);
+    // const initialBuyLadderList =
+    //   await fetchAllActiveLaddersWhoseInitialBuyisExecyted(userId, tradingMode);
     // console.log("initialBuyLadderList", initialBuyLadderList)
     for (const ladder of initialBuyLadderList) {
       const openOrderList = await fetchAllOpenOrderOfLadder(

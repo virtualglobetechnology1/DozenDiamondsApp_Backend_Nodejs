@@ -30,6 +30,7 @@ const { ddStockWebSocket } = require("./internalWebSocketController");
 const StockPriceHistory = require("../../models/StockPriceHistory/StockPriceHistory.model");
 const { log } = require("console");
 const StockPriceInsertLog = require("../../models/StockPriceHistory/StockPriceInsertLog.model");
+const { dd_stock_price_range } = require("../../models/stock/stockPriceRangeModel");
 
 const openAngelOneWebSocket = async (jwtToken, feedToken) => {
   // 1. Get user's selected stocks
@@ -81,7 +82,7 @@ const openAngelOneWebSocket = async (jwtToken, feedToken) => {
       const bse_json_req = {
         correlationID: "bse_correlation_id",
         action: 1,
-        mode: 1,
+        mode: 3,
         exchangeType: 3,
         tokens: bseSecurityCodeList,
       };
@@ -90,7 +91,7 @@ const openAngelOneWebSocket = async (jwtToken, feedToken) => {
       const nse_json_req = {
         correlationID: "nse_correlation_id",
         action: 1,
-        mode: 1,
+        mode: 3,
         exchangeType: 1,
         tokens: nseSecurityCodeList,
       };
@@ -127,6 +128,46 @@ const openAngelOneWebSocket = async (jwtToken, feedToken) => {
               );
             }
           }
+          const updatedCircuitLimitTickerIdList = [];
+          for (const update of updates) {
+            const stockDetails = await dd_stock.findOne(
+              {
+                attributes: ["ticker_id", "stock_security_code"],
+                where: { stock_security_code: update.tokenInt },
+                raw: true
+              },
+            );
+
+            if (stockDetails) {
+              const existingStockRange = await dd_stock_price_range.findOne({
+                attributes: ["upperCircuitPrice", "lowerCircuitPrice", "ticker_id"],
+                where: { ticker_id: stockDetails.ticker_id, deleted_stock: 0 },
+                raw: true,
+              });
+
+              if (
+                existingStockRange &&
+                (convertToCurrency(existingStockRange.upperCircuitPrice) !== convertToCurrency(update.upperCircuit) ||
+                convertToCurrency(existingStockRange.lowerCircuitPrice) !== convertToCurrency(update.lowerCircuit))
+              ) {
+                const [rowsUpdated] = await dd_stock_price_range.update({
+                  price: update.lastTradedPrice,
+                  upperCircuitPrice: update.upperCircuit,
+                  lowerCircuitPrice: update.lowerCircuit,
+                  updated_at: new Date(),
+                }, { where: { ticker_id: existingStockRange.ticker_id, deleted_stock: 0 } });
+
+                if (rowsUpdated > 0) {
+                  updatedCircuitLimitTickerIdList.push(existingStockRange.ticker_id);
+                }
+              }
+            }
+            // await tickerQueue.add(updatedCircuitLimitTickerIdList, { delay: 1000 });
+            if (updatedCircuitLimitTickerIdList.length > 0) {
+              await checkToConvertGttOrderToLimitOrder(updatedCircuitLimitTickerIdList);
+            }
+          }
+
 
           // Post-processing
           await Promise.all([
@@ -148,12 +189,18 @@ const openAngelOneWebSocket = async (jwtToken, feedToken) => {
           const tokenInt = parseInt(data.token.replace(/"/g, ""), 10);
           const lastTradedPrice =
             convertToCurrency(data.last_traded_price) / 100;
+          const upperCircuit =
+            convertToCurrency(data.upper_circuit) / 100;
+          const lowerCircuit =
+            convertToCurrency(data.lower_circuit) / 100;
 
           // Update buffer with latest price
           priceUpdateBuffer.set(tokenInt, {
             tickerId: data.token,
             tokenInt,
             lastTradedPrice,
+            upperCircuit,
+            lowerCircuit,
             logEntry: {
               timestamp: new Date().toISOString(),
               subscription_mode: data.subscription_mode,
@@ -239,6 +286,13 @@ const handleWebsocketStartStop = async (req, res) => {
   try {
     const userId = convertToUnits(req.params.id);
     const tradingStatus = req.body.websocket;
+    // const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+    // let sessionData = await smart_api
+    //   .generateSession("AAAA921645", "0786", `${token.otp}`)
+    //   .catch((err) => {
+    //     console.error("Session generation error:", err);
+    //     return null;
+    //   });
     const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
     const sessionData = await smart_api
       .generateSession("P481181", "2023", `${token.otp}`)
@@ -251,7 +305,7 @@ const handleWebsocketStartStop = async (req, res) => {
       const { jwtToken, feedToken } = sessionData.data;
 
       if (tradingStatus) {
-        await openAngelOneWebSocket(userId, jwtToken, feedToken);
+        await openAngelOneWebSocket(jwtToken, feedToken);
 
         return successResponse(res, 200, "Websocket start");
       } else {
@@ -276,9 +330,9 @@ const handleWebsocket = async (userId, tradingStatus) => {
   try {
     console.log("userId", userId, tradingStatus);
 
-    const token = TOTP.generate("GR5YYZHP2HBEVJ3Q2S4NMNYU2Y");
+    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
     let sessionData = await smart_api
-      .generateSession("P481181", "2023", `${token.otp}`)
+      .generateSession("AAAA921645", "0786", `${token.otp}`)
       .catch((err) => {
         console.error("Session generation error:", err);
         return null;
@@ -286,7 +340,7 @@ const handleWebsocket = async (userId, tradingStatus) => {
     console.log("sessionData", sessionData);
     while (!sessionData.data) {
       sessionData = await smart_api
-        .generateSession("P481181", "2023", `${token.otp}`)
+        .generateSession("AAAA921645", "0786", `${token.otp}`)
         .catch((err) => {
           console.error("Session generation error:", err);
           return null;
