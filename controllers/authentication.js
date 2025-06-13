@@ -9,7 +9,7 @@ const {
 const isAuthenticated = async (req, res, next) => {
   try {
     console.log("here is the authenticated");
-    const requestedRegId = parseInt(req.userId);
+    const requestedRegId = parseInt(req.userId ?? req.params.id);
     console.log("here is the userId request:", requestedRegId);
     let retries = 0;
     const maxRetries = 3;

@@ -941,6 +941,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       where: {
         account_user_id: userId,
         account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
       },
       transaction: t,
     });
@@ -1153,14 +1154,16 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
               where: { lad_id: userLadders[i].lad_id },
             });
 
-          await dd_user_account_details.update(updateAccountData, {
-            where: {
-              account_user_id: userId,
-              account_trading_mode: tradingMode,
-            },
-            raw: true,
-          });
-        }
+
+        await dd_user_account_details.update(updateAccountData, {
+          where: {
+            account_user_id: userId,
+            account_trading_mode: tradingMode,
+            isAccountDetailsDeleted: false,
+          },
+          raw: true,
+        });
+
       }
 
       return successResponse(res, 200, "Success");
@@ -1927,6 +1930,7 @@ const updateAccountAndLadderCash = async (req, res) => {
           where: {
             account_user_id: userId,
             account_trading_mode: tradingMode,
+            isAccountDetailsDeleted: false,
           },
         }
       );
@@ -1974,6 +1978,7 @@ const updateAccountAndLadderCash = async (req, res) => {
           where: {
             account_user_id: userId,
             account_trading_mode: tradingMode,
+            isAccountDetailsDeleted: false,
           },
         }
       );
