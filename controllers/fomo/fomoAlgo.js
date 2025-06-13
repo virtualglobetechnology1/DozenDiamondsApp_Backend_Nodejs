@@ -24,7 +24,7 @@ const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 
 const fomoInitialBuyCash = async (order, res) => {
-  const transaction = await sequelizeInstance.transaction();
+  // const transaction = await sequelizeInstance.transaction();
   console.log("In fomoInitialBuyCash", order);
 
   try {
@@ -78,7 +78,6 @@ const fomoInitialBuyCash = async (order, res) => {
         console.log("error while fetching latest_price from angelOne latest price", error);
       }
     }
-
     const differenceBetweenOrderPriceAndCurrentPrice =
       convertToCurrency(price) - convertToCurrency(order.order_open_price);
 
@@ -92,7 +91,7 @@ const fomoInitialBuyCash = async (order, res) => {
 
       const isInitialBuyExecuted = ladderParameters?.lad_initial_buy_executed ? false : true;
       if (!isInitialBuyExecuted) {
-        await transaction.commit();
+        // await transaction.commit();
         return;
       }
 
@@ -132,7 +131,7 @@ const fomoInitialBuyCash = async (order, res) => {
             lad_step_size: result.stepSize,
             lad_cash_needed: result.newCashNeeded,
           },
-          { where: { lad_id: order.order_ladder_id }, raw: true, transaction }
+          { where: { lad_id: order.order_ladder_id }, raw: true }
         );
 
         if (order.order_trading_mode == "REAL") {
@@ -234,7 +233,7 @@ const fomoInitialBuyCash = async (order, res) => {
           orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
           await createOrderTrades(orderTradeObject, order.order_trading_mode, res);
         }
-        await transaction.commit();
+        // await transaction.commit();
 
         if (ladderDetails.lad_status == "ACTIVE") {
           const initialBuy = isInitialBuyExecuted;
@@ -296,7 +295,7 @@ const fomoInitialBuyCash = async (order, res) => {
       });
     }
   } catch (error) {
-    await transaction.rollback();
+    // await transaction.rollback();
     throw error;
   }
 };

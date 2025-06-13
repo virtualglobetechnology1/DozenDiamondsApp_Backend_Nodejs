@@ -711,7 +711,7 @@ const ClosePositions = async (req, res) => {
 
     let price = null;
     if (laders[0].lad_trading_mode == "REAL") {
-      const user = { broker: "AngelOne", userId: id };
+      const user = { broker: "AngelOne", userId: userId };
       const traTradingService = new TradingService(user);
       const ltp_data = await traTradingService.getLatestPrice(laders[0].lad_ticker_id);
       price = ltp_data.ltp;
@@ -1096,11 +1096,7 @@ const ClosePositions = async (req, res) => {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while Close Position."
-      ),
+      error,
       req.url
     );
   }
