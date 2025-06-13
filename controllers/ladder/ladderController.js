@@ -876,9 +876,8 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
-    if (ladderStatus == "ACTIVE") {
+    if (ladderStatus == "ACTIVE" ) {
       const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
-      console.log(ladderLimit, "ladderLimit")
     }
     const updateObject = {};
     if (ladderStatus !== null && ladderStatus !== undefined) {
@@ -987,6 +986,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       transaction: t,
     });
 
+    console.log("ladderStatus, laddersDetails, userDetails.reg_trading_status userId", ladderStatus, laddersDetails, userDetails.reg_trading_status, userId);
     if (
       ladderStatus == "ACTIVE" &&
       laddersDetails.length >= 1 &&
@@ -1057,25 +1057,11 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         req.url
       );
     }
-    
-
-    const currentActiveCount = await dd_ladders_implementation.count({
-      where: {
-        lad_user_id: userId,
-        lad_status: 'ACTIVE',
-        lad_trading_mode: tradingMode,
-        isDeleteLadImp: false,  
-        lad_deleted: false,
-      },
-    });
-
-    console.log("currentActiveCount", currentActiveCount);
-
 
     const checkSubscribePlan = await dd_razorpay_transactions.findOne({
       where: { reg_id: userId, status: "paid" },
       order: [['created_at', 'DESC']],
-      raw: true
+      raw: true,
     });
 
     if (!checkSubscribePlan) {
@@ -1091,14 +1077,18 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
     }
 
 
+
+
     let allowedLimit = 0;
     const amount = Number(checkSubscribePlan?.amount);
-    console.log("amount", amount);
     if (amount === 30000) allowedLimit = 2;
     else if (amount === 100000) allowedLimit = 10;
     else if (amount === 300000) allowedLimit = 15;
     else if (amount === 500000) allowedLimit = Infinity;
-   
+
+    const updateLadderData = {};
+    const updateAccountData = {};
+
     for (let i = 0; i < userLadders.length; i++) {
       const {
         account_cash_needed_for_inactive_ladders,
@@ -1111,10 +1101,6 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         },
         raw: true,
       });
-
-      const updateLadderData = {};
-      const updateAccountData = {};
-
       if (ladderStatus === "INACTIVE") {
         const lad_inactivate_time = new Date();
         updateLadderData.lad_status = "INACTIVE";
@@ -1124,52 +1110,60 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
           convertToCurrency(userLadders[i].lad_cash_needed);
       } else {
         if (ladderStatus === "ACTIVE" && userLadders.lad_status !== "ACTIVE") {
-           const currentActiveCount = await dd_ladders_implementation.count({
-          where: {
-            lad_user_id: userId,
-            lad_status: 'ACTIVE',
-            lad_trading_mode: tradingMode,
-            isDeleteLadImp: false,
-            lad_deleted: false,
-          },
-        });
-
-        if (allowedLimit !== Infinity && currentActiveCount >= allowedLimit) {
-          return errorResponse(
-            res,
-            new BadRequestError(
-              `You can create a maximum of ${allowedLimit} active ladders for this subscription plan.`,
-              400,
-              ""
-            ),
-            req.url
-          );
-        }
-        }
-        const lad_activate_time = new Date();
-        updateLadderData.lad_status = "ACTIVE";
-        updateLadderData.lad_activate_time = lad_activate_time;
-        updateAccountData.account_cash_needed_for_inactive_ladders =
-          convertToCurrency(account_cash_needed_for_inactive_ladders) -
-          convertToCurrency(userLadders[i].lad_cash_needed);
-      }
-      if (ladderStatus !== userLadders[i].lad_status) {
-        const isLadderImplementationStatusUpdated =
-          await dd_ladders_implementation.update(updateLadderData, {
-            where: { lad_id: userLadders[i].lad_id },
+          const currentActiveCount = await dd_ladders_implementation.count({
+            where: {
+              lad_user_id: userId,
+              lad_status: 'ACTIVE',
+              lad_trading_mode: tradingMode,
+              isDeleteLadImp: false,
+              lad_deleted: false,
+            },
           });
 
-        await dd_user_account_details.update(updateAccountData, {
-          where: {
-            account_user_id: userId,
-            account_trading_mode: tradingMode,
-          },
-          raw: true,
-        });
-      }
-    }
+          if (allowedLimit !== Infinity && currentActiveCount >= allowedLimit) {
+            const subscriptionDate = moment(checkSubscribePlan.created_at);
+            const today = moment();
 
-    return successResponse(res, 200, "Success");
+            if (today.diff(subscriptionDate, 'days') > 30) {
+              throw new Error("Subscription has expired. Please renew to activate ladders.");
+            }
+            return errorResponse(
+              res,
+              new BadRequestError(
+                `You can create a maximum of ${allowedLimit} active ladders for this subscription plan.`,
+                400,
+                ""
+              ),
+              req.url
+            );
+          }
+
+
+          const lad_activate_time = new Date();
+          updateLadderData.lad_status = "ACTIVE";
+          updateLadderData.lad_activate_time = lad_activate_time;
+          updateAccountData.account_cash_needed_for_inactive_ladders =
+            convertToCurrency(account_cash_needed_for_inactive_ladders) -
+            convertToCurrency(userLadders[i].lad_cash_needed);
+        }
+        if (ladderStatus !== userLadders[i].lad_status) {
+          const isLadderImplementationStatusUpdated =
+            await dd_ladders_implementation.update(updateLadderData, {
+              where: { lad_id: userLadders[i].lad_id },
+            });
+
+          await dd_user_account_details.update(updateAccountData, {
+            where: {
+              account_user_id: userId,
+              account_trading_mode: tradingMode,
+            },
+            raw: true,
+          });
+        }
+      }
+
+      return successResponse(res, 200, "Success");
+    }
   } catch (error) {
     console.log("error", error);
     const userId = convertToUnits(req.params.id);
