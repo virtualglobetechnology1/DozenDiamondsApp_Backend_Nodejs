@@ -51,6 +51,7 @@ const { dd_orders } = require("../../models/order/orderModel");
 const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
 const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
 const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
+const moment = require('moment');
 
 const updateLadderParameters = async (
   ladId,
@@ -872,10 +873,27 @@ const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
 const checkLadderLimitForUser = async (tradingMode, userId) => {
   try {
 
-    const checkSubscribePlan = await dd_razorpay_transactions.findOne({ where: { reg_id: userId  , status: "paid"}, raw: true })
-    console.log("checkSubscribePlan", checkSubscribePlan?.status);
+     const checkSubscribePlan = await dd_razorpay_transactions.findOne({
+      where: { reg_id: userId, status: "paid" },
+      order: [['created_at', 'DESC']],
+      raw: true,
+    });
+
+    console.log("checkSubscribePlan", checkSubscribePlan);
+
+    if (!checkSubscribePlan) {
+      throw new Error("No active subscription found for this user.");
+    }
+
+    const subscriptionDate = moment(checkSubscribePlan.created_at);
+    const today = moment();
+         console.log("checkSubscribePlan", today.diff(subscriptionDate, 'days'), checkSubscribePlan.created_at);
+      if (today.diff(subscriptionDate, 'days') > 30) {
+      throw new Error("Subscription has expired. Please renew to activate ladders.");
+    }
+
+
     if (checkSubscribePlan?.status == "paid") {
-      // const planDetails = await dd_subscription_plans.findOne({ where: { subscription_id: checkSubscribePlan?.razorpay_plan_id } , raw:true})
       const activeLadderCount = await dd_ladders_implementation.count({
         where: {
           lad_user_id: userId,
@@ -888,16 +906,16 @@ const checkLadderLimitForUser = async (tradingMode, userId) => {
 
       console.log("activeLadderCount", activeLadderCount);
           
-     const amount = Number(checkSubscribePlan[0]?.amount); 
+     const amount = Number(checkSubscribePlan?.amount); 
 
       let allowedLimit;
-        if (amount === 300) {
+        if (amount === 30000) {
         allowedLimit = 2;
-      } else if (amount === 1000) {
+      } else if (amount === 100000) {
         allowedLimit = 10;
-      } else if (amount === 3000) {
+      } else if (amount === 300000) {
         allowedLimit = 15;
-      } else if (amount === 5000) {
+      } else if (amount === 500000) {
         allowedLimit = Infinity; // No limit
       } else {
         allowedLimit = 0; // Unknown/unsupported plan

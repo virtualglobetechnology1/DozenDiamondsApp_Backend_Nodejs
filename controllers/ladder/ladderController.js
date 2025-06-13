@@ -141,12 +141,9 @@ const {
 const { addOrderInRedisOrderBook } = require("../order/orderBookRedis");
 const TradingService = require("../../broker/tradingService");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
-const {
-  dd_subscriptions,
-} = require("../../models/transactions/ddSubscribtionModel");
-const {
-  dd_subscription_plans,
-} = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
+const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
+const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
+const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -881,12 +878,9 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
-
-    // if (ladderStatus == "ACTIVE") {
-    //   const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
-    //   console.log(ladderLimit, "ladderLimit")
-    // }
-
+    if (ladderStatus == "ACTIVE" ) {
+      const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
+    }
     const updateObject = {};
     if (ladderStatus !== null && ladderStatus !== undefined) {
       const lad_time = new Date();
@@ -1066,30 +1060,34 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
       );
     }
 
-    const currentActiveCount = await dd_ladders_implementation.count({
-      where: {
-        lad_user_id: userId,
-        lad_status: "ACTIVE",
-        lad_trading_mode: tradingMode,
-        isDeleteLadImp: false,
-        lad_deleted: false,
-      },
-    });
-
-    let allowedLimit;
-    const checkSubscribePlan = await dd_subscriptions.findOne({
-      where: { reg_id: userId },
+    const checkSubscribePlan = await dd_razorpay_transactions.findOne({
+      where: { reg_id: userId, status: "paid" },
+      order: [['created_at', 'DESC']],
       raw: true,
     });
-    if (checkSubscribePlan?.status == "created") {
-      const planDetails = await dd_subscription_plans.findOne({
-        where: { subscription_id: checkSubscribePlan?.razorpay_plan_id },
-        raw: true,
-      });
-      allowedLimit = planDetails?.subscription_plan_amount === 300 ? 2 : 15;
+
+    if (!checkSubscribePlan) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "You don't have an active subscription plan.",
+          400,
+          ""
+        ),
+        req.url
+      );
     }
 
-    let newActivating = 0;
+
+
+
+    let allowedLimit = 0;
+    const amount = Number(checkSubscribePlan?.amount);
+    if (amount === 30000) allowedLimit = 2;
+    else if (amount === 100000) allowedLimit = 10;
+    else if (amount === 300000) allowedLimit = 15;
+    else if (amount === 500000) allowedLimit = Infinity;
+
     const updateLadderData = {};
     const updateAccountData = {};
 
@@ -1114,8 +1112,23 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
           convertToCurrency(userLadders[i].lad_cash_needed);
       } else {
         if (ladderStatus === "ACTIVE" && userLadders.lad_status !== "ACTIVE") {
-          newActivating++;
-          if (currentActiveCount + newActivating > allowedLimit) {
+          const currentActiveCount = await dd_ladders_implementation.count({
+            where: {
+              lad_user_id: userId,
+              lad_status: 'ACTIVE',
+              lad_trading_mode: tradingMode,
+              isDeleteLadImp: false,
+              lad_deleted: false,
+            },
+          });
+
+          if (allowedLimit !== Infinity && currentActiveCount >= allowedLimit) {
+            const subscriptionDate = moment(checkSubscribePlan.created_at);
+            const today = moment();
+
+            if (today.diff(subscriptionDate, 'days') > 30) {
+              throw new Error("Subscription has expired. Please renew to activate ladders.");
+            }
             return errorResponse(
               res,
               new BadRequestError(
@@ -1126,19 +1139,21 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
               req.url
             );
           }
+
+
+          const lad_activate_time = new Date();
+          updateLadderData.lad_status = "ACTIVE";
+          updateLadderData.lad_activate_time = lad_activate_time;
+          updateAccountData.account_cash_needed_for_inactive_ladders =
+            convertToCurrency(account_cash_needed_for_inactive_ladders) -
+            convertToCurrency(userLadders[i].lad_cash_needed);
         }
-        const lad_activate_time = new Date();
-        updateLadderData.lad_status = "ACTIVE";
-        updateLadderData.lad_activate_time = lad_activate_time;
-        updateAccountData.account_cash_needed_for_inactive_ladders =
-          convertToCurrency(account_cash_needed_for_inactive_ladders) -
-          convertToCurrency(userLadders[i].lad_cash_needed);
-      }
-      if (ladderStatus !== userLadders[i].lad_status) {
-        const isLadderImplementationStatusUpdated =
-          await dd_ladders_implementation.update(updateLadderData, {
-            where: { lad_id: userLadders[i].lad_id },
-          });
+        if (ladderStatus !== userLadders[i].lad_status) {
+          const isLadderImplementationStatusUpdated =
+            await dd_ladders_implementation.update(updateLadderData, {
+              where: { lad_id: userLadders[i].lad_id },
+            });
+
 
         await dd_user_account_details.update(updateAccountData, {
           where: {
@@ -1148,10 +1163,11 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
           },
           raw: true,
         });
-      }
-    }
 
-    return successResponse(res, 200, "Success");
+      }
+
+      return successResponse(res, 200, "Success");
+    }
   } catch (error) {
     console.log("error", error);
     const userId = convertToUnits(req.params.id);
