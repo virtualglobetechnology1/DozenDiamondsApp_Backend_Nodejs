@@ -23,7 +23,7 @@ const {
 
 const getProfitVsPriceOrders = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
 
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
@@ -119,7 +119,7 @@ const getProfitVsPriceOrders = async (req, res) => {
 };
 const getExtraCashVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -220,7 +220,7 @@ const getExtraCashVsPrice = async (req, res) => {
 };
 const getAverageCostVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -331,7 +331,7 @@ const getAverageCostVsPrice = async (req, res) => {
 };
 const getAverageCostVsNumberOfStocks = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -437,7 +437,7 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
 
 const getPriceVsValue = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -538,7 +538,7 @@ const getPriceVsValue = async (req, res) => {
 
 const getPriceVsLaddersValue = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -687,7 +687,7 @@ const getPriceVsLaddersValue = async (req, res) => {
 
 const getDifferentialSellingPriceVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -792,7 +792,7 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
 
 const getUnsettledClosedBuys = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -948,8 +948,8 @@ const getUnsettledClosedBuys = async (req, res) => {
 
 const getSettledClosedBuys = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
-   const tradingMode = req.current_trading_mode;
+    const user_id = convertToUnits(req.userId);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1111,7 +1111,7 @@ const getSettledClosedBuys = async (req, res) => {
 
 const getUnsettledRecentBuys = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -1272,7 +1272,7 @@ const getUnsettledRecentBuys = async (req, res) => {
 };
 const getSettledRecentBuys = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -1442,7 +1442,7 @@ const getSettledRecentBuys = async (req, res) => {
 };
 const getAllTrade = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -1543,7 +1543,7 @@ const getAllTrade = async (req, res) => {
 
 const getAlphaVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -1654,8 +1654,8 @@ const getAlphaVsPrice = async (req, res) => {
 };
 const getAlphaGainVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
-     const tradingMode = req.current_trading_mode;
+    const user_id = convertToUnits(req.userId);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -1785,7 +1785,7 @@ const getAlphaGainVsPrice = async (req, res) => {
 
 const fetchUserVisitedTicker = async (req, res) => {
   try {
-    const userId = Number(req.params.id);
+    const userId = Number(req.userId);
     const tradingMode = req.body.trading_mode;
     const activeStocksOnly = req.body.active_stocks_only;
     console.log("here is the tradingMode ", tradingMode, activeStocksOnly);
@@ -1841,7 +1841,7 @@ const fetchUserVisitedTicker = async (req, res) => {
 
 const downloadProfitVsPriceCsv = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -1964,10 +1964,9 @@ const downloadProfitVsPriceCsv = async (req, res) => {
   }
 };
 
-
 const downloadNoOfStockVsPriceCsv = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -2066,12 +2065,17 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
     const csv_name = "No. of Stock Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
-    return successResponse(res, 200, "The No. of stock vs price CSV file has been generated and sent to your email.", {
-      success: {
-        description: "Graph data fetched successfully",
-        suggestion: "No further action required",
-      },
-    });
+    return successResponse(
+      res,
+      200,
+      "The No. of stock vs price CSV file has been generated and sent to your email.",
+      {
+        success: {
+          description: "Graph data fetched successfully",
+          suggestion: "No further action required",
+        },
+      }
+    );
   } catch (error) {
     return errorResponse(
       res,
@@ -2087,8 +2091,8 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
 
 const downloadExtraCashVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
-   const tradingMode = req.current_trading_mode;
+    const user_id = convertToUnits(req.userId);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2183,7 +2187,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
 
 const downloadAverageCostVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -2302,8 +2306,8 @@ const downloadAverageCostVsPrice = async (req, res) => {
 };
 const downloadAverageCostVsNumberOfStocks = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
-   const tradingMode= req.current_trading_mode;
+    const user_id = convertToUnits(req.userId);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2414,10 +2418,10 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
 };
 const downloadPriceVsValue = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
 
     const { stock_name, startDate, endDate } = req.body;
-     const tradingMode = req.current_trading_mode;
+    const tradingMode = req.current_trading_mode;
     if (!user_id || !stock_name || !startDate || !endDate) {
       throw new BadRequestError(
         "Missing required parameters: user_id, stock_name, startDate, or endDate"
@@ -2521,7 +2525,7 @@ const downloadPriceVsValue = async (req, res) => {
 
 const downloadNumberOfStocksVsValue = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const { stock_name, startDate, endDate } = req.body;
     const tradingMode = req.current_trading_mode;
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2619,7 +2623,7 @@ const downloadNumberOfStocksVsValue = async (req, res) => {
 
 const downloadPriceVsLaddersValue = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const { stock_name, startDate, endDate } = req.body;
     const tradingMode = req.current_trading_mode;
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2761,7 +2765,7 @@ const downloadPriceVsLaddersValue = async (req, res) => {
 
 const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -2871,7 +2875,7 @@ const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
 };
 const downloadUnsettledClosedBuys = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -3010,7 +3014,7 @@ const downloadUnsettledClosedBuys = async (req, res) => {
 
 const downloadSettledClosedBuys = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -3036,7 +3040,7 @@ const downloadSettledClosedBuys = async (req, res) => {
       momentEndDate,
       currentDate,
       stock_name,
-      user_id ,
+      user_id,
       tradingMode
     );
 
@@ -3146,7 +3150,7 @@ const downloadSettledClosedBuys = async (req, res) => {
 };
 const downloadUnsettledRecentBuys = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -3309,8 +3313,8 @@ const downloadUnsettledRecentBuys = async (req, res) => {
 };
 const downloadSettledRecentBuys = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
-     const tradingMode = req.current_trading_mode;
+    const user_id = convertToUnits(req.userId);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -3456,7 +3460,7 @@ const downloadSettledRecentBuys = async (req, res) => {
 };
 const downloadAllTrade = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -3547,8 +3551,8 @@ const downloadAllTrade = async (req, res) => {
 };
 const downloadPriceVsAlpha = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
-     const tradingMode = req.current_trading_mode;
+    const user_id = convertToUnits(req.userId);
+    const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
     if (!user_id || !stock_name || !startDate || !endDate) {
@@ -3667,7 +3671,7 @@ const downloadPriceVsAlpha = async (req, res) => {
 };
 const downloadAlphaGainVsPrice = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const { stock_name, startDate, endDate } = req.body;
 
@@ -3844,5 +3848,5 @@ module.exports = {
   downloadAllTrade,
   downloadPriceVsAlpha,
   downloadAlphaGainVsPrice,
-  downloadNoOfStockVsPriceCsv
+  downloadNoOfStockVsPriceCsv,
 };

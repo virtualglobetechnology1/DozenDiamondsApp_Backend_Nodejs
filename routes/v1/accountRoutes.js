@@ -1,6 +1,5 @@
 const express = require("express");
 const accountRouter = express.Router();
-const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { validateAddFunds } = require("../../middleware/validate");
 const {
@@ -26,37 +25,27 @@ const {
 
 accountRouter.get(
   "/user/:id/account-cash-details/fetch",
-  auth,
-  isAuthenticated,
   checkCurrentTradingMode,
   getUserAccountCashDetails
 );
 accountRouter.get(
   "/user/:id/account-details/fetch",
-  auth,
-  isAuthenticated,
   checkCurrentTradingMode,
   getUserAccountDetails
 );
 accountRouter.post(
   "/user/:id/account/addfunds",
-  auth,
-  isAuthenticated,
   validateAddFunds,
   checkCurrentTradingMode,
   addFundToUserAccount
 );
 accountRouter.delete(
   "/user/:id/account/reset",
-  auth,
-  isAuthenticated,
   checkCurrentTradingMode,
   resetUserAccountData
 );
 accountRouter.delete(
   "/user/:id/account/reset-retain-ladder",
-  auth,
-  isAuthenticated,
   checkCurrentTradingMode,
   resetWithRetainLadder
 );

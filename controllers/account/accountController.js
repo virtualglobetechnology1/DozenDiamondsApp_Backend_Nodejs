@@ -111,7 +111,7 @@ const addFundToUserAccount = async (req, res) => {
 };
 const getUserAccountCashDetails = async (req, res) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(req.userId);
     const tradingMode = req.current_trading_mode;
 
     if (!userId || isNaN(userId)) {
@@ -167,7 +167,7 @@ const getUserAccountCashDetails = async (req, res) => {
 };
 const getUserAccountDetails = async (req, res) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(req.userId);
     const tradingMode = req.current_trading_mode;
     let accountDetails = await dd_user_account_details.findOne({
       attributes: { exclude: ["createdAt", "updatedAt"] },

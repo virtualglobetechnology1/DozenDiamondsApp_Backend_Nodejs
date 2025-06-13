@@ -164,32 +164,33 @@ const searchStockSymbol = async (req, res) => {
       END
     `),
           'ASC'
-        ],
-        // [
-        //   Sequelize.literal(
-        //     `CASE WHEN ticker LIKE '${
-        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-        //     }%' THEN 1  WHEN ticker LIKE '%${
-        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-        //     }%' THEN 2 WHEN ticker LIKE '%${
-        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-        //     }' THEN 3  ELSE 0 END`
-        //   ),
-        //   "ASC",
-        // ],
-        // [
-        //   Sequelize.literal(
-        //     `CASE WHEN ticker_issuer_name LIKE '${
-        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-        //     }%' THEN 1  WHEN ticker_issuer_name LIKE '%${
-        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-        //     }%' THEN 2 WHEN ticker_issuer_name LIKE '%${
-        //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
-        //     }' THEN 3  ELSE 0 END`
-        //   ),
-        //   "ASC",
-        // ],
+        ]
       ],
+      // [
+      //   Sequelize.literal(
+      //     `CASE WHEN ticker LIKE '${
+      //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+      //     }%' THEN 1  WHEN ticker LIKE '%${
+      //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+      //     }%' THEN 2 WHEN ticker LIKE '%${
+      //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+      //     }' THEN 3  ELSE 0 END`
+      //   ),
+      //   "ASC",
+      // ],
+      // [
+      //   Sequelize.literal(
+      //     `CASE WHEN ticker_issuer_name LIKE '${
+      //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+      //     }%' THEN 1  WHEN ticker_issuer_name LIKE '%${
+      //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+      //     }%' THEN 2 WHEN ticker_issuer_name LIKE '%${
+      //       data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace
+      //     }' THEN 3  ELSE 0 END`
+      //   ),
+      //   "ASC",
+      // ],
+      // ],
     };
     if (sector != "") {
       mySqlquery.where.ticker_sector_name = sector;

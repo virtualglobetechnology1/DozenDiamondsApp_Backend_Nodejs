@@ -1,16 +1,35 @@
 const TradingService = require("../../broker/tradingService");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
+const {
+  dd_ladders_implementation,
+} = require("../../models/ladder/ladderModels");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_stock } = require("../../models/stock/stockModel");
-const { dd_user_account_details } = require("../../models/userAcount/userAccountModel");
+const {
+  dd_user_account_details,
+} = require("../../models/userAcount/userAccountModel");
 const { dd_user_configurations } = require("../../util/associations");
-const { ANGEL_ONE_HEADER } = require("../brokerApis/angelOneApis/angelOneMethods");
-const { errorResponse, successResponse, NotFoundError, BadRequestError, InternalServerError } = require("../errorhandler/responseHandler");
-const { cancelRealOrder, cancelGTTRealOrder } = require("../order/orderMethods");
+const {
+  ANGEL_ONE_HEADER,
+} = require("../brokerApis/angelOneApis/angelOneMethods");
+const {
+  errorResponse,
+  successResponse,
+  NotFoundError,
+  BadRequestError,
+  InternalServerError,
+} = require("../errorhandler/responseHandler");
+const {
+  cancelRealOrder,
+  cancelGTTRealOrder,
+} = require("../order/orderMethods");
 const { convertToUnits } = require("../reuse/conversion");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
-const { ANGEL_ONE_CUSTOMER_PROFILE_URL } = require("../brokerApis/angelOneApis/angelOneApiConstant")
+const {
+  createRealTradingOrder,
+} = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+const {
+  ANGEL_ONE_CUSTOMER_PROFILE_URL,
+} = require("../brokerApis/angelOneApis/angelOneApiConstant");
 const toggleTradingMode = async (req, res) => {
   try {
     const { trading_mode } = req.body;
@@ -27,22 +46,33 @@ const toggleTradingMode = async (req, res) => {
     }
 
     const tradingMode = trading_mode.toUpperCase();
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
 
     // Check if REAL mode and verify question status first
     if (tradingMode === "REAL") {
       const userConfiguration = await dd_user_configurations.findOne({
         where: { reg_id: userId },
-        attributes: ['isQuestionSolvedInRealTrade', 'webinar_otp_verified', 'broker_id'],
+        attributes: [
+          "isQuestionSolvedInRealTrade",
+          "webinar_otp_verified",
+          "broker_id",
+        ],
         raw: true,
       });
-      const isQuestionSolvedInRealTrade = userConfiguration?.isQuestionSolvedInRealTrade;
+
+      const isQuestionSolvedInRealTrade =
+        userConfiguration?.isQuestionSolvedInRealTrade;
       const webinar_otp_verified = userConfiguration?.webinar_otp_verified;
 
       if (!isQuestionSolvedInRealTrade) {
-        return successResponse(res, 200, "Quiz not passed. User remains in PAPER trading mode.", {
-          isQuestionSolvedInRealTrade: false
-        });
+        return successResponse(
+          res,
+          200,
+          "Quiz not passed. User remains in PAPER trading mode.",
+          {
+            isQuestionSolvedInRealTrade: false,
+          }
+        );
       }
 
       if (!webinar_otp_verified) {
@@ -55,7 +85,10 @@ const toggleTradingMode = async (req, res) => {
       }
 
       if (userConfiguration?.broker_id) {
-        const brokerDetails = await dd_broker.findOne({ where: userConfiguration?.broker_id }, { raw: true })
+        const brokerDetails = await dd_broker.findOne(
+          { where: userConfiguration?.broker_id },
+          { raw: true }
+        );
         const token = brokerDetails?.broker_other_details?.jwtToken;
         const apiKey = brokerDetails?.broker_api_credentials?.api_key;
         const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
@@ -66,8 +99,8 @@ const toggleTradingMode = async (req, res) => {
           headers: headers,
         });
         const data = await response.json();
-        console.log("data", data)
-        if (data.success === false && data.errorCode === 'AG8001') {
+        console.log("data", data);
+        if (data.success === false && data.errorCode === "AG8001") {
           return successResponse(
             res,
             401,
@@ -130,7 +163,12 @@ const toggleTradingMode = async (req, res) => {
         responseData.isQuestionSolvedInRealTrade = true;
       }
 
-      return successResponse(res, 200, "Trading mode updated successfully", responseData);
+      return successResponse(
+        res,
+        200,
+        "Trading mode updated successfully",
+        responseData
+      );
     }
   } catch (error) {
     console.log(error);
@@ -152,22 +190,30 @@ const authenicationCSDLNSDL = async (req, res) => {
     const tradingMode = "REAL";
     console.log("nsdl_csdl_status", tradingMode);
 
-    const userId = convertToUnits(req.params.id);
-    const authStatus = await dd_broker.findOne(
-      { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
-    );
+    const userId = convertToUnits(req.userId);
+    console.log("here is the user in the function:", userId);
+    const authStatus = await dd_broker.findOne({
+      where: { reg_id: userId, broker_name: "AngelOne" },
+      raw: true,
+    });
 
     const user = {
       broker: "AngelOne",
-      userId: userId
-    }
+      userId: userId,
+    };
     const traTradingService = new TradingService(user);
 
     if (authStatus?.auth_status == "authorized") {
-      return successResponse(res, 200, "Broker Already Authorized", { broker_status: "authorized" })
+      return successResponse(res, 200, "Broker Already Authorized", {
+        broker_status: "authorized",
+      });
     }
 
-    if (tradingMode == "REAL" && authStatus?.auth_status == "not_authorized" && nsdl_csdl_status == "YES") {
+    if (
+      tradingMode == "REAL" &&
+      authStatus?.auth_status == "not_authorized" &&
+      nsdl_csdl_status == "YES"
+    ) {
       const ladderDetails = await dd_ladders_implementation.findAll({
         attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
         where: {
@@ -181,8 +227,9 @@ const authenicationCSDLNSDL = async (req, res) => {
       });
 
       console.log("ladderDetails", ladderDetails);
-
+      console.log("here are we in the code ");
       if (ladderDetails.length > 0) {
+        console.log("here are we in the code ");
         await dd_broker.update(
           { auth_status: "in-process" },
           { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
@@ -191,10 +238,12 @@ const authenicationCSDLNSDL = async (req, res) => {
         // console.log("ladderDetails", ladderDetails);
         // const currentPrice = await dd_stock.findOne({
         //     where: { ticker_id: ladderDetails[0].lad_ticker_id, ticker_name: ladderDetails[0].lad_ticker },
-        //     raw: true 
+        //     raw: true
         // })
 
-        const ltp_data = await traTradingService.getMarketData(ladderDetails[0].lad_ticker_id);
+        const ltp_data = await traTradingService.getMarketData(
+          ladderDetails[0].lad_ticker_id
+        );
         // console.log("ltp_data", ltp_data.ltp);
         // console.log("ltp_data", ltp_data.upperCircuit);
         // console.log("ltp_data", ltp_data.lowerCircuit);
@@ -221,11 +270,20 @@ const authenicationCSDLNSDL = async (req, res) => {
           order_stock_name: ladderDetails[0].lad_ticker,
           isDeletedOrders: false,
         };
+        // const currentPriceIncreased = (currentPrice?.previous_close * 1.099).toFixed(2);
+        // console.log("currentPriceIncreased", currentPriceIncreased);
 
-        let orderDetails = await createRealTradingOrder(sellOrderObject, { productType: "INTRADAY" });
+        let orderDetails = await createRealTradingOrder(sellOrderObject, {
+          productType: "INTRADAY",
+        });
 
-        const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: orderDetails.createOrderList[0]?.broker_uid });
-        if (orderDetailsRes?.status == "open" || orderDetailsRes?.orderstatus == "open") {
+        const orderDetailsRes = await traTradingService.getOrderDetails({
+          broker_uid: orderDetails.createOrderList[0]?.broker_uid,
+        });
+        if (
+          orderDetailsRes?.status == "open" ||
+          orderDetailsRes?.orderstatus == "open"
+        ) {
           const updatedBroker = await dd_broker.update(
             { auth_status: "authorized" },
             { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
@@ -238,18 +296,19 @@ const authenicationCSDLNSDL = async (req, res) => {
             }
           }
           return successResponse(res, 200, "Broker Authorized", {
-            broker_status: "authorized"
-          })
+            broker_status: "authorized",
+          });
         } else {
+          console.log("here are we in the code ");
           await dd_broker.update(
             { auth_status: "in-process" },
             { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
           );
-          return successResponse(res, 200, "Broker Not Authorized", { broker_status: "unauthorized" })
+          return successResponse(res, 200, "Broker Not Authorized", {
+            broker_status: "unauthorized",
+          });
         }
-
-      }
-      else {
+      } else {
         await dd_broker.update(
           { auth_status: "in-process" },
           { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
@@ -287,28 +346,54 @@ const authenicationCSDLNSDL = async (req, res) => {
           isDeletedOrders: false,
         };
 
-        let orderDetails = await createRealTradingOrder(sellOrderObject, { productType: "INTRADAY" });
-        const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: orderDetails.createOrderList[0]?.broker_uid });
-        if (orderDetailsRes?.status == "open" || orderDetailsRes?.orderstatus == "open") {
+        let orderDetails = await createRealTradingOrder(sellOrderObject, {
+          productType: "INTRADAY",
+        });
+        const orderDetailsRes = await traTradingService.getOrderDetails({
+          broker_uid: orderDetails.createOrderList[0]?.broker_uid,
+        });
+        if (
+          orderDetailsRes?.status == "open" ||
+          orderDetailsRes?.orderstatus == "open"
+        ) {
           await dd_broker.update(
             { auth_status: "authorized" },
             { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
           );
+          let orderDetails = await createRealTradingOrder(sellOrderObject, {
+            productType: "INTRADAY",
+          });
+          const orderDetailsRes = await traTradingService.getOrderDetails({
+            broker_uid: orderDetails.createOrderList[0]?.broker_uid,
+          });
+          if (
+            orderDetailsRes?.status == "open" ||
+            orderDetailsRes?.orderstatus == "open"
+          ) {
+            await dd_broker.update(
+              { auth_status: "authorized" },
+              { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+            );
 
-          if (orderDetails?.createOrderList.length > 0) {
-            if (orderDetails.createOrderList[0].broker_gtt_id) {
-              await cancelGTTRealOrder(orderDetails.createOrderList[0]);
-            } else {
-              await cancelRealOrder(orderDetails.createOrderList[0]);
+            if (orderDetails?.createOrderList.length > 0) {
+              if (orderDetails.createOrderList[0].broker_gtt_id) {
+                await cancelGTTRealOrder(orderDetails.createOrderList[0]);
+              } else {
+                await cancelRealOrder(orderDetails.createOrderList[0]);
+              }
             }
+            return successResponse(res, 200, "Broker Authorized", {
+              broker_status: "authorized",
+            });
+          } else {
+            await dd_broker.update(
+              { auth_status: "not_authorized" },
+              { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+            );
+            return successResponse(res, 200, "Broker Not Authorized", {
+              broker_status: "unauthorized",
+            });
           }
-          return successResponse(res, 200, "Broker Authorized", { broker_status: "authorized" })
-        } else {
-          await dd_broker.update(
-            { auth_status: "not_authorized" },
-            { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
-          );
-          return successResponse(res, 200, "Broker Not Authorized", { broker_status: "unauthorized" })
         }
       }
     }
@@ -324,18 +409,23 @@ const authenicationCSDLNSDL = async (req, res) => {
       req.url
     );
   }
-}
+};
 
 const getAuthenicationCSDLNSDL = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const authStatus = await dd_broker.findOne({
       where: {
         reg_id: userId,
-        broker_name: "AngelOne"
-      }, raw: true
+        broker_name: "AngelOne",
+      },
+      raw: true,
     });
-    return res.status(200).send({ status: true, message: "Broker Authorized Status", data: { "broker_status": authStatus?.auth_status } });
+    return res.status(200).send({
+      status: true,
+      message: "Broker Authorized Status",
+      data: { broker_status: authStatus?.auth_status },
+    });
   } catch (error) {
     console.log(error);
     return errorResponse(
@@ -348,5 +438,9 @@ const getAuthenicationCSDLNSDL = async (req, res) => {
       req.url
     );
   }
-}
-module.exports = { toggleTradingMode, authenicationCSDLNSDL, getAuthenicationCSDLNSDL }
+};
+module.exports = {
+  toggleTradingMode,
+  authenicationCSDLNSDL,
+  getAuthenicationCSDLNSDL,
+};

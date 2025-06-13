@@ -66,6 +66,7 @@ const scheduleHourlyNotifications = (userId, userName, fcmTokens) => {
             message_template: messageText,
             sms_guid: smsGuid
         });
+        
         if (fcmTokens.length > 0) {
             await sendPushNotification(
                 fcmTokens,

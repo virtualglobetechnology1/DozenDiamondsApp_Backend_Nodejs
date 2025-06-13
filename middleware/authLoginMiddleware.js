@@ -21,12 +21,12 @@ const verifyUserToken = async (req, res, next) => {
     const currentIp = getClientIp(req);
     console.log(currentIp);
 
-    if (decoded.ip !== currentIp) {
-      return res.status(403).json({
-        status: false,
-        message: "IP address mismatch",
-      });
-    }
+    // if (decoded.ip !== currentIp) {
+    //   return res.status(403).json({
+    //     status: false,
+    //     message: "IP address mismatch",
+    //   });
+    // }
 
     const user = await dd_registrations.findOne({
       where: {

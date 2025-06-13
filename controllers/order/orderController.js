@@ -41,7 +41,7 @@ const TradingService = require("../../broker/tradingService");
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
     const tickerName = req.body.ticker_name;
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const orderList = await fetchAllOpenOrder(userId, tradingMode, tickerName);
     for (let order of orderList.orderList) {
@@ -69,7 +69,7 @@ const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
 };
 const getAllOpenOrderForFrontend = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const orderList = await fetchAllOpenOrder(userId, tradingMode);
     const orders = orderList.orderList;
@@ -119,7 +119,7 @@ const getAllCashHoldingOpenOrderForFrontend = async (req, res) => {
       return;
     }
 
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
 
     const tradingMode = req.current_trading_mode;
 
@@ -148,7 +148,7 @@ const getAllCashHoldingOpenOrderForFrontend = async (req, res) => {
 };
 const fetchAllClosedOrder = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const orderList = await dd_orders.findAll({
       where: {
@@ -185,7 +185,7 @@ const fetchAllClosedOrder = async (req, res) => {
 
 const fetchAllCanceledOrder = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const orderList = await dd_orders.findAll({
       where: {
@@ -211,10 +211,11 @@ const fetchAllCanceledOrder = async (req, res) => {
 };
 const downloadOrdersCsv = async (req, res) => {
   try {
+    const userId = req.userId;
     let result = [];
     let openOrders = await dd_orders.findAll({
       where: {
-        order_user_id: req.params.id,
+        order_user_id: userId,
         order_status: "OPEN",
         isDeletedOrders: false,
         order_trading_mode: req.current_trading_mode,
@@ -283,7 +284,7 @@ const downloadOrdersCsv = async (req, res) => {
     // console.log(filterOpenOrders);
 
     const userDetails = await dd_registrations.findOne({
-      where: { reg_id: parseInt(req.params.id) },
+      where: { reg_id: parseInt(userId) },
       raw: true,
     });
 
@@ -355,23 +356,12 @@ const downloadOrdersCsv = async (req, res) => {
 const createPartialOrder = async function (req, res) {
   try {
     const { order_id, lad_id, order_type, partial_order } = req.body;
+    // const order_id = order_;
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
         isDeleteLadImp: false,
       },
-      attributes: [
-        "lad_user_id",
-        "lad_ticker",
-        "lad_position_id",
-        "lad_id",
-        "lad_initial_buy_price",
-        "lad_trading_mode",
-        "lad_cash_gain",
-        "lad_name",
-        "lad_exchange",
-        "lad_ticker_id",
-      ],
     });
 
     if (!ladderDetails) {
@@ -385,8 +375,8 @@ const createPartialOrder = async function (req, res) {
     const stockData = await dd_user_stock.findOne({
       attributes: ["us_simulated_price"],
       where: {
-        user_id: ladderDetails?.dataValues?.lad_user_id,
-        us_ticker_id: ladderDetails?.dataValues?.lad_ticker_id,
+        user_id: ladderDetails?.lad_user_id,
+        us_ticker_id: ladderDetails.lad_ticker_id,
         isDeleteUserStock: false,
       },
       raw: true,
@@ -394,23 +384,24 @@ const createPartialOrder = async function (req, res) {
 
     const ltpStockPrice = await dd_stock.findOne({
       where: {
-        ticker_id: orderObject.order_ticker_id,
+        ticker_id: ladderDetails.lad_ticker_id,
       },
       attributes: ["ticker_price"],
       raw: true,
     });
 
+    const tradingMode = ladderDetails.lad_trading_mode; 
     let selectedStocksPrice;
     if (tradingMode === "REALTIME-PAPER") {
       selectedStocksPrice = ltpStockPrice.ticker_price;
-    }
-    else if (tradingMode === "SIMULATION-PAPER") {
+    } else if (tradingMode === "SIMULATION-PAPER") {
       selectedStocksPrice = stockData.us_simulated_price;
-    }
-    else if (tradingMode === "REAL") {
-      const user = { broker: "AngelOne", userId: ladderDetails.lad_user_id }
+    } else if (tradingMode === "REAL") {
+      const user = { broker: "AngelOne", userId: ladderDetails.lad_user_id };
       const traTradingService = new TradingService(user);
-      const ltp_data = await traTradingService.getLatestPrice(ladderDetails.lad_ticker_id);
+      const ltp_data = await traTradingService.getLatestPrice(
+        ladderDetails.lad_ticker_id
+      );
       selectedStocksPrice = ltp_data.ltp;
     }
 
@@ -498,7 +489,6 @@ const createPartialOrder = async function (req, res) {
           user_id: ladderDetails?.dataValues?.lad_user_id,
           trading_mode: ladderDetails?.dataValues?.lad_trading_mode,
         },
-        raw: true,
       });
 
       const lastExecutedOrder = await dd_orders.findOne({
@@ -514,7 +504,7 @@ const createPartialOrder = async function (req, res) {
 
       const orderObject = {
         order_type: order_type,
-        recent_run: recentRun?.dataValues?.recent_run_id,
+        // recent_run: recentRun?.dataValues?.recent_run_id,
         order_status: "OPEN",
         order_user_id: ladderDetails?.dataValues?.lad_user_id,
         order_position_id: ladderDetails?.dataValues?.lad_position_id,
@@ -535,6 +525,7 @@ const createPartialOrder = async function (req, res) {
         order_follow_up: isNoFollowUpOrder
           ? "PARTIAL_NO_FOLLOW_UP"
           : "Buy&Sell",
+        previous_ladder_order_id: orderToCancel.previous_ladder_order_id,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
@@ -593,15 +584,16 @@ const createPartialOrder = async function (req, res) {
       const jsonData = {};
 
       if (order_type == "SELL") {
-        jsonData.sell_entry = convertToCurrency(orderObject.order_open_price);
+        jsonData.sell_entry = convertToCurrency(orderDetails.createOrderList[0].order_open_price);
         jsonData.sellQuantity = convertToUnits(orderObject.order_units);
       } else {
-        jsonData.buy_entry = convertToCurrency(orderObject.order_open_price);
+        jsonData.buy_entry = convertToCurrency(orderDetails.createOrderList[0].order_open_price);
         jsonData.buyQuantity = convertToUnits(orderObject.order_units);
       }
 
       await create_user_activity(
-        `${orderObject.order_stock_name} ${order_type == "SELL" ? "Sell" : "Buy"
+        `${orderObject.order_stock_name} ${
+          order_type == "SELL" ? "Sell" : "Buy"
         } Order Created. ${orderDetails.createOrderList[0].order_id}`,
         orderObject.order_user_id,
         orderObject.order_ladder_id,
@@ -615,16 +607,12 @@ const createPartialOrder = async function (req, res) {
     }
     successResponse(res, 200, "Successfully created partial order");
   } catch (error) {
-    return errorResponse(
-      res,
-      error,
-      req.url
-    );
+    return errorResponse(res, error, req.url);
   }
 };
 const downloadExecutedOrderCSV = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
 
     const { lad_id, stock_name } = req.body;
     const admin_id = req?.body?.admin_id;
@@ -675,7 +663,7 @@ const downloadExecutedOrderCSV = async (req, res) => {
 };
 const downloadAllOrderCSV = async (req, res) => {
   try {
-    const user_id = convertToUnits(req.params.id);
+    const user_id = convertToUnits(req.userId);
 
     const { lad_id, stock_name } = req.body;
     const admin_id = req?.body?.admin_id;

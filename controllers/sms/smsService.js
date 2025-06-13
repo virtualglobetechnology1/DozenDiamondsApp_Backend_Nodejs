@@ -15,11 +15,11 @@ const SMS_API_CONFIG = {
 
 async function sendSMS(recipientPhone, messageText) {
   const { clientId, clientPassword, senderId, apiUrl, dlrUrl, udh } = SMS_API_CONFIG;
-
+  const sanitizedPhone = recipientPhone.replace(/[^0-9]/g, "");
   const params = {
     clientid: clientId,
     clientpassword: clientPassword,
-    to: recipientPhone,
+    to: sanitizedPhone,
     text: messageText,
     from: senderId,
     'dlr-url': dlrUrl,

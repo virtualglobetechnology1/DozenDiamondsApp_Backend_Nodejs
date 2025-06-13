@@ -1,5 +1,5 @@
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { dd_user_configurations } = require("../../util/associations");
+const { dd_user_configurations, dd_registrations } = require("../../util/associations");
 const {
   errorResponse,
   BadRequestError,
@@ -63,7 +63,16 @@ module.exports = {
       if (!checkBrokerExits) {
         userConfig.broker_id = null;
       }
+
+      const checkSMSVerfiy = await dd_registrations.findOne({
+        attributes:["reg_sms_verify"],
+        where:{
+          reg_id:userId
+        },
+        raw:true   
+      })
     userConfig.broker_expired= checkBrokerExits?.broker_warning_status;
+    userConfig.phone_number_verify = checkSMSVerfiy?.reg_sms_verify == 1 ? true:false
       console.log(userConfig, "userConfig");
       return successResponse(
         res,
