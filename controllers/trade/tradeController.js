@@ -16,19 +16,12 @@ const {
   fetchAllOpenOrder,
   executeOrderForSimulation,
 } = require("../order/orderMethods");
-const { processOrderTrade, findPreviousTradeId } = require("./tradeMethods");
-const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
-const {
-  createOrder,
-  updateOrderStatusParameters,
-} = require("../order/orderMethods");
+const { findPreviousTradeId } = require("./tradeMethods");
+const { createOrder } = require("../order/orderMethods");
 const { convertToCurrency } = require("../reuse/conversion");
 const { create_user_activity } = require("../activity/activityMethods");
 const nodemailer = require("../nodemailer");
-const {
-  calculateCashGain,
-  calculateExtraCashGenerated,
-} = require("../calculations/calculations");
+
 const {
   createRealTradingOrder,
 } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
@@ -38,16 +31,12 @@ const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
 const { Sequelize, Op } = require("sequelize");
-const { dd_broker } = require("../../models/broker/brokerModel");
 const TradingService = require("../../broker/tradingService");
-const {
-  angelOneFundsAndMarginsMethod,
-} = require("../brokerApis/angelOneApis/angelOneMethods");
 
 const fetchAllUnsettledTradesPostMethod = async (req, res) => {
   try {
     const tickerName = req.body.ticker_name;
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     let tradeDetails = {};
     if (tickerName == null) {
@@ -121,7 +110,7 @@ const fetchAllUnsettledTradesPostMethod = async (req, res) => {
 
 const fetchAllUnsettledTrades = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const tradeDetails = await dd_trades.findAll({
       where: {
@@ -182,8 +171,8 @@ const fetchAllUnsettledTrades = async (req, res) => {
 
 const replicateTradeController = async function (req, res) {
   try {
-    const { id } = req.params;
-    const trade_user_id = id;
+    const { userId } = req;
+    const trade_user_id = userId;
     const { trade_id, unit, follow_up_price } = req.body;
     const tradingMode = req.current_trading_mode;
 
@@ -216,7 +205,7 @@ const replicateTradeController = async function (req, res) {
       convertToCurrency(trade.trade_execution_price) * convertToUnits(unit);
 
     if (tradingMode == "REAL") {
-      const userId = convertToUnits(req.params.id);
+      const userId = convertToUnits(req.userId);
       const user = { broker: "AngelOne", userId: userId };
       const traTradingService = new TradingService(user);
       const fundsAndMarginData = await traTradingService.getFundsAndMargin();
@@ -484,8 +473,8 @@ const replicateTradeController = async function (req, res) {
 
 const reduceTradeController = async function (req, res) {
   try {
-    const { id } = req.params;
-    const trade_user_id = id;
+    const { userId } = req;
+    const trade_user_id = userId;
     const { trade_id, unit, price } = req.body;
 
     const trade = await dd_trades.findOne({
@@ -839,6 +828,7 @@ const reduceTradeController = async function (req, res) {
 
 const downloadTradeCsv = async (req, res) => {
   try {
+    const userId = convertToUnits(req.userId);
     let tradeData = await dd_trades.findAll({
       attributes: [
         "trade_status",
@@ -857,7 +847,7 @@ const downloadTradeCsv = async (req, res) => {
         "trade_extra_cash_generated",
       ],
       where: {
-        trade_user_id: req.params.id,
+        trade_user_id: userId,
         trade_trading_mode: req.current_trading_mode,
         isDeleteTrade: false,
       },
@@ -894,9 +884,8 @@ const downloadTradeCsv = async (req, res) => {
       Trade_Unsettled_Units: trade.trade_unsettled_trade_units,
       Trade_Extra_Cash_Generated: trade.trade_extra_cash_generated,
     }));
-
     const userDetails = await dd_registrations.findOne({
-      where: { reg_id: req.params.id },
+      where: { reg_id: userId },
       raw: true,
     });
 

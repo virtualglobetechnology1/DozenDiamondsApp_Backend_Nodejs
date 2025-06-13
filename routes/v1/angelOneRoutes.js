@@ -3,63 +3,218 @@ const angelOneRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
-const { angelOneCustomerLogin, angelOneCustomerPortfolioGetHoldings, getAngelOneCustomerPortfolioGetAllHoldings, getAngelOneCustomerPortfolioGetPosition, convertPositionAngelOneCustomerPortfolio, getAngelOnePlaceOrder, getAngelOneModifyOrder, angelOneCancelOrder, angelOneOrderBook, getAngelOneTradeBook, getAngelOneLTPData, getAngelOneIndividualOrderStatus, getAngelOneLiveMarketData, angelOneFundsAndMargins, angelOneCustomerProfile, angelOneLogout, angelOneCreateRule, angelOneRuleDetails, angelOneCancelRule, angelOneRuleList, handleAngelOneOrderStatusWS, getAngelOnePreviousDayCloseTickerPrice, angelOneCustomerReLogin  } = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
+const {
+  angelOneCustomerLogin,
+  angelOneCustomerPortfolioGetHoldings,
+  getAngelOneCustomerPortfolioGetAllHoldings,
+  getAngelOneCustomerPortfolioGetPosition,
+  convertPositionAngelOneCustomerPortfolio,
+  getAngelOnePlaceOrder,
+  getAngelOneModifyOrder,
+  angelOneCancelOrder,
+  angelOneOrderBook,
+  getAngelOneTradeBook,
+  getAngelOneLTPData,
+  getAngelOneIndividualOrderStatus,
+  getAngelOneLiveMarketData,
+  angelOneFundsAndMargins,
+  angelOneCustomerProfile,
+  angelOneLogout,
+  angelOneCreateRule,
+  angelOneRuleDetails,
+  angelOneCancelRule,
+  angelOneRuleList,
+  handleAngelOneOrderStatusWS,
+  getAngelOnePreviousDayCloseTickerPrice,
+  angelOneCustomerReLogin,
+} = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
-angelOneRouter.use(
-  "/user/:id",
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerLogin",
   auth,
   isAuthenticated,
-  checkCurrentTradingMode
+  checkCurrentTradingMode,
+  angelOneCustomerLogin
 );
 
-angelOneRouter.post('/user/:id/angelOneCustomerLogin', angelOneCustomerLogin);
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerReLogin",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneCustomerReLogin
+);
 
-angelOneRouter.post('/user/:id/angelOneCustomerReLogin', angelOneCustomerReLogin);
+angelOneRouter.get(
+  "/user/:id/angelOneCustomerFundsAndMargins",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneFundsAndMargins
+);
 
-angelOneRouter.get('/user/:id/angelOneCustomerFundsAndMargins', angelOneFundsAndMargins)
+angelOneRouter.get(
+  "/user/:id/angelOneCustomerProfile",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneCustomerProfile
+);
 
-angelOneRouter.get('/user/:id/angelOneCustomerProfile', angelOneCustomerProfile)
-
-angelOneRouter.post('/user/:id/angelOneCustomerLogout', angelOneLogout)
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerLogout",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneLogout
+);
 
 //Protflio and Holdings
 
-angelOneRouter.get('/user/:id/angelOneCustomerPortfolioGetHoldings', angelOneCustomerPortfolioGetHoldings)
+angelOneRouter.get(
+  "/user/:id/angelOneCustomerPortfolioGetHoldings",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneCustomerPortfolioGetHoldings
+);
 
-angelOneRouter.get('/user/:id/angelOneCustomerPortfolioGetAllHoldings', getAngelOneCustomerPortfolioGetAllHoldings)
+angelOneRouter.get(
+  "/user/:id/angelOneCustomerPortfolioGetAllHoldings",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOneCustomerPortfolioGetAllHoldings
+);
 
-angelOneRouter.get('/user/:id/angelOneCustomerPortfolioGetPosition', getAngelOneCustomerPortfolioGetPosition)
+angelOneRouter.get(
+  "/user/:id/angelOneCustomerPortfolioGetPosition",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOneCustomerPortfolioGetPosition
+);
 
-angelOneRouter.post('/user/:id/angelOneCustomerPortfolioConvertPosition', convertPositionAngelOneCustomerPortfolio)
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerPortfolioConvertPosition",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  convertPositionAngelOneCustomerPortfolio
+);
 
 // Orders
 
-angelOneRouter.post('/user/:id/angelOneCustomerPortfolioPlaceOrder', getAngelOnePlaceOrder)
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerPortfolioPlaceOrder",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOnePlaceOrder
+);
 
-angelOneRouter.post('/user/:id/angelOneCustomerPortfolioModifyOrder', getAngelOneModifyOrder)
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerPortfolioModifyOrder",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOneModifyOrder
+);
 
-angelOneRouter.post('/user/:id/angelOneCustomerPortfolioCancelOrder', angelOneCancelOrder)
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerPortfolioCancelOrder",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneCancelOrder
+);
 
-angelOneRouter.get('/user/:id/angelOneCustomerOrderbook', angelOneOrderBook)
+angelOneRouter.get(
+  "/user/:id/angelOneCustomerOrderbook",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneOrderBook
+);
 
-angelOneRouter.get('/user/:id/angelOneCustomerTradebook', getAngelOneTradeBook)
+angelOneRouter.get(
+  "/user/:id/angelOneCustomerTradebook",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOneTradeBook
+);
 
-angelOneRouter.post('/user/:id/angelOneCustomerGetLTPData', getAngelOneLTPData)
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerGetLTPData",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOneLTPData
+);
 
-angelOneRouter.post('/user/:id/angelOneCustomerIndividualOrderStatus', getAngelOneIndividualOrderStatus)
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerIndividualOrderStatus",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOneIndividualOrderStatus
+);
 
-angelOneRouter.post('/user/:id/angelOneCustomerLiveMarketData', getAngelOneLiveMarketData);
+angelOneRouter.post(
+  "/user/:id/angelOneCustomerLiveMarketData",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOneLiveMarketData
+);
 
-angelOneRouter.post('/user/:id/order/angelOneCreateRule', angelOneCreateRule);
+angelOneRouter.post(
+  "/user/:id/order/angelOneCreateRule",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneCreateRule
+);
 
-angelOneRouter.post('/user/:id/order/angelOneRuleDetails', angelOneRuleDetails);
+angelOneRouter.post(
+  "/user/:id/order/angelOneRuleDetails",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneRuleDetails
+);
 
-angelOneRouter.post('/user/:id/order/angelOneRuleList', angelOneRuleList);
+angelOneRouter.post(
+  "/user/:id/order/angelOneRuleList",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneRuleList
+);
 
-angelOneRouter.post('/user/:id/order/angelOneCancelRule', angelOneCancelRule);
+angelOneRouter.post(
+  "/user/:id/order/angelOneCancelRule",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneCancelRule
+);
 
-angelOneRouter.post('/user/:id/order/handleAngelOneOrderStatusWS', handleAngelOneOrderStatusWS );
+angelOneRouter.post(
+  "/user/:id/order/handleAngelOneOrderStatusWS",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  handleAngelOneOrderStatusWS
+);
 
-angelOneRouter.post('/user/:id/getAngelOnePreviousDayCloseTickerPrice', getAngelOnePreviousDayCloseTickerPrice);
+angelOneRouter.post(
+  "/user/:id/getAngelOnePreviousDayCloseTickerPrice",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  getAngelOnePreviousDayCloseTickerPrice
+);
 
 module.exports = angelOneRouter;

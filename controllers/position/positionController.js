@@ -88,7 +88,7 @@ const TradingService = require("../../broker/tradingService");
 
 const fetchAllOpenPositions = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
 
     const positionDetails = await dd_positions.findAll({
@@ -164,7 +164,7 @@ const fetchAllOpenPositions = async (req, res) => {
 const fetchAllOpenPositionsPostMethod = async (req, res) => {
   try {
     const tickerName = req.body.ticker_name;
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     let positionDetails = {};
     if (tickerName == null) {
@@ -691,7 +691,7 @@ const closePosition = async (req, res) => {
 
 const ClosePositions = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const { postnId, productType, limitPrice } = req.body;
 
     const laders = await dd_ladders_implementation.findAll({
@@ -1103,9 +1103,10 @@ const ClosePositions = async (req, res) => {
 };
 const downloadPositionCsv = async (req, res) => {
   try {
+    const userId = parseInt(req.userId);
     let userAllPositions = await dd_positions.findAll({
       where: {
-        postn_user_id: parseInt(req.params.id),
+        postn_user_id: userId,
         postn_position_status: "OPEN",
         isDeletedPosition: false,
         postn_trading_mode: req.current_trading_mode,
@@ -1142,7 +1143,7 @@ const downloadPositionCsv = async (req, res) => {
       let currentPrice = await dd_user_stock.findOne({
         where: {
           us_ticker_id: position.postn_ticker_id,
-          user_id: parseInt(req.params.id),
+          user_id: userId,
           isDeleteUserStock: false,
         },
         attributes: ["us_simulated_price"],
@@ -1154,7 +1155,7 @@ const downloadPositionCsv = async (req, res) => {
       // Fetch ladder details
       let ladderDetails = await dd_ladders_implementation.findOne({
         where: {
-          lad_user_id: parseInt(req.params.id),
+          lad_user_id: userId,
           lad_ticker: position.postn_ticker,
           lad_trading_mode: req.current_trading_mode,
         },
@@ -1184,7 +1185,7 @@ const downloadPositionCsv = async (req, res) => {
 
     // Fetch user details for email
     const userDetails = await dd_registrations.findOne({
-      where: { reg_id: parseInt(req.params.id) },
+      where: { reg_id: userId },
       raw: true,
     });
 

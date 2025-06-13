@@ -50,6 +50,7 @@ const TradingService = require("../../broker/tradingService");
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
 const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
+const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
 
 const updateLadderParameters = async (
   ladId,
@@ -871,9 +872,10 @@ const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
 const checkLadderLimitForUser = async (tradingMode, userId) => {
   try {
 
-    const checkSubscribePlan = await dd_subscriptions.findOne({ where: { reg_id: userId }, raw: true })
-    if (checkSubscribePlan?.status == "created") {
-      const planDetails = await dd_subscription_plans.findOne({ where: { subscription_id: checkSubscribePlan?.razorpay_plan_id } , raw:true})
+    const checkSubscribePlan = await dd_razorpay_transactions.findOne({ where: { reg_id: userId  , status: "paid"}, raw: true })
+    console.log("checkSubscribePlan", checkSubscribePlan?.status);
+    if (checkSubscribePlan?.status == "paid") {
+      // const planDetails = await dd_subscription_plans.findOne({ where: { subscription_id: checkSubscribePlan?.razorpay_plan_id } , raw:true})
       const activeLadderCount = await dd_ladders_implementation.count({
         where: {
           lad_user_id: userId,
@@ -883,19 +885,40 @@ const checkLadderLimitForUser = async (tradingMode, userId) => {
           lad_deleted: false,
         },
       });
+
+      console.log("activeLadderCount", activeLadderCount);
           
-       const allowedLimit = planDetails?.subscription_plan_amount === 300 ? 2 : 15
-        console.log(activeLadderCount , allowedLimit ,"activeLadderCount")
-       if (activeLadderCount >= allowedLimit) {
-        console.log(`You can create a maximum of ${allowedLimit} active ladders for this subscription plan`)
-       throw new Error(`You can create a maximum of ${allowedLimit} active ladders for this subscription plan`);
-       } 
-     return true
-  }
+     const amount = Number(checkSubscribePlan[0]?.amount); 
+
+      let allowedLimit;
+        if (amount === 300) {
+        allowedLimit = 2;
+      } else if (amount === 1000) {
+        allowedLimit = 10;
+      } else if (amount === 3000) {
+        allowedLimit = 15;
+      } else if (amount === 5000) {
+        allowedLimit = Infinity; // No limit
+      } else {
+        allowedLimit = 0; // Unknown/unsupported plan
+      }
+ 
+       console.log("activeLadderCount", activeLadderCount,amount);
+
+       if (allowedLimit !== Infinity && activeLadderCount >= allowedLimit) {
+        throw new Error(`You can create a maximum of ${allowedLimit} active ladders for this subscription plan`);
+      }
+
+      return true;
+  }   else {
+      throw new Error("No active subscription found for this user.");
+    }
   } catch (error) {
     throw error;
   }
 }
+
+
 
 module.exports = {
   findNameAndExchange,

@@ -1,6 +1,5 @@
 const express = require("express");
 const simulationRoutes = express.Router();
-const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -11,17 +10,16 @@ const {
 } = require("../../controllers/ladder/ladderController");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 
-simulationRoutes.use(
-  "/user/:id/",
-  auth,
-  isAuthenticated,
+simulationRoutes.post(
+  "/user/:id/simulate-stock/price",
   validateTradingIsEnable,
-  checkCurrentTradingMode
+  checkCurrentTradingMode,
+  simualteTickerPrice
 );
-
-simulationRoutes.post("/user/:id/simulate-stock/price", simualteTickerPrice);
 simulationRoutes.get(
   "/user/:id/active-simulator-tickers/fetch",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
   fetchAllActiveSimulationTickers
 );
 

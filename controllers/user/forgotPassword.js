@@ -584,9 +584,13 @@ module.exports = {
     }
   },
 
-  smsV: async (phone, res) => {
+
+  smsV: async (req, res) => {
+    let updatePassResetToken;
     try {
-      let user = await dd_registrations.findOne({ where: { reg_mobile: phone } });
+      const {id} = req.params
+      let user = await dd_registrations.findOne({ where: { reg_id: id } ,raw:true});
+
       if (!user) {
         return res.status(400).send({
           status: false,
@@ -604,23 +608,28 @@ module.exports = {
         .createHash("sha256")
         .update(gOpt)
         .digest("hex");
+
       console.log(resetPasswordOtp)
       let passWordResetTokenExp = addTimeInUtc(currentTime()).add(10, "minute");
 
       console.log("gOpt", gOpt, passWordResetTokenExp)
 
       // make sure we need to create another column to store smsToken.
-      let updatePassResetToken = await user.update(
+
+       await dd_registrations.update(
+
         {
           reg_sms_otp: resetPasswordOtp,
           reg_sms_otp_exp: passWordResetTokenExp,
         },
-        { where: { reg_mobile: phone } }
+        { where: { reg_mobile: user?.reg_mobile } }
+
       );
 
       const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds`;
 
-      const smsResponse = await sendSMS(phone, messageText);
+      const smsResponse = await sendSMS(user?.reg_mobile , messageText);
+
       console.log("SMS Response:", smsResponse);
       const paramsObj = new URLSearchParams(smsResponse);
       const smsGuid = paramsObj.get('guid');
@@ -657,15 +666,22 @@ module.exports = {
       });
     }
   },
-  smsVerify: async (res, req) => {
+
+  smsVerify: async (req,res ) => {
     try {
-      const verifySmsOtp = req.params.otp
-      let token = crypto.createHash("sha256").update(verifySmsOtp).digest("hex");
+      
+      const {id} = req.params
+      const { otp } = req.body
+      console.log("id",id, otp )
+      let token = crypto.createHash("sha256").update(otp).digest("hex");
+
       //  console.log("token",token)
       let user = await dd_registrations.findOne({
         where: {
           reg_sms_otp: token,
           reg_sms_otp_exp: { [Op.gt]: currentTime() },
+          reg_id:id
+
         },
         raw: true,
       });

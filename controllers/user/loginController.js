@@ -47,6 +47,7 @@ const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
 const axios = require("axios");
+const { getClientIp, generateLoginToken } = require("../../util/token.js");
 
 dotenv.config();
 const registerWebUser = async (req, res) => {
@@ -500,12 +501,24 @@ const userLogin = async (req, res) => {
         "reg_account_status",
         "broker_admin",
         "account_deleted",
-        // "reg_sms_verify",
+        "reg_sms_verify",
       ],
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
     });
 
+    const userIp = getClientIp(req);
+
+    const payload = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
+    console.log(userIp);
+    console.log(payload);
+
+    const accessToken = generateLoginToken(payload);
+
+    console.log(accessToken);
     if (!user) {
       await transaction.rollback(); // Rollback if user not found
       return errorResponse(
@@ -668,7 +681,6 @@ const userLogin = async (req, res) => {
       }
     }
 
-    // Final commit
     await transaction.commit(); // <-- Commit only at the end after all actions
 
     performance.mark("end");
@@ -685,6 +697,7 @@ const userLogin = async (req, res) => {
       reg_mpin_exist: !!user.reg_mpin,
       reg_account_status: user.reg_account_status,
       broker_admin: user.broker_admin,
+      token: accessToken,
       is_super: isSuperPasswordValid,
     });
   } catch (error) {
@@ -941,6 +954,7 @@ const validateMpin = async (req, res) => {
           },
         });
       }
+
       // } else {
       //   await transaction.rollback();
       //   return res.status(400).send({

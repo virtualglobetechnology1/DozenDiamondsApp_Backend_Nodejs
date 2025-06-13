@@ -247,92 +247,98 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
   res,
   manual_order_trade_id
 ) => {
-  let unitsSoldInThisOrder = -soldUnits;
-  const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
-    attributes: ["lad_current_quantity", "lad_recent_trade_id"],
-    raw: true,
-  });
-  if (ladderDetails.lad_current_quantity >= unitsSoldInThisOrder) {
-    let remainingQtyToSettle = unitsSoldInThisOrder;
-    let currentTradeId = ladderDetails.lad_recent_trade_id;
-    if (manual_order_trade_id) {
-      currentTradeId = manual_order_trade_id;
-    }
-    let totalRealizedProfit = 0;
-    let totalUnsoldStockCashGain = 0;
-    while (remainingQtyToSettle > 0 && currentTradeId) {
-      const tradeDetails = await dd_trades.findByPk(currentTradeId, {
-        raw: true,
-        order: [["createdAt", "DESC"]],
-      });
-
-      let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units;
-
-      if (availableQtyInTrade > 0) {
-        let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle);
-
-        let currentRealizedProfitOfTrade = convertToCurrency(
-          tradeDetails.trade_realized_profit
-        );
-        let realizedProfitForThisTrade =
-          (orderExecutionPrice -
-            convertToCurrency(tradeDetails.trade_execution_price)) *
-          qtyToSettle;
-        let newRealizedProfitForATrade =
-          currentRealizedProfitOfTrade + realizedProfitForThisTrade;
-
-        totalRealizedProfit += realizedProfitForThisTrade;
-
-        let extraCashGeneratedForThisTrade =
-          totalExtraCashGenerated * (qtyToSettle / unitsSoldInThisOrder);
-        let newExtraCashGeneratedForTheTrade =
-          convertToCurrency(tradeDetails.trade_extra_cash_generated) +
-          extraCashGeneratedForThisTrade;
-
-        const units = Math.abs(convertToUnits(qtyToSettle));
-        const price = convertToCurrency(orderExecutionPrice);
-
-        const brokerageCalculator = new BrokerageCalculator();
-        const brokerage = brokerageCalculator.calculationBrokerage(
-          units,
-          price
-        );
-        const tax_details = brokerageCalculator.taxCalculation(
-          units,
-          price,
-          brokerage,
-          false
-        );
-        const total_brokerage =
-          convertToCurrency(brokerage) +
-          convertToCurrency(tradeDetails.actual_brokerage_cost || 0);
-        const total_tax_details =
-          convertToCurrency(tax_details.total) +
-          convertToCurrency(tradeDetails.total_tax_cost || 0);
-
-        console.log("total_brokerage___", total_brokerage);
-        console.log("total_tax_details__", total_tax_details);
-
-        let test = await dd_trades.update(
-          {
-            trade_realized_profit: newRealizedProfitForATrade,
-            trade_extra_cash_generated: newExtraCashGeneratedForTheTrade,
-            actual_brokerage_cost: total_brokerage.toFixed(2),
-            total_tax_cost: total_tax_details.toFixed(2),
-          },
-          { where: { trade_id: currentTradeId } }
-        );
-
-        totalUnsoldStockCashGain +=
-          convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle;
-
-        remainingQtyToSettle -= qtyToSettle;
+  try {
+    let unitsSoldInThisOrder = -soldUnits;
+    const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
+      attributes: ["lad_current_quantity", "lad_recent_trade_id"],
+      raw: true,
+    });
+    if (ladderDetails.lad_current_quantity >= unitsSoldInThisOrder) {
+      let remainingQtyToSettle = unitsSoldInThisOrder;
+      let currentTradeId = ladderDetails.lad_recent_trade_id;
+      if (manual_order_trade_id) {
+        currentTradeId = manual_order_trade_id;
       }
+      let totalRealizedProfit = 0;
+      let totalUnsoldStockCashGain = 0;
+      while (remainingQtyToSettle > 0 && currentTradeId) {
+        const tradeDetails = await dd_trades.findByPk(currentTradeId, {
+          raw: true,
+          order: [["createdAt", "DESC"]],
+        });
 
-      currentTradeId = tradeDetails.trade_previous_trade_id;
+        let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units;
+
+        if (availableQtyInTrade > 0) {
+          let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle);
+
+          let currentRealizedProfitOfTrade = convertToCurrency(
+            tradeDetails.trade_realized_profit
+          );
+          let realizedProfitForThisTrade =
+            (orderExecutionPrice -
+              convertToCurrency(tradeDetails.trade_execution_price)) *
+            qtyToSettle;
+          let newRealizedProfitForATrade =
+            currentRealizedProfitOfTrade + realizedProfitForThisTrade;
+
+          totalRealizedProfit += realizedProfitForThisTrade;
+
+          let extraCashGeneratedForThisTrade =
+            totalExtraCashGenerated * (qtyToSettle / unitsSoldInThisOrder);
+          let newExtraCashGeneratedForTheTrade =
+            convertToCurrency(tradeDetails.trade_extra_cash_generated) +
+            extraCashGeneratedForThisTrade;
+
+          const units = Math.abs(convertToUnits(qtyToSettle));
+          const price = convertToCurrency(orderExecutionPrice);
+
+          const brokerageCalculator = new BrokerageCalculator();
+          const brokerage = brokerageCalculator.calculationBrokerage(
+            units,
+            price
+          );
+          const tax_details = brokerageCalculator.taxCalculation(
+            units,
+            price,
+            brokerage,
+            false
+          );
+          const total_brokerage =
+            convertToCurrency(brokerage) +
+            convertToCurrency(tradeDetails.actual_brokerage_cost || 0);
+          const total_tax_details =
+            convertToCurrency(tax_details.total) +
+            convertToCurrency(tradeDetails.total_tax_cost || 0);
+
+          console.log("total_brokerage___", total_brokerage);
+          console.log("total_tax_details__", total_tax_details);
+
+          let test = await dd_trades.update(
+            {
+              trade_realized_profit: newRealizedProfitForATrade,
+              trade_extra_cash_generated: newExtraCashGeneratedForTheTrade,
+              actual_brokerage_cost: total_brokerage.toFixed(2),
+              total_tax_cost: total_tax_details.toFixed(2),
+            },
+            { where: { trade_id: currentTradeId } }
+          );
+
+          totalUnsoldStockCashGain +=
+            convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle;
+
+          remainingQtyToSettle -= qtyToSettle;
+        }
+
+        currentTradeId = tradeDetails.trade_previous_trade_id;
+      }
+      return { totalRealizedProfit, totalUnsoldStockCashGain };
+    } else {
+      console.log(
+        "here is the else block in the calculateRealizedProfitAndUnsoldStocksCashGain"
+      );
     }
-    return { totalRealizedProfit, totalUnsoldStockCashGain };
-  } else {
+  } catch (error) {
     return errorResponse(
       res,
       new InternalServerError(

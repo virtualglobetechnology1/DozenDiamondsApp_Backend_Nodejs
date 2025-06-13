@@ -43,9 +43,14 @@ const {
   angelOneWebsocketOrderStatus,
 } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
 const { notificationQueue } = require("../../../checkQueue");
-const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
+const moment = require("moment-timezone");
+const {
+  dd_user_account_details,
+} = require("../../../models/userAcount/userAccountModel");
 const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
-const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
+const {
+  handleAngelOneErrorStatus,
+} = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
 
 const angelOneCustomerLogin = async (req, res) => {
   try {
@@ -75,7 +80,10 @@ const angelOneCustomerLogin = async (req, res) => {
 
     if (data?.status == "302") {
       const { jwtToken, refreshToken, feedToken } = data?.data;
-      const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "AngelOne" }, raw: true })
+      const isBrokerIdPresent = await dd_broker.findOne({
+        where: { reg_id: userId, broker_name: "AngelOne" },
+        raw: true,
+      });
 
       if (isBrokerIdPresent == null) {
         const brokerDetail = await dd_broker.create({
@@ -85,16 +93,18 @@ const angelOneCustomerLogin = async (req, res) => {
             client_code: client_code,
             password: password,
             totp: totp,
-            api_key: api_key
-
+            api_key: api_key,
           },
           broker_other_details: {
             jwtToken: data?.data?.jwtToken,
             refreshToken: data?.data?.refreshToken,
-            feedToken: data?.data?.feedToken
-          }
-        })
-        const isBrokerIdUpdated = await dd_user_configurations.update({ broker_id: brokerDetail.dataValues?.broker_id }, { where: { reg_id: userId } })
+            feedToken: data?.data?.feedToken,
+          },
+        });
+        const isBrokerIdUpdated = await dd_user_configurations.update(
+          { broker_id: brokerDetail.dataValues?.broker_id },
+          { where: { reg_id: userId } }
+        );
         //    await notificationQueue.add(
         //         `notification:${userId}`,
         //         { delay: 20 * 60 * 60 * 1000  },
@@ -107,13 +117,13 @@ const angelOneCustomerLogin = async (req, res) => {
               client_code: client_code,
               password: password,
               totp: totp,
-              api_key: api_key
+              api_key: api_key,
             },
             broker_other_details: {
               jwtToken: data?.data?.jwtToken,
               refreshToken: data?.data?.refreshToken,
-              feedToken: data?.data?.feedToken
-            }
+              feedToken: data?.data?.feedToken,
+            },
           },
           {
             where: { reg_id: userId, broker_name: "AngelOne" },
@@ -128,15 +138,16 @@ const angelOneCustomerLogin = async (req, res) => {
       const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL; // define in env/config
       const headers = ANGEL_ONE_HEADER(jwtToken, api_key);
 
-
       const response = await fetch(fundsUrl, {
-        method: 'GET',
-        headers
+        method: "GET",
+        headers,
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new InternalServerError(`HTTP error ${response.status}: ${errorText}`);
+        throw new InternalServerError(
+          `HTTP error ${response.status}: ${errorText}`
+        );
       }
 
       const recent_run = await dd_recent_run.findOne({
@@ -151,11 +162,15 @@ const angelOneCustomerLogin = async (req, res) => {
       console.log("unallocatedCash", unallocatedCash);
 
       if (unallocatedCash !== undefined) {
-        const accountExists =  await dd_user_account_details.findOne({
-           where: { account_user_id: userId, account_trading_mode: "REAL" , isAccountDetailsDeleted:0 }, 
-           raw:true
-           })
-        console.log("accountExists",accountExists)
+        const accountExists = await dd_user_account_details.findOne({
+          where: {
+            account_user_id: userId,
+            account_trading_mode: "REAL",
+            isAccountDetailsDeleted: 0,
+          },
+          raw: true,
+        });
+        console.log("accountExists", accountExists);
         if (!accountExists) {
           await dd_user_account_details.create({
             account_user_id: userId,
@@ -165,20 +180,17 @@ const angelOneCustomerLogin = async (req, res) => {
             account_unallocated_cash: unallocatedCash,
             account_cash_for_new_ladders: unallocatedCash,
             account_trading_mode: "REAL",
-            recent_run: recent_run?.recent_run_id
+            recent_run: recent_run?.recent_run_id,
           });
-        } 
-        
+        }
       }
 
-
-      return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
+      return successResponse(res, 200, "Success", { broker_name: "AngelOne" });
     } else {
       throw new BadRequestError(data?.data);
       // return errorResponse(res, 400, data?.data, data?.status?.data)
     }
-  }
-  catch (error) {
+  } catch (error) {
     console.log(error);
     return errorResponse(
       res,
@@ -186,7 +198,7 @@ const angelOneCustomerLogin = async (req, res) => {
       req.url
     );
   }
-}
+};
 
 const angelOneCustomerReLogin = async (req, res) => {
   try {
@@ -280,8 +292,12 @@ const angelOneCustomerProfile = async (req, res) => {
       headers: headers,
     });
     const data = await response.json();
+    console.log("data1422", data);
     if (data?.message == "SUCCESS") {
-      return res.status(200).send({ data: data });
+      data.data.lastlogintime = moment(accessToken?.updated_at)
+        .tz("Asia/Kolkata")
+        .format("DD/MM/YYYY, hh:mm:ss A");
+      data.data.broker = "Angel One";
       return res.status(200).send({ data: data });
     } else {
       return errorResponse(res, 400, data?.message, data?.status);
