@@ -52,9 +52,8 @@ const {
   isBrokerHasEnoughCashProvideToUser,
   isUserBrokerAccountLogin,
 } = require("../../controllers/ladder/ladderMethods");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 // const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
-
-ladderRouter.use("/user/:id/", auth, isAuthenticated);
 
 ladderRouter.post(
   "/user/:id/ladder/create",

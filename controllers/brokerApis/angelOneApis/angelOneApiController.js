@@ -194,11 +194,7 @@ const angelOneCustomerLogin = async (req, res) => {
     console.log(error);
     return errorResponse(
       res,
-      new InternalServerError(
-        error.message,
-        500,
-        "Failed to login broker account."
-      ),
+      error,
       req.url
     );
   }

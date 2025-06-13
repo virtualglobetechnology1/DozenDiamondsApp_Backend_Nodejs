@@ -379,7 +379,7 @@ const calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition = async (
         });
 
         for (const tradeDetails of tradeList) {
-          let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units;
+          let availableQtyInTrade = convertToUnits(tradeDetails.trade_unsettled_trade_units);
           if (availableQtyInTrade > 0) {
             let qtyToSettle = Math.min(
               availableQtyInTrade,
@@ -442,7 +442,6 @@ const calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition = async (
                 lad_realized_profit: Sequelize.literal(
                   `lad_realized_profit + ${realizedProfitForThisTrade}`
                 ),
-                lad_last_trade_price: convertToCurrency(orderExecutionPrice),
                 lad_last_trade_price: convertToCurrency(orderExecutionPrice),
               },
               { where: { lad_id: tradeDetails.trade_ladder_id } }

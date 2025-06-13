@@ -8,6 +8,7 @@ const {
 } = require("smartapi-javascript");
 const { TOTP } = require("totp-generator");
 const TradingService = require('../../broker/tradingService');
+const { convertToUnits } = require('../reuse/conversion');
 // const { placeSimulateOrder } = require('../../simulated-broker-apis/simulated-broker-operations');
 // const { dd_ticker_list } = require('../../../models/symbolModels/symbolModel');
 // const { angelOneIndividualOrderStatus } = require('../brokerApis/angelOneApis/angelOneMethods');
@@ -109,10 +110,10 @@ const realTradingBroker = async (order) => {
         const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
         if (order_status == "PARTIALLY_CLOSED") {
             status = "Partially Executed";
-            executedUnits = orderType == "BUY" ? orderDetailsRes.filledshares : -orderDetailsRes.filledshares;
+            executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
         } else if (orderDetailsRes.status == "complete" || orderDetailsRes.orderstatus == "complete") {
             status = "Executed";
-            executedUnits = orderType == "BUY" ? orderDetailsRes.filledshares : -orderDetailsRes.filledshares;
+            executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
         } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }

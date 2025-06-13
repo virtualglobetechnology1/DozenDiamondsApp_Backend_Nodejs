@@ -571,7 +571,7 @@ const handleLimitOrders = async (
         };
         let buyOrderObjectReturn = {
           order_units: buyOrderObject.order_units,
-          order_open_price: buyorderDetails.createOrderList[0].order_open_price,
+          order_open_price: buyOrderDetails.createOrderList[0].order_open_price,
           order_type: buyOrderObject.order_type,
           order_ticker_id: buyOrderObject.order_ticker_id,
           order_user_id: buyOrderObject.order_user_id,
@@ -1422,13 +1422,13 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       await dd_user_account_details.update(
         {
           account_unallocated_cash: Sequelize.literal(
-            `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
+            `account_unallocated_cash + ${cashGain} + ${convertToCurrency(ladderDetails.lad_cash_needed)}`
           ),
           account_cash_for_new_ladders: Sequelize.literal(
-            `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
+            `account_cash_for_new_ladders + ${cashGain} + ${convertToCurrency(ladderDetails.lad_cash_needed)}`
           ),
           account_cash_needed_for_active_ladders: Sequelize.literal(
-            `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
+            `account_cash_needed_for_active_ladders - ${convertToCurrency(ladderDetails.lad_cash_needed)}`
           ),
         },
         {
@@ -1850,6 +1850,16 @@ const executeClosePositionSellOrderForRealTrading = async (
           null,
           res
         );
+        const laders = await dd_ladders_implementation.findAll({
+          where: {
+            lad_position_id: postnId,
+            lad_deleted: 0,
+            lad_current_quantity: { [Op.gt]: 0 },
+            isDeleteLadImp: false,
+          },
+          order: [["createdAt", "ASC"]],
+          raw: true,
+        });
 
         for (const ladderDetails of laders) {
           try {
@@ -2421,6 +2431,49 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             userId,
             res
           );
+
+          // find buy order
+          const buyOrderDetails = await dd_orders.findOne({
+            where: {
+              order_ladder_id: partialOrderDetails.order_ladder_id,
+              order_type: "BUY",
+              order_status: "OPEN",
+              isDeletedOrders: false
+            },
+            raw: true
+          });
+
+          await cancelSimulatedOrder(buyOrderDetails.order_id, res);
+          
+          // 52 
+          // 50 -- 
+          // 48 
+          // create new buy order
+          // const buyOrderObject = {
+          //   order_type: "BUY",
+          //   order_status: "OPEN",
+          //   order_ladder_name: orderDetails.order_ladder_name,
+          //   order_user_id: userId,
+          //   order_position_id: orderDetails.order_position_id,
+          //   order_ladder_id: orderDetails.order_ladder_id,
+          //   order_automated: 1,
+          //   order_open_price: buyOrderDetails.order_open_price,
+          //   order_trading_mode: orderDetails.order_trading_mode,
+          //   order_units: Math.abs(convertToUnits(brokerOrderDetails.executedUnits)),
+          //   order_closed_units: 0,
+          //   order_cash_gain: 0,
+          //   order_realized_profit: 0,
+          //   order_exchange: orderDetails.order_exchange,
+          //   order_ticker_id: orderDetails.order_ticker_id,
+          //   order_stock_name: orderDetails.order_stock_name,
+          //   previous_ladder_order_id: buyOrderDetails.previous_ladder_order_id,
+          //   cumulative_executed_orders:
+          //     orderDetails.cumulative_executed_orders + 1 || 0,
+          //   order_settled_trade_units: 0,
+          //   order_unsettled_trade_units: 0,
+          //   order_lad_unsold_stocks_cash_gain: 0.0,
+          // }
+
         } else if (
           brokerOrderDetails.status == "Executed" &&
           brokerOrderDetails.orderType == "BUY"
@@ -7505,6 +7558,9 @@ const cancelRealOrder = async (orderToCancel) => {
       const orderStatusResponse = await traTradingService.getOrderDetails(
         orderToCancel
       );
+
+      console.log("orderStatusResponse", orderStatusResponse);
+
       if (orderStatusResponse.status == "rejected") {
         await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
       } else {

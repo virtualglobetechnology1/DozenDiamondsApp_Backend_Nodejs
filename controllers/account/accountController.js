@@ -99,7 +99,7 @@ const addFundToUserAccount = async (req, res) => {
         account_cash_left: updateAccountCashleft,
         account_funds_in_play: updateAccountFundsInPlay,
       },
-      { where: { user_id: userId }, raw: true }
+      { where: { user_id: userId, account_trading_mode: tradingMode, isAccountDetailsDeleted: false }, raw: true }
     );
     return successResponse(res, 200, "Fund Added Successfully", {
       description: "The fund was added successfully.",

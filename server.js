@@ -57,7 +57,7 @@ const {
 } = require("./controllers/ladder/ladderPracticeMarketMethods");
 
 const { dd_stock } = require("./models/stock/stockModel");
-const { dd_selected_stocks, dd_registrations } = require("./util/associations");
+const { dd_selected_stocks, dd_registrations, dd_user_configurations } = require("./util/associations");
 const {
   addDeviceLog,
   addPlatformActiveLog,
@@ -98,16 +98,16 @@ const cron = require("node-cron");
 const {
   runSubscriptionExpiryNotification,
 } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
-const {
-  initializeFunctionsForRealTradingWhenServerRestart,
-} = require("./helpers/initializeFunctionsForRealTrading");
+
+const { initializeFunctionsForRealTradingWhenServerRestart } = require("./helpers/initializeFunctionsForRealTrading");
+const { dd_razorpay_transactions } = require("./models/transactions/ddRazorpayModel");
+const { checkLadderLimitForUser } = require("./controllers/ladder/ladderMethods");
+
+
 const {
   scheduleUpdateOfTickerListInDBCron,
 } = require("./controllers/cronScheduler/updateTickerListDB");
-const {
-  dd_razorpay_transactions,
-} = require("./models/transactions/ddRazorpayModel");
-const { processNotificationJob } = require("./services/notificationProcessor");
+
 app.use(express.json());
 
 function validateWebhookSignature(payload, signature, secret) {
@@ -135,19 +135,23 @@ app.post("/razorpay/webhook", async (req, res) => {
     const { event, payload } = req.body;
     if (event === "payment.captured") {
       const payment = payload.payment.entity;
+      console.log("Payment captured:", payment);
+      await dd_razorpay_transactions.update({
+        status: 'paid',
+        payment_id: payment.id,
+        payment_method: payment.method,
+        payment_capture: 1,
+        updated_at: new Date(),
+      }, {
+        where: { razorpay_order_id: payment.order_id }
+      });
 
-      await dd_razorpay_transactions.update(
-        {
-          status: "paid",
-          payment_id: payment.id,
-          payment_method: payment.method,
-          payment_capture: 1,
-          updated_at: new Date(),
-        },
-        {
-          where: { razorpay_order_id: payment.order_id },
-        }
-      );
+      await dd_user_configurations.update({
+        user_subscription_verified: true
+      }, {
+        where: { user_id: payment.notes.user_id }
+      });
+
     } else if (event === "payment.failed") {
       const payment = payload.payment.entity;
       await dd_razorpay_transactions.update(

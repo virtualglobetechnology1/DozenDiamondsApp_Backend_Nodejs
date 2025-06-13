@@ -1,264 +1,302 @@
-const Razorpay = require('razorpay');
+const Razorpay = require("razorpay");
 
-const { errorResponse, successResponse, InternalServerError, BadRequestError } = require('../errorhandler/responseHandler');
-const { getPlanDetails, createOrder, createRazorpayOrder, verifyRazorpayPayment } = require('./razorpayMethods');
-const { dd_subscription_plans } = require('../../models/subscriptionPlan/ddSubscriptionPlanModels');
-const { dd_transactions } = require('../../models/transactions/ddTransactionModel');
-const { convertToUnits } = require('../reuse/conversion');
-const { dd_razorpay_transactions } = require('../../models/transactions/ddRazorpayModel');
-const moment = require('moment');
+const {
+  errorResponse,
+  successResponse,
+  InternalServerError,
+  BadRequestError,
+} = require("../errorhandler/responseHandler");
+const {
+  getPlanDetails,
+  createOrder,
+  createRazorpayOrder,
+  verifyRazorpayPayment,
+} = require("./razorpayMethods");
+const {
+  dd_subscription_plans,
+} = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
+const {
+  dd_transactions,
+} = require("../../models/transactions/ddTransactionModel");
+const { convertToUnits } = require("../reuse/conversion");
+const {
+  dd_razorpay_transactions,
+} = require("../../models/transactions/ddRazorpayModel");
+const moment = require("moment");
+const { dd_user_configurations } = require("../../util/associations");
 
 // const razorpay = new Razorpay({
 //     key_id: 'rzp_live_obtwaSdefyy35Y',
 //     key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
 // });
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_7xgb6XiL2s3DFC',
-    key_secret: 'dt7yHp44IXYP4MVbPklyoIWD'
+  key_id: "rzp_test_7xgb6XiL2s3DFC",
+  key_secret: "dt7yHp44IXYP4MVbPklyoIWD",
 });
 
 const createSubscription = async (userId, planId) => {
-    try {
-        const subscription = await razorpay.subscriptions.create({
-            plan_id: planId,
-            customer_notify: 1,
-            total_count: 12,
-            start_at: Math.floor(Date.now() / 1000) + 60, // Schedule to start 1 minute in the future
+  try {
+    const subscription = await razorpay.subscriptions.create({
+      plan_id: planId,
+      customer_notify: 1,
+      total_count: 12,
+      start_at: Math.floor(Date.now() / 1000) + 60, // Schedule to start 1 minute in the future
+    });
 
-        });
+    // Store subscription in database
+    // await Subscription.create({
+    //     userId,
+    //     planId,
+    //     subscriptionId: subscription.id,
+    //     status: subscription.status,
+    //     startDate: subscription.current_start,
+    //     endDate: subscription.current_end,
+    // });
 
-        // Store subscription in database
-        // await Subscription.create({
-        //     userId,
-        //     planId,
-        //     subscriptionId: subscription.id,
-        //     status: subscription.status,
-        //     startDate: subscription.current_start,
-        //     endDate: subscription.current_end,
-        // });
-
-        return subscription;
-    } catch (error) {
-        console.error('Error creating subscription:', error);
-        throw error;
-    }
+    return subscription;
+  } catch (error) {
+    console.error("Error creating subscription:", error);
+    throw error;
+  }
 };
 
 const initiatRazorpayOrder = async (req, res) => {
-   
-    try {
-         const userId = convertToUnits(req.params.id);
-    const planId = req.body.plan_id
-        // Find the plan by ID
-        const plan = await dd_subscription_plans.findByPk(planId);
-        if (!plan) {
-            return errorResponse(res, new BadRequestError( "Plan not found", 404 ,""),req.url)
-        }
-
-        // Create order using the plan amount
-        const order = await createRazorpayOrder(plan.subscription_plan_amount, 'INR'); // Amount should be in paise
-
-        // Insert order details into razorpay_transactions table
-        const transaction = await dd_razorpay_transactions.create({
-            plan_id: planId,
-            razorpay_order_id: order.id,
-            amount: plan.subscription_plan_amount,
-            currency: 'INR',
-            receipt_id: order.receipt,
-            status: 'created',
-            reg_id:userId,
-        });
-
-        
-
-        return successResponse(res, 200, "Order Created", order)
-        // res.json(order);
-    } catch (error) {
-        console.error('Error creating order:', error);
-        return errorResponse(res, new InternalServerError('Failed to Create Order'), req.url);
+  try {
+    const userId = convertToUnits(req.userId);
+    const planId = req.body.plan_id;
+    // Find the plan by ID
+    console.log("here is the userId and plan: ", userId, planId);
+    const plan = await dd_subscription_plans.findByPk(planId);
+    if (!plan) {
+      return errorResponse(
+        res,
+        new BadRequestError("Plan not found", 404, ""),
+        req.url
+      );
     }
-}
+
+    // Create order using the plan amount
+    const order = await createRazorpayOrder(
+      plan.subscription_plan_amount,
+      "INR"
+    ); // Amount should be in paise
+
+    // Insert order details into razorpay_transactions table
+    const transaction = await dd_razorpay_transactions.create({
+      plan_id: planId,
+      razorpay_order_id: order.id,
+      amount: plan.subscription_plan_amount,
+      currency: "INR",
+      receipt_id: order.receipt,
+      status: "created",
+      reg_id: userId,
+    });
+    console.log("transaction:", transaction);
+    return successResponse(res, 200, "Order Created", order);
+    // res.json(order);
+  } catch (error) {
+    console.error("Error creating order:", error);
+    return errorResponse(
+      res,
+      new InternalServerError("Failed to Create Order"),
+      req.url
+    );
+  }
+};
 
 const getRazorPayPlaneDetails = async (req, res) => {
-    try {
-
-          const { plan_id } = req.body
-        const planeId = "plan_PDctIf0b5dk4BA"
-        const planeDetails = await getPlanDetails(plan_id)
-        return successResponse(res, 200, "Success", planeDetails)
-    } catch (error) {
-
-        return errorResponse(res, 500, error)
-    }
-}
+  try {
+    const { plan_id } = req.body;
+    const planeId = "plan_PDctIf0b5dk4BA";
+    const planeDetails = await getPlanDetails(plan_id);
+    return successResponse(res, 200, "Success", planeDetails);
+  } catch (error) {
+    return errorResponse(res, 500, error);
+  }
+};
 
 const razorpayVerifyOrder = async (req, res) => {
+  try {
+    console.log("req.body", req.body);
+    const id = req.userId;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
+      req.body;
+    console.log("req.body", req.body);
+    console.log("razorpay_order_id", razorpay_order_id);
+    console.log("razorpay_order_id", razorpay_payment_id);
+    console.log("razorpay_order_id", razorpay_signature);
+    console.log("here is the id: ", id);
+    // console.log("req.body", req.body)
+    const isValid = await verifyRazorpayPayment(
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature
+    );
 
-    try {
-        const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
-        console.log("req.body", req.body)
-        console.log("razorpay_order_id", razorpay_order_id)
-        console.log("razorpay_order_id", razorpay_payment_id)
-        console.log("razorpay_order_id", razorpay_signature)
-        // console.log("req.body", req.body)
-        const isValid = await verifyRazorpayPayment(razorpay_order_id, razorpay_payment_id, razorpay_signature);
-
-        console.log("isValid", isValid)
-        if (isValid) {
-            // Mark the order as paid in your database
-            // Update transaction status to 'paid' in the database
-            await dd_razorpay_transactions.update(
-                {
-                    status: 'paid',
-                    payment_id: razorpay_payment_id,
-                    updated_at: new Date(),
-                },
-                { where: { razorpay_order_id } }
-            );
-            res.json({ status: true, message: 'Payment verification success.' });
-        } else {
-
-            // Update transaction status to 'failed' with error details in the database
-            await dd_razorpay_transactions.update(
-                {
-                    status: 'failed',
-                    error_code: 'VERIFICATION_FAILED',          // Custom error code
-                    error_description: 'Payment verification failed due to signature mismatch.',
-                    error_source: 'Signature Verification',      // Custom source of error
-                    error_step: 'Verify Payment',                // Custom step where error occurred
-                    updated_at: new Date(),
-                },
-                { where: { razorpay_order_id } }
-            );
-            return errorResponse(
-                res,
-                new BadRequestError(
-                    "Payment verification failed.",
-                    400,
-                    "Please try again later or contact support if the issue persists."
-                ),
-                req.url
-            );
+    console.log("isValid", isValid);
+    if (isValid) {
+      // Mark the order as paid in your database
+      // Update transaction status to 'paid' in the database
+      await dd_razorpay_transactions.update(
+        {
+          status: "paid",
+          payment_id: razorpay_payment_id,
+          updated_at: new Date(),
+        },
+        { where: { razorpay_order_id } }
+      );
+      await dd_user_configurations.update(
+        {
+          user_subscription_verified: true,
+        },
+        {
+          where: { reg_id: id },
         }
+      );
 
-    } catch (error) {
-// item_QNFvco6cSmoEG8
-        console.log("error", error)
-        return errorResponse(
-            res,
-            new InternalServerError(
-                "An unexpected error occurred on the server.",
-                500,
-                "Please try again later or contact support if the issue persists."
-            ),
-            req.url
-        );
+      res.json({ status: true, message: "Payment verification success." });
+    } else {
+      // Update transaction status to 'failed' with error details in the database
+      await dd_razorpay_transactions.update(
+        {
+          status: "failed",
+          error_code: "VERIFICATION_FAILED", // Custom error code
+          error_description:
+            "Payment verification failed due to signature mismatch.",
+          error_source: "Signature Verification", // Custom source of error
+          error_step: "Verify Payment", // Custom step where error occurred
+          updated_at: new Date(),
+        },
+        { where: { razorpay_order_id } }
+      );
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "Payment verification failed.",
+          400,
+          "Please try again later or contact support if the issue persists."
+        ),
+        req.url
+      );
     }
-}
+  } catch (error) {
+    // item_QNFvco6cSmoEG8
+    console.log("error", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred on the server.",
+        500,
+        "Please try again later or contact support if the issue persists."
+      ),
+      req.url
+    );
+  }
+};
 
 const createOneTimeOrder = async (req, res) => {
-    try {
-        const userId = convertToUnits(req.params.id);
-        const amount = 1000; // Amount in paise (e.g., 10 INR is 1000 paise)
+  try {
+    const userId = convertToUnits(req.params.id);
+    const amount = 1000; // Amount in paise (e.g., 10 INR is 1000 paise)
 
-        // Create an order using Razorpay Orders API
-        const order = await razorpay.orders.create({
-            amount: amount,
-            currency: "INR",
-            receipt: `receipt_${userId}_${Date.now()}`,
-            payment_capture: 1  // Automatically capture the payment after authorization
-        });
+    // Create an order using Razorpay Orders API
+    const order = await razorpay.orders.create({
+      amount: amount,
+      currency: "INR",
+      receipt: `receipt_${userId}_${Date.now()}`,
+      payment_capture: 1, // Automatically capture the payment after authorization
+    });
 
-        // console.log("order", order)
-        // Save the order details in the database
-        // await dd_transactions.create({
-        //     subscription_id: userId,
-        //     razorpay_payment_id: order.id,
-        //     amount: amount / 100, // Save in rupees
-        //     status: 'pending'
-        // });
+    // console.log("order", order)
+    // Save the order details in the database
+    // await dd_transactions.create({
+    //     subscription_id: userId,
+    //     razorpay_payment_id: order.id,
+    //     amount: amount / 100, // Save in rupees
+    //     status: 'pending'
+    // });
 
-        console.log('Order created successfully:', order);
-        return res.status(200).json({
-            success: true,
-            message: 'Order created successfully',
-            order: order
-        });
-    } catch (error) {
-        console.error("Error creating order:", error);
-        res.status(500).json({ success: false, message: 'Order creation failed' });
-    }
+    console.log("Order created successfully:", order);
+    return res.status(200).json({
+      success: true,
+      message: "Order created successfully",
+      order: order,
+    });
+  } catch (error) {
+    console.error("Error creating order:", error);
+    res.status(500).json({ success: false, message: "Order creation failed" });
+  }
 };
 
 const getAllSubscriptionPlans = async (req, res) => {
-    try {
-        const allSubscriptionPlanList = await dd_subscription_plans.findAll({where: {isDeletedSubscription: 0}})
-        return successResponse(res, 200, "Success", allSubscriptionPlanList)
-    } catch (error) {
-        console.log("error", error)
+  try {
+    const allSubscriptionPlanList = await dd_subscription_plans.findAll({
+      where: { isDeletedSubscription: 0 },
+    });
+    return successResponse(res, 200, "Success", allSubscriptionPlanList);
+  } catch (error) {
+    console.log("error", error);
 
-        return errorResponse(
-            res,
-            new InternalServerError(
-                "An unexpected error occurred on the server.",
-                500,
-                "Please try again later or contact support if the issue persists."
-            ),
-            req.url
-        );
-    }
-}
-
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "An unexpected error occurred on the server.",
+        500,
+        "Please try again later or contact support if the issue persists."
+      ),
+      req.url
+    );
+  }
+};
 
 const createPlanSubscription = async (req, res) => {
-    try {
-      console.log("req.body", req.body);
-  
-      const { period, interval, name, amount, currency, description } = req.body;
-  
-      if (!period || !interval || !name || !amount || !currency || !description) {
-        return res.status(400).json({
-          success: false,
-          message: "Missing required fields",
-        });
-      }
-  
-      const plan = await razorpay.plans.create({
-        period,
-        interval,
-        item: {
-          name,
-          amount,       
-          currency,
-          description,
-        },
-      });
-      console.log("plan230", plan?.id);
-  
-      await dd_subscription_plans.create({
-        subscription_plan_name:plan.item.name,
-        subscription_plan_amount:plan.item.amount,
-        isDeletedSubscription:0,
-        subscription_id:plan.id,
-        subscription_plan_description:plan.item.description
-      })
+  try {
+    console.log("req.body", req.body);
 
-      return res.status(201).json({
-        success: true,
-        message: "Plan created successfully",
-        data: plan,
-      });
-  
-    } catch (error) {
-      console.error("error", error);
-  
-      return res.status(500).json({
+    const { period, interval, name, amount, currency, description } = req.body;
+
+    if (!period || !interval || !name || !amount || !currency || !description) {
+      return res.status(400).json({
         success: false,
-        message: "An unexpected error occurred on the server.",
-        error: error.message,
+        message: "Missing required fields",
       });
     }
-  };
+
+    const plan = await razorpay.plans.create({
+      period,
+      interval,
+      item: {
+        name,
+        amount,
+        currency,
+        description,
+      },
+    });
+    console.log("plan230", plan?.id);
+
+    await dd_subscription_plans.create({
+      subscription_plan_name: plan.item.name,
+      subscription_plan_amount: plan.item.amount,
+      isDeletedSubscription: 0,
+      subscription_id: plan.id,
+      subscription_plan_description: plan.item.description,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Plan created successfully",
+      data: plan,
+    });
+  } catch (error) {
+    console.error("error", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "An unexpected error occurred on the server.",
+      error: error.message,
+    });
+  }
+};
 
 const getUserSubscriptionDetails = async (req, res) => {
   try {
@@ -266,25 +304,32 @@ const getUserSubscriptionDetails = async (req, res) => {
 
     const transactionsDetails = await dd_razorpay_transactions.findAll({
       where: { reg_id: userId },
-      order: [['created_at', 'DESC']],
-      raw: true
+      order: [["created_at", "DESC"]],
+      raw: true,
     });
 
     if (!transactionsDetails || transactionsDetails.length === 0) {
-      return successResponse(res, 200, 'No active subscription found', null);
+      return successResponse(res, 200, "No active subscription found", null);
     }
 
     const plan = await dd_subscription_plans.findOne({
       where: { subscription_plan_id: transactionsDetails[0]?.plan_id },
-      raw: true
+      raw: true,
     });
 
     if (!plan) {
-      return successResponse(res, 200, 'No subscription plan found for transaction', null);
+      return successResponse(
+        res,
+        200,
+        "No subscription plan found for transaction",
+        null
+      );
     }
 
-      const nextBillingDate = moment(transactionsDetails[0].created_at).add(1, 'months').format('DD.MM.YYYY');
-   
+    const nextBillingDate = moment(transactionsDetails[0].created_at)
+      .add(1, "months")
+      .format("DD.MM.YYYY");
+
     const response = {
       plan_name: plan.subscription_plan_name,
       description: plan.subscription_plan_description,
@@ -292,11 +337,10 @@ const getUserSubscriptionDetails = async (req, res) => {
       duration: "Monthly",
       amount: Number(plan.subscription_plan_amount),
       status: transactionsDetails[0].status,
-    //   cancel_url: `/api/subscription/${transactionsDetails[0].razorpay_order_id}/cancel`
+      //   cancel_url: `/api/subscription/${transactionsDetails[0].razorpay_order_id}/cancel`
     };
 
-    return successResponse(res, 200, 'Subscription details fetched', response);
-
+    return successResponse(res, 200, "Subscription details fetched", response);
   } catch (error) {
     console.error("error", error);
     return res.status(500).json({
@@ -307,5 +351,13 @@ const getUserSubscriptionDetails = async (req, res) => {
   }
 };
 
-
-module.exports = {getUserSubscriptionDetails, createSubscription, createPlanSubscription, getRazorPayPlaneDetails, initiatRazorpayOrder, razorpayVerifyOrder, createOneTimeOrder, getAllSubscriptionPlans }
+module.exports = {
+  getUserSubscriptionDetails,
+  createSubscription,
+  createPlanSubscription,
+  getRazorPayPlaneDetails,
+  initiatRazorpayOrder,
+  razorpayVerifyOrder,
+  createOneTimeOrder,
+  getAllSubscriptionPlans,
+};
