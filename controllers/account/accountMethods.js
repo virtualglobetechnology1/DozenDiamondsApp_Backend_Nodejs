@@ -172,6 +172,7 @@ const updateCountFieldsInAccountTbl = async (
         where: {
           account_user_id: userId,
           account_trading_mode: tradingMode,
+          isAccountDetailsDeleted: false,
         },
         transaction, // Pass transaction here
       }

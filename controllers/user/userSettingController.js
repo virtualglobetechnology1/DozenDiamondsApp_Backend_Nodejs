@@ -131,6 +131,56 @@ const toggleTradingMode = async (req, res) => {
       }
 
       return successResponse(res, 200, "Trading mode updated successfully", responseData);
+    } else {
+      const configurationStatus = await dd_user_configurations.update(
+        { trading_mode: tradingMode },
+        { where: { reg_id: userId }, raw: true }
+      );
+
+      if (!configurationStatus[0]) {
+        return errorResponse(
+          res,
+          new NotFoundError(
+            "User not found",
+            404,
+            "No matching user found for the provided ID."
+          ),
+          req.url
+        );
+      }
+
+      const existingAccount = await dd_user_account_details.findOne({
+        where: {
+          account_user_id: userId,
+          account_trading_mode: tradingMode,
+          isAccountDetailsDeleted: false,
+        },
+        raw: true,
+      });
+
+      const recent_run = await dd_recent_run.findOne({
+        where: { user_id: userId, trading_mode: tradingMode },
+        raw: true,
+      });
+
+      if (trading_mode == "REALTIME-PAPER" && !existingAccount) {
+        await dd_user_account_details.create({
+          account_user_id: userId,
+          account_funds_in_play: 1000000,
+          account_cash_left: 1000000,
+          account_cash_deposit: 1000000,
+          account_unallocated_cash: 1000000,
+          account_cash_for_new_ladders: 1000000,
+          account_trading_mode: tradingMode,
+          recent_run: recent_run?.recent_run_id,
+        });
+      }
+
+      const responseData = {
+        trading_mode: tradingMode,
+      };
+     
+      return successResponse(res, 200, "Trading mode updated successfully", responseData);
     }
   } catch (error) {
     console.log(error);

@@ -941,6 +941,7 @@ const updateLadderImplementationStatus = async (req, res) => {
       where: {
         account_user_id: userId,
         account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
       },
       transaction: t,
     });
@@ -1133,6 +1134,7 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
           where: {
             account_user_id: userId,
             account_trading_mode: tradingMode,
+            isAccountDetailsDeleted: false,
           },
           raw: true,
         });
@@ -1896,6 +1898,7 @@ const updateAccountAndLadderCash = async (req, res) => {
           where: {
             account_user_id: userId,
             account_trading_mode: tradingMode,
+            isAccountDetailsDeleted: false,
           },
         }
       );
@@ -1943,6 +1946,7 @@ const updateAccountAndLadderCash = async (req, res) => {
           where: {
             account_user_id: userId,
             account_trading_mode: tradingMode,
+            isAccountDetailsDeleted: false,
           },
         }
       );

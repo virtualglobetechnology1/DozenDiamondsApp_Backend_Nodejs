@@ -35,9 +35,10 @@ module.exports = {
     const request_time = moment().format("HH:mm:ss");
     try {
       const userId = parseInt(req.params.id);
+      const tradingMode = req.current_trading_mode;
 
       const accountDetails = await dd_user_account_details.findOne({
-        where: { account_user_id: userId, isAccountDetailsDeleted: false },
+        where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: tradingMode },
         raw: true,
       });
 
@@ -59,9 +60,10 @@ module.exports = {
 
   getUserAccountTcaValues: async (req, res) => {
     try {
+      const tradingMode = req.current_trading_mode;
       const result = await dd_user_account_details.findOne({
         attributes: ["account_cash_left"],
-        where: { user_id: req.params.id, isAccountDetailsDeleted: false },
+        where: { user_id: req.params.id, isAccountDetailsDeleted: false, account_trading_mode: tradingMode },
       });
 
       if (result) {
@@ -216,7 +218,7 @@ module.exports = {
           account_funds_in_play: updateAccountFundsInPlay,
         },
         {
-          where: { account_user_id: userId, account_trading_mode: tradingMode },
+          where: { account_user_id: userId, account_trading_mode: tradingMode, isAccountDetailsDeleted: false, },
           raw: true,
         }
       );
@@ -246,6 +248,7 @@ module.exports = {
     const request_time = moment().format("HH:mm:ss");
     try {
       const UserId = parseInt(req.params.id);
+      const tradingMode = req.current_trading_mode;
       if (!UserId) {
         return res.status(400).send({
           status: false,
@@ -260,7 +263,7 @@ module.exports = {
 
       const getUserTotalAmount = await dd_user_account_details.findOne({
         attributes: ["account_cash_left", "account_cash_deposit"],
-        where: { user_id: UserId ,isAccountDetailsDeleted:false},
+        where: { user_id: UserId ,isAccountDetailsDeleted:false, account_trading_mode: tradingMode},
         raw: true,
       });
 
