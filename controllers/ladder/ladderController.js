@@ -141,9 +141,15 @@ const {
 const { addOrderInRedisOrderBook } = require("../order/orderBookRedis");
 const TradingService = require("../../broker/tradingService");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
-const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
-const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
-const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
+const {
+  dd_subscriptions,
+} = require("../../models/transactions/ddSubscribtionModel");
+const {
+  dd_subscription_plans,
+} = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
+const {
+  dd_razorpay_transactions,
+} = require("../../models/transactions/ddRazorpayModel");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -878,8 +884,8 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
-    if (ladderStatus == "ACTIVE" ) {
-      const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
+    if (ladderStatus == "ACTIVE") {
+      const ladderLimit = await checkLadderLimitForUser(tradingMode, userId);
     }
     const updateObject = {};
     if (ladderStatus !== null && ladderStatus !== undefined) {
@@ -1062,7 +1068,7 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
 
     const checkSubscribePlan = await dd_razorpay_transactions.findOne({
       where: { reg_id: userId, status: "paid" },
-      order: [['created_at', 'DESC']],
+      order: [["created_at", "DESC"]],
       raw: true,
     });
 
@@ -1077,9 +1083,6 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         req.url
       );
     }
-
-
-
 
     let allowedLimit = 0;
     const amount = Number(checkSubscribePlan?.amount);
@@ -1115,7 +1118,7 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
           const currentActiveCount = await dd_ladders_implementation.count({
             where: {
               lad_user_id: userId,
-              lad_status: 'ACTIVE',
+              lad_status: "ACTIVE",
               lad_trading_mode: tradingMode,
               isDeleteLadImp: false,
               lad_deleted: false,
@@ -1126,8 +1129,10 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
             const subscriptionDate = moment(checkSubscribePlan.created_at);
             const today = moment();
 
-            if (today.diff(subscriptionDate, 'days') > 30) {
-              throw new Error("Subscription has expired. Please renew to activate ladders.");
+            if (today.diff(subscriptionDate, "days") > 30) {
+              throw new Error(
+                "Subscription has expired. Please renew to activate ladders."
+              );
             }
             return errorResponse(
               res,
@@ -1139,7 +1144,6 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
               req.url
             );
           }
-
 
           const lad_activate_time = new Date();
           updateLadderData.lad_status = "ACTIVE";
@@ -1154,19 +1158,18 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
               where: { lad_id: userLadders[i].lad_id },
             });
 
+          await dd_user_account_details.update(updateAccountData, {
+            where: {
+              account_user_id: userId,
+              account_trading_mode: tradingMode,
+              isAccountDetailsDeleted: false,
+            },
+            raw: true,
+          });
+        }
 
-        await dd_user_account_details.update(updateAccountData, {
-          where: {
-            account_user_id: userId,
-            account_trading_mode: tradingMode,
-            isAccountDetailsDeleted: false,
-          },
-          raw: true,
-        });
-
+        return successResponse(res, 200, "Success");
       }
-
-      return successResponse(res, 200, "Success");
     }
   } catch (error) {
     console.log("error", error);
