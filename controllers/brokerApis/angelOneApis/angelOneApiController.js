@@ -158,7 +158,7 @@ const angelOneCustomerLogin = async (req, res) => {
         if (!accountExists) {
           await dd_user_account_details.create({
             account_user_id: userId,
-            account_funds_in_play: FundsData?.data?.net,
+            account_funds_in_play: unallocatedCash,
             account_cash_left: unallocatedCash,
             account_cash_deposit: unallocatedCash,
             account_unallocated_cash: unallocatedCash,
@@ -166,6 +166,7 @@ const angelOneCustomerLogin = async (req, res) => {
             account_trading_mode: "REAL",
             recent_run: recent_run?.recent_run_id
           });
+          
         } 
         
       }

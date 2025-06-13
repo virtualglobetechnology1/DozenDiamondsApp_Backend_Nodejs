@@ -141,6 +141,7 @@ const TradingService = require("../../broker/tradingService");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
 const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
 const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
+const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -875,10 +876,10 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
-    // if (ladderStatus == "ACTIVE") {
-    //   const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
-    //   console.log(ladderLimit, "ladderLimit")
-    // }
+    if (ladderStatus == "ACTIVE") {
+      const ladderLimit = await checkLadderLimitForUser(tradingMode, userId)
+      console.log(ladderLimit, "ladderLimit")
+    }
     const updateObject = {};
     if (ladderStatus !== null && ladderStatus !== undefined) {
       const lad_time = new Date();
@@ -986,7 +987,6 @@ const updateLadderImplementationStatus = async (req, res) => {
       transaction: t,
     });
 
-    console.log("ladderStatus, laddersDetails, userDetails.reg_trading_status userId", ladderStatus, laddersDetails, userDetails.reg_trading_status, userId);
     if (
       ladderStatus == "ACTIVE" &&
       laddersDetails.length >= 1 &&
@@ -1057,31 +1057,48 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         req.url
       );
     }
+    
 
-      const currentActiveCount = await dd_ladders_implementation.count({
+    const currentActiveCount = await dd_ladders_implementation.count({
       where: {
         lad_user_id: userId,
         lad_status: 'ACTIVE',
         lad_trading_mode: tradingMode,
-        isDeleteLadImp: false,
+        isDeleteLadImp: false,  
         lad_deleted: false,
       },
     });
 
-    let allowedLimit;
-    const checkSubscribePlan = await dd_subscriptions.findOne({where:{reg_id : userId },raw:true});
-    if(checkSubscribePlan?.status == "created"){
-      const planDetails = await dd_subscription_plans.findOne({
-        where: { subscription_id: checkSubscribePlan?.razorpay_plan_id },
-        raw: true,
-      });
-      allowedLimit = planDetails?.subscription_plan_amount === 300 ? 2 : 15;
+    console.log("currentActiveCount", currentActiveCount);
+
+
+    const checkSubscribePlan = await dd_razorpay_transactions.findOne({
+      where: { reg_id: userId, status: "paid" },
+      order: [['created_at', 'DESC']],
+      raw: true
+    });
+
+    if (!checkSubscribePlan) {
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "You don't have an active subscription plan.",
+          400,
+          ""
+        ),
+        req.url
+      );
     }
 
-    let newActivating = 0;
-    const updateLadderData = {};
-    const updateAccountData = {};
 
+    let allowedLimit = 0;
+    const amount = Number(checkSubscribePlan?.amount);
+    console.log("amount", amount);
+    if (amount === 30000) allowedLimit = 2;
+    else if (amount === 100000) allowedLimit = 10;
+    else if (amount === 300000) allowedLimit = 15;
+    else if (amount === 500000) allowedLimit = Infinity;
+   
     for (let i = 0; i < userLadders.length; i++) {
       const {
         account_cash_needed_for_inactive_ladders,
@@ -1094,6 +1111,10 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
         },
         raw: true,
       });
+
+      const updateLadderData = {};
+      const updateAccountData = {};
+
       if (ladderStatus === "INACTIVE") {
         const lad_inactivate_time = new Date();
         updateLadderData.lad_status = "INACTIVE";
@@ -1102,19 +1123,28 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
           convertToCurrency(account_cash_needed_for_inactive_ladders) +
           convertToCurrency(userLadders[i].lad_cash_needed);
       } else {
-         if (ladderStatus === "ACTIVE" && userLadders.lad_status !== "ACTIVE") {
-          newActivating++;
-          if (currentActiveCount + newActivating > allowedLimit) {
-            return errorResponse(
-              res,
-              new BadRequestError(
-                `You can create a maximum of ${allowedLimit} active ladders for this subscription plan.`,
-                400,
-                ""
-              ),
-              req.url
-            );
-          }
+        if (ladderStatus === "ACTIVE" && userLadders.lad_status !== "ACTIVE") {
+           const currentActiveCount = await dd_ladders_implementation.count({
+          where: {
+            lad_user_id: userId,
+            lad_status: 'ACTIVE',
+            lad_trading_mode: tradingMode,
+            isDeleteLadImp: false,
+            lad_deleted: false,
+          },
+        });
+
+        if (allowedLimit !== Infinity && currentActiveCount >= allowedLimit) {
+          return errorResponse(
+            res,
+            new BadRequestError(
+              `You can create a maximum of ${allowedLimit} active ladders for this subscription plan.`,
+              400,
+              ""
+            ),
+            req.url
+          );
+        }
         }
         const lad_activate_time = new Date();
         updateLadderData.lad_status = "ACTIVE";

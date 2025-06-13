@@ -850,10 +850,12 @@ const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
 const checkLadderLimitForUser = async (tradingMode, userId) => {
   try {
 
-    const checkSubscribePlan = await dd_razorpay_transactions.findOne({ where: { reg_id: userId  , status: "paid"}, raw: true })
-    console.log("checkSubscribePlan", checkSubscribePlan?.status);
+    const checkSubscribePlan = await dd_razorpay_transactions.findOne({
+      where: { reg_id: userId, status: "paid" },
+      order: [['created_at', 'DESC']],
+      raw: true
+    })
     if (checkSubscribePlan?.status == "paid") {
-      // const planDetails = await dd_subscription_plans.findOne({ where: { subscription_id: checkSubscribePlan?.razorpay_plan_id } , raw:true})
       const activeLadderCount = await dd_ladders_implementation.count({
         where: {
           lad_user_id: userId,
@@ -865,31 +867,32 @@ const checkLadderLimitForUser = async (tradingMode, userId) => {
       });
 
       console.log("activeLadderCount", activeLadderCount);
-          
-     const amount = Number(checkSubscribePlan[0]?.amount); 
+
+      const amount = Number(checkSubscribePlan?.amount);
+      console.log("amount", amount);
 
       let allowedLimit;
-        if (amount === 300) {
+      if (amount === 30000) {
         allowedLimit = 2;
-      } else if (amount === 1000) {
+      } else if (amount === 100000) {
         allowedLimit = 10;
-      } else if (amount === 3000) {
+      } else if (amount === 300000) {
         allowedLimit = 15;
-      } else if (amount === 5000) {
+      } else if (amount === 500000) {
         allowedLimit = Infinity; // No limit
       } else {
         allowedLimit = 0; // Unknown/unsupported plan
       }
- 
-       console.log("activeLadderCount", activeLadderCount,amount);
 
-       if (allowedLimit !== Infinity && activeLadderCount >= allowedLimit) {
-        throw new Error(`You can create a maximum of ${allowedLimit} active ladders for this subscription plan`);
+      
+
+      if (allowedLimit !== Infinity && activeLadderCount >= allowedLimit) {
+        throw  new BadRequestError(`You can create a maximum of ${allowedLimit} active ladders for this subscription plan`);
       }
 
       return true;
-  }   else {
-      throw new Error("No active subscription found for this user.");
+    } else {
+      throw new BadRequestError("No active subscription found for this user.");
     }
   } catch (error) {
     throw error;
