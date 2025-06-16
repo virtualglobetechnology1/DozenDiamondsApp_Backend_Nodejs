@@ -6,12 +6,14 @@ const {
 } = require("../errorhandler/responseHandler");
 const { convertToUnits } = require("../../controllers/reuse/conversion");
 const nodemailer = require("../../controllers/nodemailer");
+// const multer = require("multer");
 
 const sendEmailToSupport = async (req, res) => {
   try {
     const userId = convertToUnits(req.userId);
     const emailSubject = req.body.subject;
     const emailMessage = req.body.message;
+    // const category = req.body.category;
 
     const userDetails = await dd_registrations.findByPk(userId, {
       attributes: ["reg_email", "reg_username"],
