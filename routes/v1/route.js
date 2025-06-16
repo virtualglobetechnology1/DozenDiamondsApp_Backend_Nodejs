@@ -82,7 +82,6 @@ router.use("/", cron);
 
 //payment gateway for subscription
 router.use("/", appConfigRouter);
-router.use("/", subscriptionRouter);
 
 // router.use('/users', userRoutes);
 // router.use('/positions', positionRoutes);
@@ -120,6 +119,7 @@ router.use("/", adminRouter);
 router.use("/", selectedStockRouter);
 router.use("/", userStockInUsedRouter);
 router.use("/", watchListRouter);
+router.use("/", subscriptionRouter);
 
 router.use("/", latestPriceRouter);
 

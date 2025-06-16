@@ -190,19 +190,36 @@ const decrementLadderCount = async (tickerId) => {
 const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
   try {
     const ladderDetails = await dd_ladders_implementation.findOne({
+      attributes: ["lad_trading_mode","lad_ticker_id"],
       where: {
         lad_user_id: lad_user_id,
         lad_id: lad_id,
       },
+      raw: true
     });
 
-    const selectedTickerDetails = await dd_stock.findOne({
-      where: {
-        ticker_id: ladderDetails.lad_ticker_id,
-      },
-      raw: true,
-    });
-    const currentPrice = convertToCurrency(selectedTickerDetails.ticker_price);
+    let currentPrice;
+    if (ladderDetails.lad_trading_mode == "REALTIME-PAPER") {
+      const ltpStockPrice = await dd_stock.findOne({
+        where: {
+          ticker_id: ladderDetails.lad_ticker_id,
+        },
+        attributes: ["ticker_price"],
+        raw: true,
+      });
+      currentPrice = convertToCurrency(ltpStockPrice.ticker_price);
+    } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
+      const stockData = await dd_user_stock.findOne({
+        attributes: ["us_simulated_price"],
+        where: {
+          user_id: lad_user_id,
+          us_ticker_id: ladderDetails.lad_ticker_id,
+          isDeleteUserStock: false,
+        },
+        raw: true,
+      });
+      currentPrice = convertToCurrency(stockData.us_simulated_price);
+    }
     return currentPrice;
   } catch (err) {
     throw new Error(" Error in findTickerPriceByLadIdFromDB");

@@ -1,3 +1,4 @@
+const TradingService = require("../../broker/tradingService");
 const { orderQueue } = require("../../checkQueue");
 const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant");
 const {
@@ -5,7 +6,6 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { dd_selected_stocks } = require("../../util/associations");
 const { sequelizeInstance } = require("../../util/database");
 const { calculateCashNeededForCurrentOrder } = require("../calculations/calculations");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
@@ -20,11 +20,11 @@ const {
   modifyRealCashHoldingOrder,
 } = require("../order/orderMethods");
 const { createOrderTrades } = require("../orderTrade/orderTradeMethods");
-const { convertToCurrency } = require("../reuse/conversion");
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 
 const fomoInitialBuyCash = async (order, res) => {
-  const transaction = await sequelizeInstance.transaction();
+  // const transaction = await sequelizeInstance.transaction();
   console.log("In fomoInitialBuyCash", order);
 
   try {
@@ -61,10 +61,23 @@ const fomoInitialBuyCash = async (order, res) => {
     if (order.order_trading_mode === "SIMULATION-PAPER") {
       price = currentPrice.us_simulated_price;
     }
-    else if (order.order_trading_mode === "REALTIME-PAPER" || order.order_trading_mode === "REAL") {
+    else if (order.order_trading_mode === "REALTIME-PAPER") {
       price = currentPrice.ticker_price;
     }
-
+    else if (order.order_trading_mode === "REAL") {
+      try {
+        const user = { broker: "AngelOne", userId: order.order_user_id }
+        const tradingService = new TradingService(user);
+        const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
+        price = ltp_data.ltp;
+      } catch (error) {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+        console.log("error while fetching latest_price from angelOne latest price", error);
+      }
+    }
     const differenceBetweenOrderPriceAndCurrentPrice =
       convertToCurrency(price) - convertToCurrency(order.order_open_price);
 
@@ -78,7 +91,7 @@ const fomoInitialBuyCash = async (order, res) => {
 
       const isInitialBuyExecuted = ladderParameters?.lad_initial_buy_executed ? false : true;
       if (!isInitialBuyExecuted) {
-        await transaction.commit();
+        // await transaction.commit();
         return;
       }
 
@@ -118,7 +131,7 @@ const fomoInitialBuyCash = async (order, res) => {
             lad_step_size: result.stepSize,
             lad_cash_needed: result.newCashNeeded,
           },
-          { where: { lad_id: order.order_ladder_id }, raw: true, transaction }
+          { where: { lad_id: order.order_ladder_id }, raw: true }
         );
 
         if (order.order_trading_mode == "REAL") {
@@ -145,7 +158,7 @@ const fomoInitialBuyCash = async (order, res) => {
           order_automated: 1,
           order_open_price: result.newInitialBuyPrice,
           order_trading_mode: order.order_trading_mode,
-          order_units: result.initialBuyQuantity,
+          order_units: convertToUnits(result.initialBuyQuantity),
           order_closed_units: 0,
           order_cash_gain: 0,
           order_realized_profit: 0,
@@ -198,8 +211,6 @@ const fomoInitialBuyCash = async (order, res) => {
           orderDetails = await createOrder(buyOrderObject, order.order_trading_mode, true);
         }
 
-        console.log("orderDetails_____", orderDetails);
-
         let orderTradeObject = {
           ot_order_type: "BUY",
           ot_order_status: "OPEN",
@@ -222,14 +233,13 @@ const fomoInitialBuyCash = async (order, res) => {
           orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
           await createOrderTrades(orderTradeObject, order.order_trading_mode, res);
         }
+        // await transaction.commit();
 
-        await transaction.commit();
-
-        if (order.order_trading_mode !== "REAL") {
-          if (ladderDetails.lad_status == "ACTIVE") {
-            const initialBuy = isInitialBuyExecuted;
-            if(orderDetails && orderDetails?.createOrderList.length > 0){
-              const openOrderList = [orderDetails.createOrderList[0]];
+        if (ladderDetails.lad_status == "ACTIVE") {
+          const initialBuy = isInitialBuyExecuted;
+          if (orderDetails && orderDetails?.createOrderList.length > 0) {
+            const openOrderList = [orderDetails.createOrderList[0]];
+            if (order.order_trading_mode !== "REAL") {
               await executeOrderForSimulation(
                 openOrderList,
                 initialBuy,
@@ -242,7 +252,6 @@ const fomoInitialBuyCash = async (order, res) => {
         }
       }
       else {
-        console.log("_______________order___________", order);
         const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
         if (order.order_trading_mode !== "REAL") {
           if (ladderDetails.lad_status == "ACTIVE") {
@@ -266,8 +275,9 @@ const fomoInitialBuyCash = async (order, res) => {
     }
     else {
       const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
-      if (order.order_trading_mode !== "REAL" ) {
+      if (order.order_trading_mode !== "REAL") {
         if (ladderDetails.lad_status == "ACTIVE") {
+          const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
           const initialBuy = isInitialBuyExecuted;
           const openOrderList = [order];
           await executeOrderForSimulation(
@@ -285,7 +295,7 @@ const fomoInitialBuyCash = async (order, res) => {
       });
     }
   } catch (error) {
-    await transaction.rollback();
+    // await transaction.rollback();
     throw error;
   }
 };

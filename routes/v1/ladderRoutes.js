@@ -48,6 +48,12 @@ const {
   successResponse,
 } = require("../../controllers/errorhandler/responseHandler");
 const ladder = require("../../validation/ladder");
+const {
+  isBrokerHasEnoughCashProvideToUser,
+  isUserBrokerAccountLogin,
+} = require("../../controllers/ladder/ladderMethods");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
+// const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 ladderRouter.post(
   "/user/:id/ladder/create",
@@ -102,6 +108,7 @@ ladderRouter.patch(
   validateTradingIsEnable,
   validateUpdateLadStatus,
   checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
   updateLadderImplementationStatus
 );
 ladderRouter.patch(
@@ -109,6 +116,7 @@ ladderRouter.patch(
   validateTradingIsEnable,
   validateUpdateAllLadderStatus,
   checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
   updateLadderImplementationAllLadderStatus
 );
 ladderRouter.delete(
@@ -124,6 +132,7 @@ ladderRouter.patch(
   "/user/:id/ladder/start-stop-trading",
   validateTradingIsEnable,
   checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
   handleLadderStartStopStatus
 );
 

@@ -58,6 +58,8 @@ const {
   calculateCashNeededForPreviousOrder,
   calculateNewExtraCashGenerated,
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
+  calculateFutureStockToBuyAndUpdate,
+  calculateNewCashNeededForCurrentOrder,
 } = require("../calculations/calculations");
 const {
   updateOrderTradesParameters,
@@ -82,6 +84,7 @@ const BrokerageCalculator = require("../../broker/brokerageCalculation");
 const {
   createRealTradingOrder,
 } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+const TradingService = require("../../broker/tradingService");
 
 const fetchAllOpenPositions = async (req, res) => {
   try {
@@ -706,7 +709,15 @@ const ClosePositions = async (req, res) => {
       throw NotFoundError("No active ladders found for the position.");
     }
 
-    const price = await getMarketPrice(laders[0]);
+    let price = null;
+    if (laders[0].lad_trading_mode == "REAL") {
+      const user = { broker: "AngelOne", userId: userId };
+      const traTradingService = new TradingService(user);
+      const ltp_data = await traTradingService.getLatestPrice(laders[0].lad_ticker_id);
+      price = ltp_data.ltp;
+    } else {
+      price = await getMarketPrice(laders[0]);
+    }
 
     // calculate total unsold stocks
     let ladderInfoAccordingToExchange = {};
@@ -967,30 +978,16 @@ const ClosePositions = async (req, res) => {
           const ladder_tax_details =
             convertToCurrency(ladderDetails.total_tax_cost) + tax_details.total;
 
-          const cashGain = await calculateCashGain(
-            -units,
-            brokerOrderDetails.executedPrice
-          );
-
-          const cashNeededForCurrentOrder =
-            await calculateCashNeededForCurrentOrder(
-              sellOrderDetails.createOrderList[0],
-              ladderDetails
-            );
-
-          const newCashGain =
-            convertToCurrency(ladderDetails.lad_cash_gain) + cashGain;
+          const cashGain = await calculateCashGain(-units, brokerOrderDetails.executedPrice);
+          const newCashGain = convertToCurrency(ladderDetails.lad_cash_gain) + cashGain;
 
           await dd_ladders_implementation.update(
             {
               lad_cash_gain: newCashGain,
-              lad_cash_left:
-                convertToCurrency(ladderDetails.lad_cash_allocated) -
-                newCashGain,
+              lad_cash_left: convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
               lad_current_quantity: 0,
               actual_brokerage_cost: ladder_brokerage.toFixed(2),
               total_tax_cost: ladder_tax_details.toFixed(2),
-              lad_cash_needed: cashNeededForCurrentOrder,
             },
             { where: { lad_id: ladderDetails.lad_id } }
           );
@@ -998,13 +995,13 @@ const ClosePositions = async (req, res) => {
           await dd_user_account_details.update(
             {
               account_unallocated_cash: Sequelize.literal(
-                `account_unallocated_cash + ${cashGain} + ${cashNeededForCurrentOrder}`
+                `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
               ),
               account_cash_for_new_ladders: Sequelize.literal(
-                `account_cash_for_new_ladders + ${cashGain} + ${cashNeededForCurrentOrder}`
+                `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
               ),
               account_cash_needed_for_active_ladders: Sequelize.literal(
-                `account_cash_needed_for_active_ladders - ${cashNeededForCurrentOrder}`
+                `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
               ),
             },
             {
@@ -1099,11 +1096,7 @@ const ClosePositions = async (req, res) => {
   } catch (error) {
     return errorResponse(
       res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while Close Position."
-      ),
+      error,
       req.url
     );
   }

@@ -32,7 +32,7 @@ const handleLimitOrdersValidations = async (
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
     const accountDetails = await dd_user_account_details.findOne({
       attributes: ["account_cash_left"],
-      where: { account_user_id: userId, isAccountDetailsDeleted: false },
+      where: { account_user_id: userId, isAccountDetailsDeleted: false, account_trading_mode: orderDetails.order_trading_mode },
       raw: true,
     });
 
@@ -53,16 +53,9 @@ const handleLimitOrdersValidations = async (
     ) {
       limitOrderObject.ableToCreateBuy = true;
     } else {
-      return errorResponse(
-        res,
-        new BadRequestError(
-            "Insuffient account cash left to create new buy limit order.",
-            400,
-            ""
-        ),
-        req.url,
-      );
-    
+      throw new BadRequestError(
+        "Insuffient account cash left to create new buy limit order."
+      )
     }
     let tradesToSettle = []; // To store tradeId and qty for settlement
     // Check if the ladder has enough quantity for the sell order
@@ -115,15 +108,16 @@ const handleLimitOrdersValidations = async (
         // }
       }
     } else {
-      return errorResponse(
-        res,
-        new BadRequestError(
-            "Not have enough units to create new sell order",
-            400,
-            ""
-        ),
-        req.url,
-      );
+      throw new BadRequestError("Not have enough units to create new sell order")
+      // return errorResponse(
+      //   res,
+      //   new BadRequestError(
+      //     "Not have enough units to create new sell order",
+      //     400,
+      //     ""
+      //   ),
+      //   req.url,
+      // );
     }
 
     console.log("tradesToSettle", tradesToSettle);
@@ -135,15 +129,16 @@ const handleLimitOrdersValidations = async (
     };
   } catch (error) {
     console.log("inside handleLimitOrdersValidations", error);
-    return errorResponse(
-      res,
-      new InternalServerError(
-        error.message,
-        500,
-        "An unexpected error occurred while creating/updating position."
-      ),
-      req.url
-    );
+    throw error
+    // return errorResponse(
+    //   res,
+    //   new InternalServerError(
+    //     error.message,
+    //     500,
+    //     "An unexpected error occurred while creating/updating position."
+    //   ),
+    //   req.url
+    // );
   }
 };
 

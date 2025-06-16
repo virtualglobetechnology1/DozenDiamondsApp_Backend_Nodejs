@@ -157,9 +157,10 @@ const simualteTickerPrice = async (req, res) => {
       );
       console.log("openOrderList===", openOrderList.orderList);
       //send openOrder list to executeOrderForSimulation
+      const initialBuy = ladder.lad_initial_buy_executed == false ? true : false;
       const orderRejectedList = await executeOrderForSimulation(
         openOrderList.orderList,
-        false,
+        initialBuy,
         res,
         userId,
         tradingMode

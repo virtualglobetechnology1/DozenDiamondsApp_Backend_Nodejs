@@ -48,6 +48,10 @@ const { Sequelize, Op } = require("sequelize");
 const { create_user_activity } = require("../activity/activityMethods");
 const TradingService = require("../../broker/tradingService");
 const { dd_orders } = require("../../models/order/orderModel");
+const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
+const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
+const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
+const moment = require('moment');
 
 const updateLadderParameters = async (
   ladId,
@@ -177,7 +181,7 @@ const fetchAllActiveLadder = async (userId, tradingMode) => {
       },
       raw: true,
     });
-    console.log("allActiveladderList", allActiveladderList);
+    console.log("FetchallActiveladderList", allActiveladderList);
     return allActiveladderList;
   } catch (error) {
     throw error;
@@ -289,8 +293,8 @@ const handleStartTradingMode = async (
       }
 
       const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(convertToCurrency(ladder.lad_cash_needed), convertToCurrency(ladder.lad_initial_buy_price));
-      console.log("actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice",actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice);
-      
+      console.log("actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice", actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice);
+
       let orderObject = {
         order_type: "BUY",
         order_status: "OPEN",
@@ -348,7 +352,7 @@ const handleStartTradingMode = async (
         },
         raw: true,
       });
-    
+
       if (tradingMode == "REALTIME-PAPER") {
         if (checkTickerPrice?.ticker_price == null) {
           return res.status(200).json({ message: "Waiting for order..." });
@@ -684,6 +688,28 @@ const isBrokerHasEnoughCashProvideToUser = async (req, res, next) => {
     );
   }
 }
+const isUserBrokerAccountLogin = async (req, res, next) => {
+  try {
+    if (req.current_trading_mode == "REAL") {
+      console.log("AngelOne__");
+      
+      const userId = convertToUnits(req.params.id);
+      const user = { broker: "AngelOne", userId: userId }
+      const traTradingService = new TradingService(user);
+      const brokerAccountFundsDetails = await traTradingService.getFundsAndMargin();
+      // console.log("brokerAccountFundsDetails",brokerAccountFundsDetails);
+      next();
+    } else {
+      next();
+    }
+  } catch (error) {
+    return errorResponse(
+      res,
+      error,
+      req.url
+    );
+  }
+}
 
 
 const ordergenerator = async (lad_id, tradingMode) => {
@@ -741,13 +767,13 @@ const getMarketPrice = async (ladderDetails) => {
       },
       raw: true,
     });
-  
+
     const ltpStockPrice = await dd_stock.findOne({
       where: { ticker_id: ladderDetails.lad_ticker_id },
       attributes: ["ticker_price"],
       raw: true,
     });
-  
+
     let price;
     if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
       price = ltpStockPrice?.ticker_price;
@@ -755,7 +781,7 @@ const getMarketPrice = async (ladderDetails) => {
       price = stockData?.us_simulated_price;
     }
     return price
-    
+
   } catch (error) {
     throw error;
   }
@@ -842,6 +868,76 @@ const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
     throw error;
   }
 }
+
+
+const checkLadderLimitForUser = async (tradingMode, userId) => {
+  try {
+
+     const checkSubscribePlan = await dd_razorpay_transactions.findOne({
+      where: { reg_id: userId, status: "paid" },
+      order: [['created_at', 'DESC']],
+      raw: true,
+    });
+
+    console.log("checkSubscribePlan", checkSubscribePlan);
+
+    if (!checkSubscribePlan) {
+      throw new Error("No active subscription found for this user.");
+    }
+
+    const subscriptionDate = moment(checkSubscribePlan.created_at);
+    const today = moment();
+         console.log("checkSubscribePlan", today.diff(subscriptionDate, 'days'), checkSubscribePlan.created_at);
+      if (today.diff(subscriptionDate, 'days') > 30) {
+      throw new Error("Subscription has expired. Please renew to activate ladders.");
+    }
+
+
+    if (checkSubscribePlan?.status == "paid") {
+      const activeLadderCount = await dd_ladders_implementation.count({
+        where: {
+          lad_user_id: userId,
+          lad_status: 'ACTIVE',
+          lad_trading_mode: tradingMode,
+          isDeleteLadImp: false,
+          lad_deleted: false,
+        },
+      });
+
+      console.log("activeLadderCount", activeLadderCount);
+          
+     const amount = Number(checkSubscribePlan?.amount); 
+
+      let allowedLimit;
+        if (amount === 30000) {
+        allowedLimit = 2;
+      } else if (amount === 100000) {
+        allowedLimit = 10;
+      } else if (amount === 300000) {
+        allowedLimit = 15;
+      } else if (amount === 500000) {
+        allowedLimit = Infinity; // No limit
+      } else {
+        allowedLimit = 0; // Unknown/unsupported plan
+      }
+ 
+       console.log("activeLadderCount", activeLadderCount,amount);
+
+       if (allowedLimit !== Infinity && activeLadderCount >= allowedLimit) {
+        throw new Error(`You can create a maximum of ${allowedLimit} active ladders for this subscription plan`);
+      }
+
+      return true;
+  }   else {
+      throw new Error("No active subscription found for this user.");
+    }
+  } catch (error) {
+    throw error;
+  }
+}
+
+
+
 module.exports = {
   findNameAndExchange,
   updateLadderParameters,
@@ -852,11 +948,13 @@ module.exports = {
   handleStartTradingMode,
   fetchAllActiveLaddersWhoseInitialBuyisExecyted,
   fetchOnlyAllActiveLadder,
+  checkLadderLimitForUser,
   modifyLadder,
   checkAndStoreLadderTicker,
   decrementLadderCount,
   isBrokerHasEnoughCashProvideToUser,
   ordergenerator,
   getMarketPrice,
-  checkIsBrokerHasEnoughCash
+  checkIsBrokerHasEnoughCash,
+  isUserBrokerAccountLogin
 };                                                                                                                                                                                                         

@@ -23,7 +23,7 @@ try {
 }
 
 
-const sendPushNotification = async (tokens, message) => {
+const sendPushNotification = async (tokens, title, message) => {
   if (!firebaseInitialized) {
     console.warn("Firebase not initialized. Cannot send push notifications.");
     return;
