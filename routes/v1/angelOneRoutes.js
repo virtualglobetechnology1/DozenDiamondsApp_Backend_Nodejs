@@ -38,7 +38,7 @@ angelOneRouter.post(
 );
 
 angelOneRouter.post(
-  "/user/:id/angelOneCustomerReLogin",
+  "/user/:id/BrokerReLogin",
   auth,
   isAuthenticated,
   checkCurrentTradingMode,

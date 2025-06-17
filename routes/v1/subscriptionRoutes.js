@@ -2,7 +2,7 @@ const express = require("express");
 
 const subscriptionRoutes = express.Router();
 const auth = require("../../auth");
-const { isAuthenticated } = require("../../controllers/authentication");
+const { isAuthenticated ,  } = require("../../controllers/authentication");
 const {
   initiatRazorpayOrder,
   razorpayVerifyOrder,
@@ -19,6 +19,7 @@ const {
   razorpayWebHook,
   razorpayOrderWebhook,
 } = require("../../controllers/paymentGateway/razorpayWebHookController");
+const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
 subscriptionRoutes.get("/user/:id/subscribe", async (req, res) => {
   // const { userId, planId } = req.query;
@@ -33,23 +34,20 @@ subscriptionRoutes.get("/user/:id/subscribe", async (req, res) => {
 });
 subscriptionRoutes.post("/user/subscribe", createSubscriptionPlan);
 // subscriptionRoutes.post("/user/:id/plane-details", getPlanDetails)
-subscriptionRoutes.get("/user/subscription-plans", getAllSubscriptionPlans);
+subscriptionRoutes.get("/user/subscription-plans",checkCurrentTradingMode, getAllSubscriptionPlans);
 
-subscriptionRoutes.post(
+subscriptionRoutes.get(
   "/user/verfiysubscribe",
-
   verfiysubscribeUser
 );
 subscriptionRoutes.post(
   "/user/create-order",
-
   initiatRazorpayOrder
 );
 
 subscriptionRoutes.get(
-   "/user/:id/get-subscription-details",
-   auth,
-    isAuthenticated,
+   "/user/get-subscription-details",
+  
     getUserSubscriptionDetails
 );
 
