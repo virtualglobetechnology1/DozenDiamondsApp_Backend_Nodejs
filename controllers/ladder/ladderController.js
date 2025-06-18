@@ -1,7 +1,7 @@
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
-
+const moment = require("moment");
 const {
   createLadderName,
   transformedLadderData,
@@ -884,7 +884,7 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
-    if (ladderStatus == "ACTIVE") {
+    if (ladderStatus == "ACTIVE" && tradingMode == "REAL") {
       const ladderLimit = await checkLadderLimitForUser(tradingMode, userId);
     }
     const updateObject = {};
@@ -1072,7 +1072,7 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
       raw: true,
     });
 
-    if (!checkSubscribePlan) {
+    if (!checkSubscribePlan && tradingMode == "REAL") {
       return errorResponse(
         res,
         new BadRequestError(
@@ -1093,7 +1093,7 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
 
     const updateLadderData = {};
     const updateAccountData = {};
-
+    console.log("here is the userLadders: ", userLadders);
     for (let i = 0; i < userLadders.length; i++) {
       const {
         account_cash_needed_for_inactive_ladders,
@@ -1115,34 +1115,39 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
           convertToCurrency(userLadders[i].lad_cash_needed);
       } else {
         if (ladderStatus === "ACTIVE" && userLadders.lad_status !== "ACTIVE") {
-          const currentActiveCount = await dd_ladders_implementation.count({
-            where: {
-              lad_user_id: userId,
-              lad_status: "ACTIVE",
-              lad_trading_mode: tradingMode,
-              isDeleteLadImp: false,
-              lad_deleted: false,
-            },
-          });
+          if (checkSubscribePlan) {
+            const currentActiveCount = await dd_ladders_implementation.count({
+              where: {
+                lad_user_id: userId,
+                lad_status: "ACTIVE",
+                lad_trading_mode: tradingMode,
+                isDeleteLadImp: false,
+                lad_deleted: false,
+              },
+            });
 
-          if (allowedLimit !== Infinity && currentActiveCount >= allowedLimit) {
-            const subscriptionDate = moment(checkSubscribePlan.created_at);
-            const today = moment();
+            if (
+              allowedLimit !== Infinity &&
+              currentActiveCount >= allowedLimit
+            ) {
+              const subscriptionDate = moment(checkSubscribePlan.created_at);
+              const today = moment();
 
-            if (today.diff(subscriptionDate, "days") > 30) {
-              throw new Error(
-                "Subscription has expired. Please renew to activate ladders."
+              if (today.diff(subscriptionDate, "days") > 30) {
+                throw new Error(
+                  "Subscription has expired. Please renew to activate ladders."
+                );
+              }
+              return errorResponse(
+                res,
+                new BadRequestError(
+                  `You can create a maximum of ${allowedLimit} active ladders for this subscription plan.`,
+                  400,
+                  ""
+                ),
+                req.url
               );
             }
-            return errorResponse(
-              res,
-              new BadRequestError(
-                `You can create a maximum of ${allowedLimit} active ladders for this subscription plan.`,
-                400,
-                ""
-              ),
-              req.url
-            );
           }
 
           const lad_activate_time = new Date();

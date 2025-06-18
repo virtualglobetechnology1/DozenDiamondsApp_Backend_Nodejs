@@ -713,7 +713,9 @@ const ClosePositions = async (req, res) => {
     if (laders[0].lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: userId };
       const traTradingService = new TradingService(user);
-      const ltp_data = await traTradingService.getLatestPrice(laders[0].lad_ticker_id);
+      const ltp_data = await traTradingService.getLatestPrice(
+        laders[0].lad_ticker_id
+      );
       price = ltp_data.ltp;
     } else {
       price = await getMarketPrice(laders[0]);
@@ -896,7 +898,8 @@ const ClosePositions = async (req, res) => {
       );
 
       const time = Date.now();
-      const brokerageCalculator = new BrokerageCalculator();
+      const brokerageCalculator = new BrokerageCalculator("Angel one");
+      await brokerageCalculator.loadBrokerDetails();
       const units = Math.abs(order.units);
       const brokerage = brokerageCalculator.calculationBrokerage(
         units,
@@ -978,13 +981,18 @@ const ClosePositions = async (req, res) => {
           const ladder_tax_details =
             convertToCurrency(ladderDetails.total_tax_cost) + tax_details.total;
 
-          const cashGain = await calculateCashGain(-units, brokerOrderDetails.executedPrice);
-          const newCashGain = convertToCurrency(ladderDetails.lad_cash_gain) + cashGain;
+          const cashGain = await calculateCashGain(
+            -units,
+            brokerOrderDetails.executedPrice
+          );
+          const newCashGain =
+            convertToCurrency(ladderDetails.lad_cash_gain) + cashGain;
 
           await dd_ladders_implementation.update(
             {
               lad_cash_gain: newCashGain,
-              lad_cash_left: convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
+              lad_cash_left:
+                convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
               lad_current_quantity: 0,
               actual_brokerage_cost: ladder_brokerage.toFixed(2),
               total_tax_cost: ladder_tax_details.toFixed(2),
@@ -1094,11 +1102,7 @@ const ClosePositions = async (req, res) => {
       );
     }
   } catch (error) {
-    return errorResponse(
-      res,
-      error,
-      req.url
-    );
+    return errorResponse(res, error, req.url);
   }
 };
 const downloadPositionCsv = async (req, res) => {

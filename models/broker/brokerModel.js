@@ -203,6 +203,14 @@ const BrokerList = sequelizeInstance.define(
       type: DataTypes.DECIMAL,
       allowNull: true,
     },
+    maximum_brokerage_cost_per_order: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+    },
+    minimum_brokerage_cost_per_order: {
+      type: DataTypes.DECIMAL,
+      allowNull: true,
+    },
   },
   {
     tableName: "dd_broker_list",
