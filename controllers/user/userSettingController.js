@@ -18,6 +18,7 @@ const {
   NotFoundError,
   BadRequestError,
   InternalServerError,
+  UnauthorizedError,
 } = require("../errorhandler/responseHandler");
 const {
   cancelRealOrder,
@@ -47,6 +48,7 @@ const toggleTradingMode = async (req, res) => {
 
     const tradingMode = trading_mode.toUpperCase();
     const userId = convertToUnits(req.userId);
+    console.log("here is the user in the function:", userId);
 
     // Check if REAL mode and verify question status first
     if (tradingMode === "REAL") {
@@ -100,12 +102,16 @@ const toggleTradingMode = async (req, res) => {
         });
         const data = await response.json();
         console.log("data", data);
-        if (data.success === false && data.errorCode === "AG8001") {
-          return successResponse(
+        if (data.success == false && data.errorCode == "AG8001") {
+          return errorResponse(
             res,
-            401,
-            "Your session has expired. Please log in again to continue.",
-            { tokenExpired: true }
+            new UnauthorizedError(
+              "Session Expired",
+              401,
+              "Your session has expired. Please log in again to continue.",
+              { tokenExpired: true }
+            ),
+            req.url
           );
         }
       }
