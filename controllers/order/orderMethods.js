@@ -238,8 +238,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       orderObject.order_id = orderDetails.dataValues.order_id;
       createOrderList.push(orderDetails.dataValues);
       if (
-        isInitialBuy == true &&
-        orderObject.order_trading_mode == "REALTIME-PAPER"
+        isInitialBuy == true
       ) {
         console.log("Adding order to queue for processing...", orderQueue);
         // await orderQueue.add(orderObject, {
@@ -5397,6 +5396,7 @@ const executeOrderForSimulation = async (
 ) => {
   try {
     console.log("orderList111", orderList);
+    console.log("isInitialBuy", isInitialBuy);
     console.log("here is the tradingMode", tradingMode, userId);
 
     await checkSellOrderForPositionReachedToSimulatedPrice(
