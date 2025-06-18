@@ -173,9 +173,18 @@ const createOrderTrades = async (orderTradeObject, tradingMode, res) => {
     // return errorResponse(res, 500)
   }
 }
+const updateOrderTrades = async (orderTradeObject, tradingMode) => {
+  try {
+    const orderTradeDetails = await dd_orders_trades.update(orderTradeObject, { where: { ot_id: orderTradeObject.ot_id } })
+    return orderTradeDetails;
+  } catch (error) {
+    throw error;
+  }
+}
 
 module.exports = {
   createOrderTrades,
+  updateOrderTrades,
   updateOrdersTradePerformanceParameters,
   updateOrdersTradeRelationParameters,
   updateOrdersTradeStatusParameters,

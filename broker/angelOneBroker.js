@@ -13,6 +13,7 @@ const {
   angelOneModifyOrder,
   angelOneModifyGTTOrder,
 } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 // const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
 // const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
@@ -202,13 +203,17 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
   const productType =
     options?.productType === "INTRADAY" ? "INTRADAY" : "DELIVERY";
 
+  const orderUnits = Math.abs(convertToUnits(orderObject.order_units))
+  const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units))
+  const newUnits = orderUnits - closeUnits;
+
   const placeOrderObject = {
     transactiontype: orderObject.order_type,
     ordertype: orderType,
     quantity:
       orderObject.order_type == "BUY"
-        ? orderObject.order_units
-        : -orderObject.order_units,
+        ? newUnits
+        : newUnits,
     tradingsymbol: orderObject.order_stock_name,
     userID: orderObject.order_user_id,
     exchange: orderObject.order_exchange,
@@ -244,6 +249,9 @@ const createModifyOrderObject = (orderObject, options = {}) => {
 };
 
 const createGttOrderObject = (orderObject, options = {}) => {
+  const orderUnits = Math.abs(convertToUnits(orderObject.order_units))
+  const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units))
+  const newUnits = orderUnits - closeUnits;
   return {
     exchange: orderObject.order_exchange,
     tradingsymbol: orderObject.order_stock_name,
@@ -251,8 +259,8 @@ const createGttOrderObject = (orderObject, options = {}) => {
     triggerprice: orderObject.order_open_price,
     qty:
       orderObject.order_type == "BUY"
-        ? orderObject.order_units
-        : -orderObject.order_units,
+        ? newUnits
+        : newUnits,
   };
 };
 const modifyGttOrderObject = (orderObject, options = {}) => {
