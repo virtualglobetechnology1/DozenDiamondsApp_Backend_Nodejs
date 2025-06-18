@@ -588,6 +588,7 @@ module.exports = {
   smsV: async (req, res) => {
     let updatePassResetToken;
     try {
+      const appCode = req.body.app_signature;
       const {id} = req.params
       let user = await dd_registrations.findOne({ where: { reg_id: id } ,raw:true});
 
@@ -626,7 +627,7 @@ module.exports = {
 
       );
 
-      const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds`;
+      const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds\n\n${appCode}`;
 
       const smsResponse = await sendSMS(user?.reg_mobile , messageText);
 
