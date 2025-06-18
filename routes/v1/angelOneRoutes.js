@@ -27,6 +27,7 @@ const {
   handleAngelOneOrderStatusWS,
   getAngelOnePreviousDayCloseTickerPrice,
   angelOneCustomerReLogin,
+  angelOneModifyRule,
 } = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
 angelOneRouter.post(
@@ -183,6 +184,14 @@ angelOneRouter.post(
   isAuthenticated,
   checkCurrentTradingMode,
   angelOneRuleDetails
+);
+
+angelOneRouter.put(
+  "/user/:id/order/angelOneModifyRuleDetails",
+  auth,
+  isAuthenticated,
+  checkCurrentTradingMode,
+  angelOneModifyRule
 );
 
 angelOneRouter.post(

@@ -52,9 +52,25 @@ class TradingService {
     }
   }
 
+  async modifyOrder(order, options = {}) {
+    try {
+      return await this.broker.modifyOrder(order, options);
+    } catch (error) {
+      throw error;
+    }
+  }
+
   async placeGttOrder(order, options = {}) {
     try {
       return await this.broker.placeGttOrder(order, options);
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async modifyGttOrder(order, options = {}) {
+    try {
+      return await this.broker.modifyGttOrder(order, options);
     } catch (error) {
       throw error;
     }

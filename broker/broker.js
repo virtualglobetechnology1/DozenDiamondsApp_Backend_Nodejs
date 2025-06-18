@@ -21,6 +21,9 @@ class BrokerInterface {
   async placeGttOrder(order) {
     throw new Error("Method not implemented");
   }
+  async modifyGttOrder(order) {
+    throw new Error("Method not implemented");
+  }
 
   async checkOrder(orderId) {
     throw new Error("Method not implemented");
