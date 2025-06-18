@@ -1,14 +1,46 @@
+const { BrokerList } = require("../models/broker/brokerModel");
 const charges = require("./brokerTax.json");
 
 class BrokerageCalculator {
+  constructor(brokerName) {
+    this.brokerName = brokerName || "Angel One";
+    this.brokerDetails = null;
+  }
+
+  // Helper to round to 2 decimals
   twoDecimal(value) {
     return Number(value.toFixed(2));
   }
 
+  // Load broker details (async, call this before calculation)
+  async loadBrokerDetails() {
+    console.log("here is the brokerDetails");
+    this.brokerDetails = await BrokerList.findOne({
+      where: { broker_name: this.brokerName },
+    });
+    console.log(
+      "here is the data from the brokerDetails: ",
+      this.brokerDetails
+    );
+    if (!this.brokerDetails) {
+      throw new Error(`Broker "${this.brokerName}" not found`);
+    }
+  }
+
+  // Calculate brokerage cost
   calculationBrokerage(units, price) {
+    if (!this.brokerDetails) {
+      throw new Error(
+        "Broker details not loaded. Call loadBrokerDetails() first."
+      );
+    }
+
+    const minBrokerage = this.brokerDetails.minimum_brokerage_cost_per_order;
+    const maxBrokerage = this.brokerDetails.maximum_brokerage_cost_per_order;
+
     const orderExecutionCost = units * price;
     let brokerage = (orderExecutionCost * 0.1) / 100;
-    brokerage = Math.max(2, Math.min(20, brokerage));
+    brokerage = Math.max(minBrokerage, Math.min(maxBrokerage, brokerage));
     return this.twoDecimal(brokerage);
   }
 
@@ -44,25 +76,33 @@ class BrokerageCalculator {
     };
   }
 }
+// (async () => {
+//   const calculator = new BrokerageCalculator("Angel one");
+//   await calculator.loadBrokerDetails(); // Load details from DB
+//   const cost = calculator.calculationBrokerage(100, 25); // Example: 100 shares @ ₹25
+//   console.log("Brokerage:", cost);
+// })();
+// async () => {
+//   const calculator = new BrokerageCalculator("Angel One");
+//   await calculator.loadBrokerDetails();
 
-// const calculator = new BrokerageCalculator();
+//   const units = 100;
+//   const price = 150;
+//   const isBuy = true;
 
-// const units = 100;
-// const price = 150;
-// const isBuy = true;
+//   const brokerage = calculator.calculationBrokerage(units, price);
+//   const taxes = calculator.taxCalculation(units, price, brokerage, isBuy);
 
-// const brokerage = calculator.calculationBrokerage(units, price);
-// const taxes = calculator.taxCalculation(units, price, brokerage, isBuy);
+//   console.log(`Brokerage: ₹${brokerage}`);
+//   console.log("Tax Breakdown:", taxes, "on a purchase of", units * price);
 
-// console.log(`Brokerage: ₹${brokerage}`);
-// console.log("Tax Breakdown:", taxes, "on a purchase of", units * price);
+//   const units1 = 100;
+//   const price1 = 150;
+//   const brokerage1 = calculator.calculationBrokerage(units1, price1);
+//   const taxes1 = calculator.taxCalculation(units1, price1, brokerage1, false);
 
-// const units1 = 100;
-// const price1 = 150;
-// const brokerage1 = calculator.calculationBrokerage(units1, price1);
-// const taxes1 = calculator.taxCalculation(units1, price1, brokerage1, false);
-
-// console.log(`Brokerage: ₹${brokerage1}`);
-// console.log("Tax Breakdown:", taxes1, "on a sale of", units1 * price1);
+//   console.log(`Brokerage: ₹${brokerage1}`);
+//   console.log("Tax Breakdown:", taxes1, "on a sale of", units1 * price1);
+// };
 
 module.exports = BrokerageCalculator;

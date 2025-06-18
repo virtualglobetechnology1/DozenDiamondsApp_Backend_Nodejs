@@ -187,7 +187,8 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         }
       }
 
-      const brokerageCalculator = new BrokerageCalculator();
+      const brokerageCalculator = new BrokerageCalculator("Angel one");
+      await brokerageCalculator.loadBrokerDetails();
       const units = Math.abs(convertToUnits(orderObject.order_units));
       const price = convertToCurrency(orderObject.order_open_price);
       const brokerage = brokerageCalculator.calculationBrokerage(units, price);
@@ -643,7 +644,8 @@ const updateOrderStatusParameters = async (
       orderExecutionPrice
     );
     const updateData = {};
-    const brokerageCalculator = new BrokerageCalculator();
+    const brokerageCalculator = new BrokerageCalculator("Angel one");
+    await brokerageCalculator.loadBrokerDetails();
 
     if (orderStatus !== null && orderStatus !== undefined) {
       updateData.order_status = orderStatus;
@@ -1423,13 +1425,19 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       await dd_user_account_details.update(
         {
           account_unallocated_cash: Sequelize.literal(
-            `account_unallocated_cash + ${cashGain} + ${convertToCurrency(ladderDetails.lad_cash_needed)}`
+            `account_unallocated_cash + ${cashGain} + ${convertToCurrency(
+              ladderDetails.lad_cash_needed
+            )}`
           ),
           account_cash_for_new_ladders: Sequelize.literal(
-            `account_cash_for_new_ladders + ${cashGain} + ${convertToCurrency(ladderDetails.lad_cash_needed)}`
+            `account_cash_for_new_ladders + ${cashGain} + ${convertToCurrency(
+              ladderDetails.lad_cash_needed
+            )}`
           ),
           account_cash_needed_for_active_ladders: Sequelize.literal(
-            `account_cash_needed_for_active_ladders - ${convertToCurrency(ladderDetails.lad_cash_needed)}`
+            `account_cash_needed_for_active_ladders - ${convertToCurrency(
+              ladderDetails.lad_cash_needed
+            )}`
           ),
         },
         {
@@ -1523,7 +1531,8 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
           );
 
           const time = Date.now();
-          const brokerageCalculator = new BrokerageCalculator();
+          const brokerageCalculator = new BrokerageCalculator("Angel one");
+          await brokerageCalculator.loadBrokerDetails();
           const units = Math.abs(order.units);
           const brokerage = brokerageCalculator.calculationBrokerage(
             units,
@@ -1759,7 +1768,8 @@ const executeClosePositionSellOrderForRealTrading = async (
       const { order_position_id: postnId } = orderObject;
       if (brokerOrderDetails.status == "Executed") {
         const time = Date.now();
-        const brokerageCalculator = new BrokerageCalculator();
+        const brokerageCalculator = new BrokerageCalculator("Angel one");
+        await brokerageCalculator.loadBrokerDetails();
         const units = Math.abs(order.units);
         const brokerage = brokerageCalculator.calculationBrokerage(
           units,
@@ -2436,44 +2446,80 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           const buyOrderDetails = await dd_orders.findOne({
             where: {
               order_ladder_id: partialOrderDetails.order_ladder_id,
+              previous_ladder_order_id:
+                partialOrderDetails.previous_ladder_order_id,
               order_type: "BUY",
               order_status: "OPEN",
-              isDeletedOrders: false
+              isDeletedOrders: false,
             },
-            raw: true
+            raw: true,
           });
 
           await cancelSimulatedOrder(buyOrderDetails.order_id, res);
 
-          // 52 
-          // 50 -- 
-          // 48 
-          // create new buy order
-          // const buyOrderObject = {
-          //   order_type: "BUY",
-          //   order_status: "OPEN",
-          //   order_ladder_name: orderDetails.order_ladder_name,
-          //   order_user_id: userId,
-          //   order_position_id: orderDetails.order_position_id,
-          //   order_ladder_id: orderDetails.order_ladder_id,
-          //   order_automated: 1,
-          //   order_open_price: buyOrderDetails.order_open_price,
-          //   order_trading_mode: orderDetails.order_trading_mode,
-          //   order_units: Math.abs(convertToUnits(brokerOrderDetails.executedUnits)),
-          //   order_closed_units: 0,
-          //   order_cash_gain: 0,
-          //   order_realized_profit: 0,
-          //   order_exchange: orderDetails.order_exchange,
-          //   order_ticker_id: orderDetails.order_ticker_id,
-          //   order_stock_name: orderDetails.order_stock_name,
-          //   previous_ladder_order_id: buyOrderDetails.previous_ladder_order_id,
-          //   cumulative_executed_orders:
-          //     orderDetails.cumulative_executed_orders + 1 || 0,
-          //   order_settled_trade_units: 0,
-          //   order_unsettled_trade_units: 0,
-          //   order_lad_unsold_stocks_cash_gain: 0.0,
-          // }
 
+          const buyOrderObject = {
+            order_type: "BUY",
+            order_status: "OPEN",
+            order_ladder_name: buyOrderDetails.order_ladder_name,
+            order_user_id: userId,
+            order_position_id: buyOrderDetails.order_position_id,
+            order_ladder_id: buyOrderDetails.order_ladder_id,
+            order_automated: 1,
+            order_open_price: ladder.lad_last_trade_order_price,
+            order_trading_mode: buyOrderDetails.order_trading_mode,
+            order_units: Math.abs(
+              convertToUnits(brokerOrderDetails.executedUnits)
+            ),
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: buyOrderDetails.order_exchange,
+            order_ticker_id: buyOrderDetails.order_ticker_id,
+            order_stock_name: buyOrderDetails.order_stock_name,
+            previous_ladder_order_id: buyOrderDetails.previous_ladder_order_id,
+            cumulative_executed_orders:
+              orderDetails.cumulative_executed_orders + 1 || 0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+          };
+          const buyOrder = await createOrder(
+            buyOrderObject,
+            orderDetails.order_trading_mode
+          );
+          await create_user_activity(
+            `${buyOrder.createOrderList[0].order_stock_name} Buy Order Created. ${buyOrder.createOrderList[0].order_id}`,
+            buyOrder.createOrderList[0].order_user_id,
+            buyOrder.createOrderList[0].order_ladder_id,
+            {
+              buy_entry: convertToCurrency(
+                buyOrder.createOrderList[0].order_open_price
+              ),
+              buyQuantity: convertToUnits(
+                buyOrder.createOrderList[0].order_units
+              ),
+            },
+            `Open Order`,
+            1,
+            null,
+            res
+          );
+          const ladderData = await dd_ladders_implementation.findByPk(
+            buyOrderDetails.order_ladder_id,
+            { raw: true }
+          );
+          const updatedPreviousTradeId = await findPreviousTradeId(
+            ladderData.lad_id,
+            userId,
+            res
+          );
+          await createBuyOrderTradeRelation(
+            buyOrder,
+            ladderData,
+            updatedPreviousTradeId,
+            res
+          );
         } else if (
           brokerOrderDetails.status == "Executed" &&
           brokerOrderDetails.orderType == "BUY"
@@ -2721,6 +2767,81 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             partialOrderDetails.order_ladder_id,
             partialOrderDetails.order_id,
             userId,
+            res
+          );
+
+          const sellOrderDetails = await dd_orders.findOne({
+            where: {
+              order_ladder_id: partialOrderDetails.order_ladder_id,
+              previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+              order_type: "SELL",
+              order_status: "OPEN",
+              isDeletedOrders: false,
+            },
+            raw: true,
+          });
+
+          await cancelSimulatedOrder(sellOrderDetails.order_id, res);
+
+          const sellOrderObject = {
+            order_type: "SELL",
+            order_status: "OPEN",
+            order_ladder_name: sellOrderDetails.order_ladder_name,
+            order_user_id: userId,
+            order_position_id: sellOrderDetails.order_position_id,
+            order_ladder_id: sellOrderDetails.order_ladder_id,
+            order_automated: 1,
+            order_open_price: ladder.lad_last_trade_order_price,
+            order_trading_mode: sellOrderDetails.order_trading_mode,
+            order_units: -convertToUnits(brokerOrderDetails.executedUnits),
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: sellOrderDetails.order_exchange,
+            order_ticker_id: sellOrderDetails.order_ticker_id,
+            order_stock_name: sellOrderDetails.order_stock_name,
+            previous_ladder_order_id: sellOrderDetails.previous_ladder_order_id,
+            cumulative_executed_orders:
+              partialOrderDetails.cumulative_executed_orders + 1 || 0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+          };
+
+          const sellOrder = await createOrder(
+            sellOrderObject,
+            orderDetails.order_trading_mode
+          );
+          await create_user_activity(
+            `${sellOrder.createOrderList[0].order_stock_name} Sell Order Created. ${sellOrder.createOrderList[0].order_id}`,
+            sellOrder.createOrderList[0].order_user_id,
+            sellOrder.createOrderList[0].order_ladder_id,
+            {
+              sell_entry: convertToCurrency(
+                sellOrder.createOrderList[0].order_open_price
+              ),
+              sellQuantity: convertToUnits(
+                sellOrder.createOrderList[0].order_units
+              ),
+            },
+            `Open Order`,
+            1,
+            null,
+            res
+          );
+          const ladderData = await dd_ladders_implementation.findByPk(
+            sellOrderDetails.order_ladder_id,
+            { raw: true }
+          );
+          const previousTradeId = await findPreviousTradeId(
+            ladderData.lad_id,
+            userId,
+            res
+          );
+          await createSellOrderTradeRelation(
+            sellOrder,
+            ladderData,
+            previousTradeId,
             res
           );
         }
@@ -3747,6 +3868,77 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       };
 
       await modifyRealCashHoldingOrder(buyHoldingOrderObject);
+
+      const buyOrderDetails = await dd_orders.findOne({
+        where: {
+          order_ladder_id: partialOrderDetails.order_ladder_id,
+          previous_ladder_order_id:
+            partialOrderDetails.previous_ladder_order_id,
+          order_type: "BUY",
+          order_status: "OPEN",
+          isDeletedOrders: false,
+        },
+        raw: true,
+      });
+
+      if (buyOrderDetails.broker_gtt_id) {
+        await cancelGTTRealOrder(buyOrderDetails);
+      } else {
+        await cancelRealOrder(buyOrderDetails);
+      }
+
+      const buyOrderObject = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_ladder_name: buyOrderDetails.order_ladder_name,
+        order_user_id: userId,
+        order_position_id: buyOrderDetails.order_position_id,
+        order_ladder_id: buyOrderDetails.order_ladder_id,
+        order_automated: 1,
+        order_open_price: ladderDetails.lad_last_trade_order_price,
+        order_trading_mode: buyOrderDetails.order_trading_mode,
+        order_units: Math.abs(convertToUnits(brokerOrderDetails.executedUnits)),
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: buyOrderDetails.order_exchange,
+        order_ticker_id: buyOrderDetails.order_ticker_id,
+        order_stock_name: buyOrderDetails.order_stock_name,
+        previous_ladder_order_id: buyOrderDetails.previous_ladder_order_id,
+        cumulative_executed_orders:
+          partialOrderDetails.cumulative_executed_orders + 1 || 0,
+        order_settled_trade_units: 0,
+        order_unsettled_trade_units: 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
+      };
+
+      const buyOrder = await createRealTradingOrder(buyOrderObject);
+      await create_user_activity(
+        `${buyOrder.createOrderList[0].order_stock_name} Buy Order Created. ${buyOrder.createOrderList[0].order_id}`,
+        buyOrder.createOrderList[0].order_user_id,
+        buyOrder.createOrderList[0].order_ladder_id,
+        {
+          buy_entry: convertToCurrency(
+            buyOrder.createOrderList[0].order_open_price
+          ),
+          buyQuantity: convertToUnits(buyOrder.createOrderList[0].order_units),
+        },
+        `Open Order`,
+        1,
+        null,
+        res
+      );
+      const updatedPreviousTradeId = await findPreviousTradeId(
+        ladderData.lad_id,
+        userId,
+        res
+      );
+      await createBuyOrderTradeRelation(
+        buyOrder,
+        ladderData,
+        updatedPreviousTradeId,
+        res
+      );
     } else if (
       brokerOrderDetails.status == "Executed" &&
       brokerOrderDetails.orderType == "BUY"
@@ -4047,6 +4239,82 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       };
 
       await modifyRealCashHoldingOrder(buyHoldingOrderObject);
+
+      const sellOrderDetails = await dd_orders.findOne({
+        where: {
+          order_ladder_id: partialOrderDetails.order_ladder_id,
+          previous_ladder_order_id:
+            partialOrderDetails.previous_ladder_order_id,
+          order_type: "SELL",
+          order_status: "OPEN",
+          isDeletedOrders: false,
+        },
+        raw: true,
+      });
+
+      if (buyOrderDetails.broker_gtt_id) {
+        await cancelGTTRealOrder(sellOrderDetails);
+      } else {
+        await cancelRealOrder(sellOrderDetails);
+      }
+
+      const sellOrderObject = {
+        order_type: "SELL",
+        order_status: "OPEN",
+        order_ladder_name: sellOrderDetails.order_ladder_name,
+        order_user_id: userId,
+        order_position_id: sellOrderDetails.order_position_id,
+        order_ladder_id: sellOrderDetails.order_ladder_id,
+        order_automated: 1,
+        order_open_price: ladderDetails.lad_last_trade_order_price,
+        order_trading_mode: sellOrderDetails.order_trading_mode,
+        order_units: -convertToUnits(brokerOrderDetails.executedUnits),
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: sellOrderDetails.order_exchange,
+        order_ticker_id: sellOrderDetails.order_ticker_id,
+        order_stock_name: sellOrderDetails.order_stock_name,
+        previous_ladder_order_id: sellOrderDetails.previous_ladder_order_id,
+        cumulative_executed_orders:
+          partialOrderDetails.cumulative_executed_orders + 1 || 0,
+        order_settled_trade_units: 0,
+        order_unsettled_trade_units: 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
+      };
+
+      const sellOrder = await createRealTradingOrder(
+        sellOrderObject,
+        partialOrderDetails.order_trading_mode
+      );
+      await create_user_activity(
+        `${sellOrder.createOrderList[0].order_stock_name} Sell Order Created. ${sellOrder.createOrderList[0].order_id}`,
+        sellOrder.createOrderList[0].order_user_id,
+        sellOrder.createOrderList[0].order_ladder_id,
+        {
+          sell_entry: convertToCurrency(
+            sellOrder.createOrderList[0].order_open_price
+          ),
+          sellQuantity: convertToUnits(
+            sellOrder.createOrderList[0].order_units
+          ),
+        },
+        `Open Order`,
+        1,
+        null,
+        res
+      );
+      const previousTradeId = await findPreviousTradeId(
+        ladderData.lad_id,
+        userId,
+        res
+      );
+      await createSellOrderTradeRelation(
+        sellOrder,
+        ladderData,
+        previousTradeId,
+        res
+      );
     }
   } catch (error) {
     // console.log("error", error);
@@ -7387,6 +7655,7 @@ const fetchAllOpenOrderOfLadder = async (
       },
       raw: true,
     });
+    console.log("here is the ladder and order: ", ladderId, orderList);
     return { orderList: orderList };
   } catch (error) {
     console.log("error", error);

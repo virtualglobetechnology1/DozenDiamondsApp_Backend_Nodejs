@@ -16,7 +16,6 @@ const positionRouter = require("./positionRoutes.js");
 const simulationRouter = require("./simulationRoutes.js");
 const activityRouter = require("./activityRoutes.js");
 const whatsAppRouter = require("./whatsAppRoutes.js");
-const contanctSupportRouter = require("./contactSupportRoutes.js");
 const upstocksRouter = require("./upstocksRoutes.js");
 const iiflRouter = require("./iiflRoutes.js");
 const kotakNeoRouter = require("./kotakNeoRoutes.js");
@@ -49,6 +48,7 @@ const { withdrawFundsRoute } = require("./withdrawFundsRoutes.js");
 const profileRouter = require("./profileRoutes.js");
 const { isAuthenticated } = require("../../controllers/authentication.js");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware.js");
+const contactSupportRouter = require("./contactSupportRoutes.js");
 
 const router = express.Router();
 router.use("/", historicalDataRoutes);
@@ -111,6 +111,7 @@ router.use("/", searchRouter);
 
 // contains verification token
 router.use("/user", verifyUserToken, isAuthenticated);
+router.use("/", contactSupportRouter);
 router.use("/", userSettingRouter);
 router.use("/", accountRouter);
 router.use("/", stockParameterRecommendationRouter);
@@ -134,5 +135,4 @@ router.use("/", watchListRouter);
 
 router.use("/", withdrawFundsRoute);
 
-router.use("/", contanctSupportRouter);
 module.exports = { router };

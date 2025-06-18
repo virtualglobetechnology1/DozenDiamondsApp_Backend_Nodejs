@@ -506,19 +506,6 @@ const userLogin = async (req, res) => {
       where: { reg_email: useremail, reg_status: "ACTIVE", account_deleted: 0 },
       raw: true,
     });
-
-    const userIp = getClientIp(req);
-
-    const payload = {
-      reg_id: user.reg_id,
-      ip: userIp,
-    };
-    console.log(userIp);
-    console.log(payload);
-
-    const accessToken = generateLoginToken(payload);
-
-    console.log(accessToken);
     if (!user) {
       await transaction.rollback(); // Rollback if user not found
       return errorResponse(
@@ -531,6 +518,19 @@ const userLogin = async (req, res) => {
         req.url
       );
     }
+    console.log("here is the user: ", user);
+    const userIp = getClientIp(req);
+
+    const payload = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
+    console.log(userIp);
+    console.log(payload);
+
+    const accessToken = generateLoginToken(payload);
+
+    console.log(accessToken);
 
     if (!user.reg_create_app_account == 0) {
       await transaction.rollback(); // Rollback if account creation status is not valid
