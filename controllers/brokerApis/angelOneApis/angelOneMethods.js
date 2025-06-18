@@ -728,6 +728,19 @@ const cancelOrderAndOrderTradesFromDb = async (order_id) => {
     );
 }
 
+const cancelOrderAndOrderTradesDueToSubscription = async (order_id) => {
+  await dd_orders_trades.update(
+    { ot_order_status: "CANCELLED_BY_SUBSCRIPTION" },
+    { where: { ot_order_id: order_id, ot_order_status: "OPEN" } }
+  );
+
+  await dd_orders.update(
+    { order_status: "CANCELLED_BY_SUBSCRIPTION" },
+    { where: { order_id: order_id, order_status: "OPEN" } }
+  );
+};
+
+
 const angelOneOrderBookMethod = async (userId) => {
     try {
         const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "ANGELONE" }, raw: true });
@@ -1167,4 +1180,5 @@ module.exports = {
     getAngelOneLiveMarketData,
     angelOneFundsAndMargins,
     getAngelOneCustomerPortfolioGetAllHoldings,
+    cancelOrderAndOrderTradesDueToSubscription
 }

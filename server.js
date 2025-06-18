@@ -57,7 +57,11 @@ const {
 } = require("./controllers/ladder/ladderPracticeMarketMethods");
 
 const { dd_stock } = require("./models/stock/stockModel");
-const { dd_selected_stocks, dd_registrations, dd_user_configurations } = require("./util/associations");
+const {
+  dd_selected_stocks,
+  dd_registrations,
+  dd_user_configurations,
+} = require("./util/associations");
 const {
   addDeviceLog,
   addPlatformActiveLog,
@@ -71,6 +75,8 @@ const {
   getNotificationFromRedis,
   userQueue,
   notificationQueue,
+  subscribeExpiryQueue,
+  handleSubscriptionExpiryNotification,
 } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
@@ -99,10 +105,15 @@ const {
   runSubscriptionExpiryNotification,
 } = require("./controllers/cronScheduler/subscriptionExpiryNotification");
 
-const { initializeFunctionsForRealTradingWhenServerRestart } = require("./helpers/initializeFunctionsForRealTrading");
-const { dd_razorpay_transactions } = require("./models/transactions/ddRazorpayModel");
-const { checkLadderLimitForUser } = require("./controllers/ladder/ladderMethods");
-
+const {
+  initializeFunctionsForRealTradingWhenServerRestart,
+} = require("./helpers/initializeFunctionsForRealTrading");
+const {
+  dd_razorpay_transactions,
+} = require("./models/transactions/ddRazorpayModel");
+const {
+  checkLadderLimitForUser,
+} = require("./controllers/ladder/ladderMethods");
 
 const {
   scheduleUpdateOfTickerListInDBCron,
@@ -136,6 +147,7 @@ app.post("/razorpay/webhook", async (req, res) => {
     if (event === "payment.captured") {
       const payment = payload.payment.entity;
       console.log("Payment captured:", payment);
+
       await dd_razorpay_transactions.update({
         status: 'paid',
         payment_id: payment.id,
@@ -147,11 +159,20 @@ app.post("/razorpay/webhook", async (req, res) => {
       });
 
       await dd_user_configurations.update({
-        user_subscription_verified: true
+        user_subscription_verified: "ACTIVE"
       }, {
         where: { user_id: payment.notes.user_id }
       });
 
+
+      await dd_user_configurations.update(
+        {
+          user_subscription_verified: true,
+        },
+        {
+          where: { user_id: payment.notes.user_id },
+        }
+      );
     } else if (event === "payment.failed") {
       const payment = payload.payment.entity;
       await dd_razorpay_transactions.update(
@@ -184,7 +205,7 @@ app.use(
     saveUninitialized: false,
   })
 );
-const upload = multer();
+
 app.use(
   cors({
     origin: "*",
@@ -192,13 +213,13 @@ app.use(
   })
 );
 
-useTreblle(app, {
-  apiKey: "3GZzhcNlFbmgvx2WdRPI3FnjM2PNo7OciciK2slUsCqDLsrGzd2O4OzBls1bXA6B",
-  projectId: "5TZjlsg64jMTJX3",
-});
+// useTreblle(app, {
+//   apiKey: "3GZzhcNlFbmgvx2WdRPI3FnjM2PNo7OciciK2slUsCqDLsrGzd2O4OzBls1bXA6B",
+//   projectId: "5TZjlsg64jMTJX3",
+// });
 app.use(compression());
 app.use(responseTime());
-app.use(upload.none());
+// app.use(upload.none());
 app.use(bodyParser.json());
 app.use(
   "/api-docs",
@@ -357,9 +378,10 @@ app.use((req, res) => {
   );
 });
 
-cron.schedule("0 10 * * *", runSubscriptionExpiryNotification, {
+cron.schedule("* 10 * * *", runSubscriptionExpiryNotification, {
   timezone: "Asia/Kolkata",
 });
+
 
 notificationQueue.process("notification", async (job) => {
   try {
@@ -369,6 +391,12 @@ notificationQueue.process("notification", async (job) => {
     console.error("here is the error", error);
     throw error;
   }
+});
+
+subscribeExpiryQueue.process("expire-subscribe", async (job) => {
+  const { reg_id } = job.data;
+   await handleSubscriptionExpiryNotification(reg_id);
+  
 });
 
 subscribeQueue.process(async (job) => {
