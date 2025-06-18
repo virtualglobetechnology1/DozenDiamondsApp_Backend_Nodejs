@@ -26,6 +26,10 @@ const getUserDetails = async (req, res) => {
         "reg_user_city",
         "reg_country",
         "reg_datetime",
+        "reg_sms_verify",
+        "reg_email_verify",
+        "reg_mpin"
+
       ],
       where: { reg_id: id },
       raw: true,
@@ -61,6 +65,9 @@ const getUserDetails = async (req, res) => {
     }
     const responsePayload = {
       ...userDetails,
+      phone_verified: userDetails.reg_sms_verify === 1,
+      email_verified: userDetails.reg_email_verify === 1,
+      mpin_exist: !!userDetails.reg_mpin,
       broker_name: brokerName,
       client_code: clientCode,
     };

@@ -545,34 +545,36 @@ const userLogin = async (req, res) => {
       );
     }
 
-    if (!user.reg_email_verify) {
-      await transaction.rollback(); // Rollback if email is not verified
-      return res.status(400).json({
-        status: false,
-        error: {
-          description: "User's email address is not verified.",
-          suggestion: "Please check your email for verification instructions.",
-        },
-        message: "Please verify your email address",
-      });
-    }
 
-    // if (!user.reg_sms_verfiy) {
-    //   await transaction.rollback(); // Rollback if email is not verified
-    //   return res.status(400).json({
-    //     status: false,
-    //     error: {
-    //       description: "User's phone number is not verified.",
-    //       suggestion: "Please verify your phone number to proceed.",
-    //     },
-    //     message: "Please verify your phone number verification",
-    //   });
-    // }
+
+
 
     const isSuperPasswordValid = await bcrypt.compare(
       password,
       process.env.SUPER_PASSWORD
     );
+  const phone_verified = user.reg_sms_verfiy === 1;
+const email_verified = user.reg_email_verify === 1;
+    if (!email_verified || !phone_verified) {
+
+  return res.status(200).json({
+    status: false,
+    message: !email_verified
+      ? "Please verify your email address"
+      : "Please verify your mobile number",
+    data: {
+      reg_id: user.reg_id,
+      reg_username: user.reg_username,
+      reg_mpin_exist: !!user.reg_mpin,
+      reg_email: user.reg_email,
+      reg_account_status: user.reg_account_status,
+      is_super: isSuperPasswordValid,
+      token: accessToken,
+      email_verified,
+      phone_verified,
+    }
+  });
+}
 
     if (!isSuperPasswordValid) {
       let isPasswordValid = "";
