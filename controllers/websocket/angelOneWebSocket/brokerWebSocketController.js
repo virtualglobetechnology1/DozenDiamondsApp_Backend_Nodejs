@@ -2409,251 +2409,265 @@ const executeOrderForRealTrading = async (
 }
 
 const handlePartialFilledOrder = async (orderObject, ladderDetails, response, userId) => {
-    console.log("orderObject__handleCompletedOrder", orderObject)
-    const orderUnits = convertToUnits(orderObject.order_units);
+    try {
+        console.log("orderObject__handlePartialFilledOrder", orderObject);
+        const orderUnits = convertToUnits(orderObject.order_units);
+        if (orderObject && orderObject.order_user_id == user_id) {// order already exist
+            const totalOfFilledAndUnfilledShares = convertToUnits(response?.orderData?.filledshares) + convertToUnits(response?.orderData?.unfilledshares)
+            const alreadyFilledShares = Math.abs(orderUnits) - totalOfFilledAndUnfilledShares;
+            const closeUnits = alreadyFilledShares + convertToUnits(response?.orderData?.filledshares);
+            const executedUnits = closeUnits;
+            const unfilledUnits = Math.abs(orderUnits) - Math.abs(executedUnits);
 
-    const totalOfFilledAndUnfilledShares = convertToUnits(response?.orderData?.filledshares) + convertToUnits(response?.orderData?.unfilledshares)
-    const alreadyFilledShares = Math.abs(orderUnits) - totalOfFilledAndUnfilledShares;
-    const closeUnits = alreadyFilledShares + convertToUnits(response?.orderData?.filledshares);
-    const executedUnits = closeUnits;
-    const unfilledUnits = Math.abs(orderUnits) - Math.abs(executedUnits);
-
-    const ladderStepSize = convertToCurrency(ladderDetails.lad_step_size);
-    const ladderOrderSize = convertToCurrency(ladderDetails.lad_default_buy_sell_quantity);
-    if (orderObject && orderObject.order_user_id == userId && Math.abs(orderUnits) !== unfilledUnits) {
-        // check order type e.g sell order
-        if (orderObject.order_type == "SELL") {
-            // check corresponding order if it's unit equal to order size then cancel buy order and create order at sellOrder price - stepsize
-            const correspondingBuyOrder = await dd_orders.findOne({
-                where: {
-                    order_type: "BUY",
-                    order_status: "OPEN",
-                    order_ladder_id: orderObject.order_ladder_id,
-                    isDeletedOrders: false,
-                    previous_ladder_order_id: orderObject.previous_ladder_order_id,
-                    order_follow_up: "Buy&Sell"
-                },
-                raw: true
-            });
-
-            console.log("correspondingBuyOrder", correspondingBuyOrder);
-
-            if (correspondingBuyOrder) {
-                if (Math.abs(convertToUnits(correspondingBuyOrder.order_units)) == convertToUnits(ladderOrderSize)) {
-                    try {
-                        if (correspondingBuyOrder.broker_gtt_id) {
-                            await cancelGTTRealOrder(correspondingBuyOrder);
-                        } else {
-                            await cancelRealOrder(correspondingBuyOrder);
-                        }
-
-                        const buyOrderObject = {
+            const ladderStepSize = convertToCurrency(ladderDetails.lad_step_size);
+            const ladderOrderSize = convertToCurrency(ladderDetails.lad_default_buy_sell_quantity);
+            if (orderObject && orderObject.order_user_id == userId && Math.abs(orderUnits) !== unfilledUnits) {
+                // check order type e.g sell order
+                if (orderObject.order_type == "SELL") {
+                    // check corresponding order if it's unit equal to order size then cancel buy order and create order at sellOrder price - stepsize
+                    const correspondingBuyOrder = await dd_orders.findOne({
+                        where: {
                             order_type: "BUY",
                             order_status: "OPEN",
-                            order_ladder_name: correspondingBuyOrder.order_ladder_name,
-                            order_user_id: correspondingBuyOrder.order_user_id,
-                            order_position_id: correspondingBuyOrder.order_position_id,
-                            order_ladder_id: correspondingBuyOrder.order_ladder_id,
-                            order_automated: 1,
-                            order_open_price: convertToCurrency(correspondingBuyOrder.order_open_price) + ladderStepSize,
-                            order_trading_mode: correspondingBuyOrder.order_trading_mode,
-                            order_units: convertToUnits(executedUnits),
-                            order_closed_units: correspondingBuyOrder.order_closed_units,
-                            order_cash_gain: 0,
-                            order_realized_profit: 0,
-                            order_exchange: correspondingBuyOrder.order_exchange,
-                            order_ticker_id: correspondingBuyOrder.order_ticker_id,
-                            order_stock_name: correspondingBuyOrder.order_stock_name,
-                            previous_ladder_order_id: correspondingBuyOrder.previous_ladder_order_id,
-                            cumulative_executed_orders:
-                                correspondingBuyOrder?.cumulative_executed_orders + 1 || 0,
-                            order_settled_trade_units: 0,
-                            order_unsettled_trade_units: 0,
-                            order_lad_unsold_stocks_cash_gain: 0.0,
-                        };
+                            order_ladder_id: orderObject.order_ladder_id,
+                            isDeletedOrders: false,
+                            previous_ladder_order_id: orderObject.previous_ladder_order_id,
+                            order_follow_up: "Buy&Sell"
+                        },
+                        raw: true
+                    });
 
-                        const createOrderList = await createRealTradingOrder(buyOrderObject);
-                        const previousTrade = await dd_trades.findOne({
-                            attributes: ["trade_id"],
-                            where: {
-                                trade_user_id: correspondingBuyOrder.order_user_id,
-                                trade_ladder_id: ladderDetails.lad_id,
-                                trade_status: "UNSETTLED",
-                                trade_type: "BUY",
-                            },
-                            raw: true,
-                            order: [["trade_id", "DESC"]],
-                        });
+                    console.log("correspondingBuyOrder", correspondingBuyOrder);
 
-                        await createBuyOrderTradeRelation(
-                            createOrderList,
-                            ladderDetails,
-                            previousTrade.trade_id,
-                        );
+                    if (correspondingBuyOrder) {
+                        if (Math.abs(convertToUnits(correspondingBuyOrder.order_units)) == convertToUnits(ladderOrderSize)) {
+                            try {
+                                if (correspondingBuyOrder.broker_gtt_id) {
+                                    await cancelGTTRealOrder(correspondingBuyOrder);
+                                } else {
+                                    await cancelRealOrder(correspondingBuyOrder);
+                                }
 
-                        // after this modify sell order close units in database
-                        await dd_orders.update(
-                            { order_closed_units: -convertToUnits(executedUnits) },
-                            { where: { order_id: orderObject.order_id } }
-                        )
-                    } catch (error) {
-                        console.log("error in handlePartialFilledOrder", error);
+                                const buyOrderObject = {
+                                    order_type: "BUY",
+                                    order_status: "OPEN",
+                                    order_ladder_name: correspondingBuyOrder.order_ladder_name,
+                                    order_user_id: correspondingBuyOrder.order_user_id,
+                                    order_position_id: correspondingBuyOrder.order_position_id,
+                                    order_ladder_id: correspondingBuyOrder.order_ladder_id,
+                                    order_automated: 1,
+                                    order_open_price: convertToCurrency(correspondingBuyOrder.order_open_price) + ladderStepSize,
+                                    order_trading_mode: correspondingBuyOrder.order_trading_mode,
+                                    order_units: convertToUnits(executedUnits),
+                                    order_closed_units: correspondingBuyOrder.order_closed_units,
+                                    order_cash_gain: 0,
+                                    order_realized_profit: 0,
+                                    order_exchange: correspondingBuyOrder.order_exchange,
+                                    order_ticker_id: correspondingBuyOrder.order_ticker_id,
+                                    order_stock_name: correspondingBuyOrder.order_stock_name,
+                                    previous_ladder_order_id: correspondingBuyOrder.previous_ladder_order_id,
+                                    cumulative_executed_orders:
+                                        correspondingBuyOrder?.cumulative_executed_orders + 1 || 0,
+                                    order_settled_trade_units: 0,
+                                    order_unsettled_trade_units: 0,
+                                    order_lad_unsold_stocks_cash_gain: 0.0,
+                                };
+
+                                const createOrderList = await createRealTradingOrder(buyOrderObject);
+                                const previousTrade = await dd_trades.findOne({
+                                    attributes: ["trade_id"],
+                                    where: {
+                                        trade_user_id: correspondingBuyOrder.order_user_id,
+                                        trade_ladder_id: ladderDetails.lad_id,
+                                        trade_status: "UNSETTLED",
+                                        trade_type: "BUY",
+                                    },
+                                    raw: true,
+                                    order: [["trade_id", "DESC"]],
+                                });
+
+                                await createBuyOrderTradeRelation(
+                                    createOrderList,
+                                    ladderDetails,
+                                    previousTrade.trade_id,
+                                );
+
+                                // after this modify sell order close units in database
+                                await dd_orders.update(
+                                    { order_closed_units: -convertToUnits(executedUnits) },
+                                    { where: { order_id: orderObject.order_id } }
+                                )
+                            } catch (error) {
+                                console.log("error in handlePartialFilledOrder", error);
+                            }
+                        }
+                        else if (Math.abs(convertToUnits(correspondingBuyOrder.order_units)) < convertToUnits(ladderOrderSize)) {
+                            try {
+                                // modify buy order
+                                const user = { broker: "AngelOne", userId: correspondingBuyOrder.order_user_id };
+                                const tradingService = new TradingService(user);
+                                correspondingBuyOrder.order_units = executedUnits;
+
+                                let modifyResponse = {};
+                                if (correspondingBuyOrder.broker_gtt_id) {
+                                    modifyResponse = await tradingService.modifyGttOrder(correspondingBuyOrder);
+                                } else {
+                                    modifyResponse = await tradingService.modifyOrder(correspondingBuyOrder);
+                                }
+
+                                if (modifyResponse?.status == true) {
+                                    await dd_orders.update(
+                                        { order_units: executedUnits },
+                                        { where: { order_id: correspondingBuyOrder.order_id } }
+                                    )
+                                }
+
+                                // update order trades
+                                const updateOrderTradeObject = {
+                                    ot_order_units: executedUnits,
+                                    ot_trade_order_units: executedUnits,
+                                }
+
+                                await updateBuyOrderTradeRelation(
+                                    updateOrderTradeObject,
+                                    correspondingBuyOrder
+                                );
+
+                                // after this modify sell order close units in database
+                                await dd_orders.update(
+                                    { order_closed_units: -convertToUnits(executedUnits) },
+                                    { where: { order_id: orderObject.order_id } }
+                                )
+                            } catch (error) {
+                                console.log("error in handle handlePartialFilledOrder", error);
+                            }
+                        }
                     }
                 }
-                else if (Math.abs(convertToUnits(correspondingBuyOrder.order_units)) < convertToUnits(ladderOrderSize)) {
-                    try {
-                        // modify buy order
-                        const user = { broker: "AngelOne", userId: correspondingBuyOrder.order_user_id };
-                        const tradingService = new TradingService(user);
-                        correspondingBuyOrder.order_units = executedUnits;
-
-                        let modifyResponse = {};
-                        if (correspondingBuyOrder.broker_gtt_id) {
-                            modifyResponse = await tradingService.modifyGttOrder(correspondingBuyOrder);
-                        } else {
-                            modifyResponse = await tradingService.modifyOrder(correspondingBuyOrder);
-                        }
-
-                        if (modifyResponse?.status == true) {
-                            await dd_orders.update(
-                                { order_units: executedUnits },
-                                { where: { order_id: correspondingBuyOrder.order_id } }
-                            )
-                        }
-
-                        // update order trades
-                        const updateOrderTradeObject = {
-                            ot_order_units: executedUnits,
-                            ot_trade_order_units: executedUnits,
-                        }
-
-                        await updateBuyOrderTradeRelation(
-                            updateOrderTradeObject,
-                            correspondingBuyOrder
-                        );
-
-                        // after this modify sell order close units in database
-                        await dd_orders.update(
-                            { order_closed_units: -convertToUnits(executedUnits) },
-                            { where: { order_id: orderObject.order_id } }
-                        )
-                    } catch (error) {
-                        console.log("error in handle handlePartialFilledOrder", error);
-                    }
-                }
-            }
-        }
-        else if (orderObject.order_type == "BUY") {
-            const correspondingSellOrder = await dd_orders.findOne({
-                where: {
-                    order_type: "SELL",
-                    order_status: "OPEN",
-                    order_ladder_id: orderObject.order_ladder_id,
-                    isDeletedOrders: false,
-                    previous_ladder_order_id: orderObject.previous_ladder_order_id,
-                    order_follow_up: "Buy&Sell"
-                },
-                raw: true
-            });
-
-            if (correspondingSellOrder) {
-                if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) == convertToUnits(ladderOrderSize)) {
-                    try {
-                        if (correspondingSellOrder.broker_gtt_id) {
-                            await cancelGTTRealOrder(correspondingSellOrder);
-                        } else {
-                            await cancelRealOrder(correspondingSellOrder);
-                        }
-
-                        const sellOrderObject = {
+                else if (orderObject.order_type == "BUY") {
+                    const correspondingSellOrder = await dd_orders.findOne({
+                        where: {
                             order_type: "SELL",
                             order_status: "OPEN",
-                            order_ladder_name: correspondingSellOrder.order_ladder_name,
-                            order_user_id: correspondingSellOrder.order_user_id,
-                            order_position_id: correspondingSellOrder.order_position_id,
-                            order_ladder_id: correspondingSellOrder.order_ladder_id,
-                            order_automated: 1,
-                            order_open_price: convertToCurrency(correspondingSellOrder.order_open_price) - ladderStepSize,
-                            order_trading_mode: correspondingSellOrder.order_trading_mode,
-                            order_units: -convertToUnits(executedUnits),
-                            order_closed_units: correspondingSellOrder.order_closed_units,
-                            order_cash_gain: 0,
-                            order_realized_profit: 0,
-                            order_exchange: correspondingSellOrder.order_exchange,
-                            order_ticker_id: correspondingSellOrder.order_ticker_id,
-                            order_stock_name: correspondingSellOrder.order_stock_name,
-                            previous_ladder_order_id: correspondingSellOrder.previous_ladder_order_id,
-                            cumulative_executed_orders:
-                                correspondingSellOrder?.cumulative_executed_orders + 1 || 0,
-                            order_settled_trade_units: 0,
-                            order_unsettled_trade_units: 0,
-                            order_lad_unsold_stocks_cash_gain: 0.0,
-                        };
+                            order_ladder_id: orderObject.order_ladder_id,
+                            isDeletedOrders: false,
+                            previous_ladder_order_id: orderObject.previous_ladder_order_id,
+                            order_follow_up: "Buy&Sell"
+                        },
+                        raw: true
+                    });
 
-                        const createOrderList = await createRealTradingOrder(sellOrderObject);
-                        const previousTrade = await dd_trades.findOne({
-                            attributes: ["trade_id"],
-                            where: {
-                                trade_user_id: correspondingSellOrder.order_user_id,
-                                trade_ladder_id: ladderDetails.lad_id,
-                                trade_status: "UNSETTLED",
-                                trade_type: "BUY",
-                            },
-                            raw: true,
-                            order: [["trade_id", "DESC"]],
-                        });
+                    if (correspondingSellOrder) {
+                        if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) == convertToUnits(ladderOrderSize)) {
+                            try {
+                                if (correspondingSellOrder.broker_gtt_id) {
+                                    await cancelGTTRealOrder(correspondingSellOrder);
+                                } else {
+                                    await cancelRealOrder(correspondingSellOrder);
+                                }
 
-                        await createSellOrderTradeRelation(
-                            createOrderList,
-                            ladderDetails,
-                            previousTrade.trade_id,
-                        );
+                                const sellOrderObject = {
+                                    order_type: "SELL",
+                                    order_status: "OPEN",
+                                    order_ladder_name: correspondingSellOrder.order_ladder_name,
+                                    order_user_id: correspondingSellOrder.order_user_id,
+                                    order_position_id: correspondingSellOrder.order_position_id,
+                                    order_ladder_id: correspondingSellOrder.order_ladder_id,
+                                    order_automated: 1,
+                                    order_open_price: convertToCurrency(correspondingSellOrder.order_open_price) - ladderStepSize,
+                                    order_trading_mode: correspondingSellOrder.order_trading_mode,
+                                    order_units: -convertToUnits(executedUnits),
+                                    order_closed_units: correspondingSellOrder.order_closed_units,
+                                    order_cash_gain: 0,
+                                    order_realized_profit: 0,
+                                    order_exchange: correspondingSellOrder.order_exchange,
+                                    order_ticker_id: correspondingSellOrder.order_ticker_id,
+                                    order_stock_name: correspondingSellOrder.order_stock_name,
+                                    previous_ladder_order_id: correspondingSellOrder.previous_ladder_order_id,
+                                    cumulative_executed_orders:
+                                        correspondingSellOrder?.cumulative_executed_orders + 1 || 0,
+                                    order_settled_trade_units: 0,
+                                    order_unsettled_trade_units: 0,
+                                    order_lad_unsold_stocks_cash_gain: 0.0,
+                                };
 
-                        // after this modify buy order close units in database
-                        await dd_orders.update(
-                            { order_closed_units: convertToUnits(executedUnits) },
-                            { where: { order_id: orderObject.order_id } }
-                        )
-                    } catch (error) {
-                        console.log("error in handlePartialFilledOrder", error);
-                    }
-                } else if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) < convertToUnits(ladderOrderSize)) {
-                    try {
-                        const user = { broker: "AngelOne", userId: correspondingSellOrder.order_user_id };
-                        const tradingService = new TradingService(user);
-                        correspondingSellOrder.order_units = -executedUnits;
+                                const createOrderList = await createRealTradingOrder(sellOrderObject);
+                                const previousTrade = await dd_trades.findOne({
+                                    attributes: ["trade_id"],
+                                    where: {
+                                        trade_user_id: correspondingSellOrder.order_user_id,
+                                        trade_ladder_id: ladderDetails.lad_id,
+                                        trade_status: "UNSETTLED",
+                                        trade_type: "BUY",
+                                    },
+                                    raw: true,
+                                    order: [["trade_id", "DESC"]],
+                                });
 
-                        let modifyResponse = {};
-                        if (correspondingSellOrder.broker_gtt_id) {
-                            modifyResponse = await tradingService.modifyGttOrder(correspondingSellOrder);
-                        } else {
-                            modifyResponse = await tradingService.modifyOrder(correspondingSellOrder);
+                                await createSellOrderTradeRelation(
+                                    createOrderList,
+                                    ladderDetails,
+                                    previousTrade.trade_id,
+                                );
+
+                                // after this modify buy order close units in database
+                                await dd_orders.update(
+                                    { order_closed_units: convertToUnits(executedUnits) },
+                                    { where: { order_id: orderObject.order_id } }
+                                )
+                            } catch (error) {
+                                console.log("error in handlePartialFilledOrder", error);
+                            }
+                        } else if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) < convertToUnits(ladderOrderSize)) {
+                            try {
+                                const user = { broker: "AngelOne", userId: correspondingSellOrder.order_user_id };
+                                const tradingService = new TradingService(user);
+                                correspondingSellOrder.order_units = -executedUnits;
+
+                                let modifyResponse = {};
+                                if (correspondingSellOrder.broker_gtt_id) {
+                                    modifyResponse = await tradingService.modifyGttOrder(correspondingSellOrder);
+                                } else {
+                                    modifyResponse = await tradingService.modifyOrder(correspondingSellOrder);
+                                }
+
+                                if (modifyResponse?.status == true) {
+                                    await dd_orders.update(
+                                        { order_units: -executedUnits },
+                                        { where: { order_id: correspondingSellOrder.order_id } }
+                                    )
+                                }
+
+                                await updateSellOrderTradeRelation(
+                                    correspondingSellOrder,
+                                    ladderDetails
+                                );
+
+                                // after this modify buy order close units in database
+                                await dd_orders.update(
+                                    { order_closed_units: convertToUnits(executedUnits) },
+                                    { where: { order_id: orderObject.order_id } }
+                                )
+                            } catch (error) {
+                                console.log("error in handle handlePartialFilledOrder", error);
+                            }
                         }
-
-                        if (modifyResponse?.status == true) {
-                            await dd_orders.update(
-                                { order_units: -executedUnits },
-                                { where: { order_id: correspondingSellOrder.order_id } }
-                            )
-                        }
-
-                        await updateSellOrderTradeRelation(
-                            correspondingSellOrder,
-                            ladderDetails
-                        );
-
-                        // after this modify buy order close units in database
-                        await dd_orders.update(
-                            { order_closed_units: convertToUnits(executedUnits) },
-                            { where: { order_id: orderObject.order_id } }
-                        )
-                    } catch (error) {
-                        console.log("error in handle handlePartialFilledOrder", error);
                     }
                 }
             }
         }
+    } catch (error) {
+        await create_user_activity(
+            `Error occurred for user: ${userId}`,
+            userId,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
     }
+
 }
 
 const handleCancelOrdersByBroker = async (orderObject) => {

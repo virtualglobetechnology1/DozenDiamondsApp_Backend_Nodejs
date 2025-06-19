@@ -468,7 +468,7 @@ const handleLimitOrders = async (
         previous_ladder_order_id: orderId,
         order_follow_up: "Cash_holding_order",
         cumulative_executed_orders:
-          orderDetails.cumulative_executed_orders + 1 || 0,
+          orderDetails.cumulative_executed_orders,
         order_lad_unsold_stocks_cash_gain: 0.0,
       };
 
