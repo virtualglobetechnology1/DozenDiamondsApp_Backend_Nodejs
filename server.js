@@ -77,6 +77,8 @@ const {
   notificationQueue,
   subscribeExpiryQueue,
   handleSubscriptionExpiryNotification,
+  webinarOtpQueue,
+  getOtpFromRedis,
 } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
@@ -486,6 +488,21 @@ orderQueue.process(async (job) => {
     return;
   } catch (error) {
     console.error("Error in orderQueue process:", error);
+  }
+});
+
+webinarOtpQueue.process(async (job) => {
+  try {
+    const jobId = job.id;
+    const otpData = await getOtpFromRedis(jobId);
+    if (!otpData) {
+      console.warn("OTP not found for ID:", jobId);
+      return; // job completes and is removed
+    }
+    console.warn("Webinar OTP expired:", otpData);
+    return;
+  } catch (error) {
+    console.error("Error in webinarOtpQueue :", error);
   }
 });
 

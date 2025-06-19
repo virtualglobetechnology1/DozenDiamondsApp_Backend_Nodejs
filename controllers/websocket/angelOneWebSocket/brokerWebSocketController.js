@@ -259,7 +259,6 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
 
 async function handleRejectedOrder(orderObject, ladderDetails, response, user_id) {
     try {
-        console.log("__orderObject_____", orderObject);
 
         if (orderObject && orderObject.order_user_id == user_id) {
             const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
@@ -297,7 +296,8 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                 order_original_id: orderObject.order_original_id,
                 broker_gtt_id: { [Op.ne]: null },
                 broker_uid: null,
-                order_follow_up: { [Op.ne]: "Cash_holding_order" }
+                order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                isDeletedOrders: false
             },
             raw: true
         })
@@ -382,7 +382,7 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                     { where: { ot_order_id: orderObject.order_id } }
                 );
                 await create_user_activity(
-                    `${orderObject.order_stock_name} Limit ${orderObject.order_type == "BUY" ? "Buy" : "Sell"} Order: ${orderObject.order_id} converted to GTT Sell order: ${orderDetails.order_id}`,
+                    `${orderObject.order_stock_name} Limit ${orderObject.order_type == "BUY" ? "Buy" : "Sell"} Order: ${orderObject.order_id} converted to GTT ${orderObject.order_type == "BUY" ? "Buy" : "Sell"} order: ${orderDetails.order_id}`,
                     gttOrderObject.order_user_id,
                     gttOrderObject.order_ladder_id,
                     jsonData,
@@ -2412,7 +2412,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
     try {
         console.log("orderObject__handlePartialFilledOrder", orderObject);
         const orderUnits = convertToUnits(orderObject.order_units);
-        if (orderObject && orderObject.order_user_id == user_id) {// order already exist
+        if (orderObject && orderObject.order_user_id == userId) {// order already exist
             const totalOfFilledAndUnfilledShares = convertToUnits(response?.orderData?.filledshares) + convertToUnits(response?.orderData?.unfilledshares)
             const alreadyFilledShares = Math.abs(orderUnits) - totalOfFilledAndUnfilledShares;
             const closeUnits = alreadyFilledShares + convertToUnits(response?.orderData?.filledshares);

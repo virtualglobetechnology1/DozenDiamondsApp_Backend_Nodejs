@@ -6,11 +6,13 @@ const {
   NotFoundError,
 } = require("../errorhandler/responseHandler.js");
 
-const { Sequelize ,QueryTypes  } = require('sequelize');
+const { Sequelize, QueryTypes } = require('sequelize');
 const { dd_questions } = require('../../models/questions/questionModel');
 const { sequelizeInstance } = require("../../util/database.js");
 const { dd_user_response_questions } = require("../../models/questions/userresponsequestionModel.js");
 const { dd_user_configurations } = require("../../util/associations.js");
+const { webinarOtpQueue, getOtpFromRedis } = require("../../checkQueue.js");
+const { WEBINAR_OTP_TIME } = require("../../helpers/constants/queueContant.js");
 
 
 const AddQuestions = async (req, res) => {
@@ -191,27 +193,167 @@ const deleteQuestions = async (req, res) => {
 
 const validateWebinarOtp = async (req, res) => {
   try {
-    const userId = req.params.id;
+    const { userId } = req.body;
+    if (!userId) {
+      throw new BadRequestError("userId is required.");
+    }
+    const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
     const { otp } = req.body;
 
     if (!otp) {
       return errorResponse(res, new BadRequestError("OTP is required."));
     }
-   await dd_user_configurations.update(
-    { webinar_otp_verified: true },
-    { where: { reg_id: userId } }
-   )
-    return successResponse(res, 200, "OTP validated successfully.");
 
-   } catch (error) {
-      console.error('Error inserting user responses:', error);
-      return errorResponse(res, new InternalServerError(error.message));
+    const job = await webinarOtpQueue.getJob(webinarOtpQueueName);
+    let webinarOtpData = null;
+    if (job?.id) {
+      const jobId = job.id;
+      webinarOtpData = await getOtpFromRedis(jobId);
+      const webinarOtp = webinarOtpData.OTP.toString();
+      const userOtp = otp.toString();
+      console.log("webinarOtp", webinarOtp);
+
+      if (userOtp == webinarOtp) {
+        await dd_user_configurations.update(
+          { webinar_otp_verified: true },
+          { where: { reg_id: userId } }
+        );
+        return successResponse(res, 200, "Webinar OTP validated successfully.", webinarOtpData);
+      } else {
+        return errorResponse(res, new BadRequestError("Invalid webinar otp, please type valid webinar otp."));
+      }
+
+    } else {
+      throw new InternalServerError("Webinar OTP has been expired, please try again after some time or contact support");
     }
+
+  } catch (error) {
+    return errorResponse(res, error, req.url);
+  }
 }
+
+const addWebinarOtp = async (req, res) => {
+  try {
+    const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
+    const webinarSecretKey = `${process.env.WEBINAR_SECRET_KEY}`;
+    const { otp, secret_key } = req.body;
+
+    if (!otp) {
+      throw new BadRequestError("OTP is required.");
+    }
+    else if (!secret_key) {
+      throw new BadRequestError("secret_key is required.");
+    }
+
+    if (secret_key.toString() !== webinarSecretKey.toString()) {
+      return errorResponse(res, new BadRequestError("Invalid secret key, please enter valid secret key."));
+    }
+
+    const job = await webinarOtpQueue.getJob(webinarOtpQueueName);
+    if (job?.id) {
+      await job.remove();
+    }
+
+    const time = new Date();
+    const otpObject = {
+      OTP: otp.toString(),
+      createdTime: time
+    }
+
+    await webinarOtpQueue.add(otpObject, {
+      delay: 1000 * 60 * 60 * 24 * WEBINAR_OTP_TIME,
+      jobId: `${webinarOtpQueueName}`,
+      removeOnComplete: true,
+    });
+
+    return successResponse(res, 200, `Webinar OTP added successfully and will be expired after ${WEBINAR_OTP_TIME} days.`, otpObject);
+
+  } catch (error) {
+    console.error('Error inserting user responses:', error);
+    return errorResponse(
+      res,
+      error,
+      req.url
+    );
+  }
+}
+
+const removeWebinarOtp = async (req, res) => {
+  try {
+    const webinarSecretKey = `${process.env.WEBINAR_SECRET_KEY}`;
+    const { secret_key } = req.body;
+    if (secret_key) {
+      if (secret_key.toString() !== webinarSecretKey.toString()) {
+        return errorResponse(res, new BadRequestError("Invalid secret key, please enter valid secret key."));
+      }
+    } else {
+      throw new BadRequestError("secret_key is required.");
+    }
+    const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
+    const job = await webinarOtpQueue.getJob(webinarOtpQueueName);
+    let otpData = null;
+    if (job?.id) {
+      const time = new Date();
+      const jobId = job.id;
+      otpData = await getOtpFromRedis(jobId);
+      otpData.deletedTime = time;
+      await job.remove();
+    } else {
+      throw new BadRequestError("OTP not found, you have to add OTP");
+    }
+
+    return successResponse(res, 200, "Webinar OTP successfully removed successfully.", otpData);
+  } catch (error) {
+    console.error('Error removing webinar otp', error);
+    return errorResponse(
+      res,
+      error,
+      req.url
+    );
+  }
+}
+
+const getWebinarOtp = async (req, res) => {
+  try {
+    const webinarSecretKey = `${process.env.WEBINAR_SECRET_KEY}`;
+    const { secret_key } = req.body;
+    if (secret_key) {
+      if (secret_key.toString() !== webinarSecretKey.toString()) {
+        return errorResponse(res, new BadRequestError("Invalid secret key, please enter valid secret key."));
+      }
+    } else {
+      throw new BadRequestError("secret_key is required.");
+    }
+
+    const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
+    const job = await webinarOtpQueue.getJob(webinarOtpQueueName);
+    let webinarOtpData = null;
+    if (job?.id) {
+      const jobId = job.id;
+      webinarOtpData = await getOtpFromRedis(jobId);
+    } else {
+      throw new BadRequestError("OTP not found, you have to add OTP");
+    }
+
+    return successResponse(res, 200, "Webinar OTP found", webinarOtpData);
+  } catch (error) {
+    console.error('Error removing webinar otp', error);
+    return errorResponse(
+      res,
+      error,
+      req.url
+    );
+  }
+}
+
 module.exports = {
-    AddQuestions,
-    getQuestions,
-    addUserQuestionResponse,
-    getUserResponse,
-    deleteQuestions,
-    validateWebinarOtp}
+  AddQuestions,
+  getQuestions,
+  addUserQuestionResponse,
+  getUserResponse,
+  deleteQuestions,
+  validateWebinarOtp,
+  addWebinarOtp,
+  removeWebinarOtp,
+  getWebinarOtp
+}
