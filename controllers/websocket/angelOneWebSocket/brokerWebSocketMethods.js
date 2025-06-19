@@ -98,7 +98,6 @@ const processOrders = async (orders, createRealTradingOrder) => {
                     order_lad_unsold_stocks_cash_gain: order.order_lad_unsold_stocks_cash_gain,
                 };
 
-                console.log("______orderObject___________", orderObject);
 
                 const createdOrder = await createRealTradingOrder(orderObject);
                 if (createdOrder.createOrderList.length > 0 && createdOrder.createOrderList[0].order_id) {
