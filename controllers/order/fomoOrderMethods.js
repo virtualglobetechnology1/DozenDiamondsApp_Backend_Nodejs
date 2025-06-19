@@ -84,6 +84,7 @@ const {
 } = require("../errorhandler/responseHandler.js");
 const {
   createRealTradingOrder,
+  reduceOrderExtremeOrderNotExecuted,
 } = require("../websocket/angelOneWebSocket/brokerWebSocketService.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
 
@@ -1937,7 +1938,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         res
       );
 
-      await handleLimitOrders(
+      const createOrderList = await handleLimitOrders(
         orderObject.order_id,
         orderObject.order_user_id,
         createdTradeDetails.data.trade_id,
@@ -1948,6 +1949,10 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         orderValidationDetails.tradesToSettle,
         res
       );
+
+      for (const order of createOrderList) {
+        await reduceOrderExtremeOrderNotExecuted(order)
+      }
     } else if (
       isInitialBuy == false &&
       brokerOrderDetails.status == "Executed" &&
@@ -2280,7 +2285,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         res
       );
 
-      await handleLimitOrders(
+      const createOrderList = await handleLimitOrders(
         orderObject.order_id,
         orderObject.order_user_id,
         previousTradeId,
@@ -2291,6 +2296,10 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         orderValidationDetails.tradesToSettle,
         res
       );
+
+      for (const order of createOrderList) {
+        await reduceOrderExtremeOrderNotExecuted(order)
+      }
     }
 
     return { rejectedOrdersList: rejectedOrders };

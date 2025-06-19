@@ -62,6 +62,7 @@ const {
   updateOrdersTradePerformanceParameters,
   updateOrdersTradeRelationParameters,
   createOrderTrades,
+  updateOrderTrades,
 } = require("../orderTrade/orderTradeMethods");
 const {
   updateOrdersTradeStatusParameters,
@@ -237,8 +238,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       orderObject.order_id = orderDetails.dataValues.order_id;
       createOrderList.push(orderDetails.dataValues);
       if (
-        isInitialBuy == true &&
-        orderObject.order_trading_mode == "REALTIME-PAPER"
+        isInitialBuy == true
       ) {
         console.log("Adding order to queue for processing...", orderQueue);
         // await orderQueue.add(orderObject, {
@@ -468,7 +468,7 @@ const handleLimitOrders = async (
         previous_ladder_order_id: orderId,
         order_follow_up: "Cash_holding_order",
         cumulative_executed_orders:
-          orderDetails.cumulative_executed_orders + 1 || 0,
+          orderDetails.cumulative_executed_orders,
         order_lad_unsold_stocks_cash_gain: 0.0,
       };
 
@@ -5396,6 +5396,7 @@ const executeOrderForSimulation = async (
 ) => {
   try {
     console.log("orderList111", orderList);
+    console.log("isInitialBuy", isInitialBuy);
     console.log("here is the tradingMode", tradingMode, userId);
 
     await checkSellOrderForPositionReachedToSimulatedPrice(
@@ -8154,6 +8155,26 @@ const createBuyOrderTradeRelation = async (
     throw error;
   }
 };
+const updateBuyOrderTradeRelation = async (
+  updateOrderTradeObject,
+  orderDetails
+) => {
+  try {
+    const orderTrade = await dd_orders_trades.findOne({
+      where: {
+        ot_order_status: "OPEN",
+        ot_order_id: orderDetails.order_id,
+        ot_user_id: orderDetails.order_user_id,
+      },
+      raw: true
+    });
+
+    updateOrderTradeObject.ot_id = orderTrade.ot_id;
+    await updateOrderTrades(updateOrderTradeObject);
+  } catch (error) {
+    throw error;
+  }
+};
 
 const createSellOrderTradeRelation = async (
   sellOrderDetails,
@@ -8235,6 +8256,73 @@ const createSellOrderTradeRelation = async (
                 ladderDetails.lad_trading_mode,
                 res
               );
+          }
+        }
+      }
+    }
+  } catch (error) {
+    throw error;
+  }
+};
+
+const updateSellOrderTradeRelation = async (
+  sellOrderDetails,
+  ladderDetails
+) => {
+  try {
+    const orderTrade = await dd_orders_trades.findOne({
+      attributes: ["ot_id"],
+      where: {
+        ot_order_status: "OPEN",
+        ot_order_id: sellOrderDetails.order_id,
+        ot_user_id: sellOrderDetails.order_user_id,
+      },
+      raw: true
+    });
+
+    const sellOrderTradeObject = {
+      ot_id: orderTrade.ot_id,
+      ot_order_units: sellOrderDetails.order_units,
+      ot_trade_order_units: sellOrderDetails.order_units,
+    };
+
+    let tradesToSettle = [];
+    if (
+      ladderDetails.lad_current_quantity >=
+      -sellOrderDetails.order_units
+    ) {
+      let remainingQtyToSettle =
+        -sellOrderDetails.order_units;
+      let currentTradeId = ladderDetails.lad_recent_trade_id; //2,1
+
+      while (remainingQtyToSettle > 0 && currentTradeId) {
+        // Fetch trade details
+        const tradeDetails = await dd_trades.findByPk(currentTradeId, {
+          raw: true,
+          order: [["createdAt", "DESC"]],
+        });
+
+        let availableQtyInTrade = tradeDetails.trade_unsettled_trade_units; //10,10
+
+        if (availableQtyInTrade > 0) {
+          let qtyToSettle = Math.min(availableQtyInTrade, remainingQtyToSettle); //10,5
+
+          tradesToSettle.push({
+            tradeId: currentTradeId,
+            qtySettled: qtyToSettle,
+          });
+
+          remainingQtyToSettle -= qtyToSettle; //5
+        }
+        currentTradeId = tradeDetails.trade_previous_trade_id;
+      }
+
+      if (sellOrderDetails) {
+        if (sellOrderDetails.createOrderList.length != 0) {
+          for (const trade of tradesToSettle) {
+            (sellOrderTradeObject.ot_trade_id = trade.tradeId),
+              (sellOrderTradeObject.ot_trade_order_units = trade.qtySettled),
+              await updateOrderTrades(sellOrderTradeObject);
           }
         }
       }
@@ -8371,7 +8459,9 @@ module.exports = {
   cancelGTTRealOrder,
   fetchOnlyCashHoldingOrder,
   createBuyOrderTradeRelation,
+  updateBuyOrderTradeRelation,
   createSellOrderTradeRelation,
   createSellOrderTradeRelationForClosePosition,
+  updateSellOrderTradeRelation,
   cancelRealOrdersDueToSubscription
 };
