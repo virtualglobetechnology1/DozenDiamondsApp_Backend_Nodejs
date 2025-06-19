@@ -6,9 +6,10 @@ const {
 
 const {
   toggleTradingMode,
-  authenicationCSDLNSDL,
-  getAuthenicationCSDLNSDL,
+  getAuthenicationCDSLNSDL,
+  authenicationCDSLNSDL,
 } = require("../../controllers/user/userSettingController");
+const { getActiveBrokers } = require("../../middleware/broker");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 
 userSettingRouter.use("/user/settings", checkCurrentTradingMode);
@@ -19,13 +20,16 @@ userSettingRouter.put(
 );
 
 userSettingRouter.post(
-  "/user/settings/CSDL-NSDL-authenication",
-  authenicationCSDLNSDL
+  "/user/settings/CDSL-NSDL-authentication",
+  checkCurrentTradingMode,
+  getActiveBrokers,
+  authenicationCDSLNSDL
 );
 
 userSettingRouter.get(
-  "/user/settings/fetchCSDL-NSDL-authenication",
-  getAuthenicationCSDLNSDL
+  "/user/settings/fetchCDSL-NSDL-authenication",
+  getActiveBrokers,
+  getAuthenicationCDSLNSDL
 );
 // tradeRouter.get("/ticker/sector-list", auth, searchSectorSymbolList)
 
