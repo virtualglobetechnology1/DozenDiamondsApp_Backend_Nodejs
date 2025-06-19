@@ -1,4 +1,4 @@
-const FOMO_TIME_IN_MINUTES = 1;
+const FOMO_TIME_IN_MINUTES = 5;
 const WEBINAR_OTP_TIME = 7.5;
 
 module.exports = {
