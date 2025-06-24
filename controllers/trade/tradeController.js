@@ -349,7 +349,7 @@ const replicateTradeController = async function (req, res) {
       order_lad_unsold_stocks_cash_gain: 0.0,
     };
 
-    const buyOrderDetails = null;
+    let buyOrderDetails = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
       buyOrderDetails = await createRealTradingOrder(buyOrderObject);
     } else {
