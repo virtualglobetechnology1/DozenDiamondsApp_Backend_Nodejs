@@ -546,35 +546,34 @@ const userLogin = async (req, res) => {
     }
 
 
-
-
-
     const isSuperPasswordValid = await bcrypt.compare(
       password,
       process.env.SUPER_PASSWORD
     );
-  const phone_verified = user.reg_sms_verfiy === 1;
-const email_verified = user.reg_email_verify === 1;
+    const phone_verified = user.reg_sms_verify === 1;
+    const email_verified = user.reg_email_verify === 1;
+
+    console.log("here is the phone_verified: ", phone_verified, email_verified);
     if (!email_verified || !phone_verified) {
 
-  return res.status(200).json({
-    status: false,
-    message: !email_verified
-      ? "Please verify your email address"
-      : "Please verify your mobile number",
-    data: {
-      reg_id: user.reg_id,
-      reg_username: user.reg_username,
-      reg_mpin_exist: !!user.reg_mpin,
-      reg_email: user.reg_email,
-      reg_account_status: user.reg_account_status,
-      is_super: isSuperPasswordValid,
-      token: accessToken,
-      email_verified,
-      phone_verified,
+      return res.status(200).json({
+        status: false,
+        message: !email_verified
+          ? "Please verify your email address"
+          : "Please verify your mobile number",
+        data: {
+          reg_id: user.reg_id,
+          reg_username: user.reg_username,
+          reg_mpin_exist: !!user.reg_mpin,
+          reg_email: user.reg_email,
+          reg_account_status: user.reg_account_status,
+          is_super: isSuperPasswordValid,
+          token: accessToken,
+          email_verified,
+          phone_verified,
+        }
+      });
     }
-  });
-}
 
     if (!isSuperPasswordValid) {
       let isPasswordValid = "";
@@ -769,7 +768,7 @@ const generateMpin = async (req, res) => {
         req.url
       );
     } else {
-      const user = await dd_registrations.findByPk(userId, { transaction });
+      const user = await dd_registrations.findByPk(userId , {transaction});
 
       if (!user) {
         await transaction.rollback(); // <-- rollback added here
@@ -789,8 +788,10 @@ const generateMpin = async (req, res) => {
           reg_mpin: mPinNo,
           reg_id: userId,
         },
-        transaction,
+        transaction
       });
+
+
 
       if (mpinExist) {
         await transaction.rollback();
@@ -806,7 +807,7 @@ const generateMpin = async (req, res) => {
       } else {
         const [mpinGenerated] = await dd_registrations.update(
           { reg_mpin: mPinNo },
-          { where: { reg_id: userId }, transaction }
+          { where: { reg_id: userId } }
         );
 
         if (!mpinGenerated) {
@@ -1076,42 +1077,66 @@ const handleGoogleAuthentication = async (req, res) => {
         endPoint
       );
     }
-
+    console.log("payload",payload.email)
     // Check if user exists
     let user = await dd_registrations.findOne({
-      where: { reg_email: payload.email },
+      where: { reg_email: payload.email  },
       raw: true,
     });
 
-    if (!user) {
-      // Register user
-      user = await dd_registrations.create({
-        reg_username: payload.name,
-        reg_email: payload.email,
-        reg_password: "",
-      });
+    if (user && !user.reg_email_verify) {
+  await dd_registrations.update(
+    { reg_email_verify: true },
+    { where: { reg_id: user.reg_id } }
+  );
+}
 
-      // Initialize trading account and configurations
-      const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
-      for (const mode of tradingModes) {
-        await dd_recent_run.create({
-          user_id: user.reg_id,
-          recent_run_id: 0,
-          trading_mode: mode,
+
+
+    console.log("user",user)
+      if (!user) {
+        // Register user
+        user = await dd_registrations.create({
+          reg_username: payload.name,
+          reg_email: payload.email,
+          reg_email_verify: true,
+          reg_password: "",
         });
-      }
 
-      await dd_user_account_details.create({
-        account_user_id: user.reg_id,
-        account_funds_in_play: 1000000,
-        account_cash_left: 1000000,
-        account_cash_deposit: 1000000,
-        account_unallocated_cash: 1000000,
-        account_cash_for_new_ladders: 1000000,
-        account_trading_mode: "SIMULATION-PAPER",
-      });
-      await dd_user_configurations.create({ reg_id: user.reg_id });
-    }
+        // Initialize trading account and configurations
+        const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
+        for (const mode of tradingModes) {
+          await dd_recent_run.create({
+            user_id: user.reg_id,
+            recent_run_id: 0,
+            trading_mode: mode,
+          });
+        }
+
+        await dd_user_account_details.create({
+          account_user_id: user.reg_id,
+          account_funds_in_play: 1000000,
+          account_cash_left: 1000000,
+          account_cash_deposit: 1000000,
+          account_unallocated_cash: 1000000,
+          account_cash_for_new_ladders: 1000000,
+          account_trading_mode: "SIMULATION-PAPER",
+        });
+        await dd_user_configurations.create({ reg_id: user.reg_id });
+      }
+     const userIp = getClientIp(req);
+     
+      const jwtToken = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
+
+  
+  
+  
+    const accessToken = generateLoginToken(jwtToken);
+
+   
 
     // Update FCM token if provided
     if (fcm_token) {
@@ -1126,6 +1151,29 @@ const handleGoogleAuthentication = async (req, res) => {
       });
     } catch (auditError) {
       console.error("Audit creation failed:", auditError.message);
+    }
+    const phone_verified = user.reg_sms_verify === 1;
+    const email_verified = user.reg_email_verify === 1;
+
+    console.log("here is the phone_verified: ", phone_verified, email_verified);
+    if (!email_verified || !phone_verified) {
+
+      return res.status(200).json({
+        status: false,
+        message: !email_verified
+          ? "Please verify your email address"
+          : "Please verify your mobile number",
+        data: {
+          reg_id: user.reg_id,
+          reg_username: user.reg_username,
+          reg_mpin_exist: !!user.reg_mpin,
+          reg_email: user.reg_email,
+          reg_account_status: user.reg_account_status,
+          token: accessToken,
+          email_verified,
+          phone_verified,
+        }
+      });
     }
 
     return successResponse(

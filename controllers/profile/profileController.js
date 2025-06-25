@@ -63,10 +63,11 @@ const getUserDetails = async (req, res) => {
         clientCode = brokerDetails.broker_api_credentials?.client_code;
       }
     }
+    const { reg_mpin, ...restUserDetails } = userDetails;
     const responsePayload = {
       ...userDetails,
-      phone_verified: userDetails.reg_sms_verify === 1,
-      email_verified: userDetails.reg_email_verify === 1,
+      phone_verified: userDetails.reg_sms_verify == 1?true:false,
+      email_verified: userDetails.reg_email_verify == 1? true:false,
       mpin_exist: !!userDetails.reg_mpin,
       broker_name: brokerName,
       client_code: clientCode,
@@ -107,7 +108,10 @@ const updateUserDetails = async (req, res) => {
 
     if (reg_username) updateFields.reg_username = reg_username;
     if (dob) updateFields.dob = dob;
-    if (reg_mobile) updateFields.reg_mobile = reg_mobile;
+    if (reg_mobile) {
+      updateFields.reg_mobile = reg_mobile;
+      updateFields.reg_sms_verify = 0; // or false depending on your DB type
+    }
     if (reg_user_city) updateFields.reg_user_city = reg_user_city;
     if (reg_country) updateFields.reg_country = reg_country;
 
