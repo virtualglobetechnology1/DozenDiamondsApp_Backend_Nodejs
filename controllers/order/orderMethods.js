@@ -57,6 +57,7 @@ const {
   s,
   updateAccountPerformanceParameters,
   updateAccountCalculatedValuesParameters,
+  accountWithDrawCashUpdate,
 } = require("../account/accountUpdateMethods.js");
 const {
   updateOrdersTradePerformanceParameters,
@@ -679,13 +680,6 @@ const updateOrderStatusParameters = async (
       updateData.total_tax_cost = tax_details.total.toFixed(2);
     }
 
-    console.log(
-      "here is the trade units: ",
-      totalTradeUnits,
-      orderUnsettledUnits,
-      orderClosedUnits,
-      otTradeUnits
-    );
     // does not work when the price is going down, check TODO
     // solved the issue
     const time = Date.now();
@@ -5767,7 +5761,13 @@ const executeOrderForSimulation = async (
             extraCashGenerated,
             res
           );
-
+          await accountWithDrawCashUpdate({
+            tradingMode: tradingMode,
+            userId: userId,
+            extraCash: extraCashGenerated,
+            exeUnits: brokerOrderDetails.executedUnits,
+            exePrice: brokerOrderDetails.executedPrice,
+          });
           const createdTradeDetails = await createTrade(
             orderObject.order_id,
             cashGain,
@@ -6194,7 +6194,13 @@ const executeOrderForSimulation = async (
             extraCashGenerated,
             res
           );
-
+          await accountWithDrawCashUpdate({
+            tradingMode: tradingMode,
+            userId: userId,
+            extraCash: extraCashGenerated,
+            exeUnits: brokerOrderDetails.executedUnits,
+            exePrice: brokerOrderDetails.executedPrice,
+          });
           console.log("Updating cumulative extra cash generated.");
           await updateCumulativeExtraCashGenerated(
             orderObject.order_ladder_id,
@@ -6767,7 +6773,13 @@ const executeOrderForSimulation = async (
             extraCashGenerated,
             res
           );
-
+          await accountWithDrawCashUpdate({
+            tradingMode: tradingMode,
+            userId: userId,
+            extraCash: extraCashGenerated,
+            exeUnits: brokerOrderDetails.executedUnits,
+            exePrice: brokerOrderDetails.executedPrice,
+          });
           const previousTradeId = await findPreviousTradeId(
             orderObject.order_ladder_id,
             orderObject.order_user_id,
@@ -7317,7 +7329,13 @@ const executeOrderForSimulation = async (
               extraCashGenerated,
               res
             );
-
+            await accountWithDrawCashUpdate({
+              tradingMode: tradingMode,
+              userId: userId,
+              extraCash: extraCashGenerated,
+              exeUnits: brokerOrderDetails.executedUnits,
+              exePrice: brokerOrderDetails.executedPrice,
+            });
             const previousTradeId = await findPreviousTradeId(
               orderObject.order_ladder_id,
               orderObject.order_user_id,
