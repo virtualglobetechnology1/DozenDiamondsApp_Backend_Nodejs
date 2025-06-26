@@ -9,7 +9,7 @@ const { BadRequestError, errorResponse, InternalServerError, NotFoundError, Auth
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL } = require("./angelOneApiConstant");
-const { Op, Sequelize } = require("sequelize");
+const { Op } = require("sequelize");
 const moment = require("moment");
 const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
 

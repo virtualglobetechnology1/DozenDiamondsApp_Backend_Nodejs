@@ -12,6 +12,8 @@ const emailNotification = require("./models/user/emailNotificationModel");
 const { dd_ladders_implementation } = require("./models/ladder/ladderModels");
 const { sendSMS } = require("./controllers/sms/smsService");
 const { dd_user_subscribed_plans } = require("./models/UserSubscribedPlans/dd_user_subscribed_plans");
+const { dd_orders } = require("./models/order/orderModel");
+const TradingService = require("./broker/tradingService");
 const { cancelOrderAndOrderTradesDueToSubscription } = require("./controllers/brokerApis/angelOneApis/angelOneMethods");
 
 const redis = new Redis(redisOptions);
@@ -134,13 +136,76 @@ const getNotificationFromRedis = async (userId) => {
   }
 };
 
+const CancelRealOrderDueToSubscription = async (userId) => {
+  try {
+    console.log("CancelRealOrderDueToSubscription called for userId:", userId);
+    
+    const ordersToCancel = await dd_orders.findAll({
+      where: {
+        order_user_id: userId,
+        order_status: "OPEN",
+        order_trading_mode: "REAL",
+        isDeletedOrders: false,
+      },
+      raw: true,
+    });
+
+    if (ordersToCancel.length === 0) {
+      console.log("No open orders found for user:", userId);
+    }
+
+    for (const order of ordersToCancel) {
+      try {
+        const user = {
+          broker: "AngelOne",
+          userId: order.order_user_id,
+        };
+
+        const traTradingService = new TradingService(user);
+
+        if (order.is_gtt_order) {
+          const cancelGttOrderResponse = await traTradingService.cancelGttOrder(order);
+          if (cancelGttOrderResponse?.status === true) {
+            await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
+            console.log(`GTT order ${order.order_id} cancelled.`);
+          }
+        } else {
+          if (order.broker_uid) {
+            const orderStatusResponse = await traTradingService.getOrderDetails(order);
+            if (orderStatusResponse?.status === "rejected") {
+              await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
+              console.log(`Order ${order.order_id} rejected and removed.`);
+            } else {
+              const cancelOrderResponse = await traTradingService.cancelOrder(order);
+              if (cancelOrderResponse?.status === true) {
+                await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
+                console.log(`Order ${order.order_id} successfully cancelled.`);
+              }
+            }
+          } else {
+            await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
+            console.log(`Order ${order.order_id} cancelled without broker_uid.`);
+          }
+        }
+      } catch (innerErr) {
+        console.error(`Failed to cancel order ${order.order_id}:`, innerErr.message);
+      }
+    }
+
+  } catch (error) {
+    console.error("Error in cancelRealOrdersDueToSubscription: ", error);
+    throw error;
+  }
+}
 
 const handleSubscriptionExpiryNotification = async (reg_id) => {
   try {
     console.log(`Processing subscription expiry for user: ${reg_id}`);
 
     await dd_user_configurations.update(
-      { user_subscription_verified: "EXPIRED" , trading_mode:"REAL"   },
+      { user_subscription_verified: "EXPIRED" 
+        // trading_mode:"REAL"
+         },
       { where: { reg_id } }
     );
 
@@ -151,7 +216,7 @@ const handleSubscriptionExpiryNotification = async (reg_id) => {
 
     const user = await dd_registrations.findOne({
       where: { reg_id },
-      attributes: ["reg_email", "reg_username", "reg_mobile"],
+      attributes: ["reg_email", "reg_id","reg_username", "reg_mobile"],
     });
 
     if (!user) {
@@ -175,44 +240,48 @@ const handleSubscriptionExpiryNotification = async (reg_id) => {
     const expiryDate = expiryMoment.format("DD-MM-YYYY");
     const expiryTime = expiryMoment.format("hh:mm A");
 
-    const messageText = `Hi ${user.reg_username}, your subscription expired on ${expiryDate} at ${expiryTime}. Please renew it to continue enjoying our services without interruption. - Dozen Diamonds.`;
-    const smsResponse = await sendSMS("+91-8956757529", messageText);
-    const paramsObj = new URLSearchParams(smsResponse);
-    const smsGuid = paramsObj.get('guid');
+    // const messageText = `Hi ${user.reg_username}, your subscription expired on ${expiryDate} at ${expiryTime}. Please renew it to continue enjoying our services without interruption. - Dozen Diamonds.`;
+    // const smsResponse = await sendSMS(user.reg_mobile, messageText);
+    // const paramsObj = new URLSearchParams(smsResponse);
+    // const smsGuid = paramsObj.get('guid');
 
-    await dd_sms_notification.create({
-      reg_id,
-      reg_mobile: user.reg_mobile,
-      message_template: messageText,
-      sms_guid: smsGuid,
-    });
+    // await dd_sms_notification.create({
+    //   reg_id,
+    //   reg_mobile: user.reg_mobile,
+    //   message_template: messageText,
+    //   sms_guid: smsGuid,
+    // });
 
-    const data = {
-      user: user.reg_username,
-      email: user.reg_email,
-      expiry_date: expiryDate,
-      subscription_expiry_date: expiryDate,
-    };
+    // const data = {
+    //   user: user.reg_username,
+    //   email: user.reg_email,
+    //   expiry_date: expiryDate,
+    //   subscription_expiry_date: expiryDate,
+    // };
 
-    const emailSubject = "Subscription Expiry Notification";
-    const selectedTemplate = "subscription_expiry_notification";
+    // const emailSubject = "Subscription Expiry Notification";
+    // const selectedTemplate = "subscription_expiry_notification";
 
-    const isEmailSent = await sendEmailToSubscribedUser(data, user.reg_email, emailSubject, selectedTemplate);
+    // const isEmailSent = await sendEmailToSubscribedUser(data, user.reg_email, emailSubject, selectedTemplate);
 
-    await emailNotification.create({
-      reg_id,
-      recipient_email: user.reg_email,
-      subject: emailSubject,
-      template_name: selectedTemplate,
-    });
+    // await emailNotification.create({
+    //   reg_id,
+    //   recipient_email: user.reg_email,
+    //   subject: emailSubject,
+    //   template_name: selectedTemplate,
+    // });
 
-    console.log("✅ Notification sent to user:", isEmailSent);
-    await dd_ladders_implementation.update(
+    // console.log("✅ Notification sent to user:", isEmailSent);
+    const updateLadder =  await dd_ladders_implementation.update(
       { lad_status: "INACTIVE" },
-      { where: { lad_user_id: reg_id, lad_deleted: 0, isDeleteLadImp: 0 } }
+      { where: { lad_user_id: user?.reg_id, lad_deleted: 0, isDeleteLadImp: 0 ,
+          // lad_trading_mode:"REAL" 
+        } }
     )
+    console.log("Ladder updated:", updateLadder);
 
-   await cancelOrderAndOrderTradesDueToSubscription(reg_id);
+    await CancelRealOrderDueToSubscription(user?.reg_id );
+   
 
   } catch (error) {
     console.error(`❌ Error processing subscription expiry for user ${reg_id}:`, error);
