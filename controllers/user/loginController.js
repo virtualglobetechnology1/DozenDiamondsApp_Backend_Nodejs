@@ -47,7 +47,11 @@ const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
 const axios = require("axios");
-const { getClientIp, generateLoginToken } = require("../../util/token.js");
+const { getClientIp, generateLoginToken, generateRefreshToken } = require("../../util/token.js");
+const { default: Redis } = require("ioredis");
+const { redisOptions } = require("../../util/redisConfig");
+
+const redis = new Redis(redisOptions);
 
 dotenv.config();
 const registerWebUser = async (req, res) => {
@@ -525,11 +529,10 @@ const userLogin = async (req, res) => {
       reg_id: user.reg_id,
       ip: userIp,
     };
-    console.log(userIp);
-    console.log(payload);
-
+    const result = await redis.rpush(user.reg_id, userIp);
     const accessToken = generateLoginToken(payload);
 
+    const refreshToken = generateRefreshToken(payload);
     console.log(accessToken);
 
     if (!user.reg_create_app_account == 0) {
@@ -698,6 +701,7 @@ const userLogin = async (req, res) => {
       reg_account_status: user.reg_account_status,
       broker_admin: user.broker_admin,
       token: accessToken,
+      refres_token: refreshToken,
       is_super: isSuperPasswordValid,
     });
   } catch (error) {
