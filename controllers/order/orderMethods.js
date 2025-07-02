@@ -128,6 +128,7 @@ const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 const {
   FOMO_TIME_IN_MINUTES,
 } = require("../../helpers/constants/queueContant.js");
+const {  limitOrderToGtt } = require("../websocket/angelOneWebSocket/brokerWebSocketMethods.js");
 
 //order_lad_cash_left
 //order_lad_cash_cashneeded
@@ -7920,6 +7921,100 @@ const cancelRealOrdersDueToSubscription = async (userId) => {
   }
 }
 
+const recreateRealOrdersDueToSubscription = async (userId) => {
+  try {
+    console.log("recreateRealOrdersDueToSubscription", userId)
+
+    const recreateOrder = await dd_orders.findAll({
+      where: {
+        order_user_id: userId,
+        order_status: "CANCELLED_BY_SUBSCRIPTION",
+        order_trading_mode: "REAL",
+        isDeletedOrders: false,
+      },
+      raw: true,
+    });
+    if (recreateOrder.length === 0) {
+      console.log("No orders found for this user!");
+    }
+    const recreateOrderWithoutId = recreateOrder.map(({ order_id, ...rest }) => ({
+      ...rest,
+      order_status: "OPEN"
+    }));
+
+    for (const order of recreateOrderWithoutId) {
+      try {
+        const user = {
+          broker: "AngelOne",
+          userId: userId
+        }
+        const traTradingService = new TradingService(user);
+        console.log("order", order, "order.is_gtt_order", order.broker_gtt_id, order?.broker_uid)
+        if (order?.broker_gtt_id) {
+          const gttOrderObject = limitOrderToGtt(order);
+          const orderDetails = await createRealTradingOrder(gttOrderObject);
+          console.log("orderDetails", orderDetails)
+
+          if (
+            orderDetails?.createOrderList &&
+            orderDetails?.createOrderList?.[0]?.order_type === "BUY" &&
+            orderDetails?.createOrderList?.[0]?.order_status === "OPEN"
+          ) {
+            await dd_orders_trades.update(
+              { ot_order_id: orderDetails?.createOrderList?.[0]?.order_id },
+              { where: { ot_order_status: "OPEN", ot_order_type: "BUY", ot_ladder_id: orderDetails?.createOrderList?.[0]?.order_ladder_id, ot_user_id: orderDetails?.createOrderList?.[0]?.order_user_id } }
+            )
+          }
+
+          if (
+            orderDetails?.createOrderList &&
+            orderDetails?.createOrderList?.[0]?.order_type === "SELL" &&
+            orderDetails?.createOrderList?.[0]?.order_status === "OPEN"
+          ) {
+            await dd_orders_trades.update(
+              { ot_order_id: orderDetails?.createOrderList?.[0]?.order_id },
+              { where: { ot_order_status: "OPEN", ot_order_type: "SELL", ot_ladder_id: orderDetails?.createOrderList?.[0]?.order_ladder_id, ot_user_id: orderDetails?.createOrderList?.[0]?.order_user_id } }
+            )
+          }
+        } else {
+          if (order?.broker_uid) {
+            const recreateBrokerUidOrder = await traTradingService.placeOrder(order);
+            console.log("recreateBrokerUidOrder", recreateBrokerUidOrder)
+            if (recreateBrokerUidOrder?.status === true) {
+              const orderDetails = await dd_orders.findOne({
+                where: {
+                  broker_uid: recreateBrokerUidOrder?.data?.uniqueorderid
+                },
+                raw: true,
+              });
+
+              if (orderDetails && orderDetails?.order_type == "BUY" && orderDetails?.order_status == "OPEN") {
+                await dd_orders_trades.update(
+                  { ot_order_id: orderDetails?.order_id },
+                  { where: { ot_order_status: "OPEN", ot_order_type: "BUY", ot_ladder_id: orderDetails?.order_ladder_id, ot_user_id: orderDetails?.order_user_id } }
+                )
+              }
+
+              if (orderDetails && orderDetails?.order_type == "SELL" && orderDetails?.order_status == "OPEN") {
+                await dd_orders_trades.update(
+                  { ot_order_id: orderDetails?.order_id },
+                  { where: { ot_order_status: "OPEN", ot_order_type: "SELL", ot_ladder_id: orderDetails?.order_ladder_id, ot_user_id: orderDetails?.order_user_id } }
+                )
+              }
+
+            }
+          }
+        }
+      } catch (innerErr) {
+        console.error(`Failed to Recreate order ${order.order_id}:`, innerErr);
+      }
+    }
+
+  } catch (error) {
+    throw error;
+  }
+}
+
 const createRealCashHoldingOrder = async (orderObject) => {
   try {
     console.log("In cash holding order");
@@ -8366,6 +8461,7 @@ module.exports = {
   executeClosePositionSellOrderForRealTrading,
   executeDeleteLadderSellOrderForRealTrading,
   createRealCashHoldingOrder,
+  recreateRealOrdersDueToSubscription,
   modifyRealCashHoldingOrder,
   cancelRealOrder,
   cancelGTTRealOrder,

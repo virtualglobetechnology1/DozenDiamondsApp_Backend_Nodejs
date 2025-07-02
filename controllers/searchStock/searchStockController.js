@@ -269,10 +269,35 @@ const searchStockAndIndices = async (req, res) => {
           "market_available_quantity",
         ],
       },
+      // where: {
+      //   ticker_country: country,
+      //   [Op.or]: [
+      //     {
+      //       ticker: {
+      //         [Op.or]: {
+      //           [Op.startsWith]: `${data.numInWords ||
+      //             data.onlyChar ||
+      //             data.onlyNum ||
+      //             data.ingSpace
+      //             }%`,
+      //           [Op.like]: `%${data.numInWords ||
+      //             data.onlyChar ||
+      //             data.onlyNum ||
+      //             data.ingSpace
+      //             }%`,
+      //         },
+      //         [Op.endsWith]: `%${data.numInWords ||
+      //           data.onlyChar ||
+      //           data.onlyNum ||
+      //           data.ingSpace
+      //           }`,
+      //       },
+      //     },
+      
       where: {
-        ticker_country: country,
         [Op.or]: [
           {
+            ticker_instrument: { [Op.ne]: "AMXIDX" },
             ticker: {
               [Op.or]: {
                 [Op.startsWith]: `${data.numInWords ||
@@ -360,21 +385,37 @@ const searchStockAndIndices = async (req, res) => {
           },
         ],
       },
-      order: [
+        order: [
         [
-          Sequelize.literal(
-            `CASE 
-              WHEN ticker = '${data.ingSpChar}' THEN 1
-              WHEN ticker_issuer_name = '${data.ingSpChar}' THEN 2
-              WHEN ticker LIKE '${data.ingSpChar}%' THEN 3
-              WHEN ticker_issuer_name LIKE '${data.ingSpChar}%' THEN 4
-              ELSE 5 
-            END`
-          ),
-          'ASC',
-        ],
-        ['ticker', 'ASC'],
-      ]
+          Sequelize.literal(`
+      CASE
+        WHEN ticker = '${data.ingSpace}' THEN 0
+        WHEN ticker_issuer_name = '${data.ingSpace}' THEN 1
+        WHEN ticker LIKE '${data.ingSpace}%' THEN 2
+        WHEN ticker_issuer_name LIKE '${data.ingSpace}%' THEN 3
+        WHEN ticker LIKE '%${data.ingSpace}%' THEN 4
+        WHEN ticker_issuer_name LIKE '%${data.ingSpace}%' THEN 5
+        ELSE 6
+      END
+    `),
+          'ASC'
+        ]
+      ],
+      // order: [
+      //   [
+      //     Sequelize.literal(
+      //       `CASE 
+      //         WHEN ticker = '${data.ingSpChar}' THEN 1
+      //         WHEN ticker_issuer_name = '${data.ingSpChar}' THEN 2
+      //         WHEN ticker LIKE '${data.ingSpChar}%' THEN 3
+      //         WHEN ticker_issuer_name LIKE '${data.ingSpChar}%' THEN 4
+      //         ELSE 5 
+      //       END`
+      //     ),
+      //     'ASC',
+      //   ],
+      //   ['ticker', 'ASC'],
+      // ]
     });
 
     return successResponse(res, 200, "Success", stockAndIndicesList);

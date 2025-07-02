@@ -93,7 +93,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             throw new InternalServerError(`Error: ${response.statusText}`);
         }
         const responseData = await response.json();
-        console.log("responseData", responseData)
+           console.log("responseData", responseData)
         if (responseData?.message == "SUCCESS") {
             if (orderObject) {
                 orderObject.broker_order_id = responseData.data.orderid;
@@ -594,10 +594,7 @@ const cancelOrderAndOrderTradesFromDb = async (order_id) => {
 }
 
 const cancelOrderAndOrderTradesDueToSubscription = async (order_id) => {
-  await dd_orders_trades.update(
-    { ot_order_status: "CANCELLED_BY_SUBSCRIPTION" },
-    { where: { ot_order_id: order_id, ot_order_status: "OPEN" } }
-  );
+
 
   await dd_orders.update(
     { order_status: "CANCELLED_BY_SUBSCRIPTION" },

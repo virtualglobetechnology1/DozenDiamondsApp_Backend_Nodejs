@@ -143,7 +143,6 @@ const razorpayVerifyOrder = async (req, res) => {
     );
 
     console.log("isValid", isValid);
-
     if (!isValid) {
       await dd_razorpay_transactions.update(
         {
@@ -181,7 +180,7 @@ const razorpayVerifyOrder = async (req, res) => {
       },
       {
         where: { reg_id: id, 
-          // trading_mode: "REAL" 
+          trading_mode: "REAL" 
         },
       }
     );
@@ -244,7 +243,7 @@ const razorpayVerifyOrder = async (req, res) => {
       "expire-subscribe",
       { reg_id: id },
       {
-        delay: 1 * 60 *1000,
+        delay: delayUntilExpiry,
         attempts: 3,
       }
     )

@@ -77,7 +77,7 @@ const angelOneCustomerLogin = async (req, res) => {
     });
 
     const data = await response.json();
-
+      console.log(data,"Data")
     if (data?.status == "302") {
       const { jwtToken, refreshToken, feedToken } = data?.data;
       const isBrokerIdPresent = await dd_broker.findOne({
@@ -174,7 +174,7 @@ const angelOneCustomerLogin = async (req, res) => {
         if (!accountExists) {
           await dd_user_account_details.create({
             account_user_id: userId,
-            account_funds_in_play: FundsData?.data?.net,
+            account_funds_in_play: unallocatedCash,
             account_cash_left: unallocatedCash,
             account_cash_deposit: unallocatedCash,
             account_unallocated_cash: unallocatedCash,
@@ -251,6 +251,75 @@ const angelOneCustomerReLogin = async (req, res) => {
           where: { reg_id: userId, broker_name: "AngelOne" },
         }
       );
+
+      const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
+      const authHeaders = ANGEL_ONE_HEADER(jwtToken, isBrokerIdPresent?.broker_api_credentials?.api_key);
+      const fundResponse = await fetch(fundsUrl, {
+        method: "GET",
+        headers: authHeaders,
+      });
+
+      if (!fundResponse.ok) {
+        const errorText = await fundResponse.text();
+        throw new Error(`Fund API Error ${fundResponse.status}: ${errorText}`);
+      }
+
+      const FundsData = await fundResponse.json();
+      const unallocatedCash = FundsData?.data?.availablecash;
+      const netCash = FundsData?.data?.net;
+
+      if (unallocatedCash !== undefined) {
+
+        const accountExists = await dd_user_account_details.findOne({
+          where: {
+            account_user_id: userId,
+            account_trading_mode: "REAL",
+            isAccountDetailsDeleted: 0,
+          },
+          raw: true,
+        });
+
+        if (accountExists) {
+         
+          await dd_user_account_details.update(
+            {
+              account_funds_in_play: unallocatedCash,
+              account_cash_left: unallocatedCash,
+              account_cash_deposit: unallocatedCash,
+              account_unallocated_cash: unallocatedCash,
+              account_cash_for_new_ladders: unallocatedCash,
+            },
+            {
+              where: {
+                account_user_id: userId,
+                account_trading_mode: "REAL",
+                isAccountDetailsDeleted: 0,
+              },
+            }
+          );
+        } else {
+          // Get recent run
+          const recent_run = await dd_recent_run.findOne({
+            where: { user_id: userId, trading_mode: "REAL" },
+            raw: true,
+          });
+
+          // Create new account
+          await dd_user_account_details.create({
+            account_user_id: userId,
+            account_funds_in_play: unallocatedCash,
+            account_cash_left: unallocatedCash,
+            account_cash_deposit: unallocatedCash,
+            account_unallocated_cash: unallocatedCash,
+            account_cash_for_new_ladders: unallocatedCash,
+            account_trading_mode: "REAL",
+            recent_run: recent_run?.recent_run_id,
+          });
+        }
+      }
+
+
+
 
       return successResponse(res, 200, "Success", {
         message: "You have successfully re-logged in to AngelOne",

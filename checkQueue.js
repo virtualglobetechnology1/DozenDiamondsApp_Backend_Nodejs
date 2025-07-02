@@ -163,7 +163,7 @@ const CancelRealOrderDueToSubscription = async (userId) => {
 
         const traTradingService = new TradingService(user);
 
-        if (order.is_gtt_order) {
+         if (order.broker_gtt_id) {
           const cancelGttOrderResponse = await traTradingService.cancelGttOrder(order);
           if (cancelGttOrderResponse?.status === true) {
             await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
