@@ -28,6 +28,8 @@ const subscriptionExpiryQueue = `${process.env.REDIS_SUBSCRIPTION_QUEUE}`;
 
 const userQueueName = `${process.env.REDIS_userid_QUEUE_NAME}`;
 
+const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
+
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
 });
@@ -48,6 +50,10 @@ const userQueue = new Queue(userQueueName, {
   redis: redisOptions,
 });
 
+const webinarOtpQueue = new Queue(webinarOtpQueueName, {
+  redis: redisOptions,
+});
+
 /**
  * Retrieves order data from Redis using the orderId.
  * @returns {Promise<Object|null>} - Returns order data if found, otherwise null.
@@ -65,6 +71,23 @@ const getOrderFromRedis = async (orderId) => {
     }
     const data = JSON.parse(orderData.data);
     return data.order_id;
+  } catch (error) {
+    console.error(`Error retrieving order from Redis: ${error.message}`);
+    throw error;
+  }
+};
+const getOtpFromRedis = async (otpId) => {
+  try {
+    const otpData = await redis.hgetall(
+      `bull:${webinarOtpQueueName}:${otpId}`
+    );
+
+    if (!otpData) {
+      console.log(`Order ${otpId} not found in Redis.`);
+      throw new Error("otpData not found in Redis");
+    }
+    const data = JSON.parse(otpData.data);
+    return data;
   } catch (error) {
     console.error(`Error retrieving order from Redis: ${error.message}`);
     throw error;
@@ -296,7 +319,9 @@ module.exports = {
   notificationQueue,
   subscribeExpiryQueue,
   userQueue,
+  webinarOtpQueue,
   getOrderFromRedis,
+  getOtpFromRedis,
   getExpirySubscribeUsersFromRedis,
   getNotificationFromRedis,
   getTickerFromRedis,

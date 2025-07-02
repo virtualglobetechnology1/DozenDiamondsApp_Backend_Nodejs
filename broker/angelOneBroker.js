@@ -10,7 +10,10 @@ const {
   getAngelOneLiveMarketData,
   angelOneFundsAndMargins,
   getAngelOneCustomerPortfolioGetAllHoldings,
+  angelOneModifyOrder,
+  angelOneModifyGTTOrder,
 } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 // const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
 // const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
@@ -66,10 +69,29 @@ class AngelOneBroker extends BrokerInterface {
     }
   }
 
+  async modifyOrder(order, options = {}) {
+    // Call Angel One API
+    try {
+      const modifyOrderObject = createModifyOrderObject(order, options);
+      return await angelOneModifyOrder(modifyOrderObject, order);
+    } catch (error) {
+      throw error;
+    }
+  }
+
   async placeGttOrder(order, options) {
     try {
       const gttOrderObject = createGttOrderObject(order, options);
       return await angelOneCreateRuleMethod(gttOrderObject, order);
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async modifyGttOrder(order, options) {
+    try {
+      const gttOrderObject = modifyGttOrderObject(order, options);
+      return await angelOneModifyGTTOrder(gttOrderObject, order);
     } catch (error) {
       throw error;
     }
@@ -181,13 +203,17 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
   const productType =
     options?.productType === "INTRADAY" ? "INTRADAY" : "DELIVERY";
 
+  const orderUnits = Math.abs(convertToUnits(orderObject.order_units))
+  const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units))
+  const newUnits = orderUnits - closeUnits;
+
   const placeOrderObject = {
     transactiontype: orderObject.order_type,
     ordertype: orderType,
     quantity:
       orderObject.order_type == "BUY"
-        ? orderObject.order_units
-        : -orderObject.order_units,
+        ? newUnits
+        : newUnits,
     tradingsymbol: orderObject.order_stock_name,
     userID: orderObject.order_user_id,
     exchange: orderObject.order_exchange,
@@ -199,8 +225,47 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
   return placeOrderObject;
 };
 
+const createModifyOrderObject = (orderObject, options = {}) => {
+  const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
+  const productType =
+    options?.productType === "INTRADAY" ? "INTRADAY" : "DELIVERY";
+
+  const modifyOrderObject = {
+    ordertype: orderType,
+    quantity:
+      orderObject.order_type == "BUY"
+        ? orderObject.order_units
+        : -orderObject.order_units,
+    tradingsymbol: orderObject.order_stock_name,
+    userID: orderObject.order_user_id,
+    exchange: orderObject.order_exchange,
+    productType: productType,
+    orderid: orderObject.broker_order_id
+  };
+
+  if (orderType == "LIMIT")
+    modifyOrderObject.price = orderObject.order_open_price;
+  return modifyOrderObject;
+};
+
 const createGttOrderObject = (orderObject, options = {}) => {
+  const orderUnits = Math.abs(convertToUnits(orderObject.order_units))
+  const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units))
+  const newUnits = orderUnits - closeUnits;
   return {
+    exchange: orderObject.order_exchange,
+    tradingsymbol: orderObject.order_stock_name,
+    transactiontype: orderObject.order_type,
+    triggerprice: orderObject.order_open_price,
+    qty:
+      orderObject.order_type == "BUY"
+        ? newUnits
+        : newUnits,
+  };
+};
+const modifyGttOrderObject = (orderObject, options = {}) => {
+  return {
+    id: orderObject.broker_gtt_id,
     exchange: orderObject.order_exchange,
     tradingsymbol: orderObject.order_stock_name,
     transactiontype: orderObject.order_type,

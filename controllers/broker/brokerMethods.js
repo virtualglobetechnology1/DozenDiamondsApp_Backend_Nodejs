@@ -94,7 +94,8 @@ const realTradingBroker = async (order) => {
         orderType,
         userId,
         broker_uid,
-        order_status
+        order_status,
+        units,
     } = order;
 
     try {
@@ -113,7 +114,13 @@ const realTradingBroker = async (order) => {
             executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
         } else if (orderDetailsRes.status == "complete" || orderDetailsRes.orderstatus == "complete") {
             status = "Executed";
-            executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
+            if (Math.abs(units) == convertToUnits(orderDetailsRes.filledshares)) {
+                executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
+            }
+            else if (Math.abs(units) < convertToUnits(orderDetailsRes.filledshares)) {
+                const filledUnits = Math.abs(units);
+                executedUnits = orderType == "BUY" ? convertToUnits(filledUnits) : -convertToUnits(filledUnits);
+            }
         } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }

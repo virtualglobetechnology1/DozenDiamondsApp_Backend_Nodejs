@@ -8,8 +8,8 @@ const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError, AuthorizationError } = require("../../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
-const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL } = require("./angelOneApiConstant");
-const { Op } = require("sequelize");
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_MODIFY_ORDER_URL } = require("./angelOneApiConstant");
+const { Op, Sequelize } = require("sequelize");
 const moment = require("moment");
 const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
 
@@ -112,6 +112,75 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
         throw error;
     }
 }
+
+const angelOneModifyOrder = async (modifyOrderObject, orderObject) => {
+    try {
+        console.log("orderObject___", orderObject)
+
+        const variety = "NORMAL";
+        const duration = "DAY";
+
+        const { ordertype, quantity, tradingsymbol, price, userID, exchange, productType, orderid } = modifyOrderObject;
+
+        const accessToken = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "ANGELONE" },
+            raw: true,
+        });
+
+        const token = accessToken?.broker_other_details?.jwtToken;
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+
+        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
+        if (stockDetails == null) {
+            throw new NotFoundError("Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+        const tokenSymbolList = {
+            NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+            BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+        };
+
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userID);
+        const url = ANGEL_ONE_MODIFY_ORDER_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const requestBody = {
+            variety: variety,
+            orderid: orderid,
+            ordertype: ordertype,
+            producttype: productType,
+            duration: duration,
+            price: price,
+            quantity: quantity,
+            tradingsymbol: data1?.fetched[0]?.tradingSymbol,
+            symboltoken: data1?.fetched[0]?.symbolToken,
+            exchange: exchange,
+        };
+
+        const response = await fetch(url, {
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity,
+        });
+
+        if (!response.ok) {
+            throw new InternalServerError(`Error: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        console.log("responseData", responseData);
+        if (responseData?.status == true) {
+            return responseData;
+        }
+        else {
+            return responseData;
+        }
+    } catch (error) {
+        throw error;
+    }
+};
 
 const angelOneIndividualOrderStatus = async (userID, uniqueorderid) => {
     try {
@@ -318,7 +387,7 @@ const angelOneCreateRuleMethod = async (ruleDetails, orderObject) => {
             exchange: exchange,
             transactiontype: transactiontype,
             producttype: "DELIVERY",
-            price: data1?.fetched[0]?.ltp,
+            price: triggerprice,
             qty: qty,
             triggerprice: triggerprice,
         }
@@ -488,7 +557,7 @@ const angelOneModifyRuleMethod = async (ruleDetails, orderObject) => {
             exchange: exchange,
             transactiontype: ruleDetails.transactiontype,
             producttype: "DELIVERY",
-            price: data1?.fetched[0]?.ltp,
+            price: ruleDetails.triggerprice,
             qty: ruleDetails.qty,
             triggerprice: ruleDetails.triggerprice,
         }
@@ -513,6 +582,72 @@ const angelOneModifyRuleMethod = async (ruleDetails, orderObject) => {
             return responseData;
         } else {
             await handleAngelOneErrorStatus(responseData);
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+const angelOneModifyGTTOrder = async (ruleDetails, orderObject) => {
+    try {
+        const allowedFields = ["id", "tradingsymbol", "exchange", "transactiontype", "qty", "triggerprice"];
+        const requestBodyObject = ruleDetails;
+
+        const isValidated = Object.keys(requestBodyObject).every(keys => allowedFields.includes(keys));
+
+        if (!isValidated) {
+            throw new BadRequestError(
+                "Missing required parameters: id, tradingsymbol, or exchange"
+            );
+        }
+
+        const { exchange, tradingsymbol } = ruleDetails;
+        const accessToken = await dd_broker.findOne({ where: { reg_id: orderObject.order_user_id, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
+        if (stockDetails == null) {
+            throw new NotFoundError("Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+        const tokenSymbolList = {
+            NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+            BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+        };
+
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, orderObject.order_user_id);
+
+        const url = ANGEL_ONE_RULE_MODIFY_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const requestBody = {
+            id: ruleDetails.id,
+            symboltoken: data1?.fetched[0]?.symbolToken,
+            exchange: exchange,
+            qty: ruleDetails.qty,
+            triggerprice: ruleDetails.triggerprice,
+            price: ruleDetails.triggerprice,
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+        if (!response.ok) {
+            throw new InternalServerError(`Error: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        console.log("responseData_____", responseData);
+
+        if (responseData?.status == true) {
+            return responseData;
+        } else {
+            return responseData;
         }
     } catch (error) {
         throw error;
@@ -1020,6 +1155,7 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (userId) => {
 
 module.exports = {
     angelOnePlaceOrder,
+    angelOneModifyOrder,
     angelOneIndividualOrderStatus,
     angelOneCancelOrder,
     handleAngelOneError,
@@ -1036,6 +1172,7 @@ module.exports = {
     getAngelOneLTPData,
     angelOneListRuleMethod,
     angelOneModifyRuleMethod,
+    angelOneModifyGTTOrder,
     cancelOrderAndOrderTradesFromDb,
     getAngelOneLiveMarketData,
     angelOneFundsAndMargins,

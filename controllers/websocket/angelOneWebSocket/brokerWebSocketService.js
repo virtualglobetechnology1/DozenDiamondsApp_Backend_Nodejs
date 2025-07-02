@@ -3,8 +3,7 @@ const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
 const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder } = require('./brokerWebSocketMethods');
-// const { orderQueue } = require('../../../checkQueue');
-const { convertToCurrency } = require('../../reuse/conversion');
+const { convertToCurrency, convertToUnits } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
 const { dd_stock_price_range } = require('../../../models/stock/stockPriceRangeModel');
 const { dd_stock } = require('../../../models/stock/stockModel');
@@ -12,6 +11,10 @@ const { Op } = require('sequelize');
 const { WebSocketV2 } = require('smartapi-javascript');
 const { orderQueue } = require('../../../checkQueue');
 const { FOMO_TIME_IN_MINUTES } = require('../../../helpers/constants/queueContant');
+const { dd_ladders_implementation } = require('../../../models/ladder/ladderModels');
+const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtremeFluctuation');
+const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
+const { create_user_activity } = require('../../activity/activityMethods');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
@@ -410,7 +413,15 @@ const checkToConvertGttOrderToLimitOrder = async (tickerIds) => {
                             const traTradingService = new TradingService(user);
                             const cancelGttOrderResponse = await traTradingService.cancelGttOrder(orderToCancel);
                             if (cancelGttOrderResponse.status == true) {
-                                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                                await dd_orders_trades.update(
+                                    { ot_order_id: orderDetails?.createOrderList.order_id },
+                                    { where: { ot_order_id: orderToCancel.order_id, ot_order_status: "OPEN" } }
+                                );
+
+                                await dd_orders.update(
+                                    { order_status: "CANCELED" },
+                                    { where: { order_id: orderToCancel.order_id, order_status: "OPEN" } }
+                                );
                             }
                         }
                     }
@@ -443,8 +454,235 @@ const checkToConvertGttOrderToLimitOrder = async (tickerIds) => {
     }
 }
 
+const reduceOrderExtremeOrderNotExecuted = async (orderObject) => {
+    try {
+        const orderDetails = await dd_orders.findByPk(orderObject.order_id, { raw: true });
+        const ladderDetails = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id, { raw: true });
+
+        const orderSize = convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
+        const ladderQuantity = convertToUnits(ladderDetails.ladderQuantity);
+        const stepSize = convertToCurrency(ladderDetails.lad_step_size);
+        const orderUnits = Math.abs(convertToUnits(orderDetails.order_units));
+        const orderType = orderDetails.order_type;
+
+        if (orderUnits == orderSize) {
+            return;
+        }
+
+        if (orderDetails.broker_gtt_id && !orderDetails.broker_uid) {
+            return;
+        }
+
+        let price = null;
+        const user = { broker: "AngelOne", userId: orderDetails.order_user_id }
+        const tradingService = new TradingService(user);
+        const ltp_data = await tradingService.getLatestPrice(orderDetails.order_ticker_id);
+        price = ltp_data.ltp;
+
+        if (!price) {
+            return;
+        }
+
+        if (orderType == "BUY") {
+            // check price greater than ltp and less than last traded price
+            if (convertToCurrency(price) < convertToCurrency(ladderDetails.lad_last_trade_order_price)
+                && convertToCurrency(price) > convertToCurrency(orderDetails.order_open_price)) {
+
+                const sellOrderDetails = await dd_orders.findOne({
+                    where: {
+                        order_ladder_id: orderDetails.order_ladder_id,
+                        previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+                        order_status: "OPEN",
+                        order_type: "SELL",
+                        isDeletedOrders: false,
+                    },
+                    raw: true
+                });
+                const placeOrderDetails = await tradingService.getOrderDetails({ broker_uid: orderDetails.broker_uid });
+                // const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
+                console.log("placeOrderDetails", placeOrderDetails);
+
+                if (placeOrderDetails.status == "complete") {
+                    return;
+                }
+                else if (placeOrderDetails.status == "open") {
+                    const orderDetails = await fetchOrderDetailsByBrokerOrderId(orderDetails.broker_order_id);
+                    try {
+                        await cancelRealOrder(orderDetails);
+                    } catch (error) {
+                        console.log("Error in cancelling order", error);
+                        return;
+                    }
+
+                    const newOrders = await checkWithPriceForReduceOrder(
+                        convertToCurrency(price),
+                        convertToUnits(ladderQuantity),
+                        convertToCurrency(orderDetails.order_price),
+                        convertToCurrency(sellOrderDetails.order_price),
+                        convertToUnits(orderDetails.order_units),
+                        convertToUnits(sellOrderDetails.order_units),
+                        stepSize,
+                        orderSize
+                    );
+
+                    const buyOrderObject = {
+                        order_type: "BUY",
+                        order_status: "OPEN",
+                        order_ladder_name: orderDetails.order_ladder_name,
+                        order_user_id: orderDetails.order_user_id,
+                        order_position_id: orderDetails.order_position_id,
+                        order_ladder_id: orderDetails.order_ladder_id,
+                        order_automated: 1,
+                        order_open_price: convertToCurrency(newOrders.lctBuyPrice),
+                        order_trading_mode: orderDetails.order_trading_mode,
+                        order_units: convertToCurrency(newOrders.lctBuyQuantity),
+                        order_closed_units: 0,
+                        order_cash_gain: 0,
+                        order_realized_profit: 0,
+                        order_exchange: orderDetails.order_exchange,
+                        order_ticker_id: orderDetails.order_ticker_id,
+                        order_stock_name: orderDetails.order_stock_name,
+                        previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+                        cumulative_executed_orders:
+                            orderDetails.cumulative_executed_orders,
+                        order_settled_trade_units: orderDetails.order_settled_trade_units,
+                        order_unsettled_trade_units: orderDetails.order_unsettled_trade_units,
+                        order_lad_unsold_stocks_cash_gain: orderDetails.order_unsettled_trade_units,
+                    };
+
+                    await createRealTradingOrder(buyOrderObject);
+
+                }
+            }
+
+        }
+
+
+        else if (orderType == "SELL") { // orderType == "SELL"
+            // check price greater than ltp and less than last traded price
+            if (convertToCurrency(price) > convertToCurrency(ladderDetails.lad_last_trade_order_price)
+                && convertToCurrency(price) < convertToCurrency(orderDetails.order_open_price)) {
+
+                const buyOrderDetails = await dd_orders.findOne({
+                    where: {
+                        order_ladder_id: orderDetails.order_ladder_id,
+                        previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+                        order_status: "OPEN",
+                        order_type: "BUY",
+                        isDeletedOrders: false,
+                    },
+                    raw: true
+                });
+                const placeOrderDetails = await tradingService.getOrderDetails({ broker_uid: orderDetails.broker_uid });
+                // const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
+                console.log("placeOrderDetails", placeOrderDetails);
+
+                if (placeOrderDetails.status == "complete") {
+                    return;
+                }
+                else if (placeOrderDetails.status == "open") {
+                    const orderDetails = await fetchOrderDetailsByBrokerOrderId(orderDetails.broker_order_id);
+                    try {
+                        await cancelRealOrder(orderDetails);
+                    } catch (error) {
+                        return;
+                    }
+
+                    const newOrders = await checkWithPriceForReduceOrder(
+                        convertToCurrency(price),
+                        convertToUnits(ladderQuantity),
+                        convertToCurrency(orderDetails.order_price),
+                        convertToCurrency(buyOrderDetails.order_price),
+                        Math.abs(convertToUnits(orderDetails.order_units)),
+                        convertToUnits(buyOrderDetails.order_units),
+                        stepSize,
+                        orderSize
+                    );
+
+                    const sellOrderObject = {
+                        order_type: "BUY",
+                        order_status: "OPEN",
+                        order_ladder_name: orderDetails.order_ladder_name,
+                        order_user_id: orderDetails.order_user_id,
+                        order_position_id: orderDetails.order_position_id,
+                        order_ladder_id: orderDetails.order_ladder_id,
+                        order_automated: 1,
+                        order_open_price: convertToCurrency(newOrders.lctSellPrice),
+                        order_trading_mode: orderDetails.order_trading_mode,
+                        order_units: -convertToCurrency(newOrders.lctSellQuantity),
+                        order_closed_units: 0,
+                        order_cash_gain: 0,
+                        order_realized_profit: 0,
+                        order_exchange: orderDetails.order_exchange,
+                        order_ticker_id: orderDetails.order_ticker_id,
+                        order_stock_name: orderDetails.order_stock_name,
+                        previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+                        cumulative_executed_orders:
+                            orderDetails.cumulative_executed_orders,
+                        order_settled_trade_units: orderDetails.order_settled_trade_units,
+                        order_unsettled_trade_units: orderDetails.order_unsettled_trade_units,
+                        order_lad_unsold_stocks_cash_gain: orderDetails.order_unsettled_trade_units,
+                    };
+
+                    await createRealTradingOrder(sellOrderObject);
+                }
+            }
+        }
+    } catch (error) {
+        await create_user_activity(
+            "Error occurred in reduceOrderExtremeOrderNotExecuted",
+            userId,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null,
+        );
+        await create_user_activity()
+        // throw error;
+    }
+
+
+}
+
+const cancelRealOrder = async (orderToCancel) => {
+    try {
+        if (orderToCancel && orderToCancel.broker_uid) {
+            const user = {
+                broker: "AngelOne",
+                userId: orderToCancel.order_user_id,
+            };
+            const traTradingService = new TradingService(user);
+            const orderStatusResponse = await traTradingService.getOrderDetails(
+                orderToCancel
+            );
+
+            console.log("orderStatusResponse", orderStatusResponse);
+
+            if (orderStatusResponse.status == "rejected") {
+                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+            } else {
+                const cancelOrderResponse = await traTradingService.cancelOrder(
+                    orderToCancel
+                );
+                if (cancelOrderResponse.status == true) {
+                    await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                }
+            }
+        } else {
+            if (orderToCancel.order_id) {
+                await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                console.log("Order does not exist to cancel.");
+            }
+        }
+    } catch (error) {
+        throw error;
+    }
+};
+
 module.exports = {
     createRealTradingOrder,
     restartWebSocket2POINT0,
-    checkToConvertGttOrderToLimitOrder
+    checkToConvertGttOrderToLimitOrder,
+    reduceOrderExtremeOrderNotExecuted
 }
