@@ -293,7 +293,7 @@ const searchStockAndIndices = async (req, res) => {
       //           }`,
       //       },
       //     },
-      
+
       where: {
         [Op.or]: [
           {
@@ -385,7 +385,7 @@ const searchStockAndIndices = async (req, res) => {
           },
         ],
       },
-        order: [
+      order: [
         [
           Sequelize.literal(`
       CASE
@@ -428,8 +428,133 @@ const searchStockAndIndices = async (req, res) => {
   }
 };
 
+const searchTickerOrWatchList = async (req, res) => {
+  try {
+    const {
+      sector = '',
+      pageNumber = 0,
+    } = req.query
+    let country = req.query.country;
+    let data = {};
+    let input = querystring.unescape(req.query.ticker);
+    console.log("input", input);
+    let ingSpChar = input.replace(/[^a-zA-Z0-9 ]/g, "");
+    let ingMltiplSpace = ingSpChar.replace(/[^\S+]+/g, " ");
+    ingMltiplSpace = ingMltiplSpace.trim();
+    let ingSpace = ingSpChar.replace(/[^\S+]+/g, "");
+    let onlyChar = ingSpace.replace(/[^a-zA-Z]/g, "");
+    let onlyNum = ingSpace.replace(/[^0-9]/g, "");
+    console.log("num--.", onlyNum.length);
+    if (onlyNum.length > 0) {
+      let numInWords = numberToWords.toWords(onlyNum);
+      numInWords = numInWords.replace(/[^a-zA-Z0-9 ]/g, "");
+      data.numInWords = numInWords;
+      let concateNumChar = (onlyChar + " " + numInWords).trim();
+      data.concateNumChar = concateNumChar;
+    }
+
+    data.ingSpChar = ingSpChar;
+    data.onlyChar = onlyChar;
+    data.onlyNum = onlyNum;
+    data.ingMltiplSpace = ingMltiplSpace;
+    data.ingSpace = ingSpace;
+    console.log("here is the number462", data);
+
+    const pageLimit = 50;
+    const isWatchlistRoute = req.originalUrl.includes('/watchlist-ticker/search');
+
+    const whereConditions = {
+      [Op.or]: [
+        {
+          ticker: {
+            [Op.or]: {
+              [Op.startsWith]: `${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}%`,
+              [Op.like]: `%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}%`,
+            },
+            [Op.endsWith]: `%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}`,
+          },
+        },
+        {
+          ticker_issuer_name: {
+            [Op.or]: {
+              [Op.startsWith]: `${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}%`,
+              [Op.like]: `%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}%`,
+            },
+            [Op.endsWith]: `%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}`,
+          },
+        },
+      ],
+    };
+
+    if (isWatchlistRoute) {
+      whereConditions.ticker_instrument = { [Op.ne]: 'AMXIDX' };
+    }
+    if (sector) {
+      whereConditions.ticker_sector_name = sector;
+    }
+
+    if (country) {
+      whereConditions.ticker_country = country;
+    }
+
+    const queryOptions = {
+      attributes: {
+        exclude: [
+          'ticker_security_name',
+          'ticker_isin_no',
+          'ticker_isubgroup_name',
+          'ticker_security_code',
+          'ticker_status',
+          'ticker_group',
+          'ticker_face_value',
+          'ticker_instrument',
+          'ticker_industry',
+          'ticker_industry_new_name',
+          'ticker_igroup_name',
+          'ltp_angle_one_present',
+          'market_available_quantity',
+        ],
+      },
+      where: whereConditions,
+      order: [
+        [
+          Sequelize.literal(`
+            CASE
+              WHEN ticker = '${data.ingSpace}' THEN 0
+              WHEN ticker_issuer_name = '${data.ingSpace}' THEN 1
+              WHEN ticker LIKE '${data.ingSpace}%' THEN 2
+              WHEN ticker_issuer_name LIKE '${data.ingSpace}%' THEN 3
+              WHEN ticker LIKE '%${data.ingSpace}%' THEN 4
+              WHEN ticker_issuer_name LIKE '%${data.ingSpace}%' THEN 5
+              ELSE 6
+            END
+          `),
+          'ASC',
+        ],
+      ],
+    };
+
+    if (!isWatchlistRoute) {
+      queryOptions.limit = pageLimit;
+      queryOptions.offset = pageNumber * pageLimit;
+    }
+
+    const result = await dd_ticker_list.findAll(queryOptions);
+
+    return successResponse(res, 200, 'Success', result);
+  } catch (error) {
+    console.error('Search error:', error);
+    return errorResponse(
+      res,
+      new InternalServerError(error.message, 500, "An unexpected error occurred."),
+      req.url
+    );
+  }
+}
+
 module.exports = {
   searchStockSymbol,
   searchSectorSymbolList,
   searchStockAndIndices,
+  searchTickerOrWatchList
 };
