@@ -1411,7 +1411,7 @@ const softDeleteLadderApi = async (req, res) => {
         "Sell order for ladder successfully created."
       );
     } else {
-      sellOrderDetails = await createOrder(orderData);
+      sellOrderDetails = await createOrder(orderData, orderData.order_trading_mode);
       await createSellOrderTradeRelation(
         sellOrderDetails,
         ladderDetails,
@@ -3319,11 +3319,11 @@ const updateLadderStepSize = async (req, res) => {
         jsonData.sell_entry = convertToCurrency(
           sellOrderDetails.createOrderList[0].order_open_price
         );
-        jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
+        jsonData.sellQuantity = convertToUnits(sellOrderData.order_units);
         await create_user_activity(
-          `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
-          sellOrderObject.order_user_id,
-          sellOrderObject.order_ladder_id,
+          `${sellOrderData.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+          sellOrderData.order_user_id,
+          sellOrderData.order_ladder_id,
           jsonData,
           type,
           1,
@@ -3585,38 +3585,41 @@ const updateLadderTargetPrice = async (req, res) => {
         const ladder = await dd_ladders_implementation.findByPk(lad_id, {
           raw: true,
         });
-        let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
-          cashHoldingOrder(
-            convertToCurrency(ladder.lad_cash_needed),
-            convertToCurrency(ladder.lad_initial_buy_price)
-          );
-        let buyHoldingOrderObject = {
-          order_type: "BUY",
-          order_status: "OPEN",
-          order_ladder_name: ladder.lad_name,
-          order_user_id: id,
-          order_position_id: lastExecutedOrder.order_position_id,
-          order_ladder_id: lastExecutedOrder.order_ladder_id,
-          order_automated: 1,
-          order_open_price: actualLowerBuyOrderPrice,
-          order_trading_mode: lastExecutedOrder.order_trading_mode,
-          order_units: unitsToBuyAtLowerPrice,
-          order_closed_units: 0,
-          order_cash_gain: 0,
-          order_realized_profit: 0,
-          order_exchange: lastExecutedOrder.order_exchange,
-          order_ticker_id: lastExecutedOrder.order_ticker_id,
-          order_stock_name: lastExecutedOrder.order_stock_name,
-          previous_ladder_order_id: null,
-          order_follow_up: "Cash_holding_order",
-          cumulative_executed_orders:
-            lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
-          order_lad_unsold_stocks_cash_gain: 0.0,
-          order_settled_trade_units: 0,
-          order_unsettled_trade_units: 0,
-        };
 
-        await modifyRealCashHoldingOrder(buyHoldingOrderObject);
+        if (ladderDetails.lad_trading_mode === "REAL") {
+          let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+            cashHoldingOrder(
+              convertToCurrency(ladder.lad_cash_needed),
+              convertToCurrency(ladder.lad_initial_buy_price)
+            );
+          let buyHoldingOrderObject = {
+            order_type: "BUY",
+            order_status: "OPEN",
+            order_ladder_name: ladder.lad_name,
+            order_user_id: id,
+            order_position_id: lastExecutedOrder.order_position_id,
+            order_ladder_id: lastExecutedOrder.order_ladder_id,
+            order_automated: 1,
+            order_open_price: actualLowerBuyOrderPrice,
+            order_trading_mode: lastExecutedOrder.order_trading_mode,
+            order_units: unitsToBuyAtLowerPrice,
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: lastExecutedOrder.order_exchange,
+            order_ticker_id: lastExecutedOrder.order_ticker_id,
+            order_stock_name: lastExecutedOrder.order_stock_name,
+            previous_ladder_order_id: null,
+            order_follow_up: "Cash_holding_order",
+            cumulative_executed_orders:
+              lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+          };
+
+          await modifyRealCashHoldingOrder(buyHoldingOrderObject);
+        }
 
         const buyOrderObject = {
           order_type: "BUY",
@@ -3680,7 +3683,6 @@ const updateLadderTargetPrice = async (req, res) => {
           orderObject = await createOrder(
             buyOrderObject,
             ladderDetails.lad_trading_mode,
-            res
           );
           await createBuyOrderTradeRelation(
             orderObject,
@@ -3690,6 +3692,12 @@ const updateLadderTargetPrice = async (req, res) => {
           );
         }
 
+        let jsonData = {};
+        let type = `Open Order`;
+        jsonData.sell_entry = convertToCurrency(
+          orderObject.createOrderList[0].order_open_price
+        );
+        jsonData.sellQuantity = convertToUnits(buyOrderObject.order_units);
         await create_user_activity(
           `${buyOrderObject.order_stock_name} Buy Order Created. ${orderObject.createOrderList[0].order_id}`,
           buyOrderObject.order_user_id,
@@ -4064,38 +4072,39 @@ const updateLadderTargetPrice = async (req, res) => {
         const ladder = await dd_ladders_implementation.findByPk(lad_id, {
           raw: true,
         });
-        let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
-          cashHoldingOrder(
-            convertToCurrency(ladder.lad_cash_needed),
-            convertToCurrency(ladder.lad_initial_buy_price)
-          );
-        let buyHoldingOrderObject = {
-          order_type: "BUY",
-          order_status: "OPEN",
-          order_ladder_name: ladder.lad_name,
-          order_user_id: id,
-          order_position_id: lastExecutedOrder.order_position_id,
-          order_ladder_id: lastExecutedOrder.order_ladder_id,
-          order_automated: 1,
-          order_open_price: actualLowerBuyOrderPrice,
-          order_trading_mode: lastExecutedOrder.order_trading_mode,
-          order_units: unitsToBuyAtLowerPrice,
-          order_closed_units: 0,
-          order_cash_gain: 0,
-          order_realized_profit: 0,
-          order_exchange: lastExecutedOrder.order_exchange,
-          order_ticker_id: lastExecutedOrder.order_ticker_id,
-          order_stock_name: lastExecutedOrder.order_stock_name,
-          previous_ladder_order_id: null,
-          order_follow_up: "Cash_holding_order",
-          cumulative_executed_orders:
-            lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
-          order_lad_unsold_stocks_cash_gain: 0.0,
-          order_settled_trade_units: 0,
-          order_unsettled_trade_units: 0,
-        };
-
-        await modifyRealCashHoldingOrder(buyHoldingOrderObject);
+        if (ladderDetails.lad_trading_mode === "REAL") {
+          let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+            cashHoldingOrder(
+              convertToCurrency(ladder.lad_cash_needed),
+              convertToCurrency(ladder.lad_initial_buy_price)
+            );
+          let buyHoldingOrderObject = {
+            order_type: "BUY",
+            order_status: "OPEN",
+            order_ladder_name: ladder.lad_name,
+            order_user_id: id,
+            order_position_id: lastExecutedOrder.order_position_id,
+            order_ladder_id: lastExecutedOrder.order_ladder_id,
+            order_automated: 1,
+            order_open_price: actualLowerBuyOrderPrice,
+            order_trading_mode: lastExecutedOrder.order_trading_mode,
+            order_units: unitsToBuyAtLowerPrice,
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: lastExecutedOrder.order_exchange,
+            order_ticker_id: lastExecutedOrder.order_ticker_id,
+            order_stock_name: lastExecutedOrder.order_stock_name,
+            previous_ladder_order_id: null,
+            order_follow_up: "Cash_holding_order",
+            cumulative_executed_orders:
+              lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+          };
+          await modifyRealCashHoldingOrder(buyHoldingOrderObject);
+        }
 
         const sellOrderObject = {
           order_type: "SELL",
@@ -4559,8 +4568,12 @@ const moveFundsToLadder = async (req, res) => {
       new_number_of_steps_above,
       new_number_of_steps_below,
     } = req.body;
-    const { userId } = req.params;
+    const { userId } = req;
     const id = userId;
+
+    if (!id) {
+      throw new BadRequestError("userId is required.")
+    }
 
     const toLadderDetails = await dd_ladders_implementation.findOne({
       where: {
@@ -4623,6 +4636,7 @@ const moveFundsToLadder = async (req, res) => {
           convertToCurrency(fromLadderCashNeeded)
       ) {
         if (sell_units) {
+          throw new BadRequestError("New cash needed is less than sum of both ladder cash needed");
         } else {
           throw new BadRequestError("Sell Units required");
         }
@@ -4942,7 +4956,6 @@ const moveFundsToLadder = async (req, res) => {
             sellOrderDetails = await createOrder(
               sellOrderObject,
               sellOrderObject.order_trading_mode,
-              res
             );
           }
 
@@ -4959,7 +4972,6 @@ const moveFundsToLadder = async (req, res) => {
             res
           );
           await create_user_activity(
-            `Fetching previous trade_id: ${previousTradeId}`,
             `Fetching previous trade_id: ${previousTradeId}`,
             id,
             to_lad_id,
@@ -5019,7 +5031,6 @@ const moveFundsToLadder = async (req, res) => {
             buyOrderDetails = await createOrder(
               buyOrderObject,
               buyOrderObject.order_trading_mode,
-              res
             );
           }
 
@@ -5259,7 +5270,7 @@ const putCashEmptyLadder = async (req, res) => {
         message: "Ladder not found",
       });
     } else {
-      await ordergenerator(lad_id, ladderDetails.lad_trading_mode);
+      await ordergenerator(lad_id, ladderDetails.lad_trading_mode, res);
     }
   } catch (error) {
     const userId = req.params.id;

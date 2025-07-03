@@ -75,6 +75,10 @@ const {
   getNotificationFromRedis,
   userQueue,
   notificationQueue,
+  subscribeExpiryQueue,
+  handleSubscriptionExpiryNotification,
+  webinarOtpQueue,
+  getOtpFromRedis,
 } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
@@ -145,18 +149,23 @@ app.post("/razorpay/webhook", async (req, res) => {
     if (event === "payment.captured") {
       const payment = payload.payment.entity;
       console.log("Payment captured:", payment);
-      await dd_razorpay_transactions.update(
-        {
-          status: "paid",
-          payment_id: payment.id,
-          payment_method: payment.method,
-          payment_capture: 1,
-          updated_at: new Date(),
-        },
-        {
-          where: { razorpay_order_id: payment.order_id },
-        }
-      );
+
+      await dd_razorpay_transactions.update({
+        status: 'paid',
+        payment_id: payment.id,
+        payment_method: payment.method,
+        payment_capture: 1,
+        updated_at: new Date(),
+      }, {
+        where: { razorpay_order_id: payment.order_id }
+      });
+
+      await dd_user_configurations.update({
+        user_subscription_verified: "ACTIVE"
+      }, {
+        where: { user_id: payment.notes.user_id }
+      });
+
 
       await dd_user_configurations.update(
         {
@@ -371,9 +380,10 @@ app.use((req, res) => {
   );
 });
 
-cron.schedule("0 10 * * *", runSubscriptionExpiryNotification, {
+cron.schedule("* 10 * * *", runSubscriptionExpiryNotification, {
   timezone: "Asia/Kolkata",
 });
+
 
 notificationQueue.process("notification", async (job) => {
   try {
@@ -383,6 +393,12 @@ notificationQueue.process("notification", async (job) => {
     console.error("here is the error", error);
     throw error;
   }
+});
+
+subscribeExpiryQueue.process("expire-subscribe", async (job) => {
+  const { reg_id } = job.data;
+   await handleSubscriptionExpiryNotification(reg_id);
+  
 });
 
 subscribeQueue.process(async (job) => {
@@ -472,6 +488,21 @@ orderQueue.process(async (job) => {
     return;
   } catch (error) {
     console.error("Error in orderQueue process:", error);
+  }
+});
+
+webinarOtpQueue.process(async (job) => {
+  try {
+    const jobId = job.id;
+    const otpData = await getOtpFromRedis(jobId);
+    if (!otpData) {
+      console.warn("OTP not found for ID:", jobId);
+      return; // job completes and is removed
+    }
+    console.warn("Webinar OTP expired:", otpData);
+    return;
+  } catch (error) {
+    console.error("Error in webinarOtpQueue :", error);
   }
 });
 

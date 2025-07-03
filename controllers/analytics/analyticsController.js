@@ -295,6 +295,7 @@ const getAverageCostVsPrice = async (req, res) => {
       const averageCostVsPrice = {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
+        type: order.order_type,
         "average cost": convertToCurrency(incrementalAverageCost),
         price: convertToCurrency(order.order_open_price),
         number_of_stocks: convertToCurrency(stock_own),

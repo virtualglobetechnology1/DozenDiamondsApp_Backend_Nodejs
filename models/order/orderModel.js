@@ -27,7 +27,7 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
     },
     order_status: {
-      type: DataTypes.ENUM("OPEN", "CLOSED", "CANCELED", "CANCELLED_BY_BROKER", "REJECTED_BY_BROKER"),
+      type: DataTypes.ENUM("OPEN", "CLOSED", "CANCELED", "CANCELLED_BY_BROKER", "REJECTED_BY_BROKER","CANCELLED_BY_SUBSCRIPTION"),
       allowNull: false,
     },
     order_user_id: {

@@ -11,7 +11,11 @@ const {
 const { convertToUnits } = require("../reuse/conversion");
 const { Sequelize, Op } = require("sequelize");
 const moment = require("moment");
-const { dd_registrations } = require("../../util/associations");
+const { dd_registrations, dd_user_configurations } = require("../../util/associations");
+const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
+const { sequelizeInstance } = require("../../util/database");
+const { dd_user_subscribed_plans } = require("../../models/UserSubscribedPlans/dd_user_subscribed_plans");
+const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
 // const razorpay = new Razorpay({
 //     key_id: 'rzp_live_asEhMW1JKqF44m',
 //     key_secret: 'SCinNcwo5AcRP3GhVBmHB3o1',
@@ -111,31 +115,60 @@ const createSubscriptionPlan = async (req, res) => {
 };
 
 const verfiysubscribeUser = async (req, res) => {
-  try {
+  try { 
+    
     const userId = convertToUnits(req.userId);
-    const subscriptionId = req.body.subscription_id;
+    console.log("User ID:119", userId);
+    
 
-    if (!subscriptionId) {
-      return res.status(400).json({ message: "Subscription ID is required" });
+     const UserSubscribedPlans = await dd_user_subscribed_plans.findOne({
+      where: {
+        reg_id: userId,
+        status: "ACTIVE",
+      },
+      raw: true,
+    });
+
+    if (!UserSubscribedPlans) {
+      return errorResponse(
+        res,
+        new InternalServerError(
+          "No active subscription found for the user",
+          404,
+          "No active subscription found"
+        ),
+        req.url
+      );
     }
 
-    const subscription = await razorpay.subscriptions.fetch(subscriptionId);
-    console.log(subscription, "subscription");
-    await dd_subscriptions.update(
-      { status: subscription.status },
-      {
-        where: {
-          razorpay_subscription_id: subscriptionId,
-          reg_id: subscription?.notes?.customer_id,
-        },
-      }
-    );
+     const subscribedPlans = await dd_subscription_plans.findOne({
+      attributes:[
+        "subscription_plan_id",
+        "subscription_plan_name",
+        "subscription_plan_amount",
+        "subscription_plan_description"
+      ],
+      where: {
+        subscription_plan_id: UserSubscribedPlans.plan_id,
+      },
+      raw: true,
+     })
+
+       const responseData = {
+      plan_name: subscribedPlans.subscription_plan_name,
+      description: subscribedPlans.subscription_plan_description,
+      next_billing_date: moment(UserSubscribedPlans.plan_expiry).format("DD.MM.YYYY"),
+      duration: "Monthly",
+      amount: subscribedPlans.subscription_plan_amount,
+      status: UserSubscribedPlans.status,
+    };
+
 
     return successResponse(
       res,
       200,
       "Subscription created successfully:",
-      subscription
+      responseData
     );
   } catch (error) {
     console.error(error);
@@ -161,32 +194,69 @@ const getUsersToNotifyForSubscriptionExpiry = async () => {
 
     // const expiryEnd = moment().add(3, 'days').endOf('day').toDate();
     console.log("Today:", today, "expiryTargetDate", expiryTargetDate);
-    const users = await dd_subscriptions.findAll({
-      attributes: ["reg_id", "created_at", "razorpay_subscription_id"],
+     const activeSubscriptions = await dd_user_subscribed_plans.findAll({
+      attributes: [
+        'reg_id',
+        [Sequelize.fn('MAX', Sequelize.col('created_at')), 'latest_created']
+      ],
       where: {
-        status: "created",
-        [Op.and]: [
-          Sequelize.where(
-            Sequelize.fn(
-              "DATE",
-              Sequelize.literal("DATE_ADD(created_at, INTERVAL 30 DAY)")
-            ),
-            {
-              [Op.gte]: moment().format("YYYY-MM-DD"), // today
-              [Op.lte]: expiryTargetDate, // today + 3 days
-            }
-          ),
-        ],
+        status: 'active'
       },
-      distinct: true,
-      raw: true,
+      group: ['reg_id'],
+      raw: true
     });
 
-    const regIds = [...new Set(users.map((u) => u.reg_id))];
+
+    const users = await Promise.all(activeSubscriptions.map(async (sub) => {
+      const userPlan  = await dd_user_subscribed_plans.findOne({
+        attributes: ['reg_id', 'created_at', 'plan_id','transaction_id'],
+        where: {
+          reg_id: sub.reg_id,
+          created_at: sub.latest_created,
+          [Op.and]: [
+            Sequelize.where(
+              Sequelize.fn("DATE", Sequelize.literal("DATE_ADD(created_at, INTERVAL 30 DAY)")),
+              {
+                [Op.gte]: today,
+                [Op.lte]: expiryTargetDate
+              }
+            )
+          ]
+        },
+        raw: true
+      });
+      return userPlan;
+    }));
+    const validUsers = users.filter(u => u);
+      if (validUsers.length === 0) {
+      console.warn("⚠️ No valid transactions found.");
+      return [];
+    }
+
+      const userConfigs = await dd_user_configurations.findAll({
+      attributes: ['reg_id', 'trading_mode'],
+      where: {
+        reg_id: validUsers.map(u => u.reg_id),
+        trading_mode: 'REAL'
+      },
+      raw: true
+    });
+
+     const realModeMap = userConfigs.reduce((acc, conf) => {
+      acc[conf.reg_id] = true;
+      return acc;
+    }, {});
+
+    const realModeUsers = validUsers.filter(user => realModeMap[user.reg_id]);
+
+       if (realModeUsers.length === 0) {
+      console.warn("⚠️ No users found in REAL trading mode with subscription expiry.");
+      return [];
+    }
 
     const registrations = await dd_registrations.findAll({
       attributes: ["reg_id", "reg_username", "reg_mobile", "reg_email"],
-      where: { reg_id: regIds },
+      where: { reg_id: realModeUsers.map((u) => u.reg_id) },
       raw: true,
     });
 
@@ -196,19 +266,24 @@ const getUsersToNotifyForSubscriptionExpiry = async () => {
         reg_username: reg.reg_username,
         reg_mobile: reg.reg_mobile,
         reg_email: reg.reg_email,
+        reg_id: reg.reg_id,
       };
     });
 
-    console.log("regMap", regMap);
+    if (Object.keys(regMap).length === 0) {
+      console.warn("⚠️ There are no users with pending subscription expiry in the next 3 days.");
+      return [];
+    }
+   
 
-    const enrichedUsers = users.map((user) => {
+    const enrichedUsers = realModeUsers.map((user) => {
       const extra = regMap[user.reg_id] || {};
       const expiry_date = moment(user.created_at)
         .add(30, "days")
         .format("YYYY-MM-DD");
       return {
         reg_id: user.reg_id,
-        razorpay_subscription_id: user.razorpay_subscription_id,
+        razorpay_subscription_id: user.transaction_id,
         created_at: moment(user.created_at).format("YYYY-MM-DD"),
         expiry_date,
         reg_username: extra.reg_username || null,

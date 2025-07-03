@@ -1,4 +1,5 @@
 const { dd_broker } = require("../../models/broker/brokerModel");
+const { dd_user_subscribed_plans } = require("../../models/UserSubscribedPlans/dd_user_subscribed_plans");
 const { dd_user_configurations, dd_registrations } = require("../../util/associations");
 const {
   errorResponse,
@@ -71,9 +72,22 @@ module.exports = {
         },
         raw:true   
       })
-    userConfig.broker_expired= checkBrokerExits?.broker_warning_status;
+
+      const expiryData = await dd_user_subscribed_plans.findOne({
+        where: {
+          reg_id: userId,
+          status: "ACTIVE",
+        },
+        attributes: ["plan_expiry"],
+        raw: true,
+      });
+
+    userConfig.broker_expired= checkBrokerExits?.broker_warning_status == "INACTIVE" ? true:false;
     userConfig.phone_number_verify = checkSMSVerfiy?.reg_sms_verify == 1 ? true:false
-      console.log(userConfig, "userConfig");
+    userConfig.user_subscription_verified = userConfig.user_subscription_verified == "INACTIVE" || userConfig.user_subscription_verified == "EXPIRED" ? false : true;
+    userConfig.plan_expiry_date_time = expiryData?.plan_expiry 
+    
+    
       return successResponse(
         res,
         200,

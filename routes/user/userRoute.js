@@ -46,6 +46,9 @@ const {
   getUserResponse,
   deleteQuestions,
   validateWebinarOtp,
+  addWebinarOtp,
+  removeWebinarOtp,
+  getWebinarOtp,
 } = require("../../controllers/user/webinarQuestion");
 const verifyWebToken = require("../../controllers/web/webToken");
 const {
@@ -133,5 +136,8 @@ userRoute.post("/:id/deleteQuestions", auth, deleteQuestions);
 
 userRoute.get("/:id/brokerList", auth, getBrokerList);
 
-userRoute.post("/:id/validateWebinarOtp", auth, validateWebinarOtp);
+userRoute.post("/addWebinarOtp", addWebinarOtp);
+userRoute.delete("/removeWebinarOtp", removeWebinarOtp);
+userRoute.post("/getWebinarOtp", getWebinarOtp);
+userRoute.post("/validateWebinarOtp", validateWebinarOtp);
 module.exports = { userRoute };

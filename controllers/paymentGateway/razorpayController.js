@@ -24,6 +24,12 @@ const {
 } = require("../../models/transactions/ddRazorpayModel");
 const moment = require("moment");
 const { dd_user_configurations } = require("../../util/associations");
+const { subscribeExpiryQueue } = require("../../checkQueue");
+const { dd_user_subscribed_plans } = require("../../models/UserSubscribedPlans/dd_user_subscribed_plans");
+const { stat } = require("fs");
+const TradingService = require("../../broker/tradingService");
+const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
+const { recreateRealOrdersDueToSubscription } = require("../order/orderMethods");
 
 // const razorpay = new Razorpay({
 //     key_id: 'rzp_live_obtwaSdefyy35Y',
@@ -90,8 +96,11 @@ const initiatRazorpayOrder = async (req, res) => {
       receipt_id: order.receipt,
       status: "created",
       reg_id: userId,
+
     });
-    console.log("transaction:", transaction);
+
+
+    console.log("transaction:", transaction, order);
     return successResponse(res, 200, "Order Created", order);
     // res.json(order);
   } catch (error) {
@@ -134,37 +143,14 @@ const razorpayVerifyOrder = async (req, res) => {
     );
 
     console.log("isValid", isValid);
-    if (isValid) {
-      // Mark the order as paid in your database
-      // Update transaction status to 'paid' in the database
-      await dd_razorpay_transactions.update(
-        {
-          status: "paid",
-          payment_id: razorpay_payment_id,
-          updated_at: new Date(),
-        },
-        { where: { razorpay_order_id } }
-      );
-      await dd_user_configurations.update(
-        {
-          user_subscription_verified: true,
-        },
-        {
-          where: { reg_id: id },
-        }
-      );
-
-      res.json({ status: true, message: "Payment verification success." });
-    } else {
-      // Update transaction status to 'failed' with error details in the database
+    if (!isValid) {
       await dd_razorpay_transactions.update(
         {
           status: "failed",
-          error_code: "VERIFICATION_FAILED", // Custom error code
-          error_description:
-            "Payment verification failed due to signature mismatch.",
-          error_source: "Signature Verification", // Custom source of error
-          error_step: "Verify Payment", // Custom step where error occurred
+          error_code: "VERIFICATION_FAILED",
+          error_description: "Payment verification failed due to signature mismatch.",
+          error_source: "Signature Verification",
+          error_step: "Verify Payment",
           updated_at: new Date(),
         },
         { where: { razorpay_order_id } }
@@ -179,8 +165,93 @@ const razorpayVerifyOrder = async (req, res) => {
         req.url
       );
     }
+
+    await dd_razorpay_transactions.update(
+      {
+        status: "paid",
+        payment_id: razorpay_payment_id,
+        updated_at: new Date(),
+      },
+      { where: { razorpay_order_id } }
+    );
+    const userDetails = await dd_user_configurations.update(
+      {
+        user_subscription_verified: "ACTIVE",
+      },
+      {
+        where: { reg_id: id, 
+          trading_mode: "REAL" 
+        },
+      }
+    );
+
+
+    const transaction = await dd_razorpay_transactions.findOne({
+      where: { razorpay_order_id },
+      raw: true,
+    });
+
+    const existingPlan = await dd_user_subscribed_plans.findOne({
+      where: {
+        reg_id: id
+      },
+      order: [["plan_expiry", "DESC"]],
+      raw: true,
+    });
+
+    let newPlanStartDate = new Date();
+
+    if (existingPlan &&  existingPlan.status === 'ACTIVE' && moment(existingPlan.plan_expiry).isAfter(moment())) {
+      await dd_user_subscribed_plans.update(
+        { status: "RENEWED" },
+        { where: { user_subscribed_plan_id: existingPlan?.user_subscribed_plan_id } }
+      );
+      newPlanStartDate = moment(existingPlan.plan_expiry).toDate();
+    }else if(existingPlan && (existingPlan.status == 'EXPIRED' || moment(existingPlan.plan_expiry).isBefore(moment()))) {
+      console.log("existingPlan.status",existingPlan)
+       await dd_ladders_implementation.update(
+        { lad_status: "ACTIVE" },
+        {
+          where: {
+            lad_user_id: id,
+            lad_status: "INACTIVE",
+            lad_trading_mode: "REAL"
+          }
+        }
+      );
+
+      await recreateRealOrdersDueToSubscription(id);
+
+    }else{
+        newPlanStartDate = new Date();
+    }
+
+    const planExpiry = moment(newPlanStartDate).add(30, 'days').toDate();
+
+    await dd_user_subscribed_plans.create({
+      reg_id: id,
+      plan_id: transaction?.plan_id,
+      transaction_id: razorpay_payment_id,
+      plan_expiry: planExpiry,
+      status: "ACTIVE",
+      offer_applied_id: null
+    });
+
+
+    const delayUntilExpiry = moment(planExpiry).diff(moment(), 'milliseconds');
+    await subscribeExpiryQueue.add(
+      "expire-subscribe",
+      { reg_id: id },
+      {
+        delay: delayUntilExpiry,
+        attempts: 3,
+      }
+    )
+
+
+    res.json({ status: true, message: "Payment verification success." });
+
   } catch (error) {
-    // item_QNFvco6cSmoEG8
     console.log("error", error);
     return errorResponse(
       res,
@@ -230,10 +301,62 @@ const createOneTimeOrder = async (req, res) => {
 
 const getAllSubscriptionPlans = async (req, res) => {
   try {
-    const allSubscriptionPlanList = await dd_subscription_plans.findAll({
-      where: { isDeletedSubscription: 0 },
-    });
-    return successResponse(res, 200, "Success", allSubscriptionPlanList);
+    const userId = req.userId;
+    console.log("userId",userId)
+    const tradingMode = req.current_trading_mode;
+    console.log("tradingMode",tradingMode)
+
+    if (tradingMode == "REAL") {
+
+
+      const existingPlan = await dd_user_subscribed_plans.findOne({
+        where: { reg_id: userId },
+        raw: true,
+      });
+
+      if (!existingPlan) {
+        const allSubscriptionPlanList = await dd_subscription_plans.findAll({
+          where: { isDeletedSubscription: 0 },
+        });
+
+        return successResponse(res, 200, "Success", allSubscriptionPlanList);
+      }
+      const user = {
+        broker: "AngelOne",
+        userId: userId,
+      };
+
+      const traTradingService = new TradingService(user);
+
+      const fundsMargin = await traTradingService.getFundsAndMargin();
+      console.log("fundsMargin", fundsMargin);
+
+      const nav = fundsMargin.net;
+
+      let allowedPrice;
+
+     if (nav >= 100 && nav <= 500000) {
+      allowedPrice = 30000;
+    } else if (nav > 500000 && nav <= 2500000) {
+      allowedPrice = 100000;
+    } else if (nav > 2500000 && nav <= 5000000) {
+      allowedPrice = 300000;
+    } else if (nav > 5000000) {
+      allowedPrice = 500000;
+    } else {
+      return successResponse(res, 200, "User NAV is below ₹1,00,000. No plan eligible.", []);
+    }
+
+      const filteredPlans = await dd_subscription_plans.findAll({
+        where: {
+          isDeletedSubscription: 0,
+          subscription_plan_amount: allowedPrice,
+        },
+      });
+
+      return successResponse(res, 200, "Eligible Plan(s)", filteredPlans);
+
+    }
   } catch (error) {
     console.log("error", error);
 
@@ -300,7 +423,7 @@ const createPlanSubscription = async (req, res) => {
 
 const getUserSubscriptionDetails = async (req, res) => {
   try {
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
 
     const transactionsDetails = await dd_razorpay_transactions.findAll({
       where: { reg_id: userId },

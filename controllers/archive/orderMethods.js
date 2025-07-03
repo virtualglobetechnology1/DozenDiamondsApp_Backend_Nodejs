@@ -84,6 +84,7 @@ const {
 } = require("../reuse/reuseable2Methods.js");
 const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
+const { updateNumberOfTradesCountOfLadder } = require("../order/orderMethods.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {

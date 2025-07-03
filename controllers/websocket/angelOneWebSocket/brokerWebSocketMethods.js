@@ -4,6 +4,7 @@ const { dd_orders } = require("../../../models/order/orderModel");
 const { AuthorizationError, InternalServerError, BadRequestError, ForbiddenError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { create_user_activity } = require("../../activity/activityMethods");
 const { convertToUnits } = require("../../reuse/conversion");
+const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
@@ -97,11 +98,15 @@ const processOrders = async (orders, createRealTradingOrder) => {
                     order_lad_unsold_stocks_cash_gain: order.order_lad_unsold_stocks_cash_gain,
                 };
 
-                console.log("______orderObject___________", orderObject);
 
                 const createdOrder = await createRealTradingOrder(orderObject);
                 if (createdOrder.createOrderList.length > 0 && createdOrder.createOrderList[0].order_id) {
                     await dd_orders.update({ order_status: "CANCELLED_BY_BROKER" }, { where: { order_id: order.order_id } });
+                    await dd_orders_trades.update(
+                        { ot_order_id: createdOrder.createOrderList[0].order_id },
+                        { where: { ot_order_id: order.order_id } }
+                    )
+
                 }
             } catch (error) {
                 const userId = convertToUnits(order.order_user_id);
@@ -368,6 +373,7 @@ const fetchGttOpenOrderListByTickerIds = async (tickerIds) => {
     });
     return gttOpenOrderList;
 }
+
 
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,

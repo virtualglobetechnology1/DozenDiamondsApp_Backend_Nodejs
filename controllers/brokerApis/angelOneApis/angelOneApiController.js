@@ -36,6 +36,7 @@ const {
   ANGEL_ONE_CANCEL_RULE_URL,
   ANGEL_ONE_RULE_LIST_URL,
   ANGEL_ONE_CANDLE_DATA,
+  ANGEL_ONE_RULE_MODIFY_URL,
 } = require("./angelOneApiConstant");
 const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 const {
@@ -77,7 +78,7 @@ const angelOneCustomerLogin = async (req, res) => {
     });
 
     const data = await response.json();
-
+      console.log(data,"Data")
     if (data?.status == "302") {
       const { jwtToken, refreshToken, feedToken } = data?.data;
       const isBrokerIdPresent = await dd_broker.findOne({
@@ -174,7 +175,7 @@ const angelOneCustomerLogin = async (req, res) => {
         if (!accountExists) {
           await dd_user_account_details.create({
             account_user_id: userId,
-            account_funds_in_play: FundsData?.data?.net,
+            account_funds_in_play: unallocatedCash,
             account_cash_left: unallocatedCash,
             account_cash_deposit: unallocatedCash,
             account_unallocated_cash: unallocatedCash,
@@ -251,6 +252,75 @@ const angelOneCustomerReLogin = async (req, res) => {
           where: { reg_id: userId, broker_name: "AngelOne" },
         }
       );
+
+      const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
+      const authHeaders = ANGEL_ONE_HEADER(jwtToken, isBrokerIdPresent?.broker_api_credentials?.api_key);
+      const fundResponse = await fetch(fundsUrl, {
+        method: "GET",
+        headers: authHeaders,
+      });
+
+      if (!fundResponse.ok) {
+        const errorText = await fundResponse.text();
+        throw new Error(`Fund API Error ${fundResponse.status}: ${errorText}`);
+      }
+
+      const FundsData = await fundResponse.json();
+      const unallocatedCash = FundsData?.data?.availablecash;
+      const netCash = FundsData?.data?.net;
+
+      if (unallocatedCash !== undefined) {
+
+        const accountExists = await dd_user_account_details.findOne({
+          where: {
+            account_user_id: userId,
+            account_trading_mode: "REAL",
+            isAccountDetailsDeleted: 0,
+          },
+          raw: true,
+        });
+
+        if (accountExists) {
+         
+          await dd_user_account_details.update(
+            {
+              account_funds_in_play: unallocatedCash,
+              account_cash_left: unallocatedCash,
+              account_cash_deposit: unallocatedCash,
+              account_unallocated_cash: unallocatedCash,
+              account_cash_for_new_ladders: unallocatedCash,
+            },
+            {
+              where: {
+                account_user_id: userId,
+                account_trading_mode: "REAL",
+                isAccountDetailsDeleted: 0,
+              },
+            }
+          );
+        } else {
+          // Get recent run
+          const recent_run = await dd_recent_run.findOne({
+            where: { user_id: userId, trading_mode: "REAL" },
+            raw: true,
+          });
+
+          // Create new account
+          await dd_user_account_details.create({
+            account_user_id: userId,
+            account_funds_in_play: unallocatedCash,
+            account_cash_left: unallocatedCash,
+            account_cash_deposit: unallocatedCash,
+            account_unallocated_cash: unallocatedCash,
+            account_cash_for_new_ladders: unallocatedCash,
+            account_trading_mode: "REAL",
+            recent_run: recent_run?.recent_run_id,
+          });
+        }
+      }
+
+
+
 
       return successResponse(res, 200, "Success", {
         message: "You have successfully re-logged in to AngelOne",
@@ -742,23 +812,18 @@ const getAngelOneModifyOrder = async (req, res) => {
     });
 
     if (!response.ok) {
-      throw new Error(`Error: ${response.statusText}`);
+      throw new InternalServerError(`Error: ${response.statusText}`);
     }
 
-    const data = await response.json();
-    console.log("data", data);
-    if (data?.message == "SUCCESS") {
-      return res.status(200).send({ data: data });
+    const responseData = await response.json();
+    console.log("responseData", responseData);
+    if (responseData?.message == "SUCCESS") {
+      return res.status(200).send({ data: responseData });
     } else {
-      return errorResponse(res, 400, data?.message, data?.status);
+      throw new BadRequestError(responseData?.message);
     }
   } catch (error) {
-    return errorResponse(res, 500, "Internal Server Error", {
-      code: "SERVER_ERROR",
-      description: "An unexpected error occurred on the server.",
-      suggestion:
-        "Please try again later or contact support if the issue persists.",
-    });
+    return errorResponse(res, 500, error.message, error);
   }
 };
 
@@ -1072,7 +1137,7 @@ const angelOneCreateRule = async (req, res) => {
       exchange: exchange,
       transactiontype: requestBodyObject.transactiontype,
       producttype: "DELIVERY",
-      price: data1?.fetched[0]?.ltp,
+      price: requestBodyObject.triggerprice,
       qty: requestBodyObject.qty,
       triggerprice: requestBodyObject.triggerprice,
     };
@@ -1099,6 +1164,62 @@ const angelOneCreateRule = async (req, res) => {
     return errorResponse(res, 500, error.message, error);
   }
 };
+
+const angelOneModifyRule = async (req, res) => {
+  try {
+    const userID = req.params.id;
+    const { exchange, tradingsymbol, id, qty, triggerprice } = req.body;
+    const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "ANGELONE" }, raw: true });
+    const token = accessToken?.broker_other_details?.jwtToken
+    const apiKey = accessToken?.broker_api_credentials?.api_key;
+    const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: exchange, ticker: tradingsymbol }, raw: true });
+    if (stockDetails == null) {
+      throw new NotFoundError("Stock not found.");
+    }
+
+    const { ticker_security_code: securityCode } = stockDetails;
+    const tokenSymbolList = {
+      NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+      BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+    };
+
+    const data1 = await getLtpStockListByTokenSymbolsAngelOne(tokenSymbolList, userID);
+
+    const url = ANGEL_ONE_RULE_MODIFY_URL;
+    const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+    const requestBody = {
+      id: id,
+      symboltoken: data1?.fetched[0]?.symbolToken,
+      exchange: exchange,
+      qty: qty,
+      triggerprice: triggerprice,
+      price: data1?.fetched[0]?.ltp,
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(requestBody),
+      maxBodyLength: Infinity
+    });
+
+    if (!response.ok) {
+      throw new InternalServerError(`Error: ${response.statusText}`);
+    }
+
+    const responseData = await response.json();
+    console.log("responseData_____", responseData);
+
+    if (responseData?.status == true) {
+      return res.status(200).send({ data: responseData });
+    } else {
+      throw new BadRequestError(responseData?.message);
+    }
+  } catch (error) {
+    return errorResponse(res, 500, error.message, error);
+  }
+}
 
 const angelOneRuleDetails = async (req, res) => {
   try {
@@ -1358,4 +1479,5 @@ module.exports = {
   handleAngelOneOrderStatusWS,
   getAngelOnePreviousDayCloseTickerPrice,
   angelOneCustomerReLogin,
+  angelOneModifyRule
 };
