@@ -40,7 +40,7 @@ const verifyUserToken = async (req, res, next) => {
         reg_id: userId,
       },
     });
-    if(user){
+    if(!user){
       return res.status(403).json({
         status: false,
         message: "User should found, because of invalid token"

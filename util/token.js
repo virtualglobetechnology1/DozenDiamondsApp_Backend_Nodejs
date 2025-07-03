@@ -8,11 +8,18 @@ const generateLoginToken = (payload, expiresIn = "3000s") => {
 const getClientIp = (req) => {
   const forwarded = req.headers["x-forwarded-for"];
   return forwarded ? forwarded.split(",")[0] : req.socket.remoteAddress;
-};
+}; 
 
 const generateRefreshToken = (payload, expiresIn = "90d") =>{
-  payload.type = "refresh";
-  return jwt.sign(payload, process.env.JWT_REFRESH_SECRET_KEY, expiresIn);
+
+const tokenPayload = {
+  ...payload,
+  type: "refresh",
+};
+  return jwt.sign(tokenPayload, process.env.JWT_REFRESH_SECRET_KEY, {
+    expiresIn,
+    subject: "Stack",
+  });
 }
 module.exports = {
   generateLoginToken,
