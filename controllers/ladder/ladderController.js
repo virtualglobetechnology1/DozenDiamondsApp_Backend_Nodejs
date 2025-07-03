@@ -4568,8 +4568,12 @@ const moveFundsToLadder = async (req, res) => {
       new_number_of_steps_above,
       new_number_of_steps_below,
     } = req.body;
-    const { userId } = req.params;
+    const { userId } = req;
     const id = userId;
+
+    if (!id) {
+      throw new BadRequestError("userId is required.")
+    }
 
     const toLadderDetails = await dd_ladders_implementation.findOne({
       where: {
@@ -4632,6 +4636,7 @@ const moveFundsToLadder = async (req, res) => {
           convertToCurrency(fromLadderCashNeeded)
       ) {
         if (sell_units) {
+          throw new BadRequestError("New cash needed is less than sum of both ladder cash needed");
         } else {
           throw new BadRequestError("Sell Units required");
         }
@@ -4951,7 +4956,6 @@ const moveFundsToLadder = async (req, res) => {
             sellOrderDetails = await createOrder(
               sellOrderObject,
               sellOrderObject.order_trading_mode,
-              res
             );
           }
 
@@ -4968,7 +4972,6 @@ const moveFundsToLadder = async (req, res) => {
             res
           );
           await create_user_activity(
-            `Fetching previous trade_id: ${previousTradeId}`,
             `Fetching previous trade_id: ${previousTradeId}`,
             id,
             to_lad_id,
@@ -5028,7 +5031,6 @@ const moveFundsToLadder = async (req, res) => {
             buyOrderDetails = await createOrder(
               buyOrderObject,
               buyOrderObject.order_trading_mode,
-              res
             );
           }
 
@@ -5268,7 +5270,7 @@ const putCashEmptyLadder = async (req, res) => {
         message: "Ladder not found",
       });
     } else {
-      await ordergenerator(lad_id, ladderDetails.lad_trading_mode);
+      await ordergenerator(lad_id, ladderDetails.lad_trading_mode, res);
     }
   } catch (error) {
     const userId = req.params.id;
