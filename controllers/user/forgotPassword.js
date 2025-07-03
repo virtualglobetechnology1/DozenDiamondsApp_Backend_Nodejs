@@ -586,7 +586,6 @@ module.exports = {
 
 
   smsV: async (req, res) => {
-    let updatePassResetToken;
     try {
       const appCode = req.body.app_signature;
       const {id} = req.params
@@ -627,9 +626,11 @@ module.exports = {
 
       );
 
-      const messageText = `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. Team, Dozen Diamonds\n\n${appCode}`;
-
-      const smsResponse = await sendSMS(user?.reg_mobile , messageText);
+      const messsageText = appCode
+  ? `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. - Dozen Diamonds. ${appCode}`
+  : `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it.Team, Dozen Diamonds`;
+     
+         const smsResponse = await sendSMS(user?.reg_mobile , messsageText);
 
       console.log("SMS Response:", smsResponse);
       const paramsObj = new URLSearchParams(smsResponse);
@@ -638,11 +639,9 @@ module.exports = {
       await dd_sms_notification.create({
         reg_id: user.reg_id,
         reg_mobile: user.reg_mobile,
-        message_template: messageText,
+        message_template: messsageText,
         sms_guid: smsGuid
       });
-
-
 
       return res.status(200).send({
         status: true,
@@ -653,8 +652,7 @@ module.exports = {
         },
       });
     } catch (err) {
-      updatePassResetToken.dataValues.reg_sms_otp = undefined;
-      updatePassResetToken.dataValues.reg_sms_otp_exp = undefined;
+      
 
       return res.status(500).send({
         status: false,

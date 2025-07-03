@@ -28,6 +28,8 @@ const { subscribeExpiryQueue } = require("../../checkQueue");
 const { dd_user_subscribed_plans } = require("../../models/UserSubscribedPlans/dd_user_subscribed_plans");
 const { stat } = require("fs");
 const TradingService = require("../../broker/tradingService");
+const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
+const { recreateRealOrdersDueToSubscription } = require("../order/orderMethods");
 
 // const razorpay = new Razorpay({
 //     key_id: 'rzp_live_obtwaSdefyy35Y',
@@ -141,7 +143,6 @@ const razorpayVerifyOrder = async (req, res) => {
     );
 
     console.log("isValid", isValid);
-
     if (!isValid) {
       await dd_razorpay_transactions.update(
         {
@@ -178,7 +179,9 @@ const razorpayVerifyOrder = async (req, res) => {
         user_subscription_verified: "ACTIVE",
       },
       {
-        where: { reg_id: id, trading_mode: "REAL" },
+        where: { reg_id: id, 
+          trading_mode: "REAL" 
+        },
       }
     );
 
@@ -190,8 +193,7 @@ const razorpayVerifyOrder = async (req, res) => {
 
     const existingPlan = await dd_user_subscribed_plans.findOne({
       where: {
-        reg_id: id,
-        status: "ACTIVE"
+        reg_id: id
       },
       order: [["plan_expiry", "DESC"]],
       raw: true,
@@ -199,13 +201,29 @@ const razorpayVerifyOrder = async (req, res) => {
 
     let newPlanStartDate = new Date();
 
-    if (existingPlan && moment(existingPlan.plan_expiry).isAfter(moment())) {
-
+    if (existingPlan &&  existingPlan.status === 'ACTIVE' && moment(existingPlan.plan_expiry).isAfter(moment())) {
       await dd_user_subscribed_plans.update(
         { status: "RENEWED" },
         { where: { user_subscribed_plan_id: existingPlan?.user_subscribed_plan_id } }
       );
       newPlanStartDate = moment(existingPlan.plan_expiry).toDate();
+    }else if(existingPlan && (existingPlan.status == 'EXPIRED' || moment(existingPlan.plan_expiry).isBefore(moment()))) {
+      console.log("existingPlan.status",existingPlan)
+       await dd_ladders_implementation.update(
+        { lad_status: "ACTIVE" },
+        {
+          where: {
+            lad_user_id: id,
+            lad_status: "INACTIVE",
+            lad_trading_mode: "REAL"
+          }
+        }
+      );
+
+      await recreateRealOrdersDueToSubscription(id);
+
+    }else{
+        newPlanStartDate = new Date();
     }
 
     const planExpiry = moment(newPlanStartDate).add(30, 'days').toDate();
@@ -284,7 +302,9 @@ const createOneTimeOrder = async (req, res) => {
 const getAllSubscriptionPlans = async (req, res) => {
   try {
     const userId = req.userId;
+    console.log("userId",userId)
     const tradingMode = req.current_trading_mode;
+    console.log("tradingMode",tradingMode)
 
     if (tradingMode == "REAL") {
 
@@ -315,14 +335,14 @@ const getAllSubscriptionPlans = async (req, res) => {
 
       let allowedPrice;
 
-     if (nav >= 100000 && nav <= 500000) {
-      allowedPrice = 300;
+     if (nav >= 100 && nav <= 500000) {
+      allowedPrice = 30000;
     } else if (nav > 500000 && nav <= 2500000) {
-      allowedPrice = 1000;
+      allowedPrice = 100000;
     } else if (nav > 2500000 && nav <= 5000000) {
-      allowedPrice = 3000;
+      allowedPrice = 300000;
     } else if (nav > 5000000) {
-      allowedPrice = 5000;
+      allowedPrice = 500000;
     } else {
       return successResponse(res, 200, "User NAV is below ₹1,00,000. No plan eligible.", []);
     }
