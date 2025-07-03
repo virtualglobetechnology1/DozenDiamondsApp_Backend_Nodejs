@@ -32,6 +32,7 @@ const {
 const {
   generateToken,
   generateWebToken,
+  refreshAccessToken
 } = require("../../auth/jwtJweEncryption");
 
 const {
@@ -64,6 +65,8 @@ const emailLimiter = rateLimit({
 });
 
 userRoute.post("/generateToken", generateToken);
+
+userRoute.post("/refresh-token", refreshAccessToken);
 
 userRoute.post("/generateWebToken", generateWebToken);
 
