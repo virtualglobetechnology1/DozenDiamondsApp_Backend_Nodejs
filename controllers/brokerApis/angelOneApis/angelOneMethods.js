@@ -17,9 +17,8 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`,
-        'X-PrivateKey': `${apiKey}`,
+        'X-PrivateKey': apiKey,
         'Accept': 'application/json',
-        "Cookie": ANGEL_ONE_COOKIE.STRING,
         'X-UserType': 'USER',
         'X-SourceID': 'WEB',
         'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
@@ -93,7 +92,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
             throw new InternalServerError(`Error: ${response.statusText}`);
         }
         const responseData = await response.json();
-           console.log("responseData", responseData)
+        console.log("responseData", responseData)
         if (responseData?.message == "SUCCESS") {
             if (orderObject) {
                 orderObject.broker_order_id = responseData.data.orderid;
@@ -731,10 +730,10 @@ const cancelOrderAndOrderTradesFromDb = async (order_id) => {
 const cancelOrderAndOrderTradesDueToSubscription = async (order_id) => {
 
 
-  await dd_orders.update(
-    { order_status: "CANCELLED_BY_SUBSCRIPTION" },
-    { where: { order_id: order_id, order_status: "OPEN" } }
-  );
+    await dd_orders.update(
+        { order_status: "CANCELLED_BY_SUBSCRIPTION" },
+        { where: { order_id: order_id, order_status: "OPEN" } }
+    );
 };
 
 

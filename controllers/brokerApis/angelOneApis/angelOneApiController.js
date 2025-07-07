@@ -52,6 +52,7 @@ const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
 const {
   handleAngelOneErrorStatus,
 } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
+const { messaging } = require("firebase-admin");
 
 const angelOneCustomerLogin = async (req, res) => {
   try {
@@ -59,27 +60,32 @@ const angelOneCustomerLogin = async (req, res) => {
     const { client_code, password, totp, api_key } = req.body;
     const url = ANGEL_ONE_CUSTOMER_LOGIN_URL;
     const headers = {
-      Accept: "*/*",
-      "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: ANGEL_ONE_COOKIE.STRING,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-UserType': 'USER',
+      'X-SourceID': 'WEB',
+      'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+      'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+      'X-MACAddress': 'MAC_ADDRESS',
+      'X-PrivateKey': api_key
     };
 
-    const requestBody = new URLSearchParams();
-    requestBody.append("client_code", client_code);
-    requestBody.append("password", password);
-    requestBody.append("totp", totp);
-
-    // const data = await fetchFromAPI("POST",url, headers, );
+   
     const response = await fetch(url, {
       method: "POST",
       headers: headers,
-      body: requestBody,
+      body: JSON.stringify({
+        "clientcode": `${client_code}`,
+        "password": `${password}`,
+        "totp": `${totp}`,
+        "state": "STATE_VARIABLE"
+      }),
       maxBodyLength: Infinity,
     });
 
     const data = await response.json();
-      console.log(data,"Data")
-    if (data?.status == "302") {
+    console.log(data, "Data")
+    if (data?.status) {
       const { jwtToken, refreshToken, feedToken } = data?.data;
       const isBrokerIdPresent = await dd_broker.findOne({
         where: { reg_id: userId, broker_name: "AngelOne" },
@@ -106,11 +112,11 @@ const angelOneCustomerLogin = async (req, res) => {
           { broker_id: brokerDetail.dataValues?.broker_id },
           { where: { reg_id: userId } }
         );
-        //    await notificationQueue.add(
-        //         `notification:${userId}`,
-        //         { delay: 20 * 60 * 60 * 1000  },
+           await notificationQueue.add(
+                `notification:${userId}`,
+                { delay: 20 * 60 * 60 * 1000  },
 
-        //       );
+              );
       } else {
         const updatedBrokerDetail = await dd_broker.update(
           {
@@ -133,7 +139,7 @@ const angelOneCustomerLogin = async (req, res) => {
         // my-notification-queue
         // console.log("NotificationQueue",notificationQueue)
 
-        // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
+        const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
       }
 
       const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL; // define in env/config
@@ -188,7 +194,7 @@ const angelOneCustomerLogin = async (req, res) => {
 
       return successResponse(res, 200, "Success", { broker_name: "AngelOne" });
     } else {
-      throw new BadRequestError(data?.data);
+      throw new BadRequestError(data);
       // return errorResponse(res, 400, data?.data, data?.status?.data)
     }
   } catch (error) {
@@ -206,39 +212,60 @@ const angelOneCustomerReLogin = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const { totp } = req.body;
     const url = ANGEL_ONE_CUSTOMER_LOGIN_URL;
-    const headers = {
-      Accept: "*/*",
-      "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: ANGEL_ONE_COOKIE.STRING,
-    };
-    const isBrokerIdPresent = await dd_broker.findOne({
-      attributes: ["broker_api_credentials"],
+    let isBrokerIdPresent = await dd_broker.findOne({
+      attributes: ["broker_api_credentials", "broker_other_details"],
       where: { reg_id: userId, broker_name: "AngelOne" },
       raw: true,
     });
-    const requestBody = new URLSearchParams();
-    requestBody.append(
-      "client_code",
-      isBrokerIdPresent?.broker_api_credentials?.client_code
-    );
-    requestBody.append(
-      "password",
-      isBrokerIdPresent?.broker_api_credentials?.password
-    );
-    requestBody.append("totp", totp);
 
-    // const data = await fetchFromAPI("POST",url, headers, );
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-UserType': 'USER',
+      'X-SourceID': 'WEB',
+      'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+      'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+      'X-MACAddress': 'MAC_ADDRESS',
+      'X-PrivateKey': isBrokerIdPresent?.broker_api_credentials?.api_key
+    };
+
     const response = await fetch(url, {
       method: "POST",
       headers: headers,
-      body: requestBody,
+      body: JSON.stringify({
+        "clientcode": `${isBrokerIdPresent?.broker_api_credentials?.client_code}`,
+        "password": `${isBrokerIdPresent?.broker_api_credentials?.password}`,
+        "totp": `${totp}`,
+        "state": "STATE_VARIABLE"
+      }),
       maxBodyLength: Infinity,
     });
 
     const data = await response.json();
-    // console.log("data", data);
 
-    if (data?.status == "302") {
+    if (data?.status === false) {
+      const desc = {
+        status: false,
+        message: data.message,
+        errorcode: data.errorcode,
+        data: null
+      };
+
+      return res.status(400).json({
+        status: false,
+        message: data.message,
+        error: {
+          description: desc,
+          suggestion: data.suggestion || "Please try again later or contact support."
+        }
+      });
+    }
+
+
+
+
+    if (data?.status == true) {
       const updatedBrokerDetail = await dd_broker.update(
         {
           broker_other_details: {
@@ -254,7 +281,7 @@ const angelOneCustomerReLogin = async (req, res) => {
       );
 
       const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
-      const authHeaders = ANGEL_ONE_HEADER(jwtToken, isBrokerIdPresent?.broker_api_credentials?.api_key);
+      const authHeaders = ANGEL_ONE_HEADER(isBrokerIdPresent?.broker_other_details?.jwtToken, isBrokerIdPresent?.broker_api_credentials?.api_key);
       const fundResponse = await fetch(fundsUrl, {
         method: "GET",
         headers: authHeaders,
@@ -281,7 +308,7 @@ const angelOneCustomerReLogin = async (req, res) => {
         });
 
         if (accountExists) {
-         
+
           await dd_user_account_details.update(
             {
               account_funds_in_play: unallocatedCash,
@@ -318,15 +345,9 @@ const angelOneCustomerReLogin = async (req, res) => {
           });
         }
       }
-
-
-
-
       return successResponse(res, 200, "Success", {
         message: "You have successfully re-logged in to AngelOne",
       });
-    } else {
-      return errorResponse(res, 400, data?.data, data?.status?.data);
     }
   } catch (err) {
     console.log(err);
@@ -542,6 +563,7 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (req, res) => {
     });
     const token = accessToken?.broker_other_details?.jwtToken;
     const apiKey = accessToken?.broker_api_credentials?.api_key;
+
     const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL;
     const headers = ANGEL_ONE_HEADER(token, apiKey);
     const response = await fetch(url, {

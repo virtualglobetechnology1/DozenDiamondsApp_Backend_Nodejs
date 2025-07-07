@@ -444,7 +444,7 @@ const createPartialOrder = async function (req, res) {
         }
         type = `sellOrderClosed`;
         await create_user_activity(
-          `${orderToCancel.order_stock_name} ${order_type} Order Closed. ${orderToCancel.order_id}`,
+          `${orderToCancel.order_stock_name} (${orderToCancel.order_exchange}) ${order_type} Order Closed. ${orderToCancel.order_id}`,
           orderToCancel.order_user_id,
           orderToCancel.order_ladder_id,
           {},
@@ -469,7 +469,7 @@ const createPartialOrder = async function (req, res) {
         await cancelSimulatedOrder(order_id, res);
         type = `sellOrderClosed`;
         await create_user_activity(
-          `${orderToCancel.order_stock_name} ${order_type} Order Closed. ${orderToCancel.order_id}`,
+          `${orderToCancel.order_stock_name} (${orderToCancel.order_exchange}) ${order_type} Order Closed. ${orderToCancel.order_id}`,
           orderToCancel.order_user_id,
           orderToCancel.order_ladder_id,
           {},
@@ -594,7 +594,7 @@ const createPartialOrder = async function (req, res) {
       await create_user_activity(
         `${orderObject.order_stock_name} ${
           order_type == "SELL" ? "Sell" : "Buy"
-        } Order Created. ${orderDetails.createOrderList[0].order_id}`,
+        } (${orderObject.order_exchange}) Order Created. ${orderDetails.createOrderList[0].order_id}`,
         orderObject.order_user_id,
         orderObject.order_ladder_id,
         jsonData,

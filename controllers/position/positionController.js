@@ -421,7 +421,7 @@ const closePosition = async (req, res) => {
         );
 
         await create_user_activity(
-          `${sellOrderObject.order_stock_name} Sell Order Executed.`,
+          `${sellOrderObject.order_stock_name} (${sellOrderObject.order_exchange}) Sell Order Executed.`,
           order.userId,
           ladder.lad_id,
           jsonData,
@@ -852,7 +852,7 @@ const ClosePositions = async (req, res) => {
       jsonData.sellQuantity = order.units;
 
       await create_user_activity(
-        `${orderData.order_stock_name} SELL Order Executed.`,
+        `${orderData.order_stock_name} (${orderData.order_exchange}) SELL Order Executed.`,
         order.userId,
         orderData.order_ladder_id,
         jsonData,
@@ -871,7 +871,7 @@ const ClosePositions = async (req, res) => {
       jsonData.sellQuantity = order.units;
 
       await create_user_activity(
-        `${orderData.order_stock_name} SELL Order Executed For close position: ${postnId}`,
+        `${orderData.order_stock_name} (${orderData.order_exchange}) SELL Order Executed For close position: ${postnId}`,
         order.userId,
         orderData.order_ladder_id,
         jsonData,
