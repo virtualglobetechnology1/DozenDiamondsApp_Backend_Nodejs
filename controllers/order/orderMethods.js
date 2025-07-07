@@ -548,7 +548,7 @@ const handleLimitOrders = async (
         jsonData.buyQuantity = convertToUnits(limitOrderBuyQty);
 
         await create_user_activity(
-          `${orderDetails.order_stock_name} one buy / one sell orders created. ${buyOrderDetails.createOrderList[0].order_id} and ${sellOrderDetails.createOrderList[0].order_id}`,
+          `${orderDetails.order_stock_name} (${orderDetails.order_exchange}) one buy / one sell orders created. ${buyOrderDetails.createOrderList[0].order_id} and ${sellOrderDetails.createOrderList[0].order_id}`,
           userId,
           orderDetails.order_ladder_id,
           jsonData,
@@ -951,7 +951,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
             jsonData.sellQuantity = order.units;
 
             await create_user_activity(
-              `${sellOrder.order_stock_name} SELL Order Executed.`,
+              `${sellOrder.order_stock_name} (${sellOrder.order_exchange}) SELL Order Executed.`,
               order.userId,
               ladderDetails.lad_id,
               jsonData,
@@ -1212,7 +1212,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
       jsonData.sellQuantity = order.units;
 
       await create_user_activity(
-        `${orderObject.order_id} ${orderObject.order_stock_name} SELL Order Executed.`,
+        `${orderObject.order_id} ${orderObject.order_stock_name} (${orderObject.order_exchange}) SELL Order Executed.`,
         order.userId,
         orderObject.order_ladder_id,
         jsonData,
@@ -1569,7 +1569,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
           jsonData.sellQuantity = order.units;
 
           await create_user_activity(
-            `${orderObject.order_stock_name} SELL Order Executed For close position: ${postnId}`,
+            `${orderObject.order_stock_name} (${orderObject.order_exchange}) SELL Order Executed For close position: ${postnId}`,
             order.userId,
             orderObject.order_ladder_id,
             jsonData,
@@ -1802,7 +1802,7 @@ const executeClosePositionSellOrderForRealTrading = async (
         jsonData.sellQuantity = order.units;
 
         await create_user_activity(
-          `${orderObject.order_stock_name} SELL Order Executed For close position: ${postnId}`,
+          `${orderObject.order_stock_name} (${orderObject.order_exchange}) SELL Order Executed For close position: ${postnId}`,
           order.userId,
           orderObject.order_ladder_id,
           jsonData,
@@ -2217,7 +2217,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           );
 
           await create_user_activity(
-            `${orderDetails.order_stock_name} Partial Sell Order Executed.`,
+            `${orderDetails.order_stock_name} (${orderDetails.order_exchange}) Partial Sell Order Executed.`,
             order.userId,
             orderDetails.order_ladder_id,
             jsonData,
@@ -2490,7 +2490,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             orderDetails.order_trading_mode
           );
           await create_user_activity(
-            `${buyOrder.createOrderList[0].order_stock_name} Buy Order Created. ${buyOrder.createOrderList[0].order_id}`,
+            `${buyOrder.createOrderList[0].order_stock_name} (${buyOrder.createOrderList[0].order_exchange}) Buy Order Created. ${buyOrder.createOrderList[0].order_id}`,
             buyOrder.createOrderList[0].order_user_id,
             buyOrder.createOrderList[0].order_ladder_id,
             {
@@ -2542,7 +2542,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
           );
 
           await create_user_activity(
-            `${orderDetails.order_stock_name} Partial BUY Order Executed.`,
+            `${orderDetails.order_stock_name} (${orderDetails.order_exchange}) Partial BUY Order Executed.`,
             order.userId,
             partialOrderDetails.order_ladder_id,
             jsonData,
@@ -2814,7 +2814,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             orderDetails.order_trading_mode
           );
           await create_user_activity(
-            `${sellOrder.createOrderList[0].order_stock_name} Sell Order Created. ${sellOrder.createOrderList[0].order_id}`,
+            `${sellOrder.createOrderList[0].order_stock_name} (${sellOrder.createOrderList[0].order_exchange}) Sell Order Created. ${sellOrder.createOrderList[0].order_id}`,
             sellOrder.createOrderList[0].order_user_id,
             sellOrder.createOrderList[0].order_ladder_id,
             {
@@ -2993,7 +2993,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
         });
 
         await create_user_activity(
-          `${orderDetails.order_stock_name} Sell Order Executed.`,
+          `${orderDetails.order_stock_name} (${orderDetails.order_exchange}) Sell Order Executed.`,
           order.userId,
           orderObject.order_ladder_id,
           jsonData,
@@ -3223,7 +3223,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
         });
 
         await create_user_activity(
-          `${orderDetails.order_stock_name} Sell Order Executed.`,
+          `${orderDetails.order_stock_name} (${orderDetails.order_exchange}) Sell Order Executed.`,
           order.userId,
           orderObject.order_ladder_id,
           jsonData,
@@ -3470,7 +3470,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
     );
     jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
     await create_user_activity(
-      `${sellOrderObject.order_stock_name} Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+      `${sellOrderObject.order_stock_name} (${sellOrderObject.order_exchange}) Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
       sellOrderObject.order_user_id,
       sellOrderObject.order_ladder_id,
       jsonData,
@@ -3511,7 +3511,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
     );
     jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
     await create_user_activity(
-      `${buyOrderObject.order_stock_name} Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
+      `${buyOrderObject.order_stock_name} (${buyOrderObject.order_exchange}) Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
       buyOrderObject.order_user_id,
       buyOrderObject.order_ladder_id,
       jsonData,
@@ -3572,7 +3572,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       );
 
       await create_user_activity(
-        `${partialOrderDetails.order_id} ${partialOrderDetails.order_stock_name} Partial Sell Order Executed.`,
+        `${partialOrderDetails.order_id} ${partialOrderDetails.order_stock_name} (${partialOrderDetails.order_exchange}) Partial Sell Order Executed.`,
         order.userId,
         partialOrderDetails.order_ladder_id,
         jsonData,
@@ -3915,7 +3915,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
 
       const buyOrder = await createRealTradingOrder(buyOrderObject);
       await create_user_activity(
-        `${buyOrder.createOrderList[0].order_stock_name} Buy Order Created. ${buyOrder.createOrderList[0].order_id}`,
+        `${buyOrder.createOrderList[0].order_stock_name} (${buyOrder.createOrderList[0].order_exchange}) Buy Order Created. ${buyOrder.createOrderList[0].order_id}`,
         buyOrder.createOrderList[0].order_user_id,
         buyOrder.createOrderList[0].order_ladder_id,
         {
@@ -3954,7 +3954,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
       jsonData.buyQuantity = order.units;
 
       await create_user_activity(
-        `${partialOrderDetails.order_stock_name} Partial BUY Order Executed.`,
+        `${partialOrderDetails.order_stock_name} (${partialOrderDetails.order_exchange}) Partial BUY Order Executed.`,
         order.userId,
         partialOrderDetails.order_ladder_id,
         jsonData,
@@ -4289,7 +4289,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         partialOrderDetails.order_trading_mode
       );
       await create_user_activity(
-        `${sellOrder.createOrderList[0].order_stock_name} Sell Order Created. ${sellOrder.createOrderList[0].order_id}`,
+        `${sellOrder.createOrderList[0].order_stock_name} (${sellOrder.createOrderList[0].order_exchange}) Sell Order Created. ${sellOrder.createOrderList[0].order_id}`,
         sellOrder.createOrderList[0].order_user_id,
         sellOrder.createOrderList[0].order_ladder_id,
         {
@@ -4342,7 +4342,7 @@ const handleExecutionOfReplicateTradeOrder = async (
     jsonData.ticketNumber = order.id;
     jsonData.buyQuantity = order.units;
     await create_user_activity(
-      `${orderObject.order_id} ${orderObject.order_stock_name} Replicate BUY Order Executed.`,
+      `${orderObject.order_id} ${orderObject.order_stock_name} (${orderObject.order_exchange}) Replicate BUY Order Executed.`,
       order.userId,
       orderObject.order_ladder_id,
       jsonData,
@@ -4533,7 +4533,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       jsonData.ticketNumber = order.id;
       jsonData.buyQuantity = order.units;
       await create_user_activity(
-        `${orderObject.order_stock_name} Trade Replicated.`,
+        `${orderObject.order_stock_name} (${orderObject.order_exchange}) Trade Replicated.`,
         order.userId,
         null,
         jsonData,
@@ -4597,7 +4597,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       );
       jsonData.sellQuantity = convertToUnits(orderObject.order_units);
       await create_user_activity(
-        `${sellOrderObject.order_stock_name} Replicate Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+        `${sellOrderObject.order_stock_name} (${sellOrderObject.order_exchange}) Replicate Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
         sellOrderObject.order_user_id,
         sellOrderObject.order_ladder_id,
         jsonData,
@@ -4636,7 +4636,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       ).toFixed(2)
     );
     await create_user_activity(
-      `${orderObject.order_id} ${orderObject.order_stock_name} Sell Order Executed.`,
+      `${orderObject.order_id} ${orderObject.order_stock_name} (${orderObject.order_exchange}) Sell Order Executed.`,
       order.userId,
       orderObject.order_ladder_id,
       jsonData,
@@ -4870,7 +4870,7 @@ const handleExecutionOfReduceTradeOrder = async (
     ).toFixed(2)
   );
   await create_user_activity(
-    `${orderObject.order_id} ${orderObject.order_stock_name} Reduce Sell Order Executed.`,
+    `${orderObject.order_id} ${orderObject.order_stock_name} (${orderObject.order_exchange}) Reduce Sell Order Executed.`,
     order.userId,
     orderObject.order_ladder_id,
     jsonData,
@@ -5045,7 +5045,7 @@ const handleExecutionOfReduceTradeOrder = async (
     // jsonData.buyQuantity = order.units;
 
     await create_user_activity(
-      `${orderObject.order_stock_name} Reduce Trade successful.`,
+      `${orderObject.order_stock_name} (${orderObject.order_exchange}) Reduce Trade successful.`,
       order.userId,
       orderObject.order_ladder_id,
       jsonData,
@@ -5180,7 +5180,7 @@ const handleExecutionOfReduceTradeOrder = async (
     );
 
     await create_user_activity(
-      `${orderObject.order_stock_name} Reduce Trade successful.`,
+      `${orderObject.order_stock_name} (${orderObject.order_exchange}) Reduce Trade successful.`,
       order.userId,
       orderObject.order_ladder_id,
       { trade_exe_price: convertToCurrency(brokerOrderDetails.executedPrice) },
@@ -5470,7 +5470,7 @@ const executeOrderForSimulation = async (
       await create_user_activity(
         `Price changed. Retrieved Market price (${convertToCurrency(
           price
-        ).toFixed(2)}) for ${orderObject.order_stock_name}.`,
+        ).toFixed(2)}) for ${orderObject.order_stock_name} (${orderObject.order_exchange}).`,
         userId,
         orderObject.order_ladder_id,
         {},
@@ -5632,7 +5632,7 @@ const executeOrderForSimulation = async (
           jsonData.buyQuantity = order.units;
 
           await create_user_activity(
-            `${orderObject.order_stock_name} BUY Order Executed.`,
+            `${orderObject.order_stock_name} (${orderObject.order_exchange}) BUY Order Executed.`,
             order.userId,
             orderObject.order_ladder_id,
             jsonData,
@@ -6058,7 +6058,7 @@ const executeOrderForSimulation = async (
           jsonData.buyQuantity = order.units;
 
           await create_user_activity(
-            `${orderObject.order_stock_name} BUY Order Executed.`,
+            `${orderObject.order_stock_name} (${orderObject.order_exchange}) BUY Order Executed.`,
             order.userId,
             orderObject.order_ladder_id,
             jsonData,
@@ -6413,7 +6413,7 @@ const executeOrderForSimulation = async (
 
             type = `sellOrderClosed`;
             await create_user_activity(
-              `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
+              `${orderToCancel.order_stock_name} (${orderToCancel.order_exchange}) Sell Order Closed. ${orderToCancel.order_id}`,
               order.userId,
               orderObject.order_ladder_id,
               jsonData,
@@ -6462,7 +6462,7 @@ const executeOrderForSimulation = async (
 
               type = `sellOrderClosed`;
               await create_user_activity(
-                `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
+                `${orderToCancel.order_stock_name} (${orderToCancel.order_exchange}) Sell Order Closed. ${orderToCancel.order_id}`,
                 order.userId,
                 orderObject.order_ladder_id,
                 jsonData,
@@ -6626,7 +6626,7 @@ const executeOrderForSimulation = async (
           );
 
           await create_user_activity(
-            `${orderObject.order_stock_name} Sell Order Executed.`,
+            `${orderObject.order_stock_name} (${orderObject.order_exchange}) Sell Order Executed.`,
             order.userId,
             orderObject.order_ladder_id,
             jsonData,
@@ -6938,7 +6938,7 @@ const executeOrderForSimulation = async (
             type = `buyOrderClosed`;
 
             await create_user_activity(
-              `${orderToCancel.order_stock_name} Buy Order Closed. ${orderToCancel.order_id}`,
+              `${orderToCancel.order_stock_name} (${orderToCancel.order_exchange}) Buy Order Closed. ${orderToCancel.order_id}`,
               order.userId,
               orderObject.order_ladder_id,
               jsonData,
@@ -6987,7 +6987,7 @@ const executeOrderForSimulation = async (
 
               type = `sellOrderClosed`;
               await create_user_activity(
-                `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
+                `${orderToCancel.order_stock_name} (${orderToCancel.order_exchange}) Sell Order Closed. ${orderToCancel.order_id}`,
                 order.userId,
                 orderObject.order_ladder_id,
                 jsonData,
@@ -7187,7 +7187,7 @@ const executeOrderForSimulation = async (
             jsonData.level = 1;
 
             await create_user_activity(
-              `${orderObject.order_stock_name} Sell Order Executed.`,
+              `${orderObject.order_stock_name} (${orderObject.order_exchange}) Sell Order Executed.`,
               order.userId,
               orderObject.order_ladder_id,
               jsonData,
@@ -7419,7 +7419,7 @@ const executeOrderForSimulation = async (
               type = `buyOrderClosed`;
 
               await create_user_activity(
-                `${orderObject.order_stock_name} Buy Order Closed. ${orderToCancel.order_id}`,
+                `${orderObject.order_stock_name} (${orderObject.order_exchange}) Buy Order Closed. ${orderToCancel.order_id}`,
                 order.userId,
                 orderObject.order_ladder_id,
                 jsonData,
@@ -7468,7 +7468,7 @@ const executeOrderForSimulation = async (
 
                 type = `sellOrderClosed`;
                 await create_user_activity(
-                  `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
+                  `${orderToCancel.order_stock_name} (${orderToCancel.order_exchange}) Sell Order Closed. ${orderToCancel.order_id}`,
                   order.userId,
                   orderObject.order_ladder_id,
                   jsonData,
@@ -7541,7 +7541,7 @@ const executeOrderForSimulation = async (
             );
 
             await create_user_activity(
-              `${buyOrderObject.order_stock_name} Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
+              `${buyOrderObject.order_stock_name} (${buyOrderObject.order_exchange}) Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
               buyOrderObject.order_user_id,
               buyOrderObject.order_ladder_id,
               jsonData,

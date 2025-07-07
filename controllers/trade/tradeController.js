@@ -427,7 +427,7 @@ const replicateTradeController = async function (req, res) {
     jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
 
     await create_user_activity(
-      `${buyOrderObject.order_stock_name} Replicate Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
+      `${buyOrderObject.order_stock_name} (${buyOrderObject.order_exchange}) Replicate Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
       buyOrderObject.order_user_id,
       buyOrderObject.order_ladder_id,
       jsonData,
@@ -783,7 +783,7 @@ const reduceTradeController = async function (req, res) {
     jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
 
     await create_user_activity(
-      `${sellOrderObject.order_stock_name} Reduce Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+      `${sellOrderObject.order_stock_name} (${sellOrderObject.order_exchange}) Reduce Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
       sellOrderObject.order_user_id,
       sellOrderObject.order_ladder_id,
       jsonData,
