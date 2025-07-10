@@ -41,7 +41,6 @@ const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 
 const dotenv = require("dotenv");
 dotenv.config();
-const Queue = require("bull");
 
 const { orderQueue } = require("../../checkQueue.js");
 
@@ -129,6 +128,7 @@ const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel.js");
 const {
   FOMO_TIME_IN_MINUTES,
 } = require("../../helpers/constants/queueContant.js");
+const { getLatestStockPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods.js");
 
 //order_lad_cash_left
 //order_lad_cash_cashneeded
@@ -528,13 +528,10 @@ const handleLimitOrders = async (
             currentPrice[0].us_simulated_price
           );
         } else {
-          const getltpPrice = await dd_stock.findOne({
-            attributes: ["ticker_id", "ticker_price"],
-            where: { ticker_id: orderDetails.order_ticker_id },
-            raw: true,
-          });
-          console.log("getltpPrice000", getltpPrice);
-          jsonData.currentPrice = convertToCurrency(getltpPrice.ticker_price);
+          const stockDetails = await dd_stock.findOne({ where: { ticker_id: orderDetails.order_ticker_id }, raw: true });
+          const tickerDetails = { tickerId: orderDetails.order_ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+          const getLtpPrice = await getLatestStockPrice(tickerDetails);
+          jsonData.currentPrice = convertToCurrency(getLtpPrice);
         }
 
         jsonData.sell_entry = convertToCurrency(
@@ -880,61 +877,21 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
         sellOrder.order_ladder_id
       );
       const ladderId = ladder.lad_id;
-      const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
-        raw: true,
-      });
+      const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, { raw: true });
 
-      const stockData = await dd_user_stock.findOne({
-        attributes: ["us_simulated_price"],
-        where: {
-          user_id: userId,
-          us_ticker_id: ladder.lad_ticker_id,
-          isDeleteUserStock: false,
-        },
-        raw: true,
-      });
-      const ltpStockPrice = await dd_stock.findOne({
-        where: {
-          ticker_id: ladder.lad_ticker_id,
-        },
-        attributes: ["ticker_price"],
-        raw: true,
-      });
+      
+      const order = {
+        id: sellOrder.order_id,
+        units: sellOrder.order_units,
+        price: sellOrder.order_open_price,
+        productType: "LIMIT",
+        orderType: "SELL",
+        tickerId: ladderDetails.lad_ticker_id,
+        userId: userId,
+        tradingMode: ladderDetails.lad_trading_mode,
+      };
 
-      let simulatedPriceData;
-
-      if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-        simulatedPriceData = ltpStockPrice.ticker_price;
-      } else if (tradingMode === "SIMULATION-PAPER") {
-        console.log("stockData_____", stockData);
-        simulatedPriceData = stockData.us_simulated_price;
-      }
-
-      const simulatedPrice = simulatedPriceData
-        ? convertToCurrency(simulatedPriceData.ss_simulated_price)
-        : null;
-
-      if (sellOrder) {
-        if (
-          convertToCurrency(simulatedPrice) <
-          convertToCurrency(sellOrder.order_open_price)
-        ) {
-          continue;
-        } else {
-          const order = {
-            id: sellOrder.order_id,
-            units: sellOrder.order_units,
-            price: sellOrder.order_open_price,
-            productType: "LIMIT",
-            orderType: "SELL",
-            tickerId: ladderDetails.lad_ticker_id,
-            userId: userId,
-            tradingMode: ladderDetails.lad_trading_mode,
-          };
-
-          const brokerOrderDetails = await simulatedBroker(order);
-
-          console.log("brokerOrderDetails", brokerOrderDetails);
+      const brokerOrderDetails = await simulatedBroker(order);
 
           if (
             brokerOrderDetails.status == "Executed" &&
@@ -1156,30 +1113,26 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
               { where: { lad_id: ladderDetails.lad_id } }
             );
 
-            await dd_user_account_details.update(
-              {
-                account_unallocated_cash: Sequelize.literal(
-                  `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
-                ),
-                account_cash_for_new_ladders: Sequelize.literal(
-                  `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
-                ),
-                account_cash_needed_for_active_ladders: Sequelize.literal(
-                  `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
-                ),
-              },
-              {
-                where: {
-                  account_user_id: order.userId,
-                  account_trading_mode: ladderDetails.lad_trading_mode,
-                  isAccountDetailsDeleted: false,
-                },
-              }
-            );
+        await dd_user_account_details.update(
+          {
+            account_unallocated_cash: Sequelize.literal(
+              `account_unallocated_cash + ${cashGain} + ${ladderDetails.lad_cash_needed}`
+            ),
+            account_cash_for_new_ladders: Sequelize.literal(
+              `account_cash_for_new_ladders + ${cashGain} + ${ladderDetails.lad_cash_needed}`
+            ),
+            account_cash_needed_for_active_ladders: Sequelize.literal(
+              `account_cash_needed_for_active_ladders - ${ladderDetails.lad_cash_needed}`
+            ),
+          },
+          {
+            where: {
+              account_user_id: order.userId,
+              account_trading_mode: ladderDetails.lad_trading_mode,
+              isAccountDetailsDeleted: false,
+            },
           }
-        }
-      } else {
-        continue;
+        );
       }
     }
   } catch (error) {
@@ -2118,8 +2071,6 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
       raw: true,
     });
     for (const ladder of ladders) {
-      let isPartialOrderExecuted = false;
-      const tradingMode = ladder.lad_trading_mode;
       const ladderId = ladder.lad_id;
       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, {
         raw: true,
@@ -2137,31 +2088,6 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
       });
 
       if (partialOrderDetails) {
-        const stockData = await dd_user_stock.findOne({
-          attributes: ["us_simulated_price"],
-          where: {
-            user_id: userId,
-            us_ticker_id: ladder.lad_ticker_id,
-            isDeleteUserStock: false,
-          },
-          raw: true,
-        });
-
-        const ltpStockPrice = await dd_stock.findOne({
-          where: {
-            ticker_id: ladder.lad_ticker_id,
-          },
-          attributes: ["ticker_price"],
-          raw: true,
-        });
-
-        let simulatedPrice;
-        if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-          simulatedPrice = ltpStockPrice.ticker_price;
-        } else if (tradingMode === "SIMULATION-PAPER") {
-          simulatedPrice = stockData.us_simulated_price;
-        }
-
         const order = {
           id: partialOrderDetails.order_id,
           units: partialOrderDetails.order_units,
@@ -5437,34 +5363,8 @@ const executeOrderForSimulation = async (
         tradingMode: tradingMode,
       };
 
-      // Access price
-      const stockData = await dd_user_stock.findOne({
-        attributes: ["us_simulated_price"],
-        where: {
-          user_id: orderObject.order_user_id,
-          us_ticker_id: orderObject.order_ticker_id,
-          isDeleteUserStock: false,
-        },
-        raw: true,
-      });
-
-      const ltpStockPrice = await dd_stock.findOne({
-        where: {
-          ticker_id: orderObject.order_ticker_id,
-        },
-        attributes: ["ticker_price"],
-        raw: true,
-      });
-
-      let price;
-
-      // Determine which price to use based on the trading mode
-      if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-        price = ltpStockPrice.ticker_price; // Use the broker-provided price
-      } else if (tradingMode === "SIMULATION-PAPER") {
-        console.log("stockData_____", stockData);
-        price = stockData.us_simulated_price; // Use the simulated price
-      }
+      const tickerData = { tickerId: ladderDetails.lad_ticker_id }
+      const price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, ladderDetails.lad_user_id);
 
       await create_user_activity(
         `Price changed. Retrieved Market price (${convertToCurrency(

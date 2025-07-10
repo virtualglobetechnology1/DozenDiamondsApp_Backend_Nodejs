@@ -2,7 +2,6 @@ const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
-const { findTickerPriceByLadIdFromDB } = require("../reuse/reusableMethods.js");
 const { dd_orders } = require("../../models/order/orderModel.js");
 const {
   executeOrderForSimulation,
@@ -65,9 +64,7 @@ const {
 } = require("../account/accountUpdateMethods");
 const {
   fetchLadderQuantity,
-  getSimulatedCurrentPriceWithTickerAndTickerId,
 } = require("../reuse/reusableMethods");
-const { checkWithPrice } = require("../order/orderGenerationMethods");
 const {
   handleLimitOrdersValidations,
 } = require("../order/orderValidationMethods");
@@ -165,30 +162,6 @@ const executePartialSellOrder = async (
       },
     });
 
-    const stockData = await dd_user_stock.findOne({
-      attributes: ["us_simulated_price"],
-      where: {
-        user_id: user_id,
-        us_ticker_id: ladderDetails.lad_ticker_id,
-        isDeleteUserStock: false,
-      },
-      raw: true,
-    });
-
-    const ltpStockPrice = await dd_stock.findOne({
-      where: {
-        ticker_id: ladderDetails.lad_ticker_id,
-      },
-      attributes: ["ticker_price"],
-      raw: true,
-    });
-
-    let currentPrice;
-    if (ladderDetails.lad_trading_mode == "REALTIME-PAPER") {
-      currentPrice = convertToCurrency(ltpStockPrice.ticker_price);
-    } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
-      currentPrice = convertToCurrency(stockData.us_simulated_price);
-    }
     if (ladderDetails.lad_initial_buy_executed != 1) {
       const currentFutureStockToBuy = Math.floor((convertToCurrency(currentPrice) / convertToCurrency(new_step_size)) * convertToUnits(new_order_size));
       const averagePurchasePrice = (convertToCurrency(currentPrice) / 2);
@@ -224,7 +197,6 @@ const executePartialSellOrder = async (
           order_ladder_id: lad_id,
           order_follow_up: "FomoSellOrder",
           order_status: "OPEN",
-          isDeletedOrders: false,
           isDeletedOrders: false,
         },
       });
@@ -399,7 +371,6 @@ const executePartialSellOrder = async (
           sellOrderDetails = await createOrder(
             sellOrderObject,
             ladderDetails.lad_trading_mode,
-            res
           );
           await createSellOrderTradeRelation(
             sellOrderDetails,
@@ -498,31 +469,6 @@ const executePartialBuyOrder = async (
       },
     });
 
-    const stockData = await dd_user_stock.findOne({
-      attributes: ["us_simulated_price"],
-      where: {
-        user_id: user_id,
-        us_ticker_id: ladderDetails.lad_ticker_id,
-        isDeleteUserStock: false,
-      },
-      raw: true,
-    });
-
-    const ltpStockPrice = await dd_stock.findOne({
-      where: {
-        ticker_id: ladderDetails.lad_ticker_id,
-      },
-      attributes: ["ticker_price"],
-      raw: true,
-    });
-
-    let currentPrice;
-    if (ladderDetails.lad_trading_mode == "REALTIME-PAPER") {
-      currentPrice = convertToCurrency(ltpStockPrice.ticker_price);
-    } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
-      currentPrice = convertToCurrency(stockData.us_simulated_price);
-    }
-
     if (ladderDetails.lad_initial_buy_executed != 1) {
       const currentFutureStockToBuy = Math.floor((convertToCurrency(currentPrice) / convertToCurrency(new_step_size)) * convertToUnits(new_order_size));
 
@@ -568,7 +514,7 @@ const executePartialBuyOrder = async (
       );
     } else {
       const old_lad_cash_allocated = await dd_ladders_implementation.findOne({
-        attributes: ["lad_cash_allocated", "future_stock_to_buy"],
+        attributes: ["lad_cash_allocated", "future_stock_to_buy", "lad_initial_buy_executed", "lad_initial_buy_quantity"],
         where: {
           lad_id: lad_id,
           lad_user_id: user_id,
@@ -768,7 +714,6 @@ const executePartialBuyOrder = async (
           buyOrderDetails = await createOrder(
             buyOrderObject,
             ladderDetails.lad_trading_mode,
-            res
           );
           await createBuyOrderTradeRelation(
             buyOrderDetails,
@@ -858,60 +803,16 @@ const executeOrderForFomoBuySellOrder = async (
     for (const orderObject of orderList) {
       console.log("In _orderObject", orderObject);
       const order = {
+        id: orderObject.order_id,
         units: orderObject.order_units,
         price: orderObject.order_open_price,
-        productType: "MARKET",
+        productType: "LIMIT",
         orderType: orderObject.order_type,
         tickerId: orderObject.order_ticker_id,
         userId: orderObject.order_user_id,
         tradingMode: tradingMode,
       };
-
-      console.log("In _stockData", orderObject);
-
-      const stockData = await dd_user_stock.findOne({
-        where: {
-          user_id: orderObject.order_user_id,
-          us_ticker_id: orderObject.order_ticker_id,
-          isDeleteUserStock: false,
-        },
-        raw: true,
-      });
-
-      const ltpPriceData = await dd_stock.findOne({
-        where: {
-          ticker_id: orderObject.order_ticker_id,
-        },
-        attributes: ["ticker_price"],
-        raw: true,
-      });
-
-      let price;
-      console.log("In _price", orderObject);
-      console.log("tradingMode", tradingMode);
-
-      // Determine which price to use based on the trading mode
-      if (tradingMode === "REAL" || tradingMode === "REALTIME-PAPER") {
-        price = ltpPriceData.ticker_price; // Use the broker-provided price
-      } else if (tradingMode === "SIMULATION-PAPER") {
-        price = stockData.us_simulated_price; // Use the simulated price
-      }
-
-      await create_user_activity(
-        `Price changed. Retrieved Market price (${convertToCurrency(
-          price
-        ).toFixed(2)}) for ${orderObject.order_stock_name}.`,
-        userId,
-        orderObject.order_ladder_id,
-        {},
-        "Fetch Details",
-        3,
-        null,
-        res
-      );
-
-      console.log("Selected Price:", price);
-
+   
       const ladderDetails = await dd_ladders_implementation.findByPk(
         orderObject.order_ladder_id,
         {

@@ -43,6 +43,7 @@ const { sendPushNotification } = require("../../../services/pushNotificationServ
 const fs = require("fs");
 const path = require("path");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
+const { getLatestStockPrice } = require("../../stock/stockMethods");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -2690,8 +2691,9 @@ const recreateRealTradingOrder = async () => {
         const sortedOrder = []
         for (const ticker_id in cancelled_order) {
             const stock = await dd_stock.findOne({ where: { ticker_id: ticker_id }, raw: true })
-            const currentPrice = stock.ticker_price;
-
+            const tickerDetails = { tickerId: ticker_id, ticker: stock.ticker_name, exchange: stock.ticker_exchange }
+            const currentPrice =  await getLatestStockPrice(tickerDetails);
+            
             cancelled_order[ticker_id] = cancelled_order[ticker_id].sort((a, b) => {
                 const diffA = Math.abs(a.order_open_price - currentPrice);
                 const diffB = Math.abs(b.order_open_price - currentPrice);

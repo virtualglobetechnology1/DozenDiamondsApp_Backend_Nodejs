@@ -52,6 +52,7 @@ const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubsc
 const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
 const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
 const moment = require('moment');
+const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
 
 const updateLadderParameters = async (
   ladId,
@@ -109,33 +110,13 @@ const createLadderName = async (userId, tickerId) => {
 const findCurrentPrice = async (tickerId, userId, tradingMode) => {
   try {
     if (tradingMode == "SIMULATION-PAPER") {
-      const tickerCurrentPrice = await dd_user_stock.findOne({
-        attributes: ["us_simulated_price"],
-        where: {
-          us_ticker_id: tickerId,
-          user_id: userId,
-          isDeleteUserStock: false,
-        },
-      });
-      console.log(
-        "here is the current price ",
-        tickerCurrentPrice?.us_simulated_price
-      );
-      return String(tickerCurrentPrice?.us_simulated_price || 0);
+      const price = await getUserSimulatedPrice(tickerId, userId);
+      return String(price || 0);
     } else {
-      //for angle one
-      // const tickerDetails = await dd_ticker_list.findOne({ attributes: ["ticker_security_code"], where: { ticker_id: tickerId }, raw: true })
-      // const tickerCurrentPrice = await getLtpStockListByTokenSymbols([tickerDetails.ticker_security_code])
-      // return tickerCurrentPrice.fetched[0].ltp
-
-      const tickerCurrentPrice = await dd_stock.findOne({
-        attributes: ["ticker_price"],
-        where: { ticker_id: tickerId },
-      });
-
-      console.log("tickerCurrentPrice", tickerCurrentPrice);
-
-      return String(tickerCurrentPrice.ticker_price || 0);
+      const stockDetails = await dd_stock.findOne({ where: { ticker_id: tickerId }, raw: true });
+      const tickerDetails = { tickerId: tickerId, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+      const price = await getLatestStockPrice(tickerDetails);
+      return String(price || 0);
     }
   } catch (error) {
     return { status: false, error: error };
@@ -344,17 +325,12 @@ const handleStartTradingMode = async (
         order_lad_unsold_stocks_cash_gain: 0.0,
       }
 
-      const checkTickerPrice = await dd_stock.findOne({
-        attributes: ["ticker_price"],
-        where: {
-          ticker_id: ladder.lad_ticker_id,
-          ticker_name: ladder.lad_ticker,
-        },
-        raw: true,
-      });
-
       if (tradingMode == "REALTIME-PAPER") {
-        if (checkTickerPrice?.ticker_price == null) {
+        const stockDetails = await dd_stock.findOne({ where: { ticker_id: ladder.lad_ticker_id }, raw: true });
+        const tickerDetails = { tickerId: ladder.lad_ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+        const checkTickerPrice = await getLatestStockPrice(tickerDetails);
+
+        if (!checkTickerPrice) {
           return res.status(200).json({ message: "Waiting for order..." });
         }
       }
@@ -755,37 +731,6 @@ const ordergenerator = async (lad_id, tradingMode) => {
   }
 }
 
-const getMarketPrice = async (ladderDetails) => {
-  try {
-    const stockData = await dd_user_stock.findOne({
-      attributes: ["us_simulated_price"],
-      where: {
-        user_id: ladderDetails.lad_user_id,
-        us_ticker_id: ladderDetails.lad_ticker_id,
-        isDeleteUserStock: false
-      },
-      raw: true,
-    });
-
-    const ltpStockPrice = await dd_stock.findOne({
-      where: { ticker_id: ladderDetails.lad_ticker_id },
-      attributes: ["ticker_price"],
-      raw: true,
-    });
-
-    let price;
-    if (ladderDetails.lad_trading_mode === "REALTIME-PAPER" || ladderDetails.lad_trading_mode === "REAL") {
-      price = ltpStockPrice?.ticker_price;
-    } else if (ladderDetails.lad_trading_mode === "SIMULATION-PAPER") {
-      price = stockData?.us_simulated_price;
-    }
-    return price
-
-  } catch (error) {
-    throw error;
-  }
-}
-
 const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
   try {
     const user = { broker: "AngelOne", userId: userId };
@@ -953,7 +898,6 @@ module.exports = {
   decrementLadderCount,
   isBrokerHasEnoughCashProvideToUser,
   ordergenerator,
-  getMarketPrice,
   checkIsBrokerHasEnoughCash,
   isUserBrokerAccountLogin
 };                                                                                                                                                                                                         

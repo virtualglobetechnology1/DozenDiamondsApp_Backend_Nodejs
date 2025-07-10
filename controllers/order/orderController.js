@@ -1,5 +1,4 @@
 const { dd_orders } = require("../../models/order/orderModel");
-const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 const { dd_registrations } = require("../../util/associations");
 const {
   errorResponse,
@@ -9,12 +8,10 @@ const {
   NotFoundError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
-const { getCurrentPrice } = require("../reuse/reusableMethods");
 const nodemailer = require("../nodemailer");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
-const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../activity/activityMethods");
@@ -32,11 +29,8 @@ const {
   createBuyOrderTradeRelation,
 } = require("./orderMethods");
 const { customCsvFunction } = require("../analytics/analyticsMethods");
-const { dd_trades } = require("../../models/trade/tradeModels");
-const { addOrderInRedisOrderBook } = require("./orderBookRedis");
-const { Op } = require("sequelize");
 const { findPreviousTradeId } = require("../trade/tradeMethods");
-const TradingService = require("../../broker/tradingService");
+const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
@@ -47,11 +41,9 @@ const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
     for (let order of orderList.orderList) {
       //find current price and store in order object
 
-      order.current_price = await getCurrentPrice(
-        order.order_ticker_id,
-        userId,
-        tradingMode
-      );
+      const tickerData = { tickerId: order.order_ticker_id }
+      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
+      order.current_price = convertToCurrency(currentPrice);
     }
     successResponse(res, 200, "Success", orderList.orderList);
   } catch (error) {
@@ -79,11 +71,9 @@ const getAllOpenOrderForFrontend = async (req, res) => {
     for (let order of orderList.orderList) {
       //find current price and store in order object
 
-      order.current_price = await getCurrentPrice(
-        order.order_ticker_id,
-        userId,
-        tradingMode
-      );
+      const tickerData = { tickerId: order.order_ticker_id }
+      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
+      order.current_price = convertToCurrency(currentPrice);
     }
 
     // successResponse(res, 200, "Success", {TotalCountOpenOrder , orders });
@@ -126,11 +116,9 @@ const getAllCashHoldingOpenOrderForFrontend = async (req, res) => {
     const orderList = await fetchOnlyCashHoldingOrder(userId, tradingMode);
 
     for (let order of orderList.orderList) {
-      order.current_price = await getCurrentPrice(
-        order.order_ticker_id,
-        userId,
-        tradingMode
-      );
+      const tickerData = { tickerId: order.order_ticker_id }
+      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
+      order.current_price = convertToCurrency(currentPrice);
     }
 
     successResponse(res, 200, "Success", orderList.orderList);
@@ -162,11 +150,9 @@ const fetchAllClosedOrder = async (req, res) => {
 
     for (let order of orderList) {
       //find current price and store in order object
-      order.current_price = await getCurrentPrice(
-        tickerId,
-        userId,
-        tradingMode
-      );
+      const tickerData = { tickerId: order.order_ticker_id }
+      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
+      order.current_price = convertToCurrency(currentPrice);
     }
 
     successResponse(res, 200, "Success", orderList);
@@ -356,7 +342,6 @@ const downloadOrdersCsv = async (req, res) => {
 const createPartialOrder = async function (req, res) {
   try {
     const { order_id, lad_id, order_type, partial_order } = req.body;
-    // const order_id = order_;
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
@@ -372,38 +357,9 @@ const createPartialOrder = async function (req, res) {
       );
     }
 
-    const stockData = await dd_user_stock.findOne({
-      attributes: ["us_simulated_price"],
-      where: {
-        user_id: ladderDetails?.lad_user_id,
-        us_ticker_id: ladderDetails.lad_ticker_id,
-        isDeleteUserStock: false,
-      },
-      raw: true,
-    });
-
-    const ltpStockPrice = await dd_stock.findOne({
-      where: {
-        ticker_id: ladderDetails.lad_ticker_id,
-      },
-      attributes: ["ticker_price"],
-      raw: true,
-    });
-
-    const tradingMode = ladderDetails.lad_trading_mode; 
-    let selectedStocksPrice;
-    if (tradingMode === "REALTIME-PAPER") {
-      selectedStocksPrice = ltpStockPrice.ticker_price;
-    } else if (tradingMode === "SIMULATION-PAPER") {
-      selectedStocksPrice = stockData.us_simulated_price;
-    } else if (tradingMode === "REAL") {
-      const user = { broker: "AngelOne", userId: ladderDetails.lad_user_id };
-      const traTradingService = new TradingService(user);
-      const ltp_data = await traTradingService.getLatestPrice(
-        ladderDetails.lad_ticker_id
-      );
-      selectedStocksPrice = ltp_data.ltp;
-    }
+    const tradingMode = ladderDetails.lad_trading_mode;
+    const tickerData = { tickerId: ladderDetails.lad_ticker_id }
+    const selectedStocksPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, ladderDetails.lad_user_id);
 
     if (!selectedStocksPrice) {
       return errorResponse(
@@ -560,8 +516,7 @@ const createPartialOrder = async function (req, res) {
       } else {
         orderDetails = await createOrder(
           orderObject,
-          ladderDetails.lad_trading_mode,
-          res
+          ladderDetails.lad_trading_mode
         );
         if (order_type == "SELL") {
           await createSellOrderTradeRelation(

@@ -21,6 +21,7 @@ const {
 } = require("../order/orderMethods");
 const { createOrderTrades } = require("../orderTrade/orderTradeMethods");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
+const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
 const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 
 const fomoInitialBuyCash = async (order, res) => {
@@ -30,24 +31,10 @@ const fomoInitialBuyCash = async (order, res) => {
   try {
     let currentPrice;
     if (order.order_trading_mode == "SIMULATION-PAPER") {
-      currentPrice = await dd_user_stock.findOne({
-        attributes: ["us_simulated_price"],
-        where: {
-          us_ticker_id: order.order_ticker_id,
-          user_id: order.order_user_id,
-          isDeleteUserStock: false,
-        },
-        raw: true,
-      });
+      currentPrice = await getUserSimulatedPrice(order.order_ticker_id, order.order_user_id);
     } else {
-      currentPrice = await dd_stock.findOne({
-        attributes: ["ticker_price"],
-        where: {
-          ticker_exchange: order.order_exchange,
-          ticker_id: order.order_ticker_id,
-        },
-        raw: true,
-      });
+      const tickerDetails = { tickerId: order.order_ticker_id, ticker: order.order_stock_name, order: orderObject.order_exchange }
+      currentPrice = await getLatestStockPrice(tickerDetails);
     }
 
 
@@ -59,10 +46,10 @@ const fomoInitialBuyCash = async (order, res) => {
 
     let price = null;
     if (order.order_trading_mode === "SIMULATION-PAPER") {
-      price = currentPrice.us_simulated_price;
+      price = currentPrice;
     }
     else if (order.order_trading_mode === "REALTIME-PAPER") {
-      price = currentPrice.ticker_price;
+      price = currentPrice;
     }
     else if (order.order_trading_mode === "REAL") {
       try {

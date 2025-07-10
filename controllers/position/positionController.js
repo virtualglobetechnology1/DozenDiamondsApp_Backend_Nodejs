@@ -42,7 +42,6 @@ const {
 const {
   getPositionValueRequiredParameterList,
   createOrUpdatePosition,
-  getMarketPrice,
   updatePositionParametersForClosePosition,
 } = require("./positionMethods");
 const nodemailer = require("../nodemailer");
@@ -85,6 +84,7 @@ const {
   createRealTradingOrder,
 } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const TradingService = require("../../broker/tradingService");
+const { getCurrentPriceBasedOnTradingMode, getLatestStockPrice, getUserSimulatedPrice } = require("../stock/stockMethods");
 
 const fetchAllOpenPositions = async (req, res) => {
   try {
@@ -139,11 +139,10 @@ const fetchAllOpenPositions = async (req, res) => {
       } else {
         position.order_follow_up = "Buy&Sell";
       }
-      position.current_price = await getCurrentPrice(
-        position.postn_ticker_id,
-        userId,
-        tradingMode
-      );
+
+      const tickerData = { tickerId: position.postn_ticker_id }
+      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
+      position.current_price = convertToCurrency(currentPrice);
     }
 
     return successResponse(res, 200, "Success", positionDetails);
@@ -227,11 +226,9 @@ const fetchAllOpenPositionsPostMethod = async (req, res) => {
       } else {
         position.order_follow_up = "Buy&Sell";
       }
-      position.current_price = await getCurrentPrice(
-        position.postn_ticker_id,
-        userId,
-        tradingMode
-      );
+      const tickerData = { tickerId: position.postn_ticker_id }
+      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
+      position.current_price = convertToCurrency(currentPrice);
     }
 
     return successResponse(res, 200, "Success", positionDetails);
@@ -277,7 +274,8 @@ const closePosition = async (req, res) => {
     let stockName = null;
     let ladDefaultBuySellQuantity = null;
 
-    const price = await getMarketPrice(laders[0]);
+    const tickerData = { tickerId: laders[0].lad_ticker_id }
+    const price = await getCurrentPriceBasedOnTradingMode(laders[0].lad_trading_mode, tickerData, laders[0].lad_user_id);
 
     if (laders) {
       console.log("laders___", laders);
@@ -717,8 +715,13 @@ const ClosePositions = async (req, res) => {
         laders[0].lad_ticker_id
       );
       price = ltp_data.ltp;
-    } else {
-      price = await getMarketPrice(laders[0]);
+    }
+    else if (laders[0].lad_trading_mode === "REALTIME-PAPER") {
+      const tickerDetails = { tickerId: laders[0].lad_ticker_id, ticker: laders[0].lad_ticker, exchange: laders[0].lad_exchange }
+      price = await getLatestStockPrice(tickerDetails);
+    }
+    else if (laders[0].lad_trading_mode === "SIMULATION-PAPER") {
+      price = await getUserSimulatedPrice(laders[0].lad_ticker_id, userId);
     }
 
     // calculate total unsold stocks
@@ -832,7 +835,7 @@ const ClosePositions = async (req, res) => {
       id: sellOrderDetails.createOrderList[0].order_id,
       units: sellOrderDetails.createOrderList[0].order_units,
       price: sellOrderDetails.createOrderList[0].order_open_price,
-      productType: productType,
+      productType: "LIMIT",
       orderType: sellOrderDetails.createOrderList[0].order_type,
       tickerId: sellOrderDetails.createOrderList[0].order_ticker_id,
       userId: sellOrderDetails.createOrderList[0].order_user_id,

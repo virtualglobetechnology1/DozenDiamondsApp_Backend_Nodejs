@@ -655,13 +655,6 @@ const angelOneModifyGTTOrder = async (ruleDetails, orderObject) => {
 }
 
 const createAngelOnePlaceOrderObject = (orderObject, options = {}) => {
-    // let orderType = "LIMIT"; // Still deciding order type (LIMIT or MARKET)
-    // if (product_type === "MARKET") orderType = "MARKET" ? "MARKET" : "LIMIT";
-
-    // let productType = "DELIVERY"; // Default to DELIVERY
-    // if (product_type === "INTRADAY") productType = "INTRADAY" ? "INTRADAY" : "DELIVERY";
-    // if (product_type) productType = product_type == "MARKET" ? "MARKET" : "LIMIT";
-
     const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
     const productType = options?.productType === "INTRADAY" ? "INTRADAY" : "DELIVERY";
     console.log("options", productType);
