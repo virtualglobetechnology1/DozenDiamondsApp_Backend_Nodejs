@@ -5362,10 +5362,8 @@ const executeOrderForSimulation = async (
         userId: orderObject.order_user_id,
         tradingMode: tradingMode,
       };
-
-      const tickerData = { tickerId: ladderDetails.lad_ticker_id }
-      const price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, ladderDetails.lad_user_id);
-
+      const tickerData = { tickerId: orderObject.order_ticker_id }
+      const price = await getCurrentPriceBasedOnTradingMode(orderObject.order_trading_mode, tickerData, orderObject.order_user_id);
       await create_user_activity(
         `Price changed. Retrieved Market price (${convertToCurrency(
           price
