@@ -2119,33 +2119,11 @@ const mergeLadders = async (req, res) => {
       where: { user_id: user_id, trading_mode: tradingMode },
     });
 
-    let currentPrice;
-    if (tradingMode === "REALTIME-PAPER") {
-      const stockDetails = await dd_stock.findOne({ where: { ticker_id: merge_ladder_data.lad_ticker_id }, raw: true });
-      const tickerDetails = { tickerId: merge_ladder_data.lad_ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
-      currentPrice = await getLatestStockPrice(tickerDetails);
-    } else if (tradingMode === "SIMULATION-PAPER") {
-      currentPrice = await getUserSimulatedPrice(merge_ladder_data.lad_ticker_id, user_id);
-    } else if (tradingMode === "REAL") {
-      const user = { broker: "AngelOne", userId: user_id };
-      const traTradingService = new TradingService(user);
-      const ladder = await dd_ladders_implementation.findOne({
-        attributes: ["lad_ticker_id"],
-        where: { lad_id: ladder_ids[0] },
-        raw: true,
-      });
-      const ltp_data = await traTradingService.getLatestPrice(
-        ladder.lad_ticker_id
-      );
-      currentPrice = ltp_data.ltp;
-    }
-
     const fetchLadders = await dd_ladders_implementation.findAll({
       where: {
         lad_user_id: user_id,
         lad_id: ladder_ids,
       },
-      // Use Sequelize to cast
     });
     const totalCashGain =
       (Number(fetchLadders[0]?.lad_cash_gain) || 0) +
