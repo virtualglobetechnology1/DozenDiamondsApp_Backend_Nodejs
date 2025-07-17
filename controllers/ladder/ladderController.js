@@ -2106,14 +2106,9 @@ const mergeLadders = async (req, res) => {
     const user_id = req.userId;
     const tradingMode = req.current_trading_mode;
     const { ladder_ids, merge_ladder_data } = req.body;
-    console.log("here is the ladder_ids", ladder_ids, merge_ladder_data);
     if (!ladder_ids || ladder_ids.length < 2) {
-      return res
-        .status(400)
-        .json({ message: "At least two ladder IDs are required to merge." });
+      throw new BadRequestError("At least two ladder IDs are required to merge.");
     }
-
-    console.log("merge_ladder_data", merge_ladder_data);
 
     const recentRun = await dd_recent_run.findOne({
       where: { user_id: user_id, trading_mode: tradingMode },
@@ -2170,27 +2165,61 @@ const mergeLadders = async (req, res) => {
       }
     }
 
-    const currentFutureStockToBuy = Math.floor(
-      (convertToCurrency(currentPrice) /
-        convertToCurrency(merge_ladder_data.lad_step_size)) *
-        convertToUnits(merge_ladder_data.lad_default_buy_sell_quantity)
-    );
+    const ladder1 = fetchLadders[0];
+    const ladder2 = fetchLadders[1];
 
-    const averagePurchasePrice = convertToCurrency(currentPrice) / 2;
-    const cashNeededForCurrentOrder =
-      averagePurchasePrice * convertToUnits(currentFutureStockToBuy);
+    const r1 = convertToUnits(ladder1.lad_initial_buy_quantity) / (convertToCurrency(ladder1.lad_target_price) - convertToCurrency(ladder1.lad_initial_buy_price))
+    const r2 = convertToUnits(ladder2.lad_initial_buy_quantity) / (convertToCurrency(ladder2.lad_target_price) - convertToCurrency(ladder2.lad_initial_buy_price))
+    const r3 = r1 + r2;
+    const P1 = convertToCurrency(ladder1.lad_last_trade_price);
+    const P2 = convertToCurrency(ladder2.lad_last_trade_price);
+    const P3 = convertToCurrency((((P1 * r1) + (P2 * r2)) / (r1 + r2)).toFixed(2));
+    const i3 = convertToUnits(ladder1.lad_initial_buy_quantity) + convertToUnits(ladder2.lad_initial_buy_quantity);
+    const Q3 = convertToUnits(ladder1.lad_current_quantity) + convertToUnits(ladder2.lad_current_quantity);
+    const T3 = P3 + (convertToUnits(Q3) / r3);
+    const P03 = T3 - (convertToUnits(i3) / r3);
+    const Na3 = (convertToCurrency(ladder1.lad_num_of_steps_above) + convertToCurrency(ladder2.lad_num_of_steps_above)) / 2;
+    const D3 = Math.round(i3 / Na3)
+    const S3 = D3 / r3;
+    const nb3 = P3 / S3;
+
+    console.log("P1__________", P1)
+    console.log("P2__________", P2)
+    console.log("P3__________", P3)
+    console.log("i3__________", i3)
+    console.log("Q3__________", Q3)
+    console.log("T3__________", T3)
+    console.log("P03__________", P03)
+    console.log("Na3__________", Na3)
+    console.log("D3__________", D3)
+    console.log("S3__________", S3)
+
+    const averagePurchasePrice = (P03 - ((Q3 - i3) * S3) / D3) / 2;
+    const newCurrentFutureStockToBuy = Math.floor(nb3 * D3);
+    const cashNeededForCurrentOrder = newCurrentFutureStockToBuy * averagePurchasePrice;
+
+    const oldCashNeededSum = convertToCurrency(ladder1.lad_cash_needed) + convertToCurrency(ladder2.lad_cash_needed);
+    const differenceInPrevAndCurrentCashNeededOfALadder = cashNeededForCurrentOrder - oldCashNeededSum;
+    const updateData = {
+      account_cash_needed_for_active_ladders: differenceInPrevAndCurrentCashNeededOfALadder,
+    };
+    await dd_user_account_details.increment(updateData, { where: { account_user_id: user_id, account_trading_mode: tradingMode, isAccountDetailsDeleted: false }, raw: true })
 
     merge_ladder_data.lad_user_id = user_id;
     merge_ladder_data.merged_with_lad_ids = ladder_ids;
+    merge_ladder_data.lad_target_price = T3
+    merge_ladder_data.lad_initial_buy_price = P03
+    merge_ladder_data.lad_default_buy_sell_quantity = D3
+    merge_ladder_data.lad_step_size = S3;
+    merge_ladder_data.lad_num_of_steps_below = nb3;
     merge_ladder_data.lad_name = newLadderName;
     merge_ladder_data.lad_cash_needed = cashNeededForCurrentOrder;
     merge_ladder_data.lad_cash_gain = totalCashGain;
-    merge_ladder_data.future_stock_to_buy = currentFutureStockToBuy;
-    merge_ladder_data.lad_recent_trade_id =
-      fetchLadders[1]?.lad_recent_trade_id;
-    merge_ladder_data.lad_last_trade_order_price = currentPrice;
+    merge_ladder_data.future_stock_to_buy = newCurrentFutureStockToBuy;
+    merge_ladder_data.lad_last_trade_order_price = P3;
     merge_ladder_data.lad_initial_buy_executed = 1;
     merge_ladder_data.lad_cash_assigned = merge_ladder_data.lad_cash_allocated;
+    merge_ladder_data.lad_cash_left = convertToCurrency(ladder1.lad_cash_left) + convertToCurrency(ladder2.lad_cash_left);
     const time_stamp = new Date();
     if (merge_ladder_data.lad_status == "ACTIVE") {
       merge_ladder_data.lad_activate_time = time_stamp;
@@ -2298,7 +2327,7 @@ const mergeLadders = async (req, res) => {
       res
     );
 
-    let orderData = {
+    const sellOrderData = {
       order_ladder_name: newLadderName,
       order_type: "SELL",
       order_status: "OPEN",
@@ -2307,7 +2336,7 @@ const mergeLadders = async (req, res) => {
       order_automated: true,
       order_ladder_id: mergedLadderId,
       order_open_price:
-        convertToCurrency(currentPrice) +
+        convertToCurrency(P3) +
         convertToCurrency(merge_ladder_data.lad_step_size),
       order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: -merge_ladder_data.lad_default_buy_sell_quantity,
@@ -2325,7 +2354,7 @@ const mergeLadders = async (req, res) => {
       order_unsettled_trade_units: 0,
     };
 
-    let result = [];
+    let sellOrderDetails = [];
     if (tradingMode == "REAL") {
       let { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
         cashHoldingOrder(
@@ -2337,18 +2366,18 @@ const mergeLadders = async (req, res) => {
         order_status: "OPEN",
         order_ladder_name: mergedLadder.lad_name,
         order_user_id: user_id,
-        order_position_id: orderData.order_position_id,
-        order_ladder_id: orderData.order_ladder_id,
+        order_position_id: sellOrderData.order_position_id,
+        order_ladder_id: sellOrderData.order_ladder_id,
         order_automated: 1,
         order_open_price: actualLowerBuyOrderPrice,
-        order_trading_mode: orderData.order_trading_mode,
+        order_trading_mode: sellOrderData.order_trading_mode,
         order_units: unitsToBuyAtLowerPrice,
         order_closed_units: 0,
         order_cash_gain: 0,
         order_realized_profit: 0,
-        order_exchange: orderData.order_exchange,
-        order_ticker_id: orderData.order_ticker_id,
-        order_stock_name: orderData.order_stock_name,
+        order_exchange: sellOrderData.order_exchange,
+        order_ticker_id: sellOrderData.order_ticker_id,
+        order_stock_name: sellOrderData.order_stock_name,
         previous_ladder_order_id: null,
         order_follow_up: "Cash_holding_order",
         cumulative_executed_orders: 0,
@@ -2359,42 +2388,42 @@ const mergeLadders = async (req, res) => {
 
       await createRealCashHoldingOrder(buyHoldingOrderObject);
       // await modifyRealCashHoldingOrder(buyHoldingOrderObject);
-      result = await createRealTradingOrder(orderData);
+      sellOrderDetails = await createRealTradingOrder(sellOrderData);
     } else {
-      result = await createOrder(
-        orderData,
+      sellOrderDetails = await createOrder(
+        sellOrderData,
         merge_ladder_data.lad_trading_mode,
       );
     }
 
     await createSellOrderTradeRelation(
-      result,
+      sellOrderDetails,
       mergedLadder,
       previousTradeId,
       res
     );
 
-    // if (tradingMode == "REALTIME-PAPER") {
-    //   await addOrderInRedisOrderBook(
-    //     orderData.order_stock_name,
-    //     orderData.order_exchange,
-    //     orderData.order_open_price,
-    //     result.order_id,
-    //     "sell"
-    //   );
-    // }
+    if (tradingMode == "REALTIME-PAPER") {
+      await addOrderInRedisOrderBook(
+        sellOrderData.order_stock_name,
+        sellOrderData.order_exchange,
+        sellOrderDetails.createOrderList[0].order_open_price,
+        sellOrderDetails.createOrderList[0].order_id,
+        "SELL"
+      );
+    }
     await dd_orders.update(
       { recent_run: recentRun?.dataValues?.recent_run_id },
       {
         where: {
-          order_id: result?.createOrderList[0]?.order_id,
+          order_id: sellOrderDetails?.createOrderList[0]?.order_id,
           order_user_id: user_id,
           order_trading_mode: merge_ladder_data.lad_trading_mode,
         },
       }
     );
 
-    orderData = {
+    const buyOrderData = {
       order_ladder_name: newLadderName,
       order_type: "BUY",
       order_status: "OPEN",
@@ -2403,7 +2432,7 @@ const mergeLadders = async (req, res) => {
       order_automated: true,
       order_ladder_id: mergedLadderId,
       order_open_price:
-        convertToCurrency(currentPrice) -
+        convertToCurrency(P3) -
         convertToCurrency(merge_ladder_data.lad_step_size),
       order_trading_mode: merge_ladder_data.lad_trading_mode,
       order_units: merge_ladder_data.lad_default_buy_sell_quantity,
@@ -2421,19 +2450,18 @@ const mergeLadders = async (req, res) => {
       order_unsettled_trade_units: 0,
     };
 
-    let results = [];
+    let buyOrderDetails = [];
     if (tradingMode == "REAL") {
-      results = await createRealTradingOrder(orderData);
+      buyOrderDetails = await createRealTradingOrder(buyOrderData);
     } else {
-      results = await createOrder(
-        orderData,
+      buyOrderDetails = await createOrder(
+        buyOrderData,
         merge_ladder_data.lad_trading_mode,
-        res
       );
     }
 
     await createBuyOrderTradeRelation(
-      results,
+      buyOrderDetails,
       mergedLadder,
       previousTradeId,
       res
@@ -2441,12 +2469,12 @@ const mergeLadders = async (req, res) => {
 
     await create_user_activity(
       `BUY & SELL order created for ladder, ladderId ${mergedLadderId}\nBUY Price And Qty: ${convertToCurrency(
-        orderData.order_open_price
+        buyOrderDetails.createOrderList[0].order_open_price
       )} and ${convertToCurrency(
-        orderData.order_units
+        buyOrderDetails.createOrderList[0].order_units
       )}\nSELL Price And Qty: ${convertToCurrency(
-        result.createOrderList[0].order_open_price
-      )} and ${convertToCurrency(result.createOrderList[0].order_units)}`,
+        sellOrderDetails.createOrderList[0].order_open_price
+      )} and ${convertToCurrency(sellOrderDetails.createOrderList[0].order_units)}`,
       user_id,
       mergedLadderId,
       {},
@@ -2455,34 +2483,33 @@ const mergeLadders = async (req, res) => {
       null
     );
 
-    // if (tradingMode == "REALTIME-PAPER") {
-    //   await addOrderInRedisOrderBook(
-    //     orderData.order_stock_name,
-    //     orderData.order_exchange,
-    //     orderData.order_open_price,
-    //     result.createOrderList[0].order_id,
-    //     "buy"
-    //   );
-    // }
+    if (tradingMode == "REALTIME-PAPER") {
+      await addOrderInRedisOrderBook(
+        buyOrderData.order_stock_name,
+        buyOrderData.order_exchange,
+        buyOrderDetails.createOrderList[0].order_open_price,
+        buyOrderDetails.createOrderList[0].order_id,
+        "BUY"
+      );
+    }
     await dd_orders.update(
       { recent_run: recentRun?.dataValues?.recent_run_id },
       {
         where: {
-          order_id: results?.createOrderList[0]?.order_id,
+          order_id: buyOrderDetails?.createOrderList[0]?.order_id,
           order_user_id: user_id,
           order_trading_mode: merge_ladder_data.lad_trading_mode,
         },
       }
     );
     let jsonData = {};
-
     jsonData.ladder_01 = fetchLadders[1].lad_name;
     jsonData.ladder_02 = fetchLadders[0].lad_name;
     await create_user_activity(
       "Created a merged ladder: " +
-        fetchLadders[0].lad_ticker +
-        " " +
-        newLadderName,
+      fetchLadders[0].lad_ticker +
+      " " +
+      newLadderName,
       user_id,
       mergedLadderId,
       jsonData,
@@ -2576,8 +2603,8 @@ const downloadLadderCsv = async (req, res) => {
       tempObj.Cash_spent =
         laddder_data[i].continue_trading_after_hitting_target_price == true
           ? parseFloat(laddder_data[i].lad_cash_gain)
-              // parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
-              .toFixed(2)
+            // parseFloat(laddder_data[i].lad_cash_gain_for_new_stock)
+            .toFixed(2)
           : (0).toFixed(2);
       tempObj.Remaining_cash = laddder_data[i].lad_cash_left;
       // delete data[i].ladder_data[0].lad_cash_gain_for_initial_purchase
@@ -2681,12 +2708,10 @@ const updateLadderOrderSize = async (req, res) => {
     const ladderObject = {
       lad_step_size: parseFloat(lad_step_size),
       lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
-      // lad_cash_needed: parseFloat(lad_cash_needed),
       lad_num_of_steps_above: lad_num_of_steps_above,
       lad_num_of_steps_below: lad_num_of_steps_below,
     };
 
-    // ladderObject.lad_last_trade_order_price = currentPrice;
     const ladder = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,

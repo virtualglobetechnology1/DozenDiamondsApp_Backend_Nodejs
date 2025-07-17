@@ -867,11 +867,6 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
       raw: true,
     });
 
-    console.log(
-      "here are the ladders from the checkSellOrderForLadder",
-      sellOrders
-    );
-
     for (const sellOrder of sellOrders) {
       const ladder = await dd_ladders_implementation.findByPk(
         sellOrder.order_ladder_id
@@ -879,7 +874,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
       const ladderId = ladder.lad_id;
       const ladderDetails = await dd_ladders_implementation.findByPk(ladderId, { raw: true });
 
-      
+
       const order = {
         id: sellOrder.order_id,
         units: sellOrder.order_units,
@@ -6283,13 +6278,15 @@ const executeOrderForSimulation = async (
           const orderToCancel = await dd_orders.findOne({
             where: {
               order_ladder_id: ladderDetails.lad_id,
-              order_ladder_id: ladderDetails.lad_id,
               previous_ladder_order_id: orderObject.previous_ladder_order_id,
               order_status: "OPEN",
               order_id: { [Op.ne]: orderObject.order_id },
             },
             raw: true,
           });
+
+          console.log("____orderToCancel____", orderToCancel);
+
 
           if (orderToCancel) {
             await create_user_activity(
@@ -6319,56 +6316,6 @@ const executeOrderForSimulation = async (
               null,
               res
             );
-          } else {
-            const orderList = await dd_orders.findAll({
-              where: {
-                order_ladder_id: ladderDetails.lad_id,
-                order_status: "OPEN",
-                isDeletedOrders: false,
-                order_follow_up: "Buy&Sell",
-              },
-              raw: true,
-            });
-
-            if (orderList.length == 1) {
-              const orderToCancel = await dd_orders.findOne({
-                where: {
-                  order_ladder_id: ladderDetails.lad_id,
-                  order_status: "OPEN",
-                  isDeletedOrders: false,
-                  order_follow_up: "Buy&Sell",
-                },
-                raw: true,
-              });
-
-              await create_user_activity(
-                `Order to cancel is ${orderToCancel.order_id}.`,
-                userId,
-                ladderDetails.lad_id,
-                {},
-                "Calculate Details",
-                2,
-                null,
-                res
-              );
-              await cancelSimulatedOrder(
-                orderToCancel.order_id,
-                res,
-                orderObject.order_id
-              );
-
-              type = `sellOrderClosed`;
-              await create_user_activity(
-                `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
-                order.userId,
-                orderObject.order_ladder_id,
-                jsonData,
-                type,
-                1,
-                null,
-                res
-              );
-            }
           }
 
           let price = null;
@@ -6434,53 +6381,6 @@ const executeOrderForSimulation = async (
                 res
               );
               console.log("Order List Created:", orderListCreated);
-
-              // const orderRejectedList = await executeOrderForSimulation(
-              //   orderListCreated,
-              //   false,
-              //   res,
-              //   userId,
-              //   tradingMode,
-              //   true
-              // );
-              // // console.log("Order List Created:", orderListCreated);
-              // console.log("recursion", recursion);
-              // console.log(
-              //   "here is the orderRejectedList ",
-              //   orderRejectedList,
-              //   !recursion && orderRejectedList.rejectedOrdersList.length == 1
-              // );
-
-              // if(orderRejectedList.rejectedOrdersList.length == 1){
-              //   await create_user_activity(
-              //     `we got cancel order ${orderRejectedList.rejectedOrdersList[0].order_id}`,
-              //     userId,
-              //     2707,
-              //     {},
-              //     "Create Ladder",
-              //     res
-              //   );
-              // }
-
-              // if (
-              //   !recursion &&
-              //   orderRejectedList.rejectedOrdersList.length == 1
-              // ) {
-              //   await create_user_activity(
-              //     ` step 6 with Cancelling simulated orders.`,
-              //     userId,
-              //     2707,
-              //     {},
-              //     "Create Ladder",
-              //     res
-              //   );
-              //   console.log("Cancelling simulated orders.");
-              //   await cancelSimulatedOrder(
-              //     orderRejectedList.rejectedOrdersList[0].order_id,
-              //     res,
-              //     orderObject.order_id
-              //   );
-              // }
             }
           }
         } else if (
@@ -6807,13 +6707,14 @@ const executeOrderForSimulation = async (
           const orderToCancel = await dd_orders.findOne({
             where: {
               order_ladder_id: ladderDetails.lad_id,
-              order_ladder_id: ladderDetails.lad_id,
               previous_ladder_order_id: orderObject.previous_ladder_order_id,
               order_status: "OPEN",
               order_id: { [Op.ne]: orderObject.order_id },
             },
             raw: true,
           });
+
+          console.log("____orderToCancel____", orderToCancel);
 
           if (orderToCancel) {
             await create_user_activity(
@@ -6844,56 +6745,6 @@ const executeOrderForSimulation = async (
               null,
               res
             );
-          } else {
-            const orderList = await dd_orders.findAll({
-              where: {
-                order_ladder_id: ladderDetails.lad_id,
-                order_status: "OPEN",
-                isDeletedOrders: false,
-                order_follow_up: "Buy&Sell",
-              },
-              raw: true,
-            });
-
-            if (orderList.length == 1) {
-              const orderToCancel = await dd_orders.findOne({
-                where: {
-                  order_ladder_id: ladderDetails.lad_id,
-                  order_status: "OPEN",
-                  isDeletedOrders: false,
-                  order_follow_up: "Buy&Sell",
-                },
-                raw: true,
-              });
-
-              await create_user_activity(
-                `Order to cancel is ${orderToCancel.order_id}.`,
-                userId,
-                ladderDetails.lad_id,
-                {},
-                "Calculate Details",
-                2,
-                null,
-                res
-              );
-              await cancelSimulatedOrder(
-                orderToCancel.order_id,
-                res,
-                orderObject.order_id
-              );
-
-              type = `sellOrderClosed`;
-              await create_user_activity(
-                `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
-                order.userId,
-                orderObject.order_ladder_id,
-                jsonData,
-                type,
-                1,
-                null,
-                res
-              );
-            }
           }
 
           await updateOrderPerformanceParameters(
@@ -6968,33 +6819,6 @@ const executeOrderForSimulation = async (
               orderValidationDetails.tradesToSettle,
               res
             );
-
-            // let orderRejectedList;
-            // if (orderListCreated.length > 0) {
-            //   orderRejectedList = await executeOrderForSimulation(
-            //     orderListCreated,
-            //     false,
-            //     res,
-            //     userId,
-            //     tradingMode,
-            //     true
-            //   );
-            // }
-
-            // if (!orderRejectedList || orderRejectedList.length === 0) {
-            // } else {
-            //   if (
-            //     !recursion &&
-            //     orderRejectedList.rejectedOrdersList.length == 1
-            //   ) {
-            //     console.log("in if condition as ", orderRejectedList);
-            //     console.log("hello before the cancelSimulatedOrders line 3941");
-            //     await cancelSimulatedOrder(
-            //       orderRejectedList.rejectedOrdersList[0].order_id,
-            //       res
-            //     );
-            //   }
-            // }
           }
         }
       } else {
@@ -7325,56 +7149,6 @@ const executeOrderForSimulation = async (
                 null,
                 res
               );
-            } else {
-              const orderList = await dd_orders.findAll({
-                where: {
-                  order_ladder_id: ladderDetails.lad_id,
-                  order_status: "OPEN",
-                  isDeletedOrders: false,
-                  order_follow_up: "Buy&Sell",
-                },
-                raw: true,
-              });
-
-              if (orderList.length == 1) {
-                const orderToCancel = await dd_orders.findOne({
-                  where: {
-                    order_ladder_id: ladderDetails.lad_id,
-                    order_status: "OPEN",
-                    isDeletedOrders: false,
-                    order_follow_up: "Buy&Sell",
-                  },
-                  raw: true,
-                });
-
-                await create_user_activity(
-                  `Order to cancel is ${orderToCancel.order_id}.`,
-                  userId,
-                  ladderDetails.lad_id,
-                  {},
-                  "Calculate Details",
-                  2,
-                  null,
-                  res
-                );
-                await cancelSimulatedOrder(
-                  orderToCancel.order_id,
-                  res,
-                  orderObject.order_id
-                );
-
-                type = `sellOrderClosed`;
-                await create_user_activity(
-                  `${orderToCancel.order_stock_name} Sell Order Closed. ${orderToCancel.order_id}`,
-                  order.userId,
-                  orderObject.order_ladder_id,
-                  jsonData,
-                  type,
-                  1,
-                  null,
-                  res
-                );
-              }
             }
 
             await updateCumulativeExtraCashGenerated(
@@ -8361,5 +8135,7 @@ module.exports = {
   createSellOrderTradeRelation,
   createSellOrderTradeRelationForClosePosition,
   updateSellOrderTradeRelation,
-  cancelRealOrdersDueToSubscription
+  cancelRealOrdersDueToSubscription,
+  checkSellOrderForLadder,
+  checkSellOrderForPositionReachedToSimulatedPrice,
 };
