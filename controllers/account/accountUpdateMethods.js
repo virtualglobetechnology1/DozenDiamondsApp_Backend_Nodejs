@@ -57,10 +57,6 @@ const updateAccountCalculatedValuesParameters = async (orderDetails, unsoldStock
             if (differenceInPrevAndCurrentcashNeededOfALadder !== null && differenceInPrevAndCurrentcashNeededOfALadder !== undefined) {
                 updateData.account_cash_needed_for_active_ladders = convertToCurrency(accountDetails.account_cash_needed_for_active_ladders) + differenceInPrevAndCurrentcashNeededOfALadder;
             }
-            if (differenceInPrevAndCurrentcashNeededOfALadder !== null && differenceInPrevAndCurrentcashNeededOfALadder !== undefined) {
-                updateData.account_cash_needed_for_active_ladders = convertToCurrency(accountDetails.account_cash_needed_for_active_ladders) + differenceInPrevAndCurrentcashNeededOfALadder;
-            }
-
             const isAccountCalculatedParametersUpdated = await dd_user_account_details.update(updateData, { where: { account_user_id: orderDetails.order_user_id, account_trading_mode: orderDetails.order_trading_mode, isAccountDetailsDeleted: false }, raw: true })
             console.log("isAccountCalculatedParametersUpdated", isAccountCalculatedParametersUpdated, updateData, convertToCurrency(accountDetails.account_unsold_stocks_cash_gain), unsoldStockCashGain, accountDetails)
         } else {
