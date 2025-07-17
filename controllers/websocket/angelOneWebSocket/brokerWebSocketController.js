@@ -1,9 +1,9 @@
 const { WebSocket } = require("ws");
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { TOTP } = require("totp-generator");
-const { BadRequestError, InternalServerError, SessionRequestError } = require("../../errorhandler/responseHandler");
+const { BadRequestError } = require("../../errorhandler/responseHandler");
 const { dd_orders } = require("../../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading, cancelRealOrder, cancelGTTRealOrder, createBuyOrderTradeRelation, updateBuyOrderTradeRelation, createSellOrderTradeRelation, updateSellOrderTradeRelation,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading, cancelRealOrder, cancelGTTRealOrder, createBuyOrderTradeRelation, updateBuyOrderTradeRelation, createSellOrderTradeRelation, updateSellOrderTradeRelation, handleExecutionOfModifyTargetOrder,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../../order/orderMethods");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
@@ -12,7 +12,7 @@ const { realTradingBroker } = require("../../broker/brokerMethods");
 const { scheduleCronJob } = require("../../cronScheduler/cronMethods");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { create_user_activity } = require("../../activity/activityMethods");
-const { calculateCashGain, calculateCashNeededForCurrentOrder, calculateCashNeededForPreviousOrder, calculateRealizedProfitAndUnsoldStocksCashGain, calculateExtraCashGenerated, calculateNewExtraCashGenerated, calculateFutureStockToBuyAndUpdate, calculateNewCashNeededForCurrentOrder } = require("../../calculations/calculations");
+const { calculateCashGain, calculateCashNeededForPreviousOrder, calculateRealizedProfitAndUnsoldStocksCashGain, calculateNewExtraCashGenerated, calculateFutureStockToBuyAndUpdate, calculateNewCashNeededForCurrentOrder } = require("../../calculations/calculations");
 const { updateOrdersTradeStatusParameters, updateOrderTradesParameters } = require("../../orderTrade/orderUpdateMethods");
 const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParameters, createOrderTrades } = require("../../orderTrade/orderTradeMethods");
 const { createTrade, updateTradeRelationParameters, findPreviousTradeId } = require("../../trade/tradeMethods");
@@ -24,7 +24,6 @@ const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../../r
 const { checkWithPrice } = require("../../order/orderGenerationMethods");
 const { handleLimitOrdersValidations } = require("../../order/orderValidationMethods");
 const { dd_positions } = require("../../../models/position/positionModels");
-const { checkWithPricesDummy } = require("../../dummy/checkWithPricesDummy");
 const { Op } = require("sequelize");
 const { fetchLadderQuantity } = require("../../reuse/reusableMethods");
 const { dd_trades } = require("../../../models/trade/tradeModels");
@@ -535,7 +534,8 @@ const executeOrderForRealTrading = async (
                     ladderDetails,
                     isInitialBuy
                 );
-            } else if (
+            }
+            else if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "PARTIAL_NO_FOLLOW_UP"
             ) {
@@ -547,9 +547,10 @@ const executeOrderForRealTrading = async (
                     order,
                     userId,
                 );
-            } else if (
+            }
+            else if (
                 brokerOrderDetails.status == "Executed" &&
-                (orderObject.order_follow_up == "FomoBuyOrder" || orderObject.order_follow_up == "FomoSellOrder")
+                (orderObject.order_follow_up == "ADD_CASH" || orderObject.order_follow_up == "WITHDRAW_CASH" )
             ) {
                 await executeOrderForFomoBuySellOrderRealTrading(
                     orderObject,
@@ -560,7 +561,21 @@ const executeOrderForRealTrading = async (
                     isInitialBuy,
                     brokerOrderDetails
                 );
-            } else if (
+            }
+            else if (
+                orderObject.order_follow_up == "MODIFY_TARGET" &&
+                brokerOrderDetails.status == "Executed"
+            ) {
+                await handleExecutionOfModifyTargetOrder(
+                    orderObject,
+                    ladderDetails,
+                    brokerOrderDetails,
+                    order,
+                    userId,
+                    res
+                );
+            }
+            else if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "replicate_trade_no_follow_up"
             ) {
@@ -573,7 +588,8 @@ const executeOrderForRealTrading = async (
                     userId,
                     res,
                 );
-            } else if (
+            }
+            else if (
                 brokerOrderDetails.orderType == "SELL" &&
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "reduce_trade_no_follow_up"
@@ -587,7 +603,8 @@ const executeOrderForRealTrading = async (
                     userId,
                     res
                 );
-            } else if (
+            }
+            else if (
                 isInitialBuy == true &&
                 brokerOrderDetails.status == "Executed" &&
                 brokerOrderDetails.orderType == "BUY"
