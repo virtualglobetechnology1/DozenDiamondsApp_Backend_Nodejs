@@ -1,0 +1,7 @@
+const CLOSE_POSITION = "CLOSE_POSITION";
+const DELETE_LADDER = "DELETE_LADDER";
+
+module.exports = {
+    CLOSE_POSITION,
+    DELETE_LADDER,
+}

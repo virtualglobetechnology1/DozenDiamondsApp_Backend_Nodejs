@@ -13,6 +13,7 @@ const { dd_ladders_implementation } = require("./models/ladder/ladderModels");
 const { sendSMS } = require("./controllers/sms/smsService");
 const { dd_user_subscribed_plans } = require("./models/UserSubscribedPlans/dd_user_subscribed_plans");
 const { cancelOrderAndOrderTradesDueToSubscription } = require("./controllers/brokerApis/angelOneApis/angelOneMethods");
+const { NotFoundError } = require("./controllers/errorhandler/responseHandler");
 
 const redis = new Redis(redisOptions);
 
@@ -27,6 +28,8 @@ const subscriptionExpiryQueue = `${process.env.REDIS_SUBSCRIPTION_QUEUE}`;
 const userQueueName = `${process.env.REDIS_userid_QUEUE_NAME}`;
 
 const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
+
+const gradedLogicQueueName = `${process.env.REDIS_GRADED_LOGIC_QUEUE_NAME}`;
 
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
@@ -52,6 +55,10 @@ const webinarOtpQueue = new Queue(webinarOtpQueueName, {
   redis: redisOptions,
 });
 
+const gradedLogicQueue = new Queue(gradedLogicQueueName, {
+  redis: redisOptions,
+});
+
 /**
  * Retrieves order data from Redis using the orderId.
  * @returns {Promise<Object|null>} - Returns order data if found, otherwise null.
@@ -74,6 +81,29 @@ const getOrderFromRedis = async (orderId) => {
     throw error;
   }
 };
+const getGradedOrderFromRedis = async (orderId) => {
+  try {
+    const redisKey = `bull:${process.env.REDIS_GRADED_LOGIC_QUEUE_NAME}:${orderId}`;
+    const orderData = await redis.hgetall(redisKey);
+
+    if (!orderData || Object.keys(orderData).length === 0) {
+      console.warn(`Order ${orderId} not found in Redis under key ${redisKey}.`);
+      throw new NotFoundError("orderData not found in Redis");
+    }
+
+    if (!orderData.data) {
+      console.warn(`'data' field missing in Redis hash for order ${orderId}.`);
+      throw new NotFoundError("Missing 'data' field in Redis hash");
+    }
+
+    const data = JSON.parse(orderData.data);
+    return data;
+  } catch (error) {
+    console.error(`Error retrieving order from Redis: ${error.message}`);
+    throw error;
+  }
+};
+
 const getOtpFromRedis = async (otpId) => {
   try {
     const otpData = await redis.hgetall(
@@ -243,18 +273,51 @@ const handleSubscriptionExpiryNotification = async (reg_id) => {
   }
 };
 
+const getAllGradedOrders = async () => {
+  try {
+    const jobs = await gradedLogicQueue.getJobs([
+      'waiting',
+      'active',
+      'delayed',
+      'completed',
+    ]);
+
+    if (!jobs || jobs.length === 0) {
+      return [];
+    }
+
+    const orders = jobs.map((job) => ({
+      jobId: job.id,
+      status: job.finishedOn
+        ? 'completed'
+        : job.processedOn
+          ? 'active'
+          : 'waiting',
+      data: job.data
+    }));
+
+    return orders;
+  } catch (error) {
+    console.error("Error fetching graded orders:", error);
+    throw error;
+  }
+};
+
 
 module.exports = {
   orderQueue,
+  gradedLogicQueue,
   subscribeQueue,
   notificationQueue,
   subscribeExpiryQueue,
   userQueue,
   webinarOtpQueue,
   getOrderFromRedis,
+  getGradedOrderFromRedis,
   getOtpFromRedis,
   getExpirySubscribeUsersFromRedis,
   getNotificationFromRedis,
   getTickerFromRedis,
-  handleSubscriptionExpiryNotification
+  handleSubscriptionExpiryNotification,
+  getAllGradedOrders
 };
