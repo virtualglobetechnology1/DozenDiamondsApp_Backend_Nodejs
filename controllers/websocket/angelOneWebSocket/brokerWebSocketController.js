@@ -2434,8 +2434,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
             const totalOfFilledAndUnfilledShares = convertToUnits(response?.orderData?.filledshares) + convertToUnits(response?.orderData?.unfilledshares)
             const alreadyFilledShares = Math.abs(orderUnits) - totalOfFilledAndUnfilledShares;
             const closeUnits = alreadyFilledShares + convertToUnits(response?.orderData?.filledshares);
-            const executedUnits = closeUnits;
-            const unfilledUnits = Math.abs(orderUnits) - Math.abs(executedUnits);
+            const unfilledUnits = Math.abs(orderUnits) - Math.abs(closeUnits);
 
             const ladderStepSize = convertToCurrency(ladderDetails.lad_step_size);
             const ladderOrderSize = convertToCurrency(ladderDetails.lad_default_buy_sell_quantity);
@@ -2476,7 +2475,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                                     order_automated: 1,
                                     order_open_price: convertToCurrency(correspondingBuyOrder.order_open_price) + ladderStepSize,
                                     order_trading_mode: correspondingBuyOrder.order_trading_mode,
-                                    order_units: convertToUnits(executedUnits),
+                                    order_units: convertToUnits(closeUnits),
                                     order_closed_units: correspondingBuyOrder.order_closed_units,
                                     order_cash_gain: 0,
                                     order_realized_profit: 0,
@@ -2512,7 +2511,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 // after this modify sell order close units in database
                                 await dd_orders.update(
-                                    { order_closed_units: -convertToUnits(executedUnits) },
+                                    { order_closed_units: -convertToUnits(closeUnits) },
                                     { where: { order_id: orderObject.order_id } }
                                 )
                             } catch (error) {
@@ -2524,7 +2523,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                                 // modify buy order
                                 const user = { broker: "AngelOne", userId: correspondingBuyOrder.order_user_id };
                                 const tradingService = new TradingService(user);
-                                correspondingBuyOrder.order_units = executedUnits;
+                                correspondingBuyOrder.order_units = closeUnits;
 
                                 let modifyResponse = {};
                                 if (correspondingBuyOrder.broker_gtt_id) {
@@ -2535,15 +2534,15 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 if (modifyResponse?.status == true) {
                                     await dd_orders.update(
-                                        { order_units: executedUnits },
+                                        { order_units: closeUnits },
                                         { where: { order_id: correspondingBuyOrder.order_id } }
                                     )
                                 }
 
                                 // update order trades
                                 const updateOrderTradeObject = {
-                                    ot_order_units: executedUnits,
-                                    ot_trade_order_units: executedUnits,
+                                    ot_order_units: closeUnits,
+                                    ot_trade_order_units: closeUnits,
                                 }
 
                                 await updateBuyOrderTradeRelation(
@@ -2553,7 +2552,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 // after this modify sell order close units in database
                                 await dd_orders.update(
-                                    { order_closed_units: -convertToUnits(executedUnits) },
+                                    { order_closed_units: -convertToUnits(closeUnits) },
                                     { where: { order_id: orderObject.order_id } }
                                 )
                             } catch (error) {
@@ -2594,7 +2593,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                                     order_automated: 1,
                                     order_open_price: convertToCurrency(correspondingSellOrder.order_open_price) - ladderStepSize,
                                     order_trading_mode: correspondingSellOrder.order_trading_mode,
-                                    order_units: -convertToUnits(executedUnits),
+                                    order_units: -convertToUnits(closeUnits),
                                     order_closed_units: correspondingSellOrder.order_closed_units,
                                     order_cash_gain: 0,
                                     order_realized_profit: 0,
@@ -2630,7 +2629,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 // after this modify buy order close units in database
                                 await dd_orders.update(
-                                    { order_closed_units: convertToUnits(executedUnits) },
+                                    { order_closed_units: convertToUnits(closeUnits) },
                                     { where: { order_id: orderObject.order_id } }
                                 )
                             } catch (error) {
@@ -2640,7 +2639,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                             try {
                                 const user = { broker: "AngelOne", userId: correspondingSellOrder.order_user_id };
                                 const tradingService = new TradingService(user);
-                                correspondingSellOrder.order_units = -executedUnits;
+                                correspondingSellOrder.order_units = -closeUnits;
 
                                 let modifyResponse = {};
                                 if (correspondingSellOrder.broker_gtt_id) {
@@ -2651,7 +2650,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 if (modifyResponse?.status == true) {
                                     await dd_orders.update(
-                                        { order_units: -executedUnits },
+                                        { order_units: -closeUnits },
                                         { where: { order_id: correspondingSellOrder.order_id } }
                                     )
                                 }
@@ -2663,7 +2662,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 // after this modify buy order close units in database
                                 await dd_orders.update(
-                                    { order_closed_units: convertToUnits(executedUnits) },
+                                    { order_closed_units: convertToUnits(closeUnits) },
                                     { where: { order_id: orderObject.order_id } }
                                 )
                             } catch (error) {
