@@ -113,7 +113,7 @@ userRoute.post("/resendotp", emailLimiter, auth, forgetPassword);
 
 userRoute.post("/:id/phoneverify", auth ,smsVerify)
 
-userRoute.get("/:id/Sendsms" , auth,smsV)
+userRoute.post("/:id/Sendsms" , auth,smsV)
 
 
 userRoute.get("/jwt-test", generateToken);
