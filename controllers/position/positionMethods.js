@@ -3,8 +3,6 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_positions } = require("../../models/position/positionModels");
-const { dd_trades } = require("../../models/trade/tradeModels");
-const { errorResponse } = require("../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const {
   updateLadderRelationParameters,
@@ -19,8 +17,6 @@ const {
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_user_configurations } = require("../../util/associations");
 const { create_user_activity } = require("../activity/activityMethods");
-const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { dd_stock } = require("../../models/stock/stockModel");
 /*
 Author: Saif Rahman
 To Do 
@@ -325,39 +321,6 @@ const createOrUpdatePosition = async (
   }
 };
 
-const getMarketPrice = async (ladder) => {
-  try {
-    let price;
-    if (
-      ladder.lad_trading_mode === "REALTIME-PAPER" ||
-      ladder.lad_trading_mode === "REAL"
-    ) {
-      const ltpStockPrice = await dd_stock.findOne({
-        where: {
-          ticker_id: ladder.lad_ticker_id,
-        },
-        attributes: ["ticker_price"],
-        raw: true,
-      });
-      price = ltpStockPrice.ticker_price;
-    } else if (ladder.lad_trading_mode === "SIMULATION-PAPER") {
-      const stockData = await dd_user_stock.findOne({
-        attributes: ["us_simulated_price"],
-        where: {
-          user_id: ladder.lad_user_id,
-          us_ticker_id: ladder.lad_ticker_id,
-          isDeleteUserStock: false,
-        },
-        raw: true,
-      });
-      price = stockData.us_simulated_price;
-    }
-    return price;
-  } catch (error) {
-    throw error;
-  }
-};
-
 const updateUnsoldCashGainOfAllPosition = async () => {
   try {
     console.log("In updateAveragePurchasePriceOfAllPosition");
@@ -518,6 +481,5 @@ module.exports = {
   createOrUpdatePosition,
   getPositionValueRequiredParameterList,
   updatePositionLastExecutionPrice,
-  getMarketPrice,
   updatePositionParametersForClosePosition,
 };

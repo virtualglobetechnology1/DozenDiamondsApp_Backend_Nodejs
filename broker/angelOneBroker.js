@@ -1,4 +1,3 @@
-// const BrokerInterface = require("./BrokerInterface");
 const {
   angelOnePlaceOrder,
   angelOneIndividualOrderStatus,
@@ -15,8 +14,6 @@ const {
 } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
-// const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
-// const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { BrokerInterface } = require("./broker");
 
 class AngelOneBroker extends BrokerInterface {

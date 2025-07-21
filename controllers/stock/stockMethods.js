@@ -1,0 +1,66 @@
+const fetch = require("node-fetch");
+const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_stock } = require("../../models/stock/stockModel");
+const BASE_URL = process.env.REAL_TIME_BASE_URL;
+
+const getLatestStockPrice = async (tickerDetails) => {
+    try {
+        const { tickerId, ticker, exchange } = tickerDetails;
+        const latestPriceUrl = `${BASE_URL}/api/stock/latestPrice`
+        const requestBody = {
+            ticker: ticker,
+            exchange: exchange,
+            tickerId: tickerId
+        };
+
+        const response = await fetch(latestPriceUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity,
+        });
+
+        const responseData = await response.json();
+        if (responseData.status == true) {
+            return responseData.data.price;
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+const getUserSimulatedPrice = async (tickerId, userId) => {
+    const priceData = await dd_user_stock.findOne({
+        attributes: ["us_simulated_price"],
+        where: {
+            us_ticker_id: tickerId,
+            user_id: userId,
+            isDeleteUserStock: false,
+        },
+        raw: true,
+    });
+    return priceData?.us_simulated_price ?? null;
+}
+
+const getCurrentPriceBasedOnTradingMode = async (tradingMode, tickerData, userId) => {
+    try {
+        let currentPrice = null;
+        if (tradingMode == "SIMULATION-PAPER") {
+            currentPrice = await getUserSimulatedPrice(tickerData.tickerId, userId);
+        }
+        else if (tradingMode == "REALTIME-PAPER" || tradingMode == "REAL") {
+            const stockDetails = await dd_stock.findOne({ attributes: ["ticker_name", "ticker_exchange"], where: { ticker_id: tickerData.tickerId }, raw: true });
+            const tickerDetails = { tickerId: tickerData.tickerId, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+            currentPrice = await getLatestStockPrice(tickerDetails);
+        }
+        return currentPrice;
+    } catch (error) {
+        throw error;
+    }
+}
+module.exports = {
+    getLatestStockPrice,
+    getUserSimulatedPrice,
+    getCurrentPriceBasedOnTradingMode
+}
+
