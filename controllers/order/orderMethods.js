@@ -131,8 +131,37 @@ const {
 } = require("../../helpers/constants/queueContant.js");
 const {  limitOrderToGtt } = require("../websocket/angelOneWebSocket/brokerWebSocketMethods.js");
 
-//order_lad_cash_left
-//order_lad_cash_cashneeded
+
+ 
+function adjustOrderPrice(orderObject) {
+  const orderPrice = convertToCurrency(orderObject.order_open_price);
+  const orderIsBuy = orderObject.order_type === "BUY";
+  let tickSize = 0;
+
+  if (orderObject.order_exchange === "NSE") {
+    if (orderPrice < 250) tickSize = 0.01;
+    else if (orderPrice < 1000) tickSize = 0.05;
+    else if (orderPrice < 5000) tickSize = 0.10;
+    else if (orderPrice < 10000) tickSize = 0.50;
+    else if (orderPrice < 20000) tickSize = 1.00;
+    else tickSize = 5.00;
+  } else if (orderObject.order_exchange === "BSE") {
+    tickSize = orderPrice < 100 ? 0.01 : 0.05;
+  }
+
+  if (tickSize > 0) {
+    let remainder = (orderPrice % tickSize).toFixed(2);
+    remainder = convertToCurrency(remainder);
+
+    if (orderIsBuy && remainder != tickSize) {
+      orderObject.order_open_price = (orderPrice - remainder).toFixed(2);
+    } else if (!orderIsBuy && remainder != 0) {
+      orderObject.order_open_price = (orderPrice + (tickSize - remainder)).toFixed(2);
+    }
+  }
+
+  return orderObject;
+}
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
   try {
     console.log("orderObject from createOrder", orderObject);
@@ -162,32 +191,62 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       if (recent_run) {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
-      const isGreaterthan250 = orderObject.order_open_price >= 250;
-      const orderIsBuy = orderObject.order_type == "BUY";
-      if (isGreaterthan250) {
-        let difference = orderIsBuy
-          ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
-          : (
-            0.05 -
-            (convertToCurrency(orderObject.order_open_price) % 0.05)
-          ).toFixed(2);
+      // const isGreaterthan250 = orderObject.order_open_price >= 250;
+      // const orderIsBuy = orderObject.order_type == "BUY";
+      // if (isGreaterthan250) {
+      //   let difference = orderIsBuy
+      //     ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+      //     : (
+      //       0.05 -
+      //       (convertToCurrency(orderObject.order_open_price) % 0.05)
+      //     ).toFixed(2);
 
-        if (convertToCurrency(difference) != 0.05) {
-          if (orderIsBuy) {
-            let newPrice = (
-              convertToCurrency(orderObject.order_open_price) -
-              convertToCurrency(difference)
-            ).toFixed(2);
-            orderObject.order_open_price = newPrice;
-          } else {
-            let newPrice = (
-              convertToCurrency(orderObject.order_open_price) +
-              convertToCurrency(difference)
-            ).toFixed(2);
-            orderObject.order_open_price = newPrice;
-          }
-        }
-      }
+      //   if (convertToCurrency(difference) != 0.05) {
+      //     if (orderIsBuy) {
+      //       let newPrice = (
+      //         convertToCurrency(orderObject.order_open_price) -
+      //         convertToCurrency(difference)
+      //       ).toFixed(2);
+      //       orderObject.order_open_price = newPrice;
+      //     } else {
+      //       let newPrice = (
+      //         convertToCurrency(orderObject.order_open_price) +
+      //         convertToCurrency(difference)
+      //       ).toFixed(2);
+      //       orderObject.order_open_price = newPrice;
+      //     }
+      //   }
+      // }
+          adjustOrderPrice(orderObject);
+      // const orderPrice = convertToCurrency(orderObject.order_open_price);
+      //             const orderIsBuy = orderObject.order_type == "BUY";
+      //             let tickSize = 0;
+      
+      //             if(orderObject.order_exchange == "NSE"){
+      //                 if(orderPrice < 250 ) tickSize = 0.01;
+      //                 else if(orderPrice < 1000) tickSize = 0.05;
+      //                 else if(orderPrice < 5000) tickSize = 0.10;
+      //                 else if(orderPrice < 10000) tickSize = 0.50;
+      //                 else if(orderPrice < 20000) tickSize = 1.00;
+      //                 else tickSize = 5.00;
+      //             } else if(orderObject.order_exchange == "BSE"){
+      //                 tickSize = orderPrice < 100 ? 0.01 :0.05
+      //             }
+      
+      
+      //             if(tickSize > 0){
+      //                 let remainder = (orderPrice % tickSize).toFixed(2);
+      //                 remainder = convertToCurrency(remainder);
+      
+      //                 if(orderIsBuy && remainder != tickSize){
+      //                     const newPrice = (orderPrice - remainder).toFixed(2);
+      //                     orderObject.order_open_price = newPrice;
+      //                 }else if(!orderIsBuy && remainder != 0){
+      //                     const newPrice = ( orderPrice + (tickSize - remainder)).toFixed(2);
+      //                      orderObject.order_open_price = newPrice;
+      //                 }
+                      
+      //             }
 
       const brokerageCalculator = new BrokerageCalculator("Angel one");
       await brokerageCalculator.loadBrokerDetails();
@@ -8534,6 +8593,7 @@ module.exports = {
   updateOrderStatusParameters,
   updateOrderPerformanceParameters,
   createOrder,
+  adjustOrderPrice,
   handleInitialOrder,
   fetchAllOpenOrderOfLadder,
   cancelSimulatedOrder,
