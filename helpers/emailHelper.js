@@ -35,8 +35,8 @@ const transporter = nodemailer.createTransport({
   port: process.env.SMTP_PORT,
   secure: true,
   auth: {
-    user: "dozendiamonds", // ✅ This is your SMTP username
-    pass: "qWQLPi5upfZfoQd4", // ✅ This is your SMTP password
+    user: process.env.AWS_SES_ACCESS_KEY_ID, // ✅ This is your SMTP username
+    pass: process.env.AWS_SES_SECRET_ACCESS_KEY, // ✅ This is your SMTP password
   },
 });
 
