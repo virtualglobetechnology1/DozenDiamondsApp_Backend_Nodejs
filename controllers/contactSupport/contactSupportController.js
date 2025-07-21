@@ -1,42 +1,95 @@
-const { dd_registrations } = require("../../util/associations")
-const { errorResponse, successResponse, InternalServerError } = require("../errorhandler/responseHandler")
-const { convertToUnits } = require("../../controllers/reuse/conversion")
+const { dd_registrations } = require("../../util/associations");
+const {
+  errorResponse,
+  successResponse,
+  InternalServerError,
+} = require("../errorhandler/responseHandler");
+const { convertToUnits } = require("../../controllers/reuse/conversion");
 const nodemailer = require("../../controllers/nodemailer");
+const multer = require("multer");
+const {
+  CustomerSupportList,
+} = require("../../models/customerSupport/customerSupportList");
 
 const sendEmailToSupport = async (req, res) => {
-
-    try {
-        const userId = convertToUnits(req.params.id)
-        const emailSubject = req.body.subject
-        const emailMessage = req.body.message
-
-        const userDetails = await dd_registrations.findByPk(userId, { attributes: ["reg_email", "reg_username"], raw: true })
-
-        let email = userDetails.reg_email;
-
-        let data = {}
-        data.emailContext = emailMessage
-        data.email = email
-        data.username = userDetails.reg_username
-        data.emailSubject = emailSubject;
-        const selectedTemplate = "contactSupportTemplate"
-
-        const isEmailSent = await nodemailer.sendEmailToContact(data, email, emailSubject, selectedTemplate)
-
-        console.log(isEmailSent)
-        return successResponse(res, 200, "Success")
-    } catch (error) {
-
-        return errorResponse(
-            res,
-            new InternalServerError(
-              error.message,
-              500,
-              "An unexpected error occurred while Sending Email To support."
-            ),
-            req.url
-          );
+  try {
+    const userId = convertToUnits(req.userId);
+    const emailSubject = req.body.subject;
+    const emailMessage = req.body.message;
+    let category = req.body.category;
+    if (category == "Select Category") {
+      console.log("adding the select category as null");
+      category = null;
     }
-}
+    const imageFile = req.file;
+    const userDetails = await dd_registrations.findByPk(userId, {
+      attributes: ["reg_email", "reg_username"],
+      raw: true,
+    });
 
-module.exports = { sendEmailToSupport }
+    let imageBuffer = null;
+    let imageMime = null;
+
+    if (imageFile) {
+      imageBuffer = imageFile.buffer; // ✅ Use buffer directly from memory
+      imageMime = imageFile.mimetype;
+    }
+
+    // Save support request to DB
+    await CustomerSupportList.create({
+      subject: emailSubject,
+      message: emailMessage,
+      category: category,
+      image: imageBuffer, // BLOB column
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
+
+    // Send email (optional)
+    const data = {
+      emailContext: emailMessage,
+      email: userDetails.reg_email,
+      username: userDetails.reg_username,
+      emailSubject: emailSubject,
+    };
+
+    const selectedTemplate = "contactSupportTemplate";
+
+    // await nodemailer.sendEmailToContact(
+    //   data,
+    //   userDetails.reg_email,
+    //   emailSubject,
+    //   selectedTemplate
+    // );
+
+    return successResponse(res, 200, "Support request submitted successfully.");
+  } catch (error) {
+    console.error("error from the sendEmail", error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while submitting support request."
+      ),
+      req.url
+    );
+  }
+};
+
+const viewImageOfContactSupport = async (req, res) => {
+  try {
+    const record = await CustomerSupportList.findByPk(req.params.id);
+
+    if (!record || !record.image) {
+      return res.status(404).send("Image not found");
+    }
+
+    res.set("Content-Type", "image/png"); // or image/jpeg, depending on your input
+    res.send(record.image);
+  } catch (err) {
+    res.status(500).send("Error fetching image");
+  }
+};
+
+module.exports = { sendEmailToSupport, viewImageOfContactSupport };

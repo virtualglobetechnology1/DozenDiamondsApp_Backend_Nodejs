@@ -1,6 +1,5 @@
 const express = require("express");
 const ladderRouter = express.Router();
-const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const {
   validateCreateLadderdata,
@@ -31,6 +30,7 @@ const {
   updateLadderTargetPrice,
   updateLadderStepSize,
   updateLadderOrderSize,
+  putCashEmptyLadder,
   downloadLadderCsv,
   getIndividualLadderDetails,
   resetLadder,
@@ -47,8 +47,13 @@ const {
 const {
   successResponse,
 } = require("../../controllers/errorhandler/responseHandler");
-
-ladderRouter.use("/user/:id/", auth, isAuthenticated);
+const ladder = require("../../validation/ladder");
+const {
+  isBrokerHasEnoughCashProvideToUser,
+  isUserBrokerAccountLogin,
+} = require("../../controllers/ladder/ladderMethods");
+const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
+// const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 ladderRouter.post(
   "/user/:id/ladder/create",
@@ -99,18 +104,20 @@ ladderRouter.patch(
   updateLadder
 );
 ladderRouter.patch(
-  "/user/:id/ladder-implementation/update-status",
-  validateTradingIsEnable,
-  validateUpdateLadStatus,
-  checkCurrentTradingMode,
-  updateLadderImplementationStatus
-);
-ladderRouter.patch(
   "/user/:id/ladder-implementation/update-status/all-ladders",
   validateTradingIsEnable,
   validateUpdateAllLadderStatus,
   checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
   updateLadderImplementationAllLadderStatus
+);
+ladderRouter.patch(
+  "/user/:id/ladder-implementation/update-status",
+  validateTradingIsEnable,
+  validateUpdateLadStatus,
+  checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
+  updateLadderImplementationStatus
 );
 ladderRouter.delete(
   "/user/:id/ladder/delete",
@@ -125,13 +132,12 @@ ladderRouter.patch(
   "/user/:id/ladder/start-stop-trading",
   validateTradingIsEnable,
   checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
   handleLadderStartStopStatus
 );
 
 ladderRouter.patch(
   "/user/:id/ladder/update/move-funds-to-ladder",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   moveFundsToLadder
@@ -139,52 +145,40 @@ ladderRouter.patch(
 
 ladderRouter.patch(
   "/user/:id/ladder/update/make-cash-empty",
-  auth,
-  isAuthenticated,
   validateTradingIsEnable,
   checkCurrentTradingMode,
   makeCashEmpty
 );
-
-ladderRouter.post(
-  "/user/:id/ladder/add-cash",
-  auth,
-  isAuthenticated,
-  addFomoCash
+ladderRouter.patch(
+  "/user/:id/ladder/update/put-cash-empty-ladder",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  putCashEmptyLadder
 );
+ladderRouter.post("/user/:id/ladder/add-cash", addFomoCash);
 
-ladderRouter.post(
-  "/user/:id/ladder/withdraw-cash",
-  auth,
-  isAuthenticated,
-  withdrawFomoCash
-);
+ladderRouter.post("/user/:id/ladder/withdraw-cash", withdrawFomoCash);
 
 ladderRouter.patch(
   "/user/:id/ladder/update/ladder-target-price",
-  auth,
-  isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderTargetPrice
 );
 
 ladderRouter.patch(
   "/user/:id/ladder/update/ladder-orderSize",
-  auth,
-  isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderOrderSize
 );
 
 ladderRouter.patch(
   "/user/:id/ladder/update/ladder-stepSize",
-  auth,
-  isAuthenticated,
+  checkCurrentTradingMode,
   updateLadderStepSize
 );
 
 ladderRouter.get(
   "/user/:id/ladder/downloadCsv",
-  auth,
-  isAuthenticated,
   checkCurrentTradingMode,
   downloadLadderCsv
 );
@@ -214,17 +208,7 @@ ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
     throw error;
   }
 });
-ladderRouter.post(
-  "/user/:id/get-ladder-details",
-  auth,
-  isAuthenticated,
-  getIndividualLadderDetails
-);
+ladderRouter.post("/user/:id/get-ladder-details", getIndividualLadderDetails);
 
-ladderRouter.post(
-  "/user/:id/ladder/reset-ladder",
-  auth,
-  isAuthenticated,
-  resetLadder
-);
+ladderRouter.post("/user/:id/ladder/reset-ladder", resetLadder);
 module.exports = ladderRouter;

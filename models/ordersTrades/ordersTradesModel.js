@@ -97,7 +97,7 @@ const dd_orders_trades = sequelizeInstance.define('dd_orders_trades', {
         allowNull: false,
     },
     ot_order_status: {
-        type: DataTypes.ENUM('OPEN', 'CLOSED', 'CANCELED'),
+        type: DataTypes.ENUM('OPEN', 'CLOSED', 'CANCELED' , 'CANCELLED_BY_SUBSCRIPTION'),
         allowNull: false,
         defaultValue: 'OPEN',
     },

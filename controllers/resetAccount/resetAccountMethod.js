@@ -25,12 +25,12 @@ const {
 const { convertToCurrency } = require("../reuse/conversion");
 const { decrementWatchlistCount } = require("../watchList/watchListMethod");
 const { updateCountFieldsInAccountTbl } = require("../account/accountMethods");
-const { create_user_activity } = require("../activity/activityMethods");
 const { sequelizeInstance } = require("../../util/database");
 const ladder = require("../../validation/ladder");
 const {
   updatePrevClosePriceInDDStockTbl,
 } = require("../smartAPIs/smartApiFunctions");
+const { getLatestStockPrice } = require("../stock/stockMethods");
 
 const createRetainLadder = async (
   res,
@@ -367,14 +367,12 @@ const retainLadder = async (
   transaction
 ) => {
   try {
-    console.log("here is the ticker id", ladderDetails.lad_ticker_id);
-    const stock = await dd_stock.findOne({
-      attributes: ["ticker_price"],
-      where: { ticker_id: ladTickerId },
-    });
+    const tickerDetails = { tickerId: ladderDetails.lad_ticker_id, ticker: ladderDetails.lad_ticker, exchange: ladderDetails.lad_exchange }
+    latestPrice = await getLatestStockPrice(tickerDetails);
+
     const ladderParameters = calculateLadderParameters(
       ladderDetails,
-      stock.ticker_price
+      latestPrice
     );
     await createRetainLadder(
       res,

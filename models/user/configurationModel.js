@@ -36,9 +36,8 @@ const dd_user_configurations = sequelizeInstance.define('dd_user_configurations'
         defaultValue: 0
     },
     user_subscription_verified :{
-        type: DataTypes.TINYINT,
-        allowNull: false,
-        defaultValue: 0
+        type: DataTypes.ENUM('INACTIVE', 'ACTIVE', 'EXPIRED'),
+        defaultValue: "INACTIVE"
     },
     subscription_date :{
         type: DataTypes.DATE,

@@ -17,7 +17,7 @@ Author: Saif Rahman
 const withdrawAvailableCash = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
-    const userId = req.params.id;
+    const userId = req.userId;
     const tradingMode = req.body.trading_mode;
     const cashRequestedToWithdraw = convertToCurrency(
       req.body.cash_to_withdraw
@@ -113,7 +113,7 @@ const withdrawAvailableCash = async (req, res) => {
 const withdrawExtraCash = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
-    const userId = req.params.id;
+    const userId = req.userId;
     const tradingMode = req.body.trading_mode;
     const cashRequestedToWithdraw = convertToCurrency(
       req.body.cash_to_withdraw

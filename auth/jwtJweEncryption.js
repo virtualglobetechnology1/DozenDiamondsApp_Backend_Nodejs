@@ -6,7 +6,54 @@ const {
   BadRequestError,
   InternalServerError,
 } = require("../controllers/errorhandler/responseHandler");
+const { getClientIp } = require("../util/token");
 
+const { default: Redis } = require("ioredis");
+const { redisOptions } = require("../util/redisConfig");
+
+const redis = new Redis(redisOptions);
+
+const refreshAccessToken = async(req,res)=>{
+  const refreshToken = req.body.refresh_token;
+  const currentIp = getClientIp(req); // optional check
+
+  if (!refreshToken) {
+    return res.status(401).json({
+      status: false,
+      message: 'Refresh token is missing',
+    });
+  }
+
+  try {
+    // 1. Verify refresh token
+    const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET_KEY);
+
+    // Optional: check if current IP is allowed
+    const ipList = await redis.lrange(decoded.reg_id, 0, -1);
+    if (!ipList.includes(currentIp)) {
+      return res.status(403).json({
+        status: false,
+        message: 'IP address not recognized',
+      });
+    }
+
+    // 2. Generate new access token
+    const newAccessToken = jwt.sign(
+      { reg_id: decoded.reg_id, ip: currentIp, type: "access" },
+      process.env.JWT_SECRET_KEY
+    );
+
+    return res.json({
+      status: true,
+      accessToken: newAccessToken,
+    });
+  } 
+
+
+  catch(err){
+    errorResponse(res,err,req.url);
+  }
+}
 const generateToken = async (req, res) => {
   try {
     let clientID = req.body.clientID;
@@ -95,4 +142,4 @@ const generateWebToken = async (req, res) => {
   }
 };
 
-module.exports = { generateToken, generateWebToken };
+module.exports = { generateToken,refreshAccessToken, generateWebToken };

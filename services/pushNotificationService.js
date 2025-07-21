@@ -22,9 +22,14 @@ try {
   console.warn("Warning: Failed to initialize Firebase:", error.message);
 }
 
+
 const sendPushNotification = async (tokens, title, message) => {
-  console.log("tokens", tokens, title, message);
-  if (tokens.length === 0) {
+  if (!firebaseInitialized) {
+    console.warn("Firebase not initialized. Cannot send push notifications.");
+    return;
+  }
+
+  if (!Array.isArray(tokens) || tokens.length === 0) {
     console.log("No FCM tokens found for this user.");
     return;
   }

@@ -165,6 +165,29 @@ const genericWebSocket = async (userId, genericWs) => {
   }
 };
 
+const sendGenericWSMessageToUser = (genericWs, user_id, data) => {
+  const userId = String(user_id);
+
+  if (!genericWs || !genericWs.clients) {
+    console.error("WebSocket server is not initialized.");
+    return;
+  }
+
+  const gradedLogicObj = {
+    orderMessage: data.message,
+    orderId: data.orderId,
+    type: data.type
+  }
+
+  const message = typeof data === "string" ? data : JSON.stringify(gradedLogicObj);
+
+  genericWs.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN && String(client.userId) === userId) {
+      client.send(message);
+    }
+  });
+};
+
 const ddUserActivityWebSocket = async (userActivityWs) => {
   try {
     userActivityWs.clients.forEach((client) => {
@@ -174,6 +197,7 @@ const ddUserActivityWebSocket = async (userActivityWs) => {
     });
   } catch (err) {
     console.error(`Error in ddUserActivityWebSocket: ${err}`);
+    throw err;
   }
 };
 
@@ -181,4 +205,5 @@ module.exports = {
   ddStockWebSocket,
   genericWebSocket,
   ddUserActivityWebSocket,
+  sendGenericWSMessageToUser,
 };

@@ -1,7 +1,5 @@
 const express = require("express");
 const orderRouter = express.Router();
-const auth = require("../../auth");
-const { isAuthenticated } = require("../../controllers/authentication");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 const {
   getAllOpenOrderForFrontendPostMethod,
@@ -15,11 +13,10 @@ const {
   downloadAllOrderCSV,
 } = require("../../controllers/order/orderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
+const { getGradedOrderList, updateGradedOrder } = require("../../controllers/gradedLogic/gradedLogicController");
 
 orderRouter.use(
-  "/user/:id/",
-  auth,
-  isAuthenticated,
+  "/user/:id/order",
   validateTradingIsEnable,
   checkCurrentTradingMode
 );
@@ -34,33 +31,40 @@ orderRouter.get(
   "/user/:id/cashHolding-order/fetch-all",
   getAllCashHoldingOpenOrderForFrontend
 );
-orderRouter.get("/user/:id/closed-order/fetch-all", fetchAllClosedOrder);
-orderRouter.get("/user/:id/canceled-order/fetch-all", fetchAllCanceledOrder);
-orderRouter.post(
-  "/user/:id/order/partial-order",
-  auth,
-  isAuthenticated,
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
-  createPartialOrder
-);
-orderRouter.get(
-  "/user/:id/order/downloadCsv",
-  auth,
-  checkCurrentTradingMode,
-  downloadOrdersCsv
-);
+
+orderRouter.post("/user/:id/order/partial-order", createPartialOrder);
+orderRouter.get("/user/:id/order/downloadCsv", downloadOrdersCsv);
 orderRouter.post(
   "/user/:id/order/downloadExecutedOrderCsv",
-  auth,
-  checkCurrentTradingMode,
   downloadExecutedOrderCSV
 );
-orderRouter.post(
-  "/user/:id/order/downloadAllOrderCSV",
-  auth,
+orderRouter.post("/user/:id/order/downloadAllOrderCSV", downloadAllOrderCSV);
+
+orderRouter.get(
+  "/user/:id/closed-order/fetch-all",
+  validateTradingIsEnable,
   checkCurrentTradingMode,
-  downloadAllOrderCSV
+  fetchAllClosedOrder
+);
+orderRouter.get(
+  "/user/:id/canceled-order/fetch-all",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  fetchAllCanceledOrder
+);
+
+orderRouter.get(
+  "/user/order/getGradedOrderList",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  getGradedOrderList
+);
+
+orderRouter.post(
+  "/user/order/updateGradedOrder",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  updateGradedOrder
 );
 // orderRouter.patch("/user/:id/ladder/update", auth, isAuthenticated, validateUpdateLadder, updateLadder)
 // orderRouter.patch("/user/:id/ladder/update-status", auth, isAuthenticated, validateUpdateLadStatus, updateLadderImplementationStatus)

@@ -25,11 +25,14 @@ const {
   optForResetPassword,
   resetPasswordNew,
   accountDelete,
+  smsVerify,
+  smsV,
 } = require("../../controllers/user/forgotPassword");
 
 const {
   generateToken,
   generateWebToken,
+  refreshAccessToken
 } = require("../../auth/jwtJweEncryption");
 
 const {
@@ -43,6 +46,9 @@ const {
   getUserResponse,
   deleteQuestions,
   validateWebinarOtp,
+  addWebinarOtp,
+  removeWebinarOtp,
+  getWebinarOtp,
 } = require("../../controllers/user/webinarQuestion");
 const verifyWebToken = require("../../controllers/web/webToken");
 const {
@@ -59,6 +65,8 @@ const emailLimiter = rateLimit({
 });
 
 userRoute.post("/generateToken", generateToken);
+
+userRoute.post("/refresh-token", refreshAccessToken);
 
 userRoute.post("/generateWebToken", generateWebToken);
 
@@ -103,6 +111,11 @@ userRoute.patch("/emailverify/:token", emailLimiter, auth, emailVerify);
 
 userRoute.post("/resendotp", emailLimiter, auth, forgetPassword);
 
+userRoute.post("/:id/phoneverify", auth ,smsVerify)
+
+userRoute.post("/:id/Sendsms" , auth,smsV)
+
+
 userRoute.get("/jwt-test", generateToken);
 
 userRoute.get("/:id/getUserConfig", auth, getUserConfig);
@@ -112,9 +125,7 @@ userRoute.get("/:id/check-csv-status", auth, getComponentStatus);
 userRoute.put("/:id/update-account-status", auth, accountDelete);
 
 userRoute.post("/questions", auth, AddQuestions);
-userRoute.post("/questions", AddQuestions);
 
-userRoute.get("/getQuestions", getQuestions);
 userRoute.get("/getQuestions", auth, getQuestions);
 
 userRoute.post("/:id/responseQuestions", auth, addUserQuestionResponse);
@@ -125,5 +136,8 @@ userRoute.post("/:id/deleteQuestions", auth, deleteQuestions);
 
 userRoute.get("/:id/brokerList", auth, getBrokerList);
 
-userRoute.post("/:id/validateWebinarOtp", auth, validateWebinarOtp);
+userRoute.post("/addWebinarOtp", addWebinarOtp);
+userRoute.delete("/removeWebinarOtp", removeWebinarOtp);
+userRoute.post("/getWebinarOtp", getWebinarOtp);
+userRoute.post("/validateWebinarOtp", validateWebinarOtp);
 module.exports = { userRoute };

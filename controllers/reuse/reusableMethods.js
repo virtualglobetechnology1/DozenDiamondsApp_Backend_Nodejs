@@ -44,7 +44,8 @@ const {
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
-const { dd__run, dd_run } = require("../../models/run/runModel");
+const { dd_run } = require("../../models/run/runModel");
+const { getLatestStockPrice } = require("../stock/stockMethods");
 
 const decrementWatchlistCount = async (tickerId, userId, tradingMode) => {
   console.log("Ticker ID and User ID:", tickerId, userId);
@@ -187,27 +188,7 @@ const decrementLadderCount = async (tickerId) => {
     throw error;
   }
 };
-const findTickerPriceByLadIdFromDB = async (lad_user_id, lad_id) => {
-  try {
-    const ladderDetails = await dd_ladders_implementation.findOne({
-      where: {
-        lad_user_id: lad_user_id,
-        lad_id: lad_id,
-      },
-    });
 
-    const selectedTickerDetails = await dd_stock.findOne({
-      where: {
-        ticker_id: ladderDetails.lad_ticker_id,
-      },
-      raw: true,
-    });
-    const currentPrice = convertToCurrency(selectedTickerDetails.ticker_price);
-    return currentPrice;
-  } catch (err) {
-    throw new Error(" Error in findTickerPriceByLadIdFromDB");
-  }
-};
 const updateLtpViaBroker = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
@@ -234,10 +215,19 @@ const updateLtpViaBroker = async (req, res, next) => {
     }
 
     const getltpPrice = await dd_stock.findAll({
-      attributes: ["ticker_id", "ticker_price"],
+      attributes: ["ticker_id", "ticker_price", "ticker_name", "ticker_exchange"],
       where: { ticker_id: securityCodeList },
       raw: true,
     });
+
+    for (const priceItem of getltpPrice) {
+      const tickerDetails = { tickerId: priceItem.ticker_id, ticker: priceItem.ticker_name, exchange: priceItem.ticker_exchange }
+      const latestPrice = await getLatestStockPrice(tickerDetails);
+      if (latestPrice) {
+        priceItem.ticker_price = latestPrice;
+      }
+    }
+
 
     const priceMap = getltpPrice.reduce((acc, priceItem) => {
       acc[priceItem.ticker_id] = priceItem.ticker_price;
@@ -301,10 +291,19 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
     );
     // Fetch LTP prices for the ticker list
     const getltpPrice = await dd_stock.findAll({
-      attributes: ["ticker_id", "ticker_price"],
+      attributes: ["ticker_id", "ticker_price","ticker_name","ticker_exchange"],
       where: { ticker_id: tickerId },
       raw: true,
     });
+
+    for (const priceItem of getltpPrice) {
+      const tickerDetails = { tickerId: priceItem.ticker_id, ticker: priceItem.ticker_name, exchange: priceItem.ticker_exchange }
+      const latestPrice = await getLatestStockPrice(tickerDetails);
+      if (latestPrice) {
+        priceItem.ticker_price = latestPrice;
+      }
+    }
+
     // Create a mapping of ticker_id to ticker_price
     const priceMap = getltpPrice.reduce((acc, priceItem) => {
       acc[priceItem.ticker_id] = priceItem.ticker_price;
@@ -344,7 +343,7 @@ const checkCurrentSimulationMode = async (userId) => {
 const resetUserAccountData = async (req, res) => {
   const transaction = await sequelizeInstance.transaction();
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(req.userId);
     const tradingMode = req.current_trading_mode;
 
     await dd_run.update(
@@ -687,7 +686,6 @@ const getCurrentPrice = async (tickerId, userId, tradingMode) => {
 // getSimulatedCurrentPriceWithTickerAndTickerId(9885, 1653, "REALTIME-PAPER");
 
 module.exports = {
-  findTickerPriceByLadIdFromDB,
   generateRandomPrice,
   generateRandomNumericCode,
   generateDummyUSAISIN,

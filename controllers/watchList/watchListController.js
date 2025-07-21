@@ -21,10 +21,11 @@ const {
 const { processGrammarFixes } = require("../reuse/textCorrectionService");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { getLatestStockPrice } = require("../stock/stockMethods");
 
 const addStockInWatchList = async (req, res) => {
   try {
-    const userId = Number(req.params.id);
+    const userId = Number(req.userId);
     console.log("here is the request body", req.body);
     const { ticker_id } = req.body;
     console.log("here is thetickerId", ticker_id);
@@ -131,7 +132,7 @@ const addStockInWatchList = async (req, res) => {
 
 const fetchStocksInWatchList = async (req, res) => {
   try {
-    const userId = Number(req.params.id);
+    const userId = Number(req.userId);
     const tradingMode = req.current_trading_mode;
     console.log("userId", userId);
 
@@ -182,19 +183,16 @@ const fetchStocksInWatchList = async (req, res) => {
           raw: true,
         });
 
-        const tickerPrice = await dd_stock.findOne({
-          attributes: ["ticker_price"],
-          where: { ticker_id: tickerDetails?.ticker_id },
-          raw: true,
-        });
-        console.log("tickerDetails", tickerDetails, tickerPrice);
+        const stockDetails = await dd_stock.findOne({ attributes: ["ticker_id", "ticker_name", "ticker_exchange"], where: { ticker_id: tickerDetails?.ticker_id }, raw: true });
+        const tickerData = { tickerId: tickerDetails?.ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+        const currentPrice = await getLatestStockPrice(tickerData);
 
         return {
           ...stock,
           exchange: tickerDetails?.ticker_exchange || "Not Found",
           issuer_name: tickerDetails?.ticker_issuer_name || "Not Found",
           wl_ticker: wl_ticker || "Not Found",
-          ticker_price: tickerPrice?.ticker_price || "Not Found",
+          ticker_price: currentPrice || "Not Found",
           tradingMode: tradingMode?.trading_mode,
         };
       })
@@ -214,7 +212,7 @@ const fetchStocksInWatchList = async (req, res) => {
 const removeStockInWatchList = async (req, res) => {
   try {
     const requestData = req.body;
-    const userId = convertToUnits(req.params.id);
+    const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
 
     const wl_id = requestData.wl_id;
@@ -231,7 +229,11 @@ const removeStockInWatchList = async (req, res) => {
     if (!istickerIdPresentInWatchList) {
       return errorResponse(
         res,
-        new NotFoundError("Ticker Not Found", 404, "Invalid ticker ID. Please check the ID or contact support."),
+        new NotFoundError(
+          "Ticker Not Found",
+          404,
+          "Invalid ticker ID. Please check the ID or contact support."
+        ),
         req.url
       );
     }
@@ -247,12 +249,9 @@ const removeStockInWatchList = async (req, res) => {
       tradingMode
     );
 
-    return successResponse(
-      res,
-      200,
-      "Stock removed successfully",
-      { affectedRows: isWatchListRemoved }
-    );
+    return successResponse(res, 200, "Stock removed successfully", {
+      affectedRows: isWatchListRemoved,
+    });
   } catch (error) {
     return errorResponse(
       res,
