@@ -17,9 +17,8 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`,
-        'X-PrivateKey': `${apiKey}`,
+        'X-PrivateKey': apiKey,
         'Accept': 'application/json',
-        "Cookie": ANGEL_ONE_COOKIE.STRING,
         'X-UserType': 'USER',
         'X-SourceID': 'WEB',
         'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
@@ -722,15 +721,12 @@ const cancelOrderAndOrderTradesFromDb = async (order_id) => {
 }
 
 const cancelOrderAndOrderTradesDueToSubscription = async (order_id) => {
-  await dd_orders_trades.update(
-    { ot_order_status: "CANCELLED_BY_SUBSCRIPTION" },
-    { where: { ot_order_id: order_id, ot_order_status: "OPEN" } }
-  );
 
-  await dd_orders.update(
-    { order_status: "CANCELLED_BY_SUBSCRIPTION" },
-    { where: { order_id: order_id, order_status: "OPEN" } }
-  );
+
+    await dd_orders.update(
+        { order_status: "CANCELLED_BY_SUBSCRIPTION" },
+        { where: { order_id: order_id, order_status: "OPEN" } }
+    );
 };
 
 

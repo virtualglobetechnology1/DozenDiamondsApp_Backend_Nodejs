@@ -1,6 +1,6 @@
 
 const BASE_URL =  "https://apiconnect.angelone.in/rest/secure"
-const ANGEL_ONE_CUSTOMER_LOGIN_URL = 'https://smartapi.angelone.in/publisher-login/validate-user';
+const ANGEL_ONE_CUSTOMER_LOGIN_URL = 'https://apiconnect.angelone.in/rest/auth/angelbroking/user/v1/loginByPassword';
 const ANGEL_ONE_CUSTOMER_PROFILE_URL = `${BASE_URL}/angelbroking/user/v1/getProfile`;
 const ANGEL_ONE_LOG_OUT_URL = `${BASE_URL}/angelbroking/user/v1/logout`;
 const ANGEL_ONE_FUNDS_AND_MARGINS_URL = `${BASE_URL}/angelbroking/user/v1/getRMS`;
