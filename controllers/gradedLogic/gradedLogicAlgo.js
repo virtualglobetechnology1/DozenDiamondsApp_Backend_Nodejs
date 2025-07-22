@@ -24,7 +24,7 @@ const addOrderToGradedLogicQueue = async (order, gradedOptions) => {
     order.stepSize = stepSize;
 
     await gradedLogicQueue.add(order, {
-      delay: 1000 * 15 * timeInMinutes,
+      delay: 1000 * 60 * timeInMinutes,
       removeOnComplete: true,
     });
 
