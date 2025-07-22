@@ -59,6 +59,7 @@ const emailService = (emailId, template, subject, context, attachments) => {
       cid: "appBarLogo@1234",
     },
   ];
+console.log("Here is the path of the logo:", localAttachments[0].path);
   if (
     attachments !== undefined &&
     attachments !== null &&
@@ -77,7 +78,7 @@ const emailService = (emailId, template, subject, context, attachments) => {
     subject: subject,
     template: template,
     context: context,
-    // attachments: localAttachments,
+    attachments: localAttachments,
   });
     console.log("✅ Email sent:", info.messageId);
 } catch (error) {
