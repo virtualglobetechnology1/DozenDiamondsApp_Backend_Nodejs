@@ -1984,6 +1984,8 @@ const mergeLadders = async (req, res) => {
     merge_ladder_data.lad_initial_buy_executed = 1;
     merge_ladder_data.lad_cash_assigned = merge_ladder_data.lad_cash_allocated;
     merge_ladder_data.lad_cash_left = convertToCurrency(ladder1.lad_cash_left) + convertToCurrency(ladder2.lad_cash_left);
+    merge_ladder_data.lad_exchange = ladder1.lad_exchange;
+    merge_ladder_data.lad_status = "ACTIVE";
     const time_stamp = new Date();
     if (merge_ladder_data.lad_status == "ACTIVE") {
       merge_ladder_data.lad_activate_time = time_stamp;
