@@ -356,7 +356,7 @@ const executePartialSellOrder = async (
           );
           jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
           await create_user_activity(
-            `${sellOrderObject.order_stock_name} Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+            `${sellOrderObject.order_stock_name} (${sellOrderObject.order_exchange}) Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
             sellOrderObject.order_user_id,
             sellOrderObject.order_ladder_id,
             jsonData,
@@ -385,7 +385,7 @@ const executePartialSellOrder = async (
           );
           jsonData.sellQuantity = convertToUnits(sellOrderObject.order_units);
           await create_user_activity(
-            `${sellOrderObject.order_stock_name} Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
+            `${sellOrderObject.order_stock_name} (${sellOrderObject.order_exchange}) Partial Sell Order Created. ${sellOrderDetails.createOrderList[0].order_id}`,
             sellOrderObject.order_user_id,
             sellOrderObject.order_ladder_id,
             jsonData,
@@ -431,7 +431,7 @@ const executePartialSellOrder = async (
     jsonData.new_order_size = convertToCurrency(new_order_size);
 
     await create_user_activity(
-      `${ladderDetails.lad_ticker} ${ladderDetails.lad_name} Updated`,
+      `${ladderDetails.lad_ticker} (${ladderDetails.lad_exchange}) ${ladderDetails.lad_name} Updated`,
       user_id,
       lad_id,
       jsonData,
@@ -698,7 +698,7 @@ const executePartialBuyOrder = async (
             res
           );
           await create_user_activity(
-            `${buyOrderObject.order_stock_name} Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
+            `${buyOrderObject.order_stock_name} (${buyOrderObject.order_exchange}) Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
             buyOrderObject.order_user_id,
             buyOrderObject.order_ladder_id,
             jsonData,
@@ -725,7 +725,7 @@ const executePartialBuyOrder = async (
           );
           jsonData.buyQuantity = convertToUnits(buyOrderObject.order_units);
           await create_user_activity(
-            `${buyOrderObject.order_stock_name} Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
+            `${buyOrderObject.order_stock_name} (${buyOrderObject.order_exchange}) Partial Buy Order Created. ${buyOrderDetails.createOrderList[0].order_id}`,
             buyOrderObject.order_user_id,
             buyOrderObject.order_ladder_id,
             jsonData,
@@ -773,7 +773,7 @@ const executePartialBuyOrder = async (
     jsonData.new_order_size = convertToCurrency(new_order_size);
 
     await create_user_activity(
-      `${ladderDetails.lad_ticker} ${ladderDetails.lad_name} Updated`,
+      `${ladderDetails.lad_ticker} ${ladderDetails.lad_exchange} ${ladderDetails.lad_name} Updated`,
       user_id,
       lad_id,
       jsonData,
@@ -809,7 +809,7 @@ const executeOrderForFomoBuySellOrder = async (
         userId: orderObject.order_user_id,
         tradingMode: tradingMode,
       };
-   
+  
       const ladderDetails = await dd_ladders_implementation.findByPk(
         orderObject.order_ladder_id,
         {
@@ -853,7 +853,6 @@ const executeOrderForFomoBuySellOrder = async (
           null,
           res
         );
-        type = `sellOrderClosed`;
 
         const cashGain = await calculateCashGain(
           brokerOrderDetails.executedUnits,
@@ -1187,7 +1186,6 @@ const executeOrderForFomoBuySellOrder = async (
           null,
           res
         );
-        type = `buyOrderClosed`;
 
         const cashGain = await calculateCashGain(
           brokerOrderDetails.executedUnits,
@@ -1509,7 +1507,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       });
 
       await create_user_activity(
-        `${orderObject.order_id} ${orderDetails.order_stock_name} BUY Order Executed.`,
+        `${orderObject.order_id} ${orderDetails.order_stock_name} (${orderDetails.order_exchange}) BUY Order Executed.`,
         order.userId,
         orderObject.order_ladder_id,
         jsonData,
@@ -1868,7 +1866,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         raw: true,
       });
       await create_user_activity(
-        `${orderObject.order_id} ${orderDetails.order_stock_name} Sell Order Executed.`,
+        `${orderObject.order_id} ${orderDetails.order_stock_name} (${orderDetails.order_exchange}) Sell Order Executed.`,
         order.userId,
         orderObject.order_ladder_id,
         jsonData,

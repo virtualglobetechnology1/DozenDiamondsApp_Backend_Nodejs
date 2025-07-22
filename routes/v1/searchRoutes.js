@@ -6,15 +6,19 @@ const {
   searchStockSymbol,
   searchSectorSymbolList,
   searchStockAndIndices,
+  searchTickerOrWatchList,
 } = require("../../controllers/searchStock/searchStockController");
 
 searchRouter.get(
   "/ticker/search",
   auth,
   validateAndSearchticker,
-  searchStockSymbol
+  searchTickerOrWatchList
+  // searchStockSymbol
 );
-searchRouter.get("/watchlist-ticker/search", auth, searchStockAndIndices);
+searchRouter.get("/watchlist-ticker/search", auth, searchTickerOrWatchList);
+// searchRouter.get("/watchlist-ticker/search", auth, searchStockAndIndices);
+
 searchRouter.get("/ticker/sector-list", auth, searchSectorSymbolList);
 
 module.exports = searchRouter;

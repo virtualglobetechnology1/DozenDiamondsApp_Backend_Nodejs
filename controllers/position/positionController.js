@@ -421,7 +421,7 @@ const closePosition = async (req, res) => {
         );
 
         await create_user_activity(
-          `${sellOrderObject.order_stock_name} Sell Order Executed.`,
+          `${sellOrderObject.order_stock_name} (${sellOrderObject.order_exchange}) Sell Order Executed.`,
           order.userId,
           ladder.lad_id,
           jsonData,

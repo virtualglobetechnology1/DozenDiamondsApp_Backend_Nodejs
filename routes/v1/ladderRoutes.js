@@ -104,20 +104,20 @@ ladderRouter.patch(
   updateLadder
 );
 ladderRouter.patch(
-  "/user/:id/ladder-implementation/update-status",
-  validateTradingIsEnable,
-  validateUpdateLadStatus,
-  checkCurrentTradingMode,
-  isUserBrokerAccountLogin,
-  updateLadderImplementationStatus
-);
-ladderRouter.patch(
   "/user/:id/ladder-implementation/update-status/all-ladders",
   validateTradingIsEnable,
   validateUpdateAllLadderStatus,
   checkCurrentTradingMode,
   isUserBrokerAccountLogin,
   updateLadderImplementationAllLadderStatus
+);
+ladderRouter.patch(
+  "/user/:id/ladder-implementation/update-status",
+  validateTradingIsEnable,
+  validateUpdateLadStatus,
+  checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
+  updateLadderImplementationStatus
 );
 ladderRouter.delete(
   "/user/:id/ladder/delete",
