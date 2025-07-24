@@ -1,8 +1,12 @@
+const moment = require("moment");
+const { Op } = require("sequelize");
+const { v4: uuidv4 } = require("uuid");
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError, AuthorizationError } = require("../../errorhandler/responseHandler");
 const { dd_orders } = require("../../../models/order/orderModel");
-const { PANCH_PAISA_CUSTOMER_PLACE_ORDER, PANCH_PAISA_CUSTOMER_MODIFY_ORDER, PANCH_PAISA_CUSTOMER_CANCEL_ORDER, PANCH_PAISA_CUSTOMER_ORDER_STATUS, PANCH_PAISA_CUSTOMER_VTT_ORDER, PANCH_PAISA_CUSTOMER_MARKET_SNAPSHOT, PANCH_PAISA_CUSTOMER_MODIFY_VTT_ORDER, PANCH_PAISA_CUSTOMER_CANCEL_VTT_ORDER, PANCH_PAISA_CUSTOMER_GET_VTT_ORDER, PANCH_PAISA_CUSTOMER_FUNDS_AND_MARGIN, PANCH_PAISA_CUSTOMER_GET_ALL_HOLDING, PANCH_PAISA_CUSTOMER_ORDER_BOOK } = require('./5paisaApiConstant')
+const { PANCH_PAISA_CUSTOMER_PLACE_ORDER, PANCH_PAISA_CUSTOMER_MODIFY_ORDER, PANCH_PAISA_CUSTOMER_CANCEL_ORDER, PANCH_PAISA_CUSTOMER_ORDER_STATUS, PANCH_PAISA_CUSTOMER_VTT_ORDER, PANCH_PAISA_CUSTOMER_MARKET_SNAPSHOT, PANCH_PAISA_CUSTOMER_MODIFY_VTT_ORDER, PANCH_PAISA_CUSTOMER_CANCEL_VTT_ORDER, PANCH_PAISA_CUSTOMER_GET_VTT_ORDER, PANCH_PAISA_CUSTOMER_FUNDS_AND_MARGIN, PANCH_PAISA_CUSTOMER_GET_ALL_HOLDING, PANCH_PAISA_CUSTOMER_ORDER_BOOK } = require('./5paisaApiConstant');
+const { dd_panch_paisa_order_book } = require("../../../models/PanchPaisaOrderBook/panchPaisaOrderBook");
 
 const PANCH_PAISA_HEADER = (token) => {
     return {
@@ -38,7 +42,7 @@ const panchPaisaPlaceOrder = async (placeOrderObject, orderObject) => {
 
         const url = PANCH_PAISA_CUSTOMER_PLACE_ORDER;
         const headers = PANCH_PAISA_HEADER(token)
-
+        const remoteOrderId = uuidv4();
         const requestBody = {
             head: {
                 key: appKey
@@ -52,7 +56,8 @@ const panchPaisaPlaceOrder = async (placeOrderObject, orderObject) => {
                 Qty: Qty,
                 IsIntraday: IsIntraday,
                 iOrderValidity: iOrderValidity,
-                AHPlaced: AHPlaced
+                AHPlaced: AHPlaced,
+                RemoteOrderID: remoteOrderId
             }
         }
 
@@ -68,10 +73,13 @@ const panchPaisaPlaceOrder = async (placeOrderObject, orderObject) => {
         }
 
         const responseData = await response.json();
-        console.log("responseData", responseData)
         if (responseData?.body?.Message == "Success") {
-            if (orderObject) {
-                orderObject.broker_order_id = responseData?.body?.BrokerOrderID;
+            const orderStatusResponse = await panchPaisaIndividualOrderStatus(orderObject?.order_user_id, orderObject?.order_exchange, remoteOrderId)
+            const exchangeOrderId = orderStatusResponse?.body?.OrdStatusResLst?.[0]?.ExchOrderID;
+
+            if (orderObject && exchangeOrderId) {
+                orderObject.broker_order_id = exchangeOrderId;
+                orderObject.broker_uid = remoteOrderId
                 const order = await dd_orders.create(orderObject);
                 if (!orderObject.order_original_id) {
                     await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
@@ -229,6 +237,7 @@ const panchPaisaIndividualOrderStatus = async (userID, Exchange, uniqueorderid) 
         }
 
         const responseData = await response.json();
+        responseData.uniqueorderid = uniqueorderid;
         if (responseData?.status == true) {
             return responseData;
         } else {
@@ -531,7 +540,15 @@ const panchPaisaVttOrderList = async (userID, id) => {
             vttOrders = vttOrders.filter(order => order.VTTOrderId === String(id));
         }
 
-        return vttOrders;
+        return {
+            body: {
+                ClientCode: clientCode,
+                Message: "Success",
+                Status: 0,
+                VTTOrderData: vttOrders,
+                
+            }
+        };
 
     } catch (error) {
         throw error;
@@ -574,7 +591,7 @@ const panchPaisaFundsAndMargins = async (userId) => {
         })
 
         const responseData = await response.json();
-       console.log("responseData", responseData);
+        console.log("responseData", responseData);
         if (responseData?.head?.statusDescription == "Success") {
             return responseData?.body?.EquityMargin
         }
@@ -584,21 +601,21 @@ const panchPaisaFundsAndMargins = async (userId) => {
     }
 }
 
-const getPanchPaisaCustomerPortflioGetAllHoldings = async(userId) =>{
+const getPanchPaisaCustomerPortflioGetAllHoldings = async (userId) => {
     try {
-         const accessToken = await dd_broker.findOne({
+        const accessToken = await dd_broker.findOne({
             where: { reg_id: userId, broker_name: "5PAISA" },
             raw: true
         });
 
-         const token = accessToken?.broker_other_details?.accessToken;
+        const token = accessToken?.broker_other_details?.accessToken;
         const appKey = accessToken?.broker_other_details?.Key;
         const clientCode = accessToken?.broker_api_credentials?.clientId
 
         const url = PANCH_PAISA_CUSTOMER_GET_ALL_HOLDING;
-         const headers = PANCH_PAISA_HEADER(token);
+        const headers = PANCH_PAISA_HEADER(token);
 
-          const requestBody = {
+        const requestBody = {
             head: {
                 key: appKey
             },
@@ -607,7 +624,7 @@ const getPanchPaisaCustomerPortflioGetAllHoldings = async(userId) =>{
             }
         }
 
-          const response = await fetch(url, {
+        const response = await fetch(url, {
             method: "POST",
             headers: headers,
             body: JSON.stringify(requestBody),
@@ -616,51 +633,52 @@ const getPanchPaisaCustomerPortflioGetAllHoldings = async(userId) =>{
 
         const responseData = await response.json();
 
-        if(responseData?.body?.Message == "Success" ){
+        if (responseData?.body?.Message == "Success") {
             return responseData?.body?.Data
-        }else{
+        } else {
             return responseData
         }
     } catch (error) {
-         throw error;
+        throw error;
     }
 }
 
-const panchPaisaOrderBookMethod = async(userId) =>{
+const panchPaisaOrderBookMethod = async (userId) => {
     try {
         const accessToken = await dd_broker.findOne({
             where: { reg_id: userId, broker_name: "5PAISA" },
             raw: true
         });
-        
-  if (!accessToken) {
+
+        if (!accessToken) {
             throw new NotFoundError("Broker account not found.");
         }
         const token = accessToken?.broker_other_details?.accessToken;
         const appKey = accessToken?.broker_other_details?.Key;
         const clientCode = accessToken?.broker_api_credentials?.clientId
-        
+
         const url = PANCH_PAISA_CUSTOMER_ORDER_BOOK;
         const headers = PANCH_PAISA_HEADER(token);
 
-        const response = await fetch(url ,{
-            method: "POST",
-            headers: headers,
-            body: JSON.stringify(requestBody),
-            maxBodyLength: Infinity
-        })
 
-         const requestBody = {
+
+        const requestBody = {
             head: {
                 key: appKey
             },
             body: {
                 ClientCode: clientCode
             }
-        } 
-
-         const responseData = await response.json();
-        if (responseData?.status == true) {
+        }
+        const response = await fetch(url, {
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        })
+        const responseData = await response.json();
+        console.log("responseData", responseData);
+        if (responseData?.body?.Message == "Success") {
             return responseData;
         }
         else {
@@ -668,27 +686,198 @@ const panchPaisaOrderBookMethod = async(userId) =>{
         }
     } catch (error) {
         throw error;
-        
+
     }
 }
 
-const verifyOrderBookOfUser = async(userId) =>{
+const fetchOrderBookFromDb = async (userId) => {
     try {
-  
-        console.log("In verifyOrderBookOfUser", userId);
-        const api_order_book_details = await panchPaisaOrderBookMethod(userId);
-        console.log("api_order_book_details", api_order_book_details);
-        if(api_order_book_details?.body?.status == 0){
-              const db_order_book_details = await fetchOrderBookFromDb(userId);
-              const db_order_book_details_set = new Set(db_order_book_details.map(order => `${order.uniqueorderid}-${order.status}`));
+        const todayDate = new Date();
+        const previousDate = new Date(moment().subtract(1, 'days').format("YYYY-MM-DD"));
 
-              
+        const db_order_book_details = await dd_panch_paisa_order_book.findAll({
+            where: {
+                reg_id: userId,
+                created_at: {
+                    [Op.gte]: previousDate,
+                    [Op.lte]: todayDate,
+                },
+            },
+            raw: true
+        });
+
+        return db_order_book_details;
+    } catch (error) {
+        console.error(error);
+        throw error;
+    }
+}
+
+const insertNew5PaisaOrderBookInDb = async (orderList, userId) => {
+    try {
+        const orderStatus = {
+            OPEN: "open",
+            CLOSED: "complete",
+            CANCELED: "cancelled",
+            REJECTED_BY_BROKER: "rejected",
+        }
+
+        let message = [];
+        if (!Array.isArray(orderList) || orderList.length === 0) return [];
+
+        const newOrderIds = orderList.map(order => order?.BrokerOrderId).filter(Boolean);
+        if (newOrderIds.length === 0) return [];
+
+        const todayDate = new Date();
+        const previousDate = new Date(moment().subtract(1, 'days').format("YYYY-MM-DD"));
+
+        const system_generated_order = await dd_orders.findAll({
+            where: {
+                order_user_id: userId,
+                broker_uid: { [Op.in]: newOrderIds }, isDeletedOrders: false
+            },
+            raw: true
+        });
+
+
+
+        const system_generated_order_ids_Set = new Set(system_generated_order.map(order => `${order.broker_uid}-${orderStatus[order.order_status]}`));
+
+        const system_generated_order_to_create = orderList.filter(order => system_generated_order_ids_Set.has(`${order?.BrokerOrderId}-${orderStatus[order?.OrderStatus]}`));
+        const user_generated_order_to_create = orderList.filter(order => !system_generated_order_ids_Set.has(`${order?.BrokerOrderId}-${orderStatus[order?.OrderStatus]}`));
+        const existingOrders = await dd_panch_paisa_order_book.findAll({
+            where: {
+                BrokerOrderId: { [Op.in]: newOrderIds },
+                created_at: {
+                    [Op.gte]: previousDate,
+                    [Op.lte]: todayDate,
+                },
+            },
+            attributes: ["id", "BrokerOrderId", "OrderStatus"],
+            raw: true
+        });
+
+
+
+        const existingOrdersSet = new Set(existingOrders.map(order => `${order.BrokerOrderId}-${order.OrderStatus}`));
+        const filterNewOrders = (order, creator) => {
+            return order
+                .filter(order => {
+                    return !existingOrdersSet.has(`${order.BrokerOrderId}-${order.OrderStatus}`);
+                })
+                .map(order => ({
+                    ahprocess: order?.AHProcess,
+                    afterhours: order?.AfterHours,
+                    atmarket: order?.AtMarket,
+                    averageprice: order?.AveragePrice,
+                    brokerorderid: order?.BrokerOrderId,
+                    brokerordertime: new Date(parseInt(order?.BrokerOrderTime.match(/\d+/)[0])),
+                    buysell: order?.BuySell,
+                    delvintra: order?.DelvIntra,
+                    disclosedqty: order?.DisClosedQty,
+                    exch: order?.Exch,
+                    exchorderid: order?.ExchOrderID,
+                    exchordertime: new Date(parseInt(order?.ExchOrderTime.match(/\d+/)[0])),
+                    exchtype: order?.ExchType,
+                    marketlot: order?.MarketLot,
+                    oldorderqty: order?.OldorderQty,
+                    orderrequestercode: order?.OrderRequesterCode,
+                    orderstatus: order?.OrderStatus,
+                    ordervalidupto: order?.OrderValidUpto,
+                    ordervalidity: order?.OrderValidity,
+                    parentbrokerorderid: order?.ParentBrokerOrderId || null,
+                    pendingqty: order?.PendingQty,
+                    qty: order?.Qty,
+                    rate: order?.Rate,
+                    reason: order?.Reason,
+                    remoteorderid: order?.RemoteOrderID,
+                    requesttype: order?.RequestType,
+                    sltriggerrate: order?.SLTriggerRate,
+                    sltriggered: order?.SLTriggered,
+                    smoprofitrate: order?.SMOProfitRate,
+                    smosllimitrate: order?.SMOSLLimitRate,
+                    smosltriggerrate: order?.SMOSLTriggerRate,
+                    smotrailingsl: order?.SMOTrailingSL,
+                    scripcode: order?.ScripCode,
+                    scripname: order?.ScripName,
+                    terminalid: order?.TerminalId,
+                    withsl: order?.WithSL,
+                    reg_id: userId, order_creator: creator
+                }))
+        }
+
+
+        const newUserOrders = filterNewOrders(user_generated_order_to_create, "USER");
+        const newSystemOrders = filterNewOrders(system_generated_order_to_create, "KOSH");
+        if (newUserOrders.length > 0) {
+            message.push(`This order generated by user : ${newUserOrders.map(o => o.BrokerOrderId).join(", ")}`)
+            await dd_panch_paisa_order_book.bulkCreate(newUserOrders);
+        }
+
+        if (newSystemOrders.length > 0) {
+            await dd_panch_paisa_order_book.bulkCreate(newSystemOrders);
+        }
+
+        return message;
+    } catch (error) {
+        throw error;
+    }
+}
+
+const verifyOrderBookOfUser = async (userId) => {
+    try {
+
+        const api_order_book_details = await panchPaisaOrderBookMethod(userId);
+        if (api_order_book_details?.body?.Message == 'Success') {
+            // const db_order_book_details = await fetchOrderBookFromDb(userId) || [];
+            // console.log("db_order_book_details", db_order_book_details?.body?.OrderBookDetail);
+            const db_order_book_details_set = new Set(api_order_book_details?.body?.OrderBookDetail.map(order => `${order.BrokerOrderId}-${order.OrderStatus}`));
+
+            if (api_order_book_details?.body) {
+                const newOrders = api_order_book_details.body.OrderBookDetail?.filter(
+                    order => !db_order_book_details_set.has(`${order.BrokerOrderId}-${order.OrderStatus}`)
+                );
+
+                const message = await insertNew5PaisaOrderBookInDb(newOrders, userId);
+                return message;
+            }
         }
 
     } catch (error) {
-         throw error;
+        throw error;
     }
 }
+
+const verifyPanchPaisaOrderBookforAllUser = async (real_trading_users) => {
+    try {
+        console.log("In verifyPanchPaisaOrderBook scheduler");
+        if (!real_trading_users || !Array.isArray(real_trading_users) || real_trading_users.length === 0) {
+            console.log("No users found for Panch Paisa.");
+            return;
+        }
+        for (const user of real_trading_users) {
+            const api_order_book_details = await panchPaisaOrderBookMethod(user.reg_id);
+            if (api_order_book_details?.body?.Message == 'Success') {
+                const db_order_book_details = await fetchOrderBookFromDb(user.reg_id);
+                const db_order_book_details_set = new Set(db_order_book_details?.body?.OrderBookDetail.map(order => `${order.BrokerOrderId}-${order.OrderStatus}`));
+
+                if (api_order_book_details?.body) {
+                    const newOrderBookDetails = api_order_book_details.body.OrderBookDetail?.filter(
+                        order => !db_order_book_details_set.has(`${order.BrokerOrderId}-${order.OrderStatus}`));
+                    const message = await insertNew5PaisaOrderBookInDb(newOrderBookDetails, user.reg_id);
+                    return message;
+                }
+            }
+        }
+    } catch (error) {
+        console.log("err in verifyPanchPaisaOrderBook", error);
+        throw error;
+    }
+}
+
+
+
+// verifyOrderBookOfUser(8261)
 
 module.exports = {
     panchPaisaPlaceOrder,
@@ -700,5 +889,7 @@ module.exports = {
     panchPaisaCancelVTTOrder,
     panchPaisaVttOrderList,
     panchPaisaFundsAndMargins,
-    getPanchPaisaCustomerPortflioGetAllHoldings
+    getPanchPaisaCustomerPortflioGetAllHoldings,
+    verifyOrderBookOfUser,
+    verifyPanchPaisaOrderBookforAllUser
 }

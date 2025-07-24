@@ -2,12 +2,14 @@ const { panchPaisaPlaceOrder, panchPaisaCancelOrder, panchPaisaIndividualOrderSt
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 const { convertToUnits } = require("../controllers/reuse/conversion");
+const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse } = require("../util/dto/panchPaisaResponseData");
 
 class PanchPaisaBroker extends BrokerInterface {
     constructor(userId) {
     super();
     this.userId = userId;
     this.brokerWebSocketController = require("../controllers/websocket/panchPaisaWebSocket/brokerWebSocketController")
+    this.brokerMethods = require("../controllers/brokerApis/5paisaApis/5paisaAPiMethod");
   }
 
    async webSocketOrderStatus(userId, options) {
@@ -26,15 +28,22 @@ class PanchPaisaBroker extends BrokerInterface {
     return await this.brokerPanchPaisaSocketController.startAngelOneSocketPrice();
   }
 
+  async verifyOrderBookofUser(userId){
+      return await this.brokerMethods.verifyOrderBookOfUser(userId);
+  }
 
 
 
 
   async placeOrder(order, options = {}) {
-    // Call Angel One API
     try {
       const placeOrderObject = create5paisaOrderObject(order, options);
-      return await panchPaisaPlaceOrder(placeOrderObject, order);
+      const response =  await panchPaisaPlaceOrder(placeOrderObject, order);
+      const formatResponse =   placeOrderResponseDTO(response)
+      return formatResponse;
+      // modifiedresponsse = file(response)
+      // return modifiedresponsse
+
     } catch (error) {
       throw error;
     }
@@ -43,7 +52,10 @@ class PanchPaisaBroker extends BrokerInterface {
   async modifyOrder(order,options = {}){
     try {
         const modifyOrderObject = create5paisaModifyOrderObject(order,options);
-        return await panchPaisaModifyOrder(modifyOrderObject,order)
+        const response =  await panchPaisaModifyOrder(modifyOrderObject,order);
+        const formatResponse = modifyOrderResponseDTO(response)
+        return formatResponse;
+
     } catch (error) {
         throw error;
     }
@@ -56,7 +68,8 @@ class PanchPaisaBroker extends BrokerInterface {
             order_id,
             this.userId
         )
-        return cancelOrderResponse;
+        const formatResponse = cancelOrderResponseDTO(cancelOrderResponse)
+        return formatResponse;
     } catch (error) {
         throw error;
     }
@@ -71,7 +84,8 @@ class PanchPaisaBroker extends BrokerInterface {
         orderDetails.order_exchange == "NSE" ? "N" :"B",
         uniqueOrderId
       );
-      return orderStatusResponse;
+      const formatResponse = orderStatusResponseDTO(orderStatusResponse)
+      return formatResponse;
     } catch (error) {
       throw error;
     }
@@ -80,7 +94,10 @@ class PanchPaisaBroker extends BrokerInterface {
   async placeVttOrder(order,options){
     try {
       const vttOrderObject = createVttOrderObject(order,options)
-      return await  panchPaisaCreateVTTOrder(vttOrderObject,order)
+      const response =  await  panchPaisaCreateVTTOrder(vttOrderObject,order)
+      const formatResponse = gttPlaceOrderResponse(response)
+      return formatResponse;
+
     } catch (error) {
       throw error;
     }
@@ -89,7 +106,9 @@ class PanchPaisaBroker extends BrokerInterface {
   async modifyVttOrder(order,options){
     try {
       const vttOrderObject = modifyVttOrderObject(order, options);
-      return await panchPaisaModifyVTTOrder(vttOrderObject,order)
+      const response =  await panchPaisaModifyVTTOrder(vttOrderObject,order)
+      const formatResponse = gttModifyOrderResponse(response)
+      return formatResponse;
     } catch (error) {
        throw error;
     }
@@ -102,7 +121,8 @@ class PanchPaisaBroker extends BrokerInterface {
               this.userId,
               vttDetailsObj
             );
-        return cancelVttOrderResponse;
+      const formatResponse = gttCancelOrderResponse(cancelVttOrderResponse)
+        return formatResponse;
     } catch (error) {
        throw error;
     }
@@ -115,7 +135,8 @@ class PanchPaisaBroker extends BrokerInterface {
         this.userId,
         gtt_order_id
       )
-      return gttDetails;
+      const formatResponse = gttGetOrderResponse(gttDetails)
+      return formatResponse;
     } catch (error) {
        throw error;
     }
@@ -123,7 +144,9 @@ class PanchPaisaBroker extends BrokerInterface {
 
   async getFundsAndMargin() {
     try {
-      return await panchPaisaFundsAndMargins(this.userId)
+      const FundMarginResponse =  await panchPaisaFundsAndMargins(this.userId)
+      const formatResponse = gttGetOrderResponse(FundMarginResponse);
+      return formatResponse; 
     } catch (error) {
       throw error
     }

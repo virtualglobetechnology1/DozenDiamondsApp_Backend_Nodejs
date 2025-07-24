@@ -117,7 +117,7 @@ const get5paisaCustomerAccessToken = async (req, res) => {
                 Key: Key
             },
             body: {
-                RequestToken: JSON.parse(existingResponse?.broker_other_details)?.requestToken,
+                RequestToken: existingResponse?.broker_other_details?.requestToken,
                 EncryKey: EncryKey,
                 UserId: UserId
             }
@@ -130,6 +130,7 @@ const get5paisaCustomerAccessToken = async (req, res) => {
                 {
                     broker_other_details: {
                         accessToken: data?.body?.AccessToken,
+                        Key:Key
                     },
                 },
                 {
