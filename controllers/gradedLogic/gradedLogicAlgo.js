@@ -1,7 +1,7 @@
-const TradingService = require("../../broker/tradingService");
 const { gradedLogicQueue } = require("../../checkQueue");
+const { dd_fcm_token } = require("../../models/firebase/ddFCMTokenModel");
 const { dd_orders } = require("../../models/order/orderModel");
-const { createOrder } = require("../order/orderMethods");
+const { sendPushNotification } = require("../../services/pushNotificationService");
 
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const { sendGenericWSMessageToUser } = require("../websocket/internalWebSocketController");
@@ -56,14 +56,25 @@ const gradedLogicToSellOrder = async (orderDetails) => {
     if (!isOrderExecuted && !isOrderCancelled) {
       if (convertToUnits(currentSteps) > convertToUnits(numberOfSteps)) {
         const userId = orderObject.order_user_id;
-        // send notification to user that your number of steps over, please update your minimum limit price and time
 
         const gradedLogicObject = {
           type: getTypeOfOrder(orderObject),
           orderId: orderObject.order_id,
-          message: "Your number of steps is over, please update your minimum limit price and time in minutes"
+          message: "Order is not executed, please update your minimum limit price and time in minutes"
         }
+        // send notification to user that your number of steps over, please update your minimum limit price and time
+        const fcmTokenDetails = await dd_fcm_token.findOne({
+          where: { fcm_user_id: userId },
+          order: [["created_at", "DESC"]],
+          attributes: ["fcm_token"],
+          raw: true,
+        });
 
+        await sendPushNotification(
+          [fcmTokenDetails?.fcm_token],
+          gradedLogicObject.type,
+          gradedLogicObject.message
+        );
         await sendGenericWSMessageToUser(genericWs, userId, gradedLogicObject);
         return;
       }
@@ -114,14 +125,26 @@ const gradedLogicTBuyOrder = async (orderDetails) => {
     if (!isOrderExecuted && !isOrderCancelled) {
       if (convertToUnits(currentSteps) > convertToUnits(numberOfSteps)) {
         const userId = orderObject.order_user_id;
-        // send notification to user that your number of steps over, please update your minimum limit price and time
 
         const gradedLogicObject = {
           type: getTypeOfOrder(orderObject),
           orderId: orderObject.order_id,
-          message: "Your number of steps is over, please update your minimum limit price and time in minutes"
+          message: "Order is not executed, please update your minimum limit price and time in minutes"
         }
 
+        // send notification to user that your number of steps over, please update your minimum limit price and time
+        const fcmTokenDetails = await dd_fcm_token.findOne({
+          where: { fcm_user_id: userId },
+          order: [["created_at", "DESC"]],
+          attributes: ["fcm_token"],
+          raw: true,
+        });
+
+        await sendPushNotification(
+          [fcmTokenDetails?.fcm_token],
+          gradedLogicObject.type,
+          gradedLogicObject.message
+        );
         await sendGenericWSMessageToUser(genericWs, userId, gradedLogicObject);
         return;
       }
