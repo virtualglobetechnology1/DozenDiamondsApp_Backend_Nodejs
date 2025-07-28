@@ -16,6 +16,7 @@ const {
   handleGoogleAuthentication,
   registerWebUser,
   loginWebUser,
+  handleAppleAuthenication,
 } = require("../../controllers/user/loginController");
 
 const {
@@ -76,6 +77,8 @@ userRoute.post("/login", logInLimiter, auth, userLogin);
 userRoute.post("/web-login", logInLimiter, verifyWebToken, loginWebUser);
 
 userRoute.post("/auth/google", auth, handleGoogleAuthentication);
+
+userRoute.post("/auth/apple" , auth , handleAppleAuthenication );
 
 userRoute.post("/generateMpin", auth, generateMpin);
 
