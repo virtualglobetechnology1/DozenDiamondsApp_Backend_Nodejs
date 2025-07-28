@@ -82,7 +82,7 @@ const create_user_activity = async (
     data.act_title_color = act_title_color || "#4CAF50";
     data.act_level = act_level;
     data.recent_run = recentRun?.dataValues?.recent_run_id;
-    console.log("here is the data", data);
+    
     let userActivityData = await dd_user_activity.create(data);
 
     // sendWhatsAppMessage("918600264697", {...data,username:userDetails.reg_username});
