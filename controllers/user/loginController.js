@@ -1199,6 +1199,7 @@ const handleGoogleAuthentication = async (req, res) => {
         reg_mpin_exist: !!user.reg_mpin,
         reg_account_status: user.reg_account_status,
         broker_admin: user.broker_admin,
+        token: accessToken
       }
     );
   } catch (error) {
@@ -1395,6 +1396,7 @@ const handleAppleAuthenication = async (req, res) => {
         reg_mpin_exist: !!user.reg_mpin,
         reg_account_status: user.reg_account_status,
         broker_admin: user.broker_admin,
+        token: accessToken
       }
     );
 
