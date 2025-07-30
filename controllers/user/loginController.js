@@ -1326,12 +1326,13 @@ const handleAppleAuthenication = async (req, res) => {
       }
     }
 
-    const payload = {
-      reg_email: user.reg_email,
-      reg_id: user.reg_id
-    }
+      const userIp = getClientIp(req);
+     const jwtToken = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
 
-    const accessToken = generateLoginToken(payload)
+    const accessToken = generateLoginToken(jwtToken)
 
     if (fcm_token) {
       try {
