@@ -1,6 +1,5 @@
 const {
   errorResponse,
-  successResponse,
   InternalServerError,
 } = require("../errorhandler/responseHandler");
 const {
@@ -13,8 +12,7 @@ const {
   calculateLadderNumberOfStepsBelow,
 } = require("../calculations/calculations");
 const { dd_orders } = require("../../models/order/orderModel");
-const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { dd_stock } = require("../../models/stock/stockModel");
+const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 const updateLadderStatusParameters = async (
   ladderId,
   ladderCashGain,
@@ -253,25 +251,9 @@ const updateLadderTimeToRecoverInMonth = async (lad_id) => {
       throw new Error("Ladder details not found");
     }
 
-    let currentStockPrice;
-    if (ladderDetails?.lad_trading_mode == "SIMULATION-PAPER") {
-      const userStock = await dd_user_stock.findOne({
-        where: {
-          us_ticker_id: ladderDetails?.lad_ticker_id,
-          user_id: ladderDetails?.lad_user_id,
-        },
-        attributes: ["us_simulated_price"],
-        raw: true,
-      });
-      currentStockPrice = convertToCurrency(userStock?.us_simulated_price);
-    } else {
-      const userStock = await dd_stock.findOne({
-        where: { ticker_id: ladderDetails?.lad_ticker_id },
-        attributes: ["ticker_price"],
-        raw: true,
-      });
-      currentStockPrice = convertToCurrency(userStock?.ticker_price);
-    }
+    const tickerData = { tickerId: ladderDetails.lad_ticker_id }
+    const currentStockPrice = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, ladderDetails.lad_user_id);
+   
     console.log("currentStockPrice", currentStockPrice);
     const estimated_extra_cash_per_month =
       calculateUpdatedEstimatedCashPerMonth(

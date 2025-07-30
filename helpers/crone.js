@@ -9,6 +9,7 @@ const { dd_stock } = require("../models/stock/stockModel");
 const moment = require("moment");
 const { HOLIDAYS_2025 } = require("../controllers/brokerApis/angelOneApis/angelOneApiConstant");
 const node_cron = require("node-cron");
+const { getLatestStockPrice } = require("../controllers/stock/stockMethods");
 
 const convertToTimeZone = (date, timeZone) => {
   const localDate = new Date(date.toLocaleString("en-US", { timeZone }));
@@ -235,10 +236,13 @@ module.exports = {
 
           if (!HOLIDAYS_2025[formattedTodayDate] && moment(today).day() !== 0 && moment(today).day() !== 6) {
             // current day is not holiday
-            const stockList = await dd_stock.findAll({ attributes: ["dd_stock_id", "stock_security_code", "ticker_price", "previous_close"] });
+            const stockList = await dd_stock.findAll({ attributes: ["ticker_id", "dd_stock_id", "stock_security_code", "ticker_price", "previous_close", "ticker_name", "ticker_exchange"] });
+
             for (const stock of stockList) {
-              const updateObj = { previous_close: stock.ticker_price }
-              await dd_stock.update(updateObj, { where: { dd_stock_id: stock.dd_stock_id } })
+              const tickerDetails = { tickerId: stock.ticker_id, ticker: stock.ticker_name, exchange: stock.ticker_exchange }
+              const latestPrice = await getLatestStockPrice(tickerDetails);
+              const updateObj = { previous_close: latestPrice ?? stock.ticker_price };
+              await dd_stock.update(updateObj, { where: { dd_stock_id: stock.dd_stock_id } });
             }
           }
 

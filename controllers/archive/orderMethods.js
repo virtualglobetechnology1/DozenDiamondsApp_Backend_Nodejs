@@ -85,6 +85,7 @@ const {
 const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 const { updateNumberOfTradesCountOfLadder } = require("../order/orderMethods.js");
+const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -730,33 +731,19 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
       let stockName = null;
       let ladDefaultBuySellQuantity = null;
 
-      const getMarketOrSimulatedPrice = async (trading_mode) => {
-        const currentPrice = await dd_selected_stocks.findOne({
-          where: {
-            ss_reg_id: userId,
-            ss_ticker_id: tickerId,
-          },
-          raw: true,
-        });
-
-        const latestPrice = await dd_stock.findOne({
-          where: { ticker_id: tickerId },
-          raw: true,
-        });
-
-        return trading_mode == "SIMULATION-PAPER"
-          ? currentPrice.ss_simulated_price
-          : latestPrice?.ticker_price;
-      };
-
       let simulatedOrMarketPrice = null;
 
       if (laders) {
         tickerName = laders[0].lad_ticker;
         tickerId = laders[0].lad_ticker_id;
-        simulatedOrMarketPrice = await getMarketOrSimulatedPrice(
-          laders[0].lad_trading_mode
-        );
+
+        if (laders[0].lad_trading_mode == "SIMULATION-PAPER") {
+          simulatedOrMarketPrice = await getUserSimulatedPrice(laders[0].lad_ticker_id, userId);
+        } else {
+          const tickerDetails = { tickerId: laders[0].lad_ticker_id, ticker: laders[0].lad_ticker, exchange: laders[0].lad_exchange }
+          simulatedOrMarketPrice = await getLatestStockPrice(tickerDetails);
+        }
+
         openPrice =
           productType === "LIMIT" ? limitPrice : simulatedOrMarketPrice;
         ladDefaultBuySellQuantity = laders[0].lad_default_buy_sell_quantity;
@@ -1106,28 +1093,12 @@ const executeOrderForSimulation = async (
       tradingMode: tradingMode,
     };
 
-    // Access price
-    const stockData = await dd_selected_stocks.findOne({
-      where: {
-        ss_reg_id: orderObject.order_user_id,
-        ss_ticker_id: orderObject.order_ticker_id,
-      },
-      raw: true,
-    });
-
-    const latestprice = await dd_stock.findOne({
-      where: { ticker_id: orderObject.order_ticker_id },
-      attributes: ["ticker_price"],
-      raw: true,
-    });
-
     let price;
-
-    // Determine which price to use based on the trading mode
     if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-      price = latestprice.ticker_price; // Use the broker-provided price
+      const tickerDetails = { tickerId: orderObject.order_ticker_id, ticker: orderObject.order_stock_name, exchange: orderObject.order_exchange }
+      price = await getLatestStockPrice(tickerDetails);
     } else if (tradingMode === "SIMULATION-PAPER") {
-      price = stockData.ss_simulated_price; // Use the simulated price
+      price = await getUserSimulatedPrice(orderObject.order_ticker_id, orderObject.order_user_id);
     }
 
     console.log("Selected Price:", price, orderObject);

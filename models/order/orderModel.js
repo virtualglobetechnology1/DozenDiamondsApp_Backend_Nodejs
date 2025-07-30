@@ -126,7 +126,10 @@ const dd_orders = sequelizeInstance.define(
         "PARTIAL_NO_FOLLOW_UP",
         "Cash_holding_order",
         "FomoBuyOrder",
-        "FomoSellOrder"
+        "FomoSellOrder",
+        "ADD_CASH",
+        "WITHDRAW_CASH",
+        "MODIFY_TARGET",
       ),
       allowNull: false,
       defaultValue: "Buy&Sell",

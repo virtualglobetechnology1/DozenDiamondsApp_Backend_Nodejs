@@ -79,6 +79,8 @@ const {
   handleSubscriptionExpiryNotification,
   webinarOtpQueue,
   getOtpFromRedis,
+  gradedLogicQueue,
+  getGradedOrderFromRedis,
 } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
@@ -120,6 +122,7 @@ const {
 const {
   scheduleUpdateOfTickerListInDBCron,
 } = require("./controllers/cronScheduler/updateTickerListDB");
+const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
 
 app.use(express.json());
 
@@ -503,6 +506,29 @@ webinarOtpQueue.process(async (job) => {
     return;
   } catch (error) {
     console.error("Error in webinarOtpQueue :", error);
+  }
+});
+
+gradedLogicQueue.process(async (job) => {
+  try {
+    const jobId = job.id;
+    const orderData = await getGradedOrderFromRedis(jobId);
+
+    if (!orderData) {
+      console.warn(`Graded logic order data not found for job ID: ${jobId}`);
+      return;
+    }
+
+    orderData.currentNumberOfSteps = (parseInt(orderData.currentNumberOfSteps) || 0) + 1;
+    if (orderData.order_type == "SELL") {
+      await gradedLogicToSellOrder(orderData);
+    } else {
+      await gradedLogicTBuyOrder(orderData);
+    }
+
+    console.log(`Graded logic processed for order ID: ${jobId}`);
+  } catch (error) {
+    console.error(`Error processing graded logic queue job ID ${job?.id}:`, error);
   }
 });
 
