@@ -63,6 +63,7 @@ const { dd_run } = require("../../models/run/runModel.js");
 const { default: Redis } = require("ioredis");
 const { redisOptions } = require("../../util/redisConfig");
 
+
 const redis = new Redis(redisOptions);
 
 
@@ -1085,24 +1086,46 @@ const handleGoogleAuthentication = async (req, res) => {
       raw: true,
     });
 
+
+
     if (user && !user.reg_email_verify) {
+        
+      if(user.reg_email.endsWith('@privaterelay.appleid.com') && user.reg_sms_verify == 0){
+        await dd_registrations.update(
+          {reg_sms_verify : true , 
+            reg_email_verify:true
+          },
+          {where:{ reg_id :user.reg_id}}
+        )
+      }else{
+
       await dd_registrations.update(
         { reg_email_verify: true },
         { where: { reg_id: user.reg_id } }
       );
     }
-
-
+      
+    }
 
     console.log("user", user)
     if (!user) {
       // Register user
+      if(payload.email.endsWith("@privaterelay.appleid.com")){
+        user = await dd_registrations.create({
+          reg_username: payload.name,
+        reg_email: payload.email,
+        reg_email_verify: true,
+        reg_sms_verify:true,
+        reg_password: "",
+        })
+      } else{
       user = await dd_registrations.create({
         reg_username: payload.name,
         reg_email: payload.email,
         reg_email_verify: true,
         reg_password: "",
       });
+    
 
       // Initialize trading account and configurations
       const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
@@ -1193,7 +1216,8 @@ const handleGoogleAuthentication = async (req, res) => {
         token: accessToken
       }
     );
-  } catch (error) {
+  } 
+}catch (error) {
     return errorResponse(
       res,
       500,
@@ -1262,6 +1286,17 @@ const handleAppleAuthenication = async (req, res) => {
     let isNewUser = false
     if (user) {
       if (applepayload.email_verified && !user.reg_email_verify) {
+         if(user.reg_email.endsWith('@privaterelay.appleid.com') && user.reg_sms_verify == 0){
+          await dd_registrations.update(
+            {
+                reg_sms_verify : true,
+                reg_email_verify : true        
+            },
+            {
+              where : {reg_id : user.reg_id}
+            }
+          )
+         }else{
         await dd_registrations.update({
           reg_email_verify: 1
         }, {
@@ -1270,18 +1305,29 @@ const handleAppleAuthenication = async (req, res) => {
           }
         })
       }
+    }
 
       user = await dd_registrations.findByPk(user.reg_id)
     } else {
       const t = await sequelizeInstance.transaction()
 
       try {
+        if(payload.email.endsWith("@privaterelay.appleid.com")){
+           user = await dd_registrations.create({
+          reg_username:"",
+          reg_email: applepayload.email,
+          reg_email_verify: applepayload.email_verified,
+          reg_password: "",
+          reg_sms_verify:true
+        }, { transaction: t })
+        }else{
         user = await dd_registrations.create({
           reg_username:"",
           reg_email: applepayload.email,
           reg_email_verify: applepayload.email_verified,
           reg_password: ""
         }, { transaction: t })
+      }
         const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"]
 
         const existingCount = await dd_recent_run.count({
