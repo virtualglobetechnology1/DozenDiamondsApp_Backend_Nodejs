@@ -7,10 +7,13 @@ const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, o
 class PanchPaisaBroker extends BrokerInterface {
     constructor(userId) {
     super();
+     console.log("userId",userId)
     this.userId = userId;
     this.brokerWebSocketController = require("../controllers/websocket/panchPaisaWebSocket/brokerWebSocketController")
     this.brokerMethods = require("../controllers/brokerApis/5paisaApis/5paisaAPiMethod");
   }
+
+ 
 
    async webSocketOrderStatus(userId, options) {
     return await this.brokerWebSocketController.panchPaisaWebSocketOrderStatus(
@@ -91,7 +94,7 @@ class PanchPaisaBroker extends BrokerInterface {
     }
   }
 
-  async placeVttOrder(order,options){
+  async placeGttOrder(order,options){
     try {
       const vttOrderObject = createVttOrderObject(order,options)
       const response =  await  panchPaisaCreateVTTOrder(vttOrderObject,order)
@@ -103,7 +106,7 @@ class PanchPaisaBroker extends BrokerInterface {
     }
   }
 
-  async modifyVttOrder(order,options){
+  async modifyGttOrder(order,options){
     try {
       const vttOrderObject = modifyVttOrderObject(order, options);
       const response =  await panchPaisaModifyVTTOrder(vttOrderObject,order)
@@ -114,7 +117,7 @@ class PanchPaisaBroker extends BrokerInterface {
     }
   }
 
-  async cancelVttOrder(orderToCancel){
+  async cancelGttOrder(orderToCancel){
     try {
       const vttDetailsObj = cancelVttOrderObject(orderToCancel);
       const cancelVttOrderResponse = await panchPaisaCancelVTTOrder(
@@ -128,13 +131,14 @@ class PanchPaisaBroker extends BrokerInterface {
     }
   }
 
-  async getVttOrderDetails(orderDetails){
+  async getGttOrderDetails(orderDetails){
     try {
       const gtt_order_id = orderDetails.broker_gtt_id;
       const gttDetails = await panchPaisaVttOrderList(
         this.userId,
         gtt_order_id
       )
+      console.log("gttDetails",gttDetails)
       const formatResponse = gttGetOrderResponse(gttDetails)
       return formatResponse;
     } catch (error) {

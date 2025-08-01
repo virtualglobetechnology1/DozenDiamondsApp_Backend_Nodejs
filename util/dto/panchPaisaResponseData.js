@@ -1,5 +1,5 @@
 
-const { angelOnePlaceOrderDTO, angelOneModifyOrderDTO, angelOneCancelOrderDTO, angelOneOrderBookDTO, angelOneGTTPlaceOrderDTO, angelOneGTTModifyOrderDTO, angelOneGTTCancelOrderDTO, angelOneGTTGetOrderDTO } = require("./baseResponseData");
+const { angelOnePlaceOrderDTO, angelOneModifyOrderDTO, angelOneCancelOrderDTO, angelOneOrderBookDTO, angelOneGTTPlaceOrderDTO, angelOneGTTModifyOrderDTO, angelOneGTTCancelOrderDTO, angelOneGTTGetOrderDTO, angelOneOrderStatusDTO } = require("./baseResponseData");
 
 const mapInitialStatus = (status) => {
     switch (status) {
@@ -40,6 +40,24 @@ const parseFivePaisaDate = (dateStr) => {
     const timestamp = parseInt(match[1], 10);
     const date = new Date(timestamp);
     return date.toISOString().replace("T", " ").split(".")[0]; // Convert to "YYYY-MM-DD HH:mm:ss"
+};
+
+
+const parseOrderStatus = (status) => {
+  switch ((status)) {
+    case "Fully Executed":
+      return "complete";
+    case "partially executed":
+      return "partial";
+    case "cancelled":
+    case "rejected":
+      return "rejected";
+    case "Placed":
+    case "waiting in q on exch link":
+      return "open";
+    default:
+      return "unknown";
+  }
 };
 
 const placeOrderResponseDTO = (response, script = "UNKNOWN") => {
@@ -97,12 +115,12 @@ const orderBookResponseDTO = (response, script = "UNKNOW") => {
 }
 
 
-const orderStatusResponseDTO = (response, script = "UNKNOW") => {
+const  orderStatusResponseDTO = (response, script = "UNKNOW") => {
     const rawData = response?.body?.OrdStatusResLst?.[0] || {};
 
     const isSuccess = response?.head?.status === "0" &&
         response?.body?.Status == 0 &&
-        rawData?.OrderStatus;
+        rawData?.Status;
 
     const status = isSuccess;
 
@@ -127,8 +145,8 @@ const orderStatusResponseDTO = (response, script = "UNKNOW") => {
             unfilledshares: String(rawData?.PendingQty),
             orderid: String(rawData?.ExchOrderID),
             text: rawData?.Status || "",
-            status: rawData?.Status,
-            orderstatus: rawData?.Status,
+            status: parseOrderStatus(rawData?.Status),
+            orderstatus: parseOrderStatus(rawData?.Status),
             exchtime: parseFivePaisaDate(rawData?.ExchOrderTime),
             updatetime: parseFivePaisaDate(rawData?.ExchOrderTime),
             uniqueorderid: response?.uniqueorderid
@@ -179,7 +197,7 @@ const gttCancelOrderResponse = (response, script = "UNKNOW") => {
 
 const gttGetOrderResponse = (response, script = "UNKNOW") => {
     const status = response?.body?.Status === 0;
-    const rawData = response?.body?.vttOrders?.[0]
+    const rawData = response?.body?.VTTOrderData?.[0]
     return angelOneGTTGetOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",

@@ -25,12 +25,17 @@ class AngelOneBroker extends BrokerInterface {
     this.userId = userId;
     this.brokerWebSocketController = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
     this.brokerWebSocketService = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketService");
+    this.brokerMethods = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
   }
 
   async webSocketOrderStatus(userId, options) {
     return await this.brokerWebSocketController.angelOneWebsocketOrderStatus(
       userId
     );
+  }
+
+  async verifyOrderBookofUser(userId){
+      return await this.brokerMethods.verifyOrderBookOfUser(userId);
   }
 
   async restartWebSocket2POINT0(jwtToken, feedToken) {
@@ -64,6 +69,7 @@ class AngelOneBroker extends BrokerInterface {
     try {
       const placeOrderObject = createPlaceOrderObject(order, options);
       return await angelOnePlaceOrder(placeOrderObject, order);
+      
     } catch (error) {
       throw error;
     }
@@ -138,6 +144,7 @@ class AngelOneBroker extends BrokerInterface {
 
   async getGttOrderDetails(orderDetails) {
     try {
+      console.log("orderDetails",orderDetails)
       const gtt_order_id = orderDetails.broker_gtt_id;
       const rule_details_res = await angelOneListRuleMethod(
         this.userId,

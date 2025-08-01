@@ -109,28 +109,25 @@ const realTradingBroker = async (order) => {
         let executedPrice = null;
         let status = "Pending";
         const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
-        if (order_status == "PARTIALLY_CLOSED") {
+        console.log("orderDetailsRes",orderDetailsRes)
+
+         if (order_status == "PARTIALLY_CLOSED") {
             status = "Partially Executed";
-            executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
-        } else if (orderDetailsRes.status == "complete" || orderDetailsRes.orderstatus == "complete") {
+            executedUnits = orderType == "BUY" ? orderDetailsRes.data.filledshares : -orderDetailsRes.data.filledshares;
+        } else if (orderDetailsRes.data.status == "complete" || orderDetailsRes.data.orderstatus == "complete") {
             status = "Executed";
-            if (Math.abs(units) == convertToUnits(orderDetailsRes.filledshares)) {
-                executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
-            }
-            else if (Math.abs(units) < convertToUnits(orderDetailsRes.filledshares)) {
-                const filledUnits = Math.abs(units);
-                executedUnits = orderType == "BUY" ? convertToUnits(filledUnits) : -convertToUnits(filledUnits);
-            }
-        } else if (orderDetailsRes.status == "rejected") {
+            executedUnits = orderType == "BUY" ? orderDetailsRes.data.filledshares : -orderDetailsRes.data.filledshares;
+        } else if (orderDetailsRes.data.status == "rejected") {
             status = "Rejected";
         }
-        executedPrice = orderDetailsRes.averageprice;
+        executedPrice = orderDetailsRes.data.averageprice;
         return {
             executedUnits,
             executedPrice: executedPrice,
             orderType,
             status,
         };
+    
     } catch (error) {
         console.error("Error in realTradingBroker:", error);
         throw error;

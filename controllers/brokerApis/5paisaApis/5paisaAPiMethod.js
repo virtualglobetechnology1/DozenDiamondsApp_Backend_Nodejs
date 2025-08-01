@@ -1,12 +1,13 @@
 const moment = require("moment");
 const { Op } = require("sequelize");
-const { v4: uuidv4 } = require("uuid");
+const ShortUniqueId = require("short-unique-id");
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError, AuthorizationError } = require("../../errorhandler/responseHandler");
 const { dd_orders } = require("../../../models/order/orderModel");
 const { PANCH_PAISA_CUSTOMER_PLACE_ORDER, PANCH_PAISA_CUSTOMER_MODIFY_ORDER, PANCH_PAISA_CUSTOMER_CANCEL_ORDER, PANCH_PAISA_CUSTOMER_ORDER_STATUS, PANCH_PAISA_CUSTOMER_VTT_ORDER, PANCH_PAISA_CUSTOMER_MARKET_SNAPSHOT, PANCH_PAISA_CUSTOMER_MODIFY_VTT_ORDER, PANCH_PAISA_CUSTOMER_CANCEL_VTT_ORDER, PANCH_PAISA_CUSTOMER_GET_VTT_ORDER, PANCH_PAISA_CUSTOMER_FUNDS_AND_MARGIN, PANCH_PAISA_CUSTOMER_GET_ALL_HOLDING, PANCH_PAISA_CUSTOMER_ORDER_BOOK } = require('./5paisaApiConstant');
 const { dd_panch_paisa_order_book } = require("../../../models/PanchPaisaOrderBook/panchPaisaOrderBook");
+const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
 
 const PANCH_PAISA_HEADER = (token) => {
     return {
@@ -14,6 +15,8 @@ const PANCH_PAISA_HEADER = (token) => {
         'Authorization': `bearer ${token}`
     }
 }
+
+
 const panchPaisaPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
         console.log("orderObject___", orderObject)
@@ -42,7 +45,7 @@ const panchPaisaPlaceOrder = async (placeOrderObject, orderObject) => {
 
         const url = PANCH_PAISA_CUSTOMER_PLACE_ORDER;
         const headers = PANCH_PAISA_HEADER(token)
-        const remoteOrderId = uuidv4();
+        const remoteOrderId = uid.rnd();
         const requestBody = {
             head: {
                 key: appKey
@@ -68,25 +71,29 @@ const panchPaisaPlaceOrder = async (placeOrderObject, orderObject) => {
             maxBodyLength: Infinity
         });
 
+         
+
         if (!response.ok) {
             throw new InternalServerError(`Error: ${response.statusText}`);
         }
 
         const responseData = await response.json();
+
+
         if (responseData?.body?.Message == "Success") {
             const orderStatusResponse = await panchPaisaIndividualOrderStatus(orderObject?.order_user_id, orderObject?.order_exchange, remoteOrderId)
             const exchangeOrderId = orderStatusResponse?.body?.OrdStatusResLst?.[0]?.ExchOrderID;
-
-            if (orderObject && exchangeOrderId) {
-                orderObject.broker_order_id = exchangeOrderId;
+            console.log("exchangeOrderId",exchangeOrderId)
+            
+                orderObject.broker_order_id = String(exchangeOrderId);
                 orderObject.broker_uid = remoteOrderId
                 const order = await dd_orders.create(orderObject);
+                console.log("Created Panch Paisa Order" ,order)
                 if (!orderObject.order_original_id) {
                     await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
                 }
                 return responseData;
-            }
-            return responseData;
+           
         } else {
             return responseData
         }
@@ -94,6 +101,8 @@ const panchPaisaPlaceOrder = async (placeOrderObject, orderObject) => {
         throw error;
     }
 }
+
+
 
 
 const panchPaisaModifyOrder = async (modifyOrderObject, orderObject) => {
@@ -199,8 +208,9 @@ const panchPaisaCancelOrder = async (orderid, userID) => {
 
 const panchPaisaIndividualOrderStatus = async (userID, Exchange, uniqueorderid) => {
     try {
+        console.log("panchPaisaIndividualOrderStatus", userID, Exchange, uniqueorderid)
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "5PAISA" }, raw: true })
-
+      
         const token = accessToken?.broker_other_details?.accessToken;
         const appKey = accessToken?.broker_other_details?.Key;
         const clientCode = accessToken?.broker_api_credentials?.clientId
@@ -216,7 +226,7 @@ const panchPaisaIndividualOrderStatus = async (userID, Exchange, uniqueorderid) 
                 ClientCode: clientCode,
                 OrdStatusReqList: [
                     {
-                        Exch: Exchange,
+                        Exch: Exchange == "NSE" ? "N" : "B",
                         RemoteOrderID: uniqueorderid
                     }
                 ]
@@ -232,14 +242,12 @@ const panchPaisaIndividualOrderStatus = async (userID, Exchange, uniqueorderid) 
             maxBodyLength: Infinity
         })
 
-        if (!response.ok) {
-            throw new Error(`Error: ${response.statusText}`);
-        }
 
         const responseData = await response.json();
+        console.log("responseData",responseData , responseData?.body?.OrdStatusResLst)
         responseData.uniqueorderid = uniqueorderid;
-        if (responseData?.status == true) {
-            return responseData;
+        if (responseData?.body?.Status == 0) {
+            return responseData ;
         } else {
             // await handleAngelOneErrorStatus(responseData);
         }
@@ -266,7 +274,8 @@ const panchPaisaCreateVTTOrder = async (vttDetails, orderObject) => {
         const token = accessToken?.broker_other_details?.accessToken;
         const appKey = accessToken?.broker_other_details?.Key;
         const clientCode = accessToken?.broker_api_credentials?.clientId
-        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: orderObject.order_exchange, ticker: orderObject.order_ticker_id }, raw: true });
+        console.log("orderObject",orderObject)
+        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: orderObject.order_exchange, ticker_id: orderObject.order_ticker_id }, raw: true });
         if (stockDetails == null) {
             throw new NotFoundError("Stock not found.");
         }
@@ -592,9 +601,9 @@ const panchPaisaFundsAndMargins = async (userId) => {
 
         const responseData = await response.json();
         console.log("responseData", responseData);
-        if (responseData?.head?.statusDescription == "Success") {
-            return responseData?.body?.EquityMargin
-        }
+        // if (responseData?.head?.statusDescription == "Success") {
+        //     return responseData?.body?.EquityMargin
+        // }
 
     } catch (error) {
         throw error;
@@ -876,8 +885,6 @@ const verifyPanchPaisaOrderBookforAllUser = async (real_trading_users) => {
 }
 
 
-
-// verifyOrderBookOfUser(8261)
 
 module.exports = {
     panchPaisaPlaceOrder,

@@ -1,3 +1,4 @@
+const { messaging } = require("firebase-admin");
 const { error } = require("winston");
 
 const angelOnePlaceOrderDTO = ({
@@ -89,7 +90,16 @@ const angelOneFundAndMarginDTO = ({
 }) => {
     return { status , message , errorcode , data}
 }
-module.exports = { angelOneGTTGetOrderDTO ,angelOnePlaceOrderDTO ,angelOneModifyOrderDTO ,angelOneCancelOrderDTO ,angelOneOrderBookDTO ,angelOneOrderStatus ,angelOneGTTPlaceOrderDTO ,angelOneGTTModifyOrderDTO , angelOneGTTCancelOrderDTO , angelOneFundAndMarginDTO}
+
+const angelOneOrderStatusDTO = ({
+    status = false,
+    message = "",
+    errorcode = "",
+    data = {}
+}) => {
+    return { status , message , errorcode , data}
+}
+module.exports = { angelOneGTTGetOrderDTO ,angelOnePlaceOrderDTO ,angelOneModifyOrderDTO ,angelOneCancelOrderDTO ,angelOneOrderBookDTO ,angelOneOrderStatus ,angelOneGTTPlaceOrderDTO ,angelOneGTTModifyOrderDTO , angelOneGTTCancelOrderDTO , angelOneFundAndMarginDTO , angelOneOrderStatusDTO}
 
 
 
