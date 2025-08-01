@@ -27,6 +27,8 @@ const TradingService = require("../../broker/tradingService");
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
+const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
+const { dd_stock } = require("../../models/stock/stockModel");
 
 const addFomoCash = async function (req, res) {
   try {
@@ -58,18 +60,28 @@ const addFomoCash = async function (req, res) {
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: lad_user_id };
       const traTradingService = new TradingService(user);
-      // await checkIsBrokerHasEnoughCash(new_cash_added, lad_user_id);
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
-      currentPrice = ltp_data.ltp;
+      currentPrice = convertToCurrency(ltp_data.ltp);
       if (new_cash_added > account_details.account_unallocated_cash) {
         throw new BadRequestError(
           "Cash Added should be smaller than Unallocated cash"
         );
       }
-    } else {
-      currentPrice = await findTickerPriceByLadIdFromDB(lad_user_id, lad_id);
+    }
+    else if (ladderDetails.lad_trading_mode == "SIMULATION-PAPER") {
+      currentPrice = await getUserSimulatedPrice(ladderDetails.lad_ticker_id, lad_user_id);
+      if (new_cash_added > account_details.account_unallocated_cash) {
+        throw new BadRequestError(
+          "Cash Added should be smaller than Unallocated cash"
+        );
+      }
+    }
+    else if (ladderDetails.lad_trading_mode == "REALTIME-PAPER") {
+      const stockDetails = await dd_stock.findOne({ attributes: ["ticker_id", "ticker_name", "ticker_exchange"], where: { ticker_id: ladderDetails.lad_ticker_id }, raw: true });
+      const tickerDetails = { tickerId: ladderDetails.lad_ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+      currentPrice = await getLatestStockPrice(tickerDetails);
       if (new_cash_added > account_details.account_unallocated_cash) {
         throw new BadRequestError(
           "Cash Added should be smaller than Unallocated cash"
@@ -138,9 +150,15 @@ const withdrawFomoCash = async function (req, res) {
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
-      currentPrice = ltp_data.ltp;
-    } else {
-      currentPrice = await findTickerPriceByLadIdFromDB(lad_user_id, lad_id);
+      currentPrice = convertToCurrency(ltp_data.ltp);
+    }
+    else if (ladderDetails.lad_trading_mode == "SIMULATION-PAPER") {
+      currentPrice = await getUserSimulatedPrice(ladderDetails.lad_ticker_id, lad_user_id);
+    }
+    else if (ladderDetails.lad_trading_mode == "REALTIME-PAPER") {
+      const stockDetails = await dd_stock.findOne({ attributes: ["ticker_id", "ticker_name", "ticker_exchange"], where: { ticker_id: ladderDetails.lad_ticker_id }, raw: true });
+      const tickerDetails = { tickerId: ladderDetails.lad_ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+      currentPrice = await getLatestStockPrice(tickerDetails);
     }
 
     await executePartialSellOrder(

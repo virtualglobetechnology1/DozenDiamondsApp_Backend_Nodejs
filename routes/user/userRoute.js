@@ -33,6 +33,7 @@ const {
 const {
   generateToken,
   generateWebToken,
+  refreshAccessToken
 } = require("../../auth/jwtJweEncryption");
 
 const {
@@ -65,6 +66,8 @@ const emailLimiter = rateLimit({
 });
 
 userRoute.post("/generateToken", generateToken);
+
+userRoute.post("/refresh-token", refreshAccessToken);
 
 userRoute.post("/generateWebToken", generateWebToken);
 
@@ -113,7 +116,7 @@ userRoute.post("/resendotp", emailLimiter, auth, forgetPassword);
 
 userRoute.post("/:id/phoneverify", auth ,smsVerify)
 
-userRoute.get("/:id/Sendsms" , auth,smsV)
+userRoute.post("/:id/Sendsms" , auth,smsV)
 
 
 userRoute.get("/jwt-test", generateToken);

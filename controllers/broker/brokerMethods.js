@@ -66,35 +66,11 @@ const placeLimitOrder = async (transactiontype, tradingsymbol, symboltoken, exch
     }
 }
 
-
-// const handleSimulatedBrokerOrders = async (userId, orderDetails) => {
-//     try {
-//         console.log("orderDetails", orderDetails)
-//         const symbol = await dd_ticker_list.findByPk(orderDetails.order_ticker_id, { raw: true })
-//         const tradingsymbol = symbol.ticker
-//         const symboltoken = orderDetails.order_stock_name
-//         const transactiontype = orderDetails.order_type
-//         const exchange = orderDetails.order_exchange
-//         const ordertype = 'LIMIT'
-//         const producttype = 'INTRADAY'
-//         const price = orderDetails.order_open_price
-//         const quantity = orderDetails.order_units
-
-//         const result = await placeSimulateOrder(userId, tradingsymbol, symboltoken, transactiontype, exchange, ordertype, producttype, price, quantity)
-
-//         return result
-//     }
-//     catch (error) {
-//         return { status: false, error: error }
-//     }
-// }
-
 const realTradingBroker = async (order) => {
     const {
         orderType,
         userId,
         broker_uid,
-        order_status,
         units,
     } = order;
 
@@ -109,15 +85,15 @@ const realTradingBroker = async (order) => {
         let executedPrice = null;
         let status = "Pending";
         const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
-        console.log("orderDetailsRes",orderDetailsRes)
-
-         if (order_status == "PARTIALLY_CLOSED") {
-            status = "Partially Executed";
-            executedUnits = orderType == "BUY" ? orderDetailsRes.data.filledshares : -orderDetailsRes.data.filledshares;
-        } else if (orderDetailsRes.data.status == "complete" || orderDetailsRes.data.orderstatus == "complete") {
+        if (orderDetailsRes?.status == "complete" || orderDetailsRes?.orderstatus == "complete") {
             status = "Executed";
-            executedUnits = orderType == "BUY" ? orderDetailsRes.data.filledshares : -orderDetailsRes.data.filledshares;
-        } else if (orderDetailsRes.data.status == "rejected") {
+            const orderUnits = convertToUnits(units);
+            const totalOfFilledAndUnfilledShares = convertToUnits(orderDetailsRes.filledshares) + convertToUnits(orderDetailsRes.unfilledshares);
+            const alreadyFilledShares = Math.abs(orderUnits) - totalOfFilledAndUnfilledShares;
+            const closeUnits = alreadyFilledShares + convertToUnits(orderDetailsRes.filledshares);
+            const filledUnits = Math.abs(convertToUnits(closeUnits));
+            executedUnits = orderType == "BUY" ? convertToUnits(filledUnits) : -convertToUnits(filledUnits);
+        } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }
         executedPrice = orderDetailsRes.data.averageprice;

@@ -10,6 +10,14 @@ const getActiveBrokers = async (req, res, next) => {
       attributes: ["broker_name"],
       where: { reg_id: userId },
     });
+    if(!brokerDetails){
+      console.log("No data here");
+       return res.status(200).send({
+      status: true,
+      message: "Broker Authorized Status",
+      data: { broker_status: false },
+    });
+    }
     req.brokerName = brokerDetails.broker_name || "AngelOne";
     next();
   } catch (err) {

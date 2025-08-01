@@ -54,10 +54,11 @@ const appleclient = jwksClient({
   jwksUri: 'https://appleid.apple.com/auth/keys',
 });
 const axios = require("axios");
-const { getClientIp, generateLoginToken } = require("../../util/token.js");
-const { convertPositionAngelOneCustomerPortfolio } = require("../brokerApis/angelOneApis/angelOneApiController.js");
-const { dd_run } = require("../../models/run/runModel.js");
+const { getClientIp, generateLoginToken, generateRefreshToken } = require("../../util/token.js");
+const { default: Redis } = require("ioredis");
+const { redisOptions } = require("../../util/redisConfig");
 
+const redis = new Redis(redisOptions);
 
 dotenv.config();
 const registerWebUser = async (req, res) => {
@@ -535,11 +536,10 @@ const userLogin = async (req, res) => {
       reg_id: user.reg_id,
       ip: userIp,
     };
-    console.log(userIp);
-    console.log(payload);
-
+    const result = await redis.rpush(user.reg_id, userIp);
     const accessToken = generateLoginToken(payload);
 
+    const refreshToken = generateRefreshToken(payload);
     console.log(accessToken);
 
     if (!user.reg_create_app_account == 0) {
@@ -560,30 +560,7 @@ const userLogin = async (req, res) => {
       password,
       process.env.SUPER_PASSWORD
     );
-    const phone_verified = user.reg_sms_verify === 1;
-    const email_verified = user.reg_email_verify === 1;
-
-    console.log("here is the phone_verified: ", phone_verified, email_verified);
-    if (!email_verified || !phone_verified) {
-
-      return res.status(200).json({
-        status: false,
-        message: !email_verified
-          ? "Please verify your email address"
-          : "Please verify your mobile number",
-        data: {
-          reg_id: user.reg_id,
-          reg_username: user.reg_username,
-          reg_mpin_exist: !!user.reg_mpin,
-          reg_email: user.reg_email,
-          reg_account_status: user.reg_account_status,
-          is_super: isSuperPasswordValid,
-          token: accessToken,
-          email_verified,
-          phone_verified,
-        }
-      });
-    }
+    
 
     if (!isSuperPasswordValid) {
       let isPasswordValid = "";
@@ -610,7 +587,30 @@ const userLogin = async (req, res) => {
         );
       }
     }
+const phone_verified = user.reg_sms_verify === 1;
+    const email_verified = user.reg_email_verify === 1;
 
+    console.log("here is the phone_verified: ", phone_verified, email_verified);
+    if (!email_verified || !phone_verified) {
+
+      return res.status(200).json({
+        status: false,
+        message: !email_verified
+          ? "Please verify your email address"
+          : "Please verify your mobile number",
+        data: {
+          reg_id: user.reg_id,
+          reg_username: user.reg_username,
+          reg_mpin_exist: !!user.reg_mpin,
+          reg_email: user.reg_email,
+          reg_account_status: user.reg_account_status,
+          is_super: isSuperPasswordValid,
+          token: accessToken,
+          email_verified,
+          phone_verified,
+        }
+      });
+    }
     const checkDetails = await dd_user_account_details.findOne({
       where: { account_user_id: user.reg_id, isAccountDetailsDeleted: false },
     });
@@ -709,6 +709,7 @@ const userLogin = async (req, res) => {
       reg_account_status: user.reg_account_status,
       broker_admin: user.broker_admin,
       token: accessToken,
+      refres_token: refreshToken,
       is_super: isSuperPasswordValid,
     });
   } catch (error) {
@@ -914,6 +915,8 @@ const validateMpin = async (req, res) => {
 
       if (!mpinExist) {
         await transaction.rollback();
+
+        console.log("In the line 912");
         return errorResponse(
           res,
           new BadRequestError(
@@ -948,24 +951,6 @@ const validateMpin = async (req, res) => {
             req.url
           );
         }
-        // return res.status(200).send({
-        //   status: true,
-        //   message: "M-PIN is validated successfully!",
-        //   success: {
-        //     description: "M-PIN validation successful",
-        //     suggestion: "You can now proceed with your request.",
-        //   },
-        // });
-      } else {
-        await transaction.rollback();
-        return res.status(400).send({
-          status: false,
-          message: "Invalid M-PIN. Please provide the correct M-PIN.",
-          error: {
-            description: "Invalid M-PIN",
-            suggestion: "Please ensure you have entered the correct M-PIN.",
-          },
-        });
       }
 
       // } else {

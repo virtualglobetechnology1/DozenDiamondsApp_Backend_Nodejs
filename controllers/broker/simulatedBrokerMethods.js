@@ -1,6 +1,7 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { convertToCurrency } = require("../reuse/conversion");
+const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
 
 const simulatedBroker = async (order) => {
   const {
@@ -13,34 +14,16 @@ const simulatedBroker = async (order) => {
     tradingMode,
   } = order;
 
-  // Determine if the order should be executed based on the order type
-
-  const priceData = await dd_user_stock.findOne({
-    attributes: ["us_simulated_price"],
-    where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false},
-    raw: true,
-  });
-
-  const ltpPriceData = await dd_stock.findOne({
-    attributes: ["ticker_price"],
-    where: { ticker_id: tickerId },
-    raw: true,
-  });
-
   let selectedPrice = null;
-
-  console.log("tradingMode__", tradingMode);
-
-  // Determine which price to use based on the trading mode
   if (tradingMode === "SIMULATION-PAPER") {
-    selectedPrice = priceData
-      ? convertToCurrency(priceData.us_simulated_price)
-      : null;
-  } else if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-    selectedPrice = ltpPriceData
-      ? convertToCurrency(ltpPriceData.ticker_price)
-      : null;
-  } else {
+    selectedPrice = await getUserSimulatedPrice(tickerId, userId);
+  }
+  else if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
+    const stockDetails = await dd_stock.findOne({ attributes: ["ticker_name", "ticker_exchange"], where: { ticker_id: tickerId }, raw: true });
+    const tickerDetails = { tickerId: tickerId, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+    selectedPrice = await getLatestStockPrice(tickerDetails);
+  }
+  else {
     throw new Error("Invalid trading mode specified");
   }
 
