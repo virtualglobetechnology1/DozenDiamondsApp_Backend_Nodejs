@@ -1,0 +1,40 @@
+Table,Column,Dev Type,Prod Type,Status
+customer_support_list,,,,Table Missing in PROD
+dd_new_ticker_list_backup,,,,Table Missing in PROD
+dd_new_ticker_list_clone,,,,Table Missing in PROD
+dd_new_ticker_list_test,,,,Table Missing in PROD
+dd_user_subscribed_plans,,,,Table Missing in PROD
+dd_web_contact_us,,,,Table Missing in PROD
+demo_schedule_log,,,,Table Missing in PROD
+otp_table,,,,Table Missing in PROD
+adsvideos,caption,varchar(200),varchar(255),Type Mismatch
+adsvideos,video,varchar(45),varchar(255),Type Mismatch
+adsvideos,vidnum,varchar(45),varchar(255),Type Mismatch
+adsvideos,picnum,varchar(45),varchar(255),Type Mismatch
+dd_broker_list,maximum_brokerage_cost_per_order,double,,Column Missing in PROD
+dd_broker_list,minimum_brokerage_cost_per_order,double,,Column Missing in PROD
+dd_ladders_implementation,estimated_extra_cash_per_month,decimal(15,4),decimal(10,2),Type Mismatch
+dd_orders,order_status,enum('CLOSED','CANCELED','PARTIALLY_CLOSED','OPEN','CANCELLED_BY_BROKER','REJECTED_BY_BROKER','CANCELLED_BY_SUBSCRIPTION'),enum('CLOSED','CANCELED','PARTIALLY_CLOSED','OPEN','CANCELLED_BY_BROKER','REJECTED_BY_BROKER'),Type Mismatch
+dd_orders_trades,ot_order_status,enum('OPEN','CLOSED','CANCELED','CANCELLED_BY_SUBSCRIPTION'),enum('OPEN','CLOSED','CANCELED'),Type Mismatch
+dd_razorpay_transactions,reg_id,bigint,,Column Missing in PROD
+dd_ticker_list,ticker_id,bigint,int,Type Mismatch
+dd_ticker_list,ticker_security_code,bigint,int,Type Mismatch
+dd_ticker_list,ticker_exchange,text,varchar(10),Type Mismatch
+dd_ticker_list,ticker_issuer_name,text,varchar(50),Type Mismatch
+dd_ticker_list,ticker,text,varchar(30),Type Mismatch
+dd_ticker_list,ticker_security_name,text,varchar(50),Type Mismatch
+dd_ticker_list,ticker_status,text,varchar(15),Type Mismatch
+dd_ticker_list,ticker_group,text,varchar(5),Type Mismatch
+dd_ticker_list,ticker_face_value,bigint,int,Type Mismatch
+dd_ticker_list,ticker_isin_no,text,varchar(30),Type Mismatch
+dd_ticker_list,ticker_industry,text,varchar(50),Type Mismatch
+dd_ticker_list,ticker_instrument,text,varchar(20),Type Mismatch
+dd_ticker_list,ticker_sector_name,text,varchar(60),Type Mismatch
+dd_ticker_list,ticker_industry_new_name,text,varchar(60),Type Mismatch
+dd_ticker_list,ticker_igroup_name,text,varchar(60),Type Mismatch
+dd_ticker_list,ticker_isubgroup_name,text,varchar(60),Type Mismatch
+dd_ticker_list,ltp_angle_one_present,bigint,tinyint,Type Mismatch
+dd_ticker_list,country,text,varchar(100),Type Mismatch
+dd_user_activity,updatedAt,datetime,,Column Missing in PROD
+dd_user_configurations,user_subscription_verified,enum('INACTIVE','ACTIVE','EXPIRED'),tinyint,Type Mismatch
+dd_user_question_response,response_timestamp,timestamp,datetime,Type Mismatch

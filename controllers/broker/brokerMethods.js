@@ -96,13 +96,14 @@ const realTradingBroker = async (order) => {
         } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }
-        executedPrice = orderDetailsRes.averageprice;
+        executedPrice = orderDetailsRes.data.averageprice;
         return {
             executedUnits,
             executedPrice: executedPrice,
             orderType,
             status,
         };
+    
     } catch (error) {
         console.error("Error in realTradingBroker:", error);
         throw error;

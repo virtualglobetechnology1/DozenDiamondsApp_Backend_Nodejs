@@ -6,9 +6,9 @@ class BrokerInterface {
   async restartWebSocket_2_POINT_0(token) {
     throw new Error("Method not implemented");
   }
-  async startAngelOneSocketPrice(userId) {
-    throw new Error("Method not implemented");
-  }
+  // async startAngelOneSocketPrice(userId) {
+  //   throw new Error("Method not implemented");
+  // }
 
   async placeOrder(order) {
     throw new Error("Method not implemented");

@@ -1,14 +1,24 @@
+const { dd_broker } = require("../models/broker/brokerModel");
 const BrokerFactory = require("./brokerFactory");
 
 class TradingService {
   constructor(user) {
-    this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
+    // dd_broker
+    this.broker = BrokerFactory.getBrokerInstance("5PAISA", user.userId);
   }
 
   async webSocketOrderStatus(userId, options) {
     try {
       return await this.broker.webSocketOrderStatus(userId, options);
     } catch (error) {
+      throw error;
+    }
+  }
+
+  async verifyOrderBookofUser(userId){
+    try{
+      return await this.broker.verifyOrderBookofUser(userId);
+    }catch (error) {
       throw error;
     }
   }
