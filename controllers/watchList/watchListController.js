@@ -182,8 +182,18 @@ const fetchStocksInWatchList = async (req, res) => {
           where: { ticker_security_code: wl_security_code },
           raw: true,
         });
-
         const stockDetails = await dd_stock.findOne({ attributes: ["ticker_id", "ticker_name", "ticker_exchange"], where: { ticker_id: tickerDetails?.ticker_id }, raw: true });
+        
+        if(!stockDetails){
+          return {
+            ...stock,
+            exchange: "Not Found",
+            issuer_name: "Not Found",
+            wl_ticker: "Not Found",
+            ticker_price: "Not Found",
+            tradingMode: tradingMode?.trading_mode
+          };
+        }
         const tickerData = { tickerId: tickerDetails?.ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
         const currentPrice = await getLatestStockPrice(tickerData);
 
