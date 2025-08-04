@@ -1,13 +1,26 @@
-{   
-    "_comment": "BSE data not avaliable and it is all in percentage",
-    "Transaction_Charges":{
-        "NSE": 0.00297,
-        "BSE": 0 
+{
+    "AngelOne": {
+        "_comment": "BSE data not avaliable and it is all in percentage",
+        "Transaction_Charges": {
+            "NSE": 0.00297,
+            "BSE": 0
+        },
+        "ST": 0.1,
+        "IPFT": 0.0001,
+        "GST": 18,
+        "Stamp_Duty": 0.015,
+        "SEBI_Chargers": 0.00001,
+        "Clearing_Charges": 0
     },
-    "ST": 0.1,
-    "IPFT": 0.0001,
-    "GST":18,
-    "Stamp_Duty":0.015,
-    "SEBI_Chargers": 0.00001,
-    "Clearing_Charges": 0
+    "PanchPaisa":{
+         "Transaction_Charges": {
+            "NSE": 0.00297,
+            "BSE": 0.00375
+        },
+         "STT":0.1,
+         "SEBI_Chargers":0.0001,
+          "GST": 18,
+          "Stamp_Duty":0.015
+
+    }
 }

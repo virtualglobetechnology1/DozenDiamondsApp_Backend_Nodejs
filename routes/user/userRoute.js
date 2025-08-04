@@ -81,6 +81,8 @@ userRoute.post("/web-login", logInLimiter, verifyWebToken, loginWebUser);
 
 userRoute.post("/auth/google", auth, handleGoogleAuthentication);
 
+userRoute.post("/auth/apple" , auth , handleAppleAuthenication );
+
 userRoute.post("/generateMpin", auth, generateMpin);
 
 userRoute.post("/validateMpin", auth, validateMpin);
