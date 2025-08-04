@@ -118,6 +118,7 @@ userRoute.post("/:id/phoneverify", auth ,smsVerify)
 
 userRoute.post("/:id/Sendsms" , auth,smsV)
 
+userRoute.post("/auth/apple" , auth , handleAppleAuthenication );
 
 userRoute.get("/jwt-test", generateToken);
 
