@@ -2772,17 +2772,12 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
 
   if (ladderDetails.lad_recent_order_id != null) {
     const updateOrderData = {};
-    updateOrderData.previous_ladder_order_id =
-      ladderDetails.lad_recent_order_id;
     updateOrderData.next_ladder_order_id = null;
 
     await dd_orders.update(updateOrderData, {
       where: { order_id: orderId },
     });
 
-    await dd_orders.update(updateOrderData, {
-      where: { order_id: orderId },
-    });
     await dd_orders.update(
       {
         next_ladder_order_id: orderId,
@@ -2800,7 +2795,6 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
     });
   } else {
     const updateOrderData = {};
-    updateOrderData.previous_ladder_order_id = null;
     updateOrderData.next_ladder_order_id = null;
 
     await dd_orders.update(updateOrderData, {
