@@ -15,6 +15,7 @@ const { dd_ladders_implementation } = require('../../../models/ladder/ladderMode
 const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtremeFluctuation');
 const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
 const { create_user_activity } = require('../../activity/activityMethods');
+const { adjustOrderPrice } = require('../../order/orderMethods');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
@@ -41,32 +42,63 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             duplicateOrderList.push(orderObject);
         } else {
             console.log("Going in angelOneWebsocketOrderStatus");
-            const isGreaterThan250 = orderObject.order_open_price >= 250;
-            if (isGreaterThan250) {
-                const orderIsBuy = orderObject.order_type == "BUY";
-                const difference = orderIsBuy
-                    ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
-                    : (
-                        0.05 -
-                        (convertToCurrency(orderObject.order_open_price) % 0.05)
-                    ).toFixed(2);
+              adjustOrderPrice(orderObject);
+            // const orderPrice = convertToCurrency(orderObject.order_open_price);
+            // const orderIsBuy = orderObject.order_type == "BUY";
+            // let tickSize = 0;
 
-                if (convertToCurrency(difference) != 0.05) {
-                    if (orderIsBuy) {
-                        const newPrice = (
-                            convertToCurrency(orderObject.order_open_price) -
-                            convertToCurrency(difference)
-                        ).toFixed(2);
-                        orderObject.order_open_price = newPrice;
-                    } else {
-                        const newPrice = (
-                            convertToCurrency(orderObject.order_open_price) +
-                            convertToCurrency(difference)
-                        ).toFixed(2);
-                        orderObject.order_open_price = newPrice;
-                    }
-                }
-            }
+            // if(orderObject.order_exchange == "NSE"){
+            //     if(orderPrice < 250 ) tickSize = 0.01;
+            //     else if(orderPrice < 1000) tickSize = 0.05;
+            //     else if(orderPrice < 5000) tickSize = 0.10;
+            //     else if(orderPrice < 10000) tickSize = 0.50;
+            //     else if(orderPrice < 20000) tickSize = 1.00;
+            //     else tickSize = 5.00;
+            // } else if(orderObject.order_exchange == "BSE"){
+            //     tickSize = orderPrice < 100 ? 0.01 :0.05
+            // }
+
+
+            // if(tickSize > 0){
+            //     let remainder = (orderPrice % tickSize).toFixed(2);
+            //     remainder = convertToCurrency(remainder);
+
+            //     if(orderIsBuy && remainder != tickSize){
+            //         const newPrice = (orderPrice - remainder).toFixed(2);
+            //         orderObject.order_open_price = newPrice;
+            //     }else if(!orderIsBuy && remainder != 0){
+            //         const newPrice = ( orderPrice + (tickSize - remainder)).toFixed(2);
+            //          orderObject.order_open_price = newPrice;
+            //     }
+                
+            // }
+
+            // const isGreaterThan250 = orderObject.order_open_price >= 250;
+            // if (isGreaterThan250) {
+            //     const orderIsBuy = orderObject.order_type == "BUY";
+            //     const difference = orderIsBuy
+            //         ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
+            //         : (
+            //             0.05 -
+            //             (convertToCurrency(orderObject.order_open_price) % 0.05)
+            //         ).toFixed(2);
+
+            //     if (convertToCurrency(difference) != 0.05) {
+            //         if (orderIsBuy) {
+            //             const newPrice = (
+            //                 convertToCurrency(orderObject.order_open_price) -
+            //                 convertToCurrency(difference)
+            //             ).toFixed(2);
+            //             orderObject.order_open_price = newPrice;
+            //         } else {
+            //             const newPrice = (
+            //                 convertToCurrency(orderObject.order_open_price) +
+            //                 convertToCurrency(difference)
+            //             ).toFixed(2);
+            //             orderObject.order_open_price = newPrice;
+            //         }
+            //     }
+            // }
 
             await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
 

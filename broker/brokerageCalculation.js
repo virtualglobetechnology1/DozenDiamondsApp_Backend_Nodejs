@@ -35,47 +35,106 @@ class BrokerageCalculator {
       );
     }
 
-    const minBrokerage = this.brokerDetails.minimum_brokerage_cost_per_order;
+    let minBrokerage = this.brokerDetails.minimum_brokerage_cost_per_order;
     const maxBrokerage = this.brokerDetails.maximum_brokerage_cost_per_order;
 
     const orderExecutionCost = units * price;
-    let brokerage = (orderExecutionCost * 0.1) / 100;
-    brokerage = Math.max(minBrokerage, Math.min(maxBrokerage, brokerage));
-    return this.twoDecimal(brokerage);
+    let brokerage;
+    if (this.brokerName == "5PAISA") {
+      brokerage = orderExecutionCost * 0.025
+      minBrokerage = Math.min(maxBrokerage, brokerage)
+      brokerage = Math.max(minBrokerage, Math.min(maxBrokerage, brokerage))
+      return this.twoDecimal(brokerage)
+    } else {
+      brokerage = (orderExecutionCost * 0.1) / 100;
+      console.log("minBrokerage", minBrokerage, maxBrokerage, "maxBrokerage")
+      brokerage = Math.max(minBrokerage, Math.min(maxBrokerage, brokerage));
+      return this.twoDecimal(brokerage);
+    }
   }
 
   taxCalculation(units, price, brokerage, isBuy) {
     const cost = units * price;
 
-    const stt = this.twoDecimal((cost * charges.ST) / 100);
-    const transactionCharges = this.twoDecimal(
-      (cost * charges.Transaction_Charges.NSE) / 100
-    );
-    const sebiCharges = this.twoDecimal((cost * charges.SEBI_Chargers) / 100);
-    let gstBase =
-      ((brokerage + transactionCharges + sebiCharges) * charges.GST) / 100;
-    let extraGst = isBuy ? 0 : (20 * 18) / 100; // GST on DP Charges for sell side
-    const gst = this.twoDecimal(gstBase + extraGst);
-    const ipft = this.twoDecimal((cost * charges.IPFT) / 100);
-    const stampOrDpCharges = this.twoDecimal(
-      isBuy ? (cost * charges.Stamp_Duty) / 100 : 20
-    );
+    if (this.brokerName == "5PAISA") {
+      const stt = this.twoDecimal((cost * charges.PanchPaisa.STT) /100)
 
-    const total = this.twoDecimal(
-      stt + transactionCharges + sebiCharges + gst + ipft + stampOrDpCharges
-    );
+      const transactionCharges = this.twoDecimal(
+        (cost * charges.PanchPaisa.Transaction_Charges.NSE) / 100
+      )
 
-    return {
-      stt,
-      transactionCharges,
-      sebiCharges,
-      gst,
-      ipft,
-      stampOrDpCharges,
-      total,
-    };
+      const sebiCharges = this.twoDecimal((cost * charges.PanchPaisa.SEBI_Chargers) / 100)
+      const stampOrDpCharges = this.twoDecimal((cost * charges.PanchPaisa.Stamp_Duty) / 100)
+      const gstBase = this.twoDecimal(brokerage +transactionCharges + sebiCharges);
+      const gst = this.twoDecimal((gstBase * charges.PanchPaisa.GST) / 100);
+    
+      const total = this.twoDecimal(
+        brokerage + stt + sebiCharges + transactionCharges + stampOrDpCharges + gst
+      )
+
+      return {
+        stt,
+        transactionCharges,
+        sebiCharges,
+        gst,
+        ipft:0,
+        stampOrDpCharges,
+        total
+      }
+    } else {
+
+
+      const stt = this.twoDecimal((cost * charges.AngelOne.ST) / 100);
+      const transactionCharges = this.twoDecimal(
+        (cost * charges.AngelOne.Transaction_Charges.NSE) / 100
+      );
+      const sebiCharges = this.twoDecimal((cost * charges.AngelOne.SEBI_Chargers) / 100);
+      let gstBase =
+        ((brokerage + transactionCharges + sebiCharges) * charges.AngelOne.GST) / 100;
+      let extraGst = isBuy ? 0 : (20 * 18) / 100; // GST  on DP Charges for sell side
+      const gst = this.twoDecimal(gstBase + extraGst);
+      const ipft = this.twoDecimal((cost * charges.AngelOne.IPFT) / 100);
+      const stampOrDpCharges = this.twoDecimal(
+        isBuy ? (cost * charges.AngelOne.Stamp_Duty) / 100 : 20
+      );
+
+      const total = this.twoDecimal(
+        stt + transactionCharges + sebiCharges + gst + ipft + stampOrDpCharges
+      );
+
+      return {
+        stt,
+        transactionCharges,
+        sebiCharges,
+        gst,
+        ipft,
+        stampOrDpCharges,
+        total,
+      };
+    }
   }
 }
+
+// (async () => {
+//   const calculator = new BrokerageCalculator("5PAISA");
+
+//   // Mock broker details since you are not hitting DB
+//   calculator.brokerDetails = {
+//     minimum_brokerage_cost_per_order: 20,
+//     maximum_brokerage_cost_per_order: 20,
+//   };
+
+//   const units = 21;
+//   const price = 6.91;
+//   const isBuy = false;
+// //0.84  //0.88
+//   // 8.79 //8.41
+//   const brokerage = calculator.calculationBrokerage(units, price);
+//   const taxes = calculator.taxCalculation(units, price, brokerage, isBuy);
+
+//   console.log("Brokerage:", brokerage);
+//   console.log("Taxes:", taxes);
+// })();
 // (async () => {
 //   const calculator = new BrokerageCalculator("Angel one");
 //   await calculator.loadBrokerDetails(); // Load details from DB

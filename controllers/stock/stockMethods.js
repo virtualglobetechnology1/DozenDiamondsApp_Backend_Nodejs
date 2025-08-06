@@ -53,7 +53,8 @@ const getCurrentPriceBasedOnTradingMode = async (tradingMode, tickerData, userId
             const tickerDetails = { tickerId: tickerData.tickerId, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
             currentPrice = await getLatestStockPrice(tickerDetails);
         }
-        return currentPrice;
+       const currentPriceStr = String(currentPrice);
+return currentPriceStr;
     } catch (error) {
         throw error;
     }

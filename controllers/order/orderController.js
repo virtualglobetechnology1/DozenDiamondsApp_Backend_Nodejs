@@ -73,7 +73,7 @@ const getAllOpenOrderForFrontend = async (req, res) => {
 
       const tickerData = { tickerId: order.order_ticker_id }
       const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
-      order.current_price = convertToCurrency(currentPrice);
+      order.current_price = currentPrice;
     }
 
     // successResponse(res, 200, "Success", {TotalCountOpenOrder , orders });

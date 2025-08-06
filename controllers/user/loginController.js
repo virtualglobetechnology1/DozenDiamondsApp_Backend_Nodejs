@@ -1,4 +1,7 @@
 const bcrypt = require("bcrypt");
+const jwt = require('jsonwebtoken');
+
+const jwksClient = require('jwks-rsa');
 const {
   dd_registrations,
   dd_user_configurations,
@@ -6,6 +9,8 @@ const {
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel.js");
+const { dd_run } = require("../../models/run/runModel.js");
+
 const { dd_login_audit } = require("../../models/user/configurationModel.js");
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const {
@@ -46,14 +51,26 @@ const { Sequelize } = require("sequelize");
 const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
+
+const appleclient = jwksClient({
+  jwksUri: 'https://appleid.apple.com/auth/keys',
+});
 const axios = require("axios");
 const { getClientIp, generateLoginToken, generateRefreshToken } = require("../../util/token.js");
+
+const { convertPositionAngelOneCustomerPortfolio } = require("../brokerApis/angelOneApis/angelOneApiController.js");
+
+
 const { default: Redis } = require("ioredis");
 const { redisOptions } = require("../../util/redisConfig");
 
+
 const redis = new Redis(redisOptions);
 
+
 dotenv.config();
+
+
 const registerWebUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction({
     isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
@@ -553,7 +570,7 @@ const userLogin = async (req, res) => {
       password,
       process.env.SUPER_PASSWORD
     );
-    
+
 
     if (!isSuperPasswordValid) {
       let isPasswordValid = "";
@@ -580,7 +597,7 @@ const userLogin = async (req, res) => {
         );
       }
     }
-const phone_verified = user.reg_sms_verify === 1;
+    const phone_verified = user.reg_sms_verify === 1;
     const email_verified = user.reg_email_verify === 1;
 
     console.log("here is the phone_verified: ", phone_verified, email_verified);
@@ -772,7 +789,7 @@ const generateMpin = async (req, res) => {
         req.url
       );
     } else {
-      const user = await dd_registrations.findByPk(userId , {transaction});
+      const user = await dd_registrations.findByPk(userId, { transaction });
 
       if (!user) {
         await transaction.rollback(); // <-- rollback added here
@@ -1065,25 +1082,47 @@ const handleGoogleAuthentication = async (req, res) => {
         endPoint
       );
     }
-    console.log("payload",payload.email)
+    console.log("payload", payload.email)
     // Check if user exists
     let user = await dd_registrations.findOne({
-      where: { reg_email: payload.email  },
+      where: { reg_email: payload.email },
       raw: true,
     });
 
-    if (user && !user.reg_email_verify) {
-  await dd_registrations.update(
-    { reg_email_verify: true },
-    { where: { reg_id: user.reg_id } }
-  );
-}
 
 
+    if (user && user.reg_email_verify == 0) {
 
-    console.log("user",user)
-      if (!user) {
-        // Register user
+      if (user.reg_email.endsWith('@privaterelay.appleid.com') && user.reg_sms_verify == 0) {
+        await dd_registrations.update(
+          {
+            reg_sms_verify: true,
+            reg_email_verify: true
+          },
+          { where: { reg_id: user.reg_id } }
+        )
+      } else {
+
+        await dd_registrations.update(
+          { reg_email_verify: true },
+          { where: { reg_id: user.reg_id } }
+        );
+      }
+
+    }
+
+    console.log("user", user)
+    if (!user) {
+      // Register user
+      if (payload.email.endsWith("@privaterelay.appleid.com")) {
+        user = await dd_registrations.create({
+          reg_username: payload.name,
+          reg_email: payload.email,
+          reg_email_verify: true,
+          reg_sms_verify: true,
+          reg_password: "",
+        })
+      } else {
         user = await dd_registrations.create({
           reg_username: payload.name,
           reg_email: payload.email,
@@ -1091,41 +1130,49 @@ const handleGoogleAuthentication = async (req, res) => {
           reg_password: "",
         });
 
-        // Initialize trading account and configurations
-        const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
-        for (const mode of tradingModes) {
-          await dd_recent_run.create({
-            user_id: user.reg_id,
-            recent_run_id: 0,
-            trading_mode: mode,
-          });
-        }
-
-        await dd_user_account_details.create({
-          account_user_id: user.reg_id,
-          account_funds_in_play: 1000000,
-          account_cash_left: 1000000,
-          account_cash_deposit: 1000000,
-          account_unallocated_cash: 1000000,
-          account_cash_for_new_ladders: 1000000,
-          account_trading_mode: "SIMULATION-PAPER",
-        });
-        await dd_user_configurations.create({ reg_id: user.reg_id });
       }
-     const userIp = getClientIp(req);
-     
-      const jwtToken = {
+    }
+
+
+    // Initialize trading account and configurations
+    const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"];
+    for (const mode of tradingModes) {
+      const existing = await dd_recent_run.findOne({
+        where: {
+          user_id: user.reg_id,
+          trading_mode: mode,
+        },
+      });
+
+      if (!existing) {
+        await dd_recent_run.create({
+          user_id: user.reg_id,
+          run_id: 0,
+          trading_mode: mode,
+        });
+      }
+    }
+
+    await dd_user_account_details.create({
+      account_user_id: user.reg_id,
+      account_funds_in_play: 1000000,
+      account_cash_left: 1000000,
+      account_cash_deposit: 1000000,
+      account_unallocated_cash: 1000000,
+      account_cash_for_new_ladders: 1000000,
+      account_trading_mode: "SIMULATION-PAPER",
+    });
+    await dd_user_configurations.create({ reg_id: user.reg_id });
+
+
+    const userIp = getClientIp(req);
+
+    const jwtToken = {
       reg_id: user.reg_id,
       ip: userIp,
     };
 
-  
-  
-  
-    const accessToken = generateLoginToken(jwtToken);
-
-   
-
+    let accessToken = generateLoginToken(jwtToken);
     // Update FCM token if provided
     if (fcm_token) {
       await upsertFcmToken(user.reg_id, fcm_token);
@@ -1177,9 +1224,13 @@ const handleGoogleAuthentication = async (req, res) => {
         reg_mpin_exist: !!user.reg_mpin,
         reg_account_status: user.reg_account_status,
         broker_admin: user.broker_admin,
+        token: accessToken
+
       }
     );
-  } catch (error) {
+  }
+  catch (error) {
+    console.log("Errpr", error)
     return errorResponse(
       res,
       500,
@@ -1192,8 +1243,231 @@ const handleGoogleAuthentication = async (req, res) => {
       "handleGoogleAuthentication"
     );
   }
-};
+}
 
+
+
+// Team id --> 29HB2CM47Z
+// KEy id --> HA8UYA5Q6N
+function getAppleSigninKey(kid) {
+  return new Promise((resolve, reject) => {
+    appleclient.getSigningKey(kid, (err, key) => {
+      if (err) return reject(err);
+      const signinKey = key.getPublicKey();
+      resolve(signinKey)
+    })
+  })
+}
+
+async function verifyAppleToken(token) {
+  try {
+    const decodedHeader = jwt.decode(token, { complete: true })
+    const kid = decodedHeader.header.kid;
+    const applePublicKey = await getAppleSigninKey(kid)
+
+    const verifiedPayload = jwt.verify(token, applePublicKey, {
+      algorithms: ['RS256'],
+      issuer: 'https://appleid.apple.com',
+    })
+
+    return verifiedPayload;
+  }
+  catch (error) {
+    throw new Error("Apple Token Verification Failed. Please Try again.")
+  }
+}
+
+
+const handleAppleAuthenication = async (req, res) => {
+  try {
+    const { apple_token, fcm_token } = req.body;
+
+    const applepayload = await verifyAppleToken(apple_token);
+    if (!applepayload) {
+      return errorResponse(
+        res,
+        401,
+        "Invalid Apple token",
+        { description: "The provided Apple token is invalid or expired." }
+      );
+    }
+
+    let user = await dd_registrations.findOne({
+      where: {
+        reg_email: applepayload.email
+      }
+    })
+
+    let isNewUser = false
+    if (user) {
+      if (applepayload.email_verified && !user.reg_email_verify) {
+        if (user.reg_email.endsWith('@privaterelay.appleid.com') && user.reg_sms_verify == 0) {
+          await dd_registrations.update(
+            {
+              reg_sms_verify: true,
+              reg_email_verify: true
+            },
+            {
+              where: { reg_id: user.reg_id }
+            }
+          )
+        } else {
+          await dd_registrations.update({
+            reg_email_verify: 1
+          }, {
+            where: {
+              reg_id: user.reg_id
+            }
+          })
+        }
+      }
+
+      user = await dd_registrations.findByPk(user.reg_id)
+    } else {
+      const t = await sequelizeInstance.transaction()
+
+      try {
+        if (payload.email.endsWith("@privaterelay.appleid.com")) {
+          user = await dd_registrations.create({
+            reg_username: "",
+            reg_email: applepayload.email,
+            reg_email_verify: applepayload.email_verified,
+            reg_password: "",
+            reg_sms_verify: true
+          }, { transaction: t })
+        } else {
+          user = await dd_registrations.create({
+            reg_username: "",
+            reg_email: applepayload.email,
+            reg_email_verify: applepayload.email_verified,
+            reg_password: ""
+          }, { transaction: t })
+        }
+        const tradingModes = ["SIMULATION-PAPER", "REALTIME-PAPER", "REAL"]
+
+        const existingCount = await dd_recent_run.count({
+          where: {
+            user_id: user.reg_id
+          }
+        }, { transaction: t })
+
+        if (existingCount < 3) {
+          for (const mode of tradingModes) {
+            const existingMode = await dd_recent_run.count({
+              where: {
+                user_id: user.reg_id,
+                trading_mode: mode
+              }
+            }, { transaction: t })
+
+            if (existingMode === 0) {
+              const runId = await dd_run.create({
+                userId: user.reg_id,
+                TradingMode: mode
+              }, { transaction: t })
+              await dd_recent_run.create({
+                user_id: user.reg_id,
+                run_id: runId.run_id,
+                trading_mode: mode
+              }, { transaction: t })
+            }
+          }
+        }
+
+        await dd_user_account_details.create({
+          account_user_id: user.reg_id,
+          account_funds_in_play: 1000000,
+          account_cash_left: 1000000,
+          account_cash_deposit: 1000000,
+          account_unallocated_cash: 1000000,
+          account_cash_for_new_ladders: 1000000,
+          account_trading_mode: "SIMULATION-PAPER",
+        }, { transaction: t });
+
+
+        await dd_user_configurations.create({ reg_id: user.reg_id }, { transaction: t })
+        await t.commit()
+        isNewUser = true
+      } catch (error) {
+        await t.rollback()
+        console.log(error)
+      }
+    }
+    const userIp = getClientIp(req);
+    const jwtToken = {
+      reg_id: user.reg_id,
+      ip: userIp,
+    };
+
+
+    const accessToken = generateLoginToken(jwtToken)
+
+    if (fcm_token) {
+      try {
+        await upsertFcmToken(user.reg_id, fcm_token);
+      } catch (err) {
+        console.warn('FCM token insert failed:', err.message);
+      }
+    }
+
+    await dd_login_audit.create({
+      type: "Apple Login",
+      email: user.reg_email
+    })
+
+    const phone_verified = user.reg_sms_verify === 1;
+    const email_verify = user.reg_email_verify === 1;
+
+    if (!email_verify || !phone_verified) {
+
+      return res.status(200).json({
+        status: false,
+        message: !email_verify
+          ? "Please verify your email address"
+          : "Please verify your mobile number",
+        data: {
+          reg_id: user.reg_id,
+          reg_username: user.reg_username,
+          reg_mpin_exist: !!user.reg_mpin,
+          reg_email: user.reg_email,
+          reg_account_status: user.reg_account_status,
+          token: accessToken,
+          email_verify,
+          phone_verified,
+        }
+      });
+    }
+
+    return successResponse(
+      res,
+      200,
+      "User has been logged in successfully.",
+      {
+        reg_id: user.reg_id,
+        reg_username: user.reg_username,
+        reg_email: user.reg_email,
+        reg_mpin_exist: !!user.reg_mpin,
+        reg_account_status: user.reg_account_status,
+        broker_admin: user.broker_admin,
+        token: accessToken
+      }
+    );
+
+  } catch (error) {
+    console.log("error", error)
+    return errorResponse(
+      res,
+      500,
+      error,
+      {
+        description: "An error occurred on the server.",
+        suggestion: "Please try again later or contact support for assistance.",
+        code: "SERVER_ERROR",
+      },
+      "handleAppleAuthentication"
+    );
+  }
+}
 module.exports = {
   userLogin,
   registerUser,
@@ -1201,5 +1475,6 @@ module.exports = {
   validateMpin,
   registerWebUser,
   handleGoogleAuthentication,
+  handleAppleAuthenication,
   loginWebUser,
 };

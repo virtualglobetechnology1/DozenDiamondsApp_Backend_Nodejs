@@ -149,8 +149,9 @@ const fetchAllUnsettledTrades = async (req, res) => {
       }
       const tickerData = { tickerId: trade.trade_ticker_id }
       const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
-      trade.current_price = convertToCurrency(currentPrice);
+      trade.current_price = currentPrice;
     }
+    console.log("here is the tradeDetails: ", tradeDetails);
     return successResponse(res, 200, "Success", tradeDetails);
   } catch (error) {
     console.log("error", error);
