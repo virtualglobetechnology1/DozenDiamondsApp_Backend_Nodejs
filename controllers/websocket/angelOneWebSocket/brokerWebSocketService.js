@@ -638,7 +638,6 @@ const reduceOrderExtremeOrderNotExecuted = async (orderObject) => {
             4,
             null,
         );
-        await create_user_activity()
         // throw error;
     }
 
