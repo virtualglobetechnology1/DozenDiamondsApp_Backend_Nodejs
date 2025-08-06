@@ -1,7 +1,7 @@
 const bcrypt = require("bcrypt");
 const jwt = require('jsonwebtoken');
-const jwksClient = require('jwks-rsa');
 
+const jwksClient = require('jwks-rsa');
 const {
   dd_registrations,
   dd_user_configurations,
@@ -9,6 +9,8 @@ const {
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel.js");
+const { dd_run } = require("../../models/run/runModel.js");
+
 const { dd_login_audit } = require("../../models/user/configurationModel.js");
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const {
@@ -68,6 +70,11 @@ const redis = new Redis(redisOptions);
 
 
 dotenv.config();
+
+const appleclient = jwksClient({
+  jwksUri: 'https://appleid.apple.com/auth/keys',
+});
+
 const registerWebUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction({
     isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
@@ -1222,6 +1229,7 @@ const handleGoogleAuthentication = async (req, res) => {
         reg_account_status: user.reg_account_status,
         broker_admin: user.broker_admin,
         token: accessToken
+
       }
     );
   }
@@ -1240,6 +1248,7 @@ const handleGoogleAuthentication = async (req, res) => {
     );
   }
 }
+
 
 
 // Team id --> 29HB2CM47Z
@@ -1393,6 +1402,7 @@ const handleAppleAuthenication = async (req, res) => {
       reg_id: user.reg_id,
       ip: userIp,
     };
+
 
     const accessToken = generateLoginToken(jwtToken)
 
