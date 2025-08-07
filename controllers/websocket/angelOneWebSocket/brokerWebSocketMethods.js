@@ -3,7 +3,7 @@ const { dd_ladders_implementation } = require("../../../models/ladder/ladderMode
 const { dd_orders } = require("../../../models/order/orderModel");
 const { AuthorizationError, InternalServerError, BadRequestError, ForbiddenError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { create_user_activity } = require("../../activity/activityMethods");
-const { convertToUnits } = require("../../reuse/conversion");
+const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 
 const userSockets = {}; // Object to store WebSocket instances per user
@@ -374,6 +374,36 @@ const fetchGttOpenOrderListByTickerIds = async (tickerIds) => {
     return gttOpenOrderList;
 }
 
+function adjustOrderPrice(orderObject) {
+  const orderPrice = convertToCurrency(orderObject.order_open_price);
+  const orderIsBuy = orderObject.order_type === "BUY";
+  let tickSize = 0;
+
+  if (orderObject.order_exchange === "NSE") {
+    if (orderPrice < 250) tickSize = 0.01;
+    else if (orderPrice < 1000) tickSize = 0.05;
+    else if (orderPrice < 5000) tickSize = 0.10;
+    else if (orderPrice < 10000) tickSize = 0.50;
+    else if (orderPrice < 20000) tickSize = 1.00;
+    else tickSize = 5.00;
+  } else if (orderObject.order_exchange === "BSE") {
+    tickSize = orderPrice < 100 ? 0.01 : 0.05;
+  }
+
+  if (tickSize > 0) {
+    let remainder = (orderPrice % tickSize).toFixed(2);
+    remainder = convertToCurrency(remainder);
+
+    if (orderIsBuy && remainder != tickSize) {
+      orderObject.order_open_price = (orderPrice - remainder).toFixed(2);
+    } else if (!orderIsBuy && remainder != 0) {
+      orderObject.order_open_price = (orderPrice + (tickSize - remainder)).toFixed(2);
+    }
+  }
+
+  return orderObject;
+}
+
 
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
@@ -391,5 +421,6 @@ module.exports = {
     fetchOrderDetailsByBrokerGttOrderId,
     userSockets,
     userSocketConnecting,
-    handleAngelOneErrorStatus
+    handleAngelOneErrorStatus,
+    adjustOrderPrice
 }
