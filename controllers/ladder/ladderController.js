@@ -1215,7 +1215,18 @@ const softDeleteLadderApi = async (req, res) => {
     }
 
     const tickerData = { tickerId: ladderDetails.lad_ticker_id }
-    const price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, userId);
+    let price = null;
+    if (ladderDetails.lad_trading_mode == "REAL") {
+      const user = { broker: "AngelOne", userId: userId };
+      const traTradingService = new TradingService(user);
+      const ltp_data = await traTradingService.getLatestPrice(
+        ladderDetails.lad_ticker_id
+      );
+      price = ltp_data.ltp;
+    } else {
+      price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, userId);
+    }
+
     const recentRun = await dd_recent_run.findOne({
       where: { user_id: userId, trading_mode: ladderDetails.lad_trading_mode },
     });
