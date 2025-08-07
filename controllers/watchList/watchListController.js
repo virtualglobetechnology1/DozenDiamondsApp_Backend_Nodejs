@@ -21,6 +21,7 @@ const {
 const { processGrammarFixes } = require("../reuse/textCorrectionService");
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
+const { getLatestStockPrice } = require("../stock/stockMethods");
 
 const addStockInWatchList = async (req, res) => {
   try {
@@ -181,20 +182,27 @@ const fetchStocksInWatchList = async (req, res) => {
           where: { ticker_security_code: wl_security_code },
           raw: true,
         });
-
-        const tickerPrice = await dd_stock.findOne({
-          attributes: ["ticker_price"],
-          where: { ticker_id: tickerDetails?.ticker_id },
-          raw: true,
-        });
-        console.log("tickerDetails", tickerDetails, tickerPrice);
+        const stockDetails = await dd_stock.findOne({ attributes: ["ticker_id", "ticker_name", "ticker_exchange"], where: { ticker_id: tickerDetails?.ticker_id }, raw: true });
+        
+        if(!stockDetails){
+          return {
+            ...stock,
+            exchange: "Not Found",
+            issuer_name: "Not Found",
+            wl_ticker: "Not Found",
+            ticker_price: "Not Found",
+            tradingMode: tradingMode?.trading_mode
+          };
+        }
+        const tickerData = { tickerId: tickerDetails?.ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+        const currentPrice = await getLatestStockPrice(tickerData);
 
         return {
           ...stock,
           exchange: tickerDetails?.ticker_exchange || "Not Found",
           issuer_name: tickerDetails?.ticker_issuer_name || "Not Found",
           wl_ticker: wl_ticker || "Not Found",
-          ticker_price: tickerPrice?.ticker_price || "Not Found",
+          ticker_price: currentPrice || "Not Found",
           tradingMode: tradingMode?.trading_mode,
         };
       })

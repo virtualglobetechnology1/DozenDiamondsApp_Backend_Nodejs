@@ -16,6 +16,7 @@ const {
   handleGoogleAuthentication,
   registerWebUser,
   loginWebUser,
+  handleAppleAuthenication,
 } = require("../../controllers/user/loginController");
 
 const {
@@ -80,6 +81,8 @@ userRoute.post("/web-login", logInLimiter, verifyWebToken, loginWebUser);
 
 userRoute.post("/auth/google", auth, handleGoogleAuthentication);
 
+userRoute.post("/auth/apple" , auth , handleAppleAuthenication );
+
 userRoute.post("/generateMpin", auth, generateMpin);
 
 userRoute.post("/validateMpin", auth, validateMpin);
@@ -115,6 +118,7 @@ userRoute.post("/:id/phoneverify", auth ,smsVerify)
 
 userRoute.post("/:id/Sendsms" , auth,smsV)
 
+userRoute.post("/auth/apple" , auth , handleAppleAuthenication );
 
 userRoute.get("/jwt-test", generateToken);
 

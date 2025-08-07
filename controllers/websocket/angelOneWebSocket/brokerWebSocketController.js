@@ -1,9 +1,9 @@
 const { WebSocket } = require("ws");
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { TOTP } = require("totp-generator");
-const { BadRequestError, InternalServerError, SessionRequestError } = require("../../errorhandler/responseHandler");
+const { BadRequestError } = require("../../errorhandler/responseHandler");
 const { dd_orders } = require("../../../models/order/orderModel");
-const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading, cancelRealOrder, cancelGTTRealOrder, createBuyOrderTradeRelation, updateBuyOrderTradeRelation, createSellOrderTradeRelation, updateSellOrderTradeRelation,
+const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading, cancelRealOrder, cancelGTTRealOrder, createBuyOrderTradeRelation, updateBuyOrderTradeRelation, createSellOrderTradeRelation, updateSellOrderTradeRelation, handleExecutionOfModifyTargetOrder,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../../order/orderMethods");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
@@ -12,7 +12,7 @@ const { realTradingBroker } = require("../../broker/brokerMethods");
 const { scheduleCronJob } = require("../../cronScheduler/cronMethods");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { create_user_activity } = require("../../activity/activityMethods");
-const { calculateCashGain, calculateCashNeededForCurrentOrder, calculateCashNeededForPreviousOrder, calculateRealizedProfitAndUnsoldStocksCashGain, calculateExtraCashGenerated, calculateNewExtraCashGenerated, calculateFutureStockToBuyAndUpdate, calculateNewCashNeededForCurrentOrder } = require("../../calculations/calculations");
+const { calculateCashGain, calculateCashNeededForPreviousOrder, calculateRealizedProfitAndUnsoldStocksCashGain, calculateNewExtraCashGenerated, calculateFutureStockToBuyAndUpdate, calculateNewCashNeededForCurrentOrder } = require("../../calculations/calculations");
 const { updateOrdersTradeStatusParameters, updateOrderTradesParameters } = require("../../orderTrade/orderUpdateMethods");
 const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParameters, createOrderTrades } = require("../../orderTrade/orderTradeMethods");
 const { createTrade, updateTradeRelationParameters, findPreviousTradeId } = require("../../trade/tradeMethods");
@@ -24,7 +24,6 @@ const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../../r
 const { checkWithPrice } = require("../../order/orderGenerationMethods");
 const { handleLimitOrdersValidations } = require("../../order/orderValidationMethods");
 const { dd_positions } = require("../../../models/position/positionModels");
-const { checkWithPricesDummy } = require("../../dummy/checkWithPricesDummy");
 const { Op } = require("sequelize");
 const { fetchLadderQuantity } = require("../../reuse/reusableMethods");
 const { dd_trades } = require("../../../models/trade/tradeModels");
@@ -43,6 +42,7 @@ const { sendPushNotification } = require("../../../services/pushNotificationServ
 const fs = require("fs");
 const path = require("path");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
+const { getLatestStockPrice } = require("../../stock/stockMethods");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -534,7 +534,8 @@ const executeOrderForRealTrading = async (
                     ladderDetails,
                     isInitialBuy
                 );
-            } else if (
+            }
+            else if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "PARTIAL_NO_FOLLOW_UP"
             ) {
@@ -546,9 +547,10 @@ const executeOrderForRealTrading = async (
                     order,
                     userId,
                 );
-            } else if (
+            }
+            else if (
                 brokerOrderDetails.status == "Executed" &&
-                (orderObject.order_follow_up == "FomoBuyOrder" || orderObject.order_follow_up == "FomoSellOrder")
+                (orderObject.order_follow_up == "ADD_CASH" || orderObject.order_follow_up == "WITHDRAW_CASH" )
             ) {
                 await executeOrderForFomoBuySellOrderRealTrading(
                     orderObject,
@@ -559,7 +561,21 @@ const executeOrderForRealTrading = async (
                     isInitialBuy,
                     brokerOrderDetails
                 );
-            } else if (
+            }
+            else if (
+                orderObject.order_follow_up == "MODIFY_TARGET" &&
+                brokerOrderDetails.status == "Executed"
+            ) {
+                await handleExecutionOfModifyTargetOrder(
+                    orderObject,
+                    ladderDetails,
+                    brokerOrderDetails,
+                    order,
+                    userId,
+                    res
+                );
+            }
+            else if (
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "replicate_trade_no_follow_up"
             ) {
@@ -572,7 +588,8 @@ const executeOrderForRealTrading = async (
                     userId,
                     res,
                 );
-            } else if (
+            }
+            else if (
                 brokerOrderDetails.orderType == "SELL" &&
                 brokerOrderDetails.status == "Executed" &&
                 orderObject.order_follow_up == "reduce_trade_no_follow_up"
@@ -586,7 +603,8 @@ const executeOrderForRealTrading = async (
                     userId,
                     res
                 );
-            } else if (
+            }
+            else if (
                 isInitialBuy == true &&
                 brokerOrderDetails.status == "Executed" &&
                 brokerOrderDetails.orderType == "BUY"
@@ -2416,8 +2434,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
             const totalOfFilledAndUnfilledShares = convertToUnits(response?.orderData?.filledshares) + convertToUnits(response?.orderData?.unfilledshares)
             const alreadyFilledShares = Math.abs(orderUnits) - totalOfFilledAndUnfilledShares;
             const closeUnits = alreadyFilledShares + convertToUnits(response?.orderData?.filledshares);
-            const executedUnits = closeUnits;
-            const unfilledUnits = Math.abs(orderUnits) - Math.abs(executedUnits);
+            const unfilledUnits = Math.abs(orderUnits) - Math.abs(closeUnits);
 
             const ladderStepSize = convertToCurrency(ladderDetails.lad_step_size);
             const ladderOrderSize = convertToCurrency(ladderDetails.lad_default_buy_sell_quantity);
@@ -2458,7 +2475,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                                     order_automated: 1,
                                     order_open_price: convertToCurrency(correspondingBuyOrder.order_open_price) + ladderStepSize,
                                     order_trading_mode: correspondingBuyOrder.order_trading_mode,
-                                    order_units: convertToUnits(executedUnits),
+                                    order_units: convertToUnits(closeUnits),
                                     order_closed_units: correspondingBuyOrder.order_closed_units,
                                     order_cash_gain: 0,
                                     order_realized_profit: 0,
@@ -2494,7 +2511,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 // after this modify sell order close units in database
                                 await dd_orders.update(
-                                    { order_closed_units: -convertToUnits(executedUnits) },
+                                    { order_closed_units: -convertToUnits(closeUnits) },
                                     { where: { order_id: orderObject.order_id } }
                                 )
                             } catch (error) {
@@ -2506,7 +2523,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                                 // modify buy order
                                 const user = { broker: "AngelOne", userId: correspondingBuyOrder.order_user_id };
                                 const tradingService = new TradingService(user);
-                                correspondingBuyOrder.order_units = executedUnits;
+                                correspondingBuyOrder.order_units = closeUnits;
 
                                 let modifyResponse = {};
                                 if (correspondingBuyOrder.broker_gtt_id) {
@@ -2517,15 +2534,15 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 if (modifyResponse?.status == true) {
                                     await dd_orders.update(
-                                        { order_units: executedUnits },
+                                        { order_units: closeUnits },
                                         { where: { order_id: correspondingBuyOrder.order_id } }
                                     )
                                 }
 
                                 // update order trades
                                 const updateOrderTradeObject = {
-                                    ot_order_units: executedUnits,
-                                    ot_trade_order_units: executedUnits,
+                                    ot_order_units: closeUnits,
+                                    ot_trade_order_units: closeUnits,
                                 }
 
                                 await updateBuyOrderTradeRelation(
@@ -2535,7 +2552,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 // after this modify sell order close units in database
                                 await dd_orders.update(
-                                    { order_closed_units: -convertToUnits(executedUnits) },
+                                    { order_closed_units: -convertToUnits(closeUnits) },
                                     { where: { order_id: orderObject.order_id } }
                                 )
                             } catch (error) {
@@ -2576,7 +2593,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                                     order_automated: 1,
                                     order_open_price: convertToCurrency(correspondingSellOrder.order_open_price) - ladderStepSize,
                                     order_trading_mode: correspondingSellOrder.order_trading_mode,
-                                    order_units: -convertToUnits(executedUnits),
+                                    order_units: -convertToUnits(closeUnits),
                                     order_closed_units: correspondingSellOrder.order_closed_units,
                                     order_cash_gain: 0,
                                     order_realized_profit: 0,
@@ -2612,7 +2629,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 // after this modify buy order close units in database
                                 await dd_orders.update(
-                                    { order_closed_units: convertToUnits(executedUnits) },
+                                    { order_closed_units: convertToUnits(closeUnits) },
                                     { where: { order_id: orderObject.order_id } }
                                 )
                             } catch (error) {
@@ -2622,7 +2639,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                             try {
                                 const user = { broker: "AngelOne", userId: correspondingSellOrder.order_user_id };
                                 const tradingService = new TradingService(user);
-                                correspondingSellOrder.order_units = -executedUnits;
+                                correspondingSellOrder.order_units = -closeUnits;
 
                                 let modifyResponse = {};
                                 if (correspondingSellOrder.broker_gtt_id) {
@@ -2633,7 +2650,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 if (modifyResponse?.status == true) {
                                     await dd_orders.update(
-                                        { order_units: -executedUnits },
+                                        { order_units: -closeUnits },
                                         { where: { order_id: correspondingSellOrder.order_id } }
                                     )
                                 }
@@ -2645,7 +2662,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
 
                                 // after this modify buy order close units in database
                                 await dd_orders.update(
-                                    { order_closed_units: convertToUnits(executedUnits) },
+                                    { order_closed_units: convertToUnits(closeUnits) },
                                     { where: { order_id: orderObject.order_id } }
                                 )
                             } catch (error) {
@@ -2690,8 +2707,9 @@ const recreateRealTradingOrder = async () => {
         const sortedOrder = []
         for (const ticker_id in cancelled_order) {
             const stock = await dd_stock.findOne({ where: { ticker_id: ticker_id }, raw: true })
-            const currentPrice = stock.ticker_price;
-
+            const tickerDetails = { tickerId: ticker_id, ticker: stock.ticker_name, exchange: stock.ticker_exchange }
+            const currentPrice =  await getLatestStockPrice(tickerDetails);
+            
             cancelled_order[ticker_id] = cancelled_order[ticker_id].sort((a, b) => {
                 const diffA = Math.abs(a.order_open_price - currentPrice);
                 const diffB = Math.abs(b.order_open_price - currentPrice);

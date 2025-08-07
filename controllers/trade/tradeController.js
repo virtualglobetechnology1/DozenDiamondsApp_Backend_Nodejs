@@ -32,6 +32,7 @@ const {
 } = require("../../models/userAcount/userAccountModel");
 const { Sequelize, Op } = require("sequelize");
 const TradingService = require("../../broker/tradingService");
+const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 
 const fetchAllUnsettledTradesPostMethod = async (req, res) => {
   try {
@@ -87,11 +88,9 @@ const fetchAllUnsettledTradesPostMethod = async (req, res) => {
       for (let order of orderList) {
         trade.order_follow_up = order.order_follow_up;
       }
-      trade.current_price = await getCurrentPrice(
-        trade.trade_ticker_id,
-        userId,
-        tradingMode
-      );
+      const tickerData = { tickerId: trade.trade_ticker_id }
+      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
+      trade.current_price = convertToCurrency(currentPrice);
     }
     return successResponse(res, 200, "Success", tradeDetails);
   } catch (error) {
@@ -148,12 +147,11 @@ const fetchAllUnsettledTrades = async (req, res) => {
       for (let order of orderList) {
         trade.order_follow_up = order.order_follow_up;
       }
-      trade.current_price = await getCurrentPrice(
-        trade.trade_ticker_id,
-        userId,
-        tradingMode
-      );
+      const tickerData = { tickerId: trade.trade_ticker_id }
+      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
+      trade.current_price = currentPrice;
     }
+    console.log("here is the tradeDetails: ", tradeDetails);
     return successResponse(res, 200, "Success", tradeDetails);
   } catch (error) {
     console.log("error", error);
