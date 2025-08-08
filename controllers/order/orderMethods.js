@@ -192,7 +192,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
       // const isGreaterthan250 = orderObject.order_open_price >= 250;
-      // const orderIsBuy = orderObject.order_type == "BUY";
+      const orderIsBuy = orderObject.order_type == "BUY";
       // if (isGreaterthan250) {
       //   let difference = orderIsBuy
       //     ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
