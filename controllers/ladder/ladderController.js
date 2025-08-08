@@ -1215,7 +1215,18 @@ const softDeleteLadderApi = async (req, res) => {
     }
 
     const tickerData = { tickerId: ladderDetails.lad_ticker_id }
-    const price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, userId);
+    let price = null;
+    if (ladderDetails.lad_trading_mode == "REAL") {
+      const user = { broker: "AngelOne", userId: userId };
+      const traTradingService = new TradingService(user);
+      const ltp_data = await traTradingService.getLatestPrice(
+        ladderDetails.lad_ticker_id
+      );
+      price = ltp_data.ltp;
+    } else {
+      price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, userId);
+    }
+
     const recentRun = await dd_recent_run.findOne({
       where: { user_id: userId, trading_mode: ladderDetails.lad_trading_mode },
     });
@@ -1984,6 +1995,8 @@ const mergeLadders = async (req, res) => {
     merge_ladder_data.lad_initial_buy_executed = 1;
     merge_ladder_data.lad_cash_assigned = merge_ladder_data.lad_cash_allocated;
     merge_ladder_data.lad_cash_left = convertToCurrency(ladder1.lad_cash_left) + convertToCurrency(ladder2.lad_cash_left);
+    merge_ladder_data.lad_exchange = ladder1.lad_exchange;
+    merge_ladder_data.lad_status = "ACTIVE";
     const time_stamp = new Date();
     if (merge_ladder_data.lad_status == "ACTIVE") {
       merge_ladder_data.lad_activate_time = time_stamp;
