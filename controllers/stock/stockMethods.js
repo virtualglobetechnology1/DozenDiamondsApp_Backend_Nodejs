@@ -3,28 +3,39 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
 const BASE_URL = process.env.REAL_TIME_BASE_URL;
 
+const Redis = require("ioredis");
+const { redisOptions } = require("../../util/redisConfig");
+
+
+const redis = new Redis(redisOptions);
+
 const getLatestStockPrice = async (tickerDetails) => {
     try {
         const { tickerId, ticker, exchange } = tickerDetails;
-        const latestPriceUrl = `${BASE_URL}/api/stock/latestPrice`
-        const requestBody = {
-            ticker: ticker,
-            exchange: exchange,
-            tickerId: tickerId
-        };
 
-        const response = await fetch(latestPriceUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(requestBody),
-            maxBodyLength: Infinity,
-        });
+        // const latestPriceUrl = `${BASE_URL}/api/stock/latestPrice`
+        // const requestBody = {
+        //     ticker: ticker,
+        //     exchange: exchange,
+        //     tickerId: tickerId
+        // };
+        const tickerKey =   `${ticker.toUpperCase()}-${exchange.toUpperCase()}`;
+const price = await redis.hget('REALTIME_PRICE', tickerKey);
+        // const response = await fetch(latestPriceUrl, {
+        //     method: "POST",
+        //     headers: { "Content-Type": "application/json" },
+        //     body: JSON.stringify(requestBody),
+        //     maxBodyLength: Infinity,
+        // });
 
-        const responseData = await response.json();
-        if (responseData.status == true) {
-            return responseData.data.price;
-        }
+        // const responseData = await response.json();
+        // console.log("getLatestStockPrice responsedata: ",responseData);
+        // if (responseData.status == true) {
+        //     return responseData.data.price;
+        // }
+        return price;
     } catch (error) {
+        console.error("getLatestStockPrice error: ",error);
         throw error;
     }
 }
@@ -65,3 +76,8 @@ module.exports = {
     getCurrentPriceBasedOnTradingMode
 }
 
+// (async () => {
+//   const parameter = { ticker: 'YESBANK', exchange: 'BSE', tickerId: 9844 };
+//   const result = await getLatestStockPrice(parameter);
+//   console.log("here is the result: ", result);
+// })();
