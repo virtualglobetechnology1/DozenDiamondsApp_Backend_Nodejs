@@ -2,7 +2,7 @@ const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
-const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder } = require('./brokerWebSocketMethods');
+const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder, adjustOrderPrice } = require('./brokerWebSocketMethods');
 const { convertToCurrency, convertToUnits } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
 const { dd_stock_price_range } = require('../../../models/stock/stockPriceRangeModel');
@@ -15,7 +15,6 @@ const { dd_ladders_implementation } = require('../../../models/ladder/ladderMode
 const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtremeFluctuation');
 const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
 const { create_user_activity } = require('../../activity/activityMethods');
-const { adjustOrderPrice } = require('../../order/orderMethods');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
@@ -42,7 +41,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             duplicateOrderList.push(orderObject);
         } else {
             console.log("Going in angelOneWebsocketOrderStatus");
-              adjustOrderPrice(orderObject);
+            adjustOrderPrice(orderObject);
             // const orderPrice = convertToCurrency(orderObject.order_open_price);
             // const orderIsBuy = orderObject.order_type == "BUY";
             // let tickSize = 0;
@@ -670,7 +669,6 @@ const reduceOrderExtremeOrderNotExecuted = async (orderObject) => {
             4,
             null,
         );
-        await create_user_activity()
         // throw error;
     }
 

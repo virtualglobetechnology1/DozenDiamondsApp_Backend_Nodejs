@@ -88,7 +88,7 @@ class PanchPaisaBroker extends BrokerInterface {
         uniqueOrderId
       );
       const formatResponse = orderStatusResponseDTO(orderStatusResponse)
-      return formatResponse;
+      return formatResponse?.data;
     } catch (error) {
       throw error;
     }

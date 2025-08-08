@@ -96,7 +96,7 @@ const realTradingBroker = async (order) => {
         } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }
-        executedPrice = orderDetailsRes.data.averageprice;
+        executedPrice = orderDetailsRes.averageprice;
         return {
             executedUnits,
             executedPrice: executedPrice,
