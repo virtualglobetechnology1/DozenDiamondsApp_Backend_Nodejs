@@ -2459,7 +2459,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                     console.log("correspondingBuyOrder", correspondingBuyOrder);
 
                     if (correspondingBuyOrder) {
-                        if (Math.abs(convertToUnits(correspondingBuyOrder.order_units)) == convertToUnits(ladderOrderSize)) {
+                        if (Math.abs(convertToUnits(correspondingBuyOrder.order_units)) >= convertToUnits(ladderOrderSize)) {
                             try {
                                 if (correspondingBuyOrder.broker_gtt_id) {
                                     await cancelGTTRealOrder(correspondingBuyOrder);
@@ -2577,7 +2577,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                     });
 
                     if (correspondingSellOrder) {
-                        if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) == convertToUnits(ladderOrderSize)) {
+                        if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) >= convertToUnits(ladderOrderSize)) {
                             try {
                                 if (correspondingSellOrder.broker_gtt_id) {
                                     await cancelGTTRealOrder(correspondingSellOrder);

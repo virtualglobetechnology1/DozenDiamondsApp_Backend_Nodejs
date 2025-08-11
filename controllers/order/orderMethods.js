@@ -198,7 +198,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         orderObject.recent_run = recent_run?.recent_run_id;
       }
       // const isGreaterthan250 = orderObject.order_open_price >= 250;
-      // const orderIsBuy = orderObject.order_type == "BUY";
+      const orderIsBuy = orderObject.order_type == "BUY";
       // if (isGreaterthan250) {
       //   let difference = orderIsBuy
       //     ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
@@ -2837,17 +2837,12 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
 
   if (ladderDetails.lad_recent_order_id != null) {
     const updateOrderData = {};
-    updateOrderData.previous_ladder_order_id =
-      ladderDetails.lad_recent_order_id;
     updateOrderData.next_ladder_order_id = null;
 
     await dd_orders.update(updateOrderData, {
       where: { order_id: orderId },
     });
 
-    await dd_orders.update(updateOrderData, {
-      where: { order_id: orderId },
-    });
     await dd_orders.update(
       {
         next_ladder_order_id: orderId,
@@ -2865,7 +2860,6 @@ const updateLadderRecentOrderAndPrevNextParameters = async (
     });
   } else {
     const updateOrderData = {};
-    updateOrderData.previous_ladder_order_id = null;
     updateOrderData.next_ladder_order_id = null;
 
     await dd_orders.update(updateOrderData, {

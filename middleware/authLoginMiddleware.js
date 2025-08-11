@@ -22,18 +22,18 @@ const verifyUserToken = async (req, res, next) => {
     const userId = decoded?.reg_id;
     const currentIp = getClientIp(req);
    
- if (decoded.ip !== currentIp) {
-      const ipStored = await redis.llen(userId);
+//  if (decoded.ip !== currentIp) {
+      // const ipStored = await redis.llen(userId);
 
-      if (ipStored >= 3) {
-        return res.status(403).json({
-          status: false,
-          message: "IP address mismatch",
-        });
-      }
+      // if (ipStored >= 3) {
+      //   return res.status(403).json({
+      //     status: false,
+      //     message: "IP address mismatch",
+      //   });
+      // }
 
-      await redis.rpush(userId, currentIp);
-    }
+//       // await redis.rpush(userId, currentIp);
+//     }
 
     const user = await dd_registrations.findOne({
       where: {

@@ -69,9 +69,6 @@ const redis = new Redis(redisOptions);
 
 dotenv.config();
 
-const appleclient = jwksClient({
-  jwksUri: 'https://appleid.apple.com/auth/keys',
-});
 
 const registerWebUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction({
