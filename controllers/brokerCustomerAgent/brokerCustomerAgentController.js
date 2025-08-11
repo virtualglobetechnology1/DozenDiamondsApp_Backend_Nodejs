@@ -3,6 +3,7 @@ const { dd_broker_customer_agents } = require("../../models/brokerCustomerAgent/
 const { dd_registrations } = require("../../util/associations");
 const { successResponse, errorResponse, NotFoundError, InternalServerError } = require("../errorhandler/responseHandler");
 const { calculateUserAccountDetails } = require("./brokerCustomerAgentMethods");
+const { getClientIp, generateLoginToken } = require("../../util/token");
 
 const searchCustomerFromRegistration = async (req, res) => {
     try {
@@ -29,12 +30,12 @@ const searchCustomerFromRegistration = async (req, res) => {
         return errorResponse(
             res,
             new InternalServerError(
-              error.message,
-              500,
-              "An unexpected error occurred while searchCustomerFromRegistration ."
+                error.message,
+                500,
+                "An unexpected error occurred while searchCustomerFromRegistration ."
             ),
             req.url
-          );
+        );
     }
 }
 
@@ -89,12 +90,12 @@ const addBrokerCustomerAgent = async (req, res) => {
         return errorResponse(
             res,
             new InternalServerError(
-              error.message,
-              500,
-              "An unexpected error occurred while addingBrokerCustomerAgent."
+                error.message,
+                500,
+                "An unexpected error occurred while addingBrokerCustomerAgent."
             ),
             req.url
-          );
+        );
     }
 }
 
@@ -130,6 +131,12 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
                     const accountDetails = await calculateUserAccountDetails(customer.reg_id, trading_mode, customer.reg_username);
                     if (accountDetails) {
                         accountDetails.reg_id = customer.reg_id;
+
+                        const userIp = getClientIp(req);
+                        const payload = { reg_id: customer.reg_id, ip: userIp };
+                        const accessToken = generateLoginToken(payload);
+
+                        accountDetails.token = accessToken;
                         customerData.unshift(accountDetails);
                     }
                 })
@@ -145,12 +152,12 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
         return errorResponse(
             res,
             new InternalServerError(
-              error.message,
-              500,
-              "An unexpected error occurred while getAllCustomersByBrokerAgentId."
+                error.message,
+                500,
+                "An unexpected error occurred while getAllCustomersByBrokerAgentId."
             ),
             req.url
-          );
+        );
     }
 }
 
