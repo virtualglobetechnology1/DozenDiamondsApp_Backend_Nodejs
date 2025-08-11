@@ -76,7 +76,7 @@ const realTradingBroker = async (order) => {
 
     try {
         const user = {
-            broker: "AngelOne",
+            broker: "5PAISA",
             userId: userId
         }
         const traTradingService = new TradingService(user);
@@ -85,18 +85,19 @@ const realTradingBroker = async (order) => {
         let executedPrice = null;
         let status = "Pending";
         const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
+        console.log(orderDetailsRes,"orderDetailsRes")
         if (orderDetailsRes?.status == "complete" || orderDetailsRes?.orderstatus == "complete") {
             status = "Executed";
             const orderUnits = convertToUnits(units);
-            const totalOfFilledAndUnfilledShares = convertToUnits(orderDetailsRes.filledshares) + convertToUnits(orderDetailsRes.unfilledshares);
+            const totalOfFilledAndUnfilledShares = convertToUnits(orderDetailsRes?.filledshares) + convertToUnits(orderDetailsRes?.unfilledshares);
             const alreadyFilledShares = Math.abs(orderUnits) - totalOfFilledAndUnfilledShares;
-            const closeUnits = alreadyFilledShares + convertToUnits(orderDetailsRes.filledshares);
+            const closeUnits = alreadyFilledShares + convertToUnits(orderDetailsRes?.filledshares);
             const filledUnits = Math.abs(convertToUnits(closeUnits));
             executedUnits = orderType == "BUY" ? convertToUnits(filledUnits) : -convertToUnits(filledUnits);
-        } else if (orderDetailsRes.status == "rejected") {
+        } else if (orderDetailsRes?.status == "rejected") {
             status = "Rejected";
         }
-        executedPrice = orderDetailsRes.data.averageprice;
+        executedPrice = orderDetailsRes.averageprice;
         return {
             executedUnits,
             executedPrice: executedPrice,

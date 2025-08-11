@@ -130,37 +130,43 @@ const {
   FOMO_TIME_IN_MINUTES,
 } = require("../../helpers/constants/queueContant.js");
 const { getLatestStockPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods.js");
+const { panchPaisaModifyVTTOrder } = require("../brokerApis/5paisaApis/5paisaAPiMethod.js");
+const { options } = require("joi");
 
 
- 
+
 function adjustOrderPrice(orderObject) {
-  const orderPrice = convertToCurrency(orderObject.order_open_price);
-  const orderIsBuy = orderObject.order_type === "BUY";
-  let tickSize = 0;
+  try {
+    const orderPrice = convertToCurrency(orderObject.order_open_price);
+    const orderIsBuy = orderObject.order_type === "BUY";
+    let tickSize = 0;
 
-  if (orderObject.order_exchange === "NSE") {
-    if (orderPrice < 250) tickSize = 0.01;
-    else if (orderPrice < 1000) tickSize = 0.05;
-    else if (orderPrice < 5000) tickSize = 0.10;
-    else if (orderPrice < 10000) tickSize = 0.50;
-    else if (orderPrice < 20000) tickSize = 1.00;
-    else tickSize = 5.00;
-  } else if (orderObject.order_exchange === "BSE") {
-    tickSize = orderPrice < 100 ? 0.01 : 0.05;
-  }
-
-  if (tickSize > 0) {
-    let remainder = (orderPrice % tickSize).toFixed(2);
-    remainder = convertToCurrency(remainder);
-
-    if (orderIsBuy && remainder != tickSize) {
-      orderObject.order_open_price = (orderPrice - remainder).toFixed(2);
-    } else if (!orderIsBuy && remainder != 0) {
-      orderObject.order_open_price = (orderPrice + (tickSize - remainder)).toFixed(2);
+    if (orderObject.order_exchange === "NSE") {
+      if (orderPrice < 250) tickSize = 0.01;
+      else if (orderPrice < 1000) tickSize = 0.05;
+      else if (orderPrice < 5000) tickSize = 0.10;
+      else if (orderPrice < 10000) tickSize = 0.50;
+      else if (orderPrice < 20000) tickSize = 1.00;
+      else tickSize = 5.00;
+    } else if (orderObject.order_exchange === "BSE") {
+      tickSize = orderPrice < 100 ? 0.01 : 0.05;
     }
-  }
 
-  return orderObject;
+    if (tickSize > 0) {
+      let remainder = (orderPrice % tickSize).toFixed(2);
+      remainder = convertToCurrency(remainder);
+
+      if (orderIsBuy && remainder != tickSize) {
+        orderObject.order_open_price = (orderPrice - remainder).toFixed(2);
+      } else if (!orderIsBuy && remainder != 0) {
+        orderObject.order_open_price = (orderPrice + (tickSize - remainder)).toFixed(2);
+      }
+    }
+
+    return orderObject;
+  } catch (error) {
+    throw error
+  }
 }
 const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
   try {
@@ -217,11 +223,11 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       //     }
       //   }
       // }
-          adjustOrderPrice(orderObject);
+      adjustOrderPrice(orderObject);
       // const orderPrice = convertToCurrency(orderObject.order_open_price);
       //             const orderIsBuy = orderObject.order_type == "BUY";
       //             let tickSize = 0;
-      
+
       //             if(orderObject.order_exchange == "NSE"){
       //                 if(orderPrice < 250 ) tickSize = 0.01;
       //                 else if(orderPrice < 1000) tickSize = 0.05;
@@ -232,12 +238,12 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       //             } else if(orderObject.order_exchange == "BSE"){
       //                 tickSize = orderPrice < 100 ? 0.01 :0.05
       //             }
-      
-      
+
+
       //             if(tickSize > 0){
       //                 let remainder = (orderPrice % tickSize).toFixed(2);
       //                 remainder = convertToCurrency(remainder);
-      
+
       //                 if(orderIsBuy && remainder != tickSize){
       //                     const newPrice = (orderPrice - remainder).toFixed(2);
       //                     orderObject.order_open_price = newPrice;
@@ -245,10 +251,10 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       //                     const newPrice = ( orderPrice + (tickSize - remainder)).toFixed(2);
       //                      orderObject.order_open_price = newPrice;
       //                 }
-                      
+
       //             }
 
-      const brokerageCalculator = new BrokerageCalculator("Angel one");
+      const brokerageCalculator = new BrokerageCalculator("5PAISA");
       await brokerageCalculator.loadBrokerDetails();
       const units = Math.abs(convertToUnits(orderObject.order_units));
       const price = convertToCurrency(orderObject.order_open_price);
@@ -1765,7 +1771,7 @@ const executeClosePositionSellOrderForRealTrading = async (
       const { order_position_id: postnId } = orderObject;
       if (brokerOrderDetails.status == "Executed") {
         const time = Date.now();
-        const brokerageCalculator = new BrokerageCalculator("Angel one");
+        const brokerageCalculator = new BrokerageCalculator("5PAISA");
         await brokerageCalculator.loadBrokerDetails();
         const units = Math.abs(order.units);
         const brokerage = brokerageCalculator.calculationBrokerage(
@@ -8391,6 +8397,9 @@ const modifyRealCashHoldingOrder = async (orderObject) => {
   try {
     console.log("modifyRealCashHoldingOrder2070___");
 
+    const user = { broker: "5PAISA", userId: orderObject.order_user_id }
+            const traTradingService = new TradingService(user);
+
     let createOrderList = [];
     let oldCashHoldingOrder = await dd_orders.findOne({
       where: {
@@ -8420,8 +8429,15 @@ const modifyRealCashHoldingOrder = async (orderObject) => {
         qty: orderObject.order_units,
         triggerprice: orderObject.order_open_price,
       };
+      console.log(orderObject,"orderObject")
+      orderObject.broker_gtt_id  = oldCashHoldingOrder.broker_gtt_id
+      const response = await traTradingService.modifyGttOrder(orderObject,options)
       orderObject.previous_ladder_order_id = oldCashHoldingOrder.order_id;
-      const response = await angelOneModifyRuleMethod(ruleDetails, orderObject);
+      // const response = await angelOneModifyRuleMethod(ruleDetails, orderObject);
+      console.log("respomse", response)
+
+      // const response = await panchPaisaModifyVTTOrder(ruleDetails,orderObject);
+
       if (response?.status == true) {
         orderObject.broker_gtt_id = response?.data?.id;
         createOrderList.push(orderObject);

@@ -1,8 +1,8 @@
-const { panchPaisaPlaceOrder, panchPaisaCancelOrder, panchPaisaIndividualOrderStatus, panchPaisaCreateVTTOrder, panchPaisaCancelVTTOrder, panchPaisaVttOrderList, panchPaisaFundsAndMargins, getPanchPaisaCustomerPortflioGetAllHoldings  } = require("../controllers/brokerApis/5paisaApis/5paisaAPiMethod");
+const { panchPaisaPlaceOrder, panchPaisaCancelOrder, panchPaisaIndividualOrderStatus, panchPaisaCreateVTTOrder, panchPaisaCancelVTTOrder, panchPaisaVttOrderList, panchPaisaFundsAndMargins, getPanchPaisaCustomerPortflioGetAllHoldings, panchPaisaModifyVTTOrder  } = require("../controllers/brokerApis/5paisaApis/5paisaAPiMethod");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 const { convertToUnits } = require("../controllers/reuse/conversion");
-const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse } = require("../util/dto/panchPaisaResponseData");
+const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse, fundAndMarginResponse } = require("../util/dto/panchPaisaResponseData");
 
 class PanchPaisaBroker extends BrokerInterface {
     constructor(userId) {
@@ -28,7 +28,7 @@ class PanchPaisaBroker extends BrokerInterface {
   }
 
   async startPanchPaisaSocketPrice() {
-    return await this.brokerPanchPaisaSocketController.startAngelOneSocketPrice();
+    return await this.brokerPanchPaisaSocketController.startPanchPaisaSocketPrice();
   }
 
   async verifyOrderBookofUser(userId){
@@ -88,7 +88,7 @@ class PanchPaisaBroker extends BrokerInterface {
         uniqueOrderId
       );
       const formatResponse = orderStatusResponseDTO(orderStatusResponse)
-      return formatResponse;
+      return formatResponse?.data;
     } catch (error) {
       throw error;
     }
@@ -149,7 +149,7 @@ class PanchPaisaBroker extends BrokerInterface {
   async getFundsAndMargin() {
     try {
       const FundMarginResponse =  await panchPaisaFundsAndMargins(this.userId)
-      const formatResponse = gttGetOrderResponse(FundMarginResponse);
+      const formatResponse = fundAndMarginResponse(FundMarginResponse);
       return formatResponse; 
     } catch (error) {
       throw error
@@ -231,6 +231,7 @@ const createVttOrderObject = ( orderObject , options = {}) => {
 
 
 const modifyVttOrderObject = (orderObject , options={}) =>{
+  console.log("orderObject.broker_gtt_id234",orderObject.broker_gtt_id)
   return{
     VTTOrderId:orderObject.broker_gtt_id,
     InitialTriggerPrice: orderObject.order_open_price,
@@ -238,6 +239,8 @@ const modifyVttOrderObject = (orderObject , options={}) =>{
       orderObject.order_type == "BUY"
         ? orderObject.order_units
         : -orderObject.order_units,
+        Exch:orderObject.order_exchange == "NSE" ? "N" : "B",
+
   }
 }
 

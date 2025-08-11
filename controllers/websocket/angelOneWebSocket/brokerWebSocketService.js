@@ -15,10 +15,44 @@ const { dd_ladders_implementation } = require('../../../models/ladder/ladderMode
 const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtremeFluctuation');
 const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
 const { create_user_activity } = require('../../activity/activityMethods');
-const { adjustOrderPrice } = require('../../order/orderMethods');
+const { fetchOrderDetailsbyUniqueID } = require('../panchPaisaWebSocket/brokerWebSocketMethod');
+const { waitFor5PaisaRejectionReason } = require('../panchPaisaWebSocket/brokerWebSocketController');
+
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
+function adjustOrderPrice(orderObject) {
+  try {
+    const orderPrice = convertToCurrency(orderObject.order_open_price);
+    const orderIsBuy = orderObject.order_type === "BUY";
+    let tickSize = 0;
 
+    if (orderObject.order_exchange === "NSE") {
+      if (orderPrice < 250) tickSize = 0.01;
+      else if (orderPrice < 1000) tickSize = 0.05;
+      else if (orderPrice < 5000) tickSize = 0.10;
+      else if (orderPrice < 10000) tickSize = 0.50;
+      else if (orderPrice < 20000) tickSize = 1.00;
+      else tickSize = 5.00;
+    } else if (orderObject.order_exchange === "BSE") {
+      tickSize = orderPrice < 100 ? 0.01 : 0.05;
+    }
+
+    if (tickSize > 0) {
+      let remainder = (orderPrice % tickSize).toFixed(2);
+      remainder = convertToCurrency(remainder);
+
+      if (orderIsBuy && remainder != tickSize) {
+        orderObject.order_open_price = (orderPrice - remainder).toFixed(2);
+      } else if (!orderIsBuy && remainder != 0) {
+        orderObject.order_open_price = (orderPrice + (tickSize - remainder)).toFixed(2);
+      }
+    }
+
+    return orderObject;
+  } catch (error) {
+    throw error
+  }
+}
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
         let isInitialBuy = false;
@@ -36,73 +70,18 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             raw: true,
         });
 
-        const user = { broker: "AngelOne", userId: orderObject.order_user_id }
+        const user = { broker: "5PAISA", userId: orderObject.order_user_id }
         const traTradingService = new TradingService(user);
         if (isDuplicateOrder != null && options.GTT_ORDER) {
             duplicateOrderList.push(orderObject);
         } else {
             console.log("Going in angelOneWebsocketOrderStatus");
               adjustOrderPrice(orderObject);
-            // const orderPrice = convertToCurrency(orderObject.order_open_price);
-            // const orderIsBuy = orderObject.order_type == "BUY";
-            // let tickSize = 0;
-
-            // if(orderObject.order_exchange == "NSE"){
-            //     if(orderPrice < 250 ) tickSize = 0.01;
-            //     else if(orderPrice < 1000) tickSize = 0.05;
-            //     else if(orderPrice < 5000) tickSize = 0.10;
-            //     else if(orderPrice < 10000) tickSize = 0.50;
-            //     else if(orderPrice < 20000) tickSize = 1.00;
-            //     else tickSize = 5.00;
-            // } else if(orderObject.order_exchange == "BSE"){
-            //     tickSize = orderPrice < 100 ? 0.01 :0.05
-            // }
-
-
-            // if(tickSize > 0){
-            //     let remainder = (orderPrice % tickSize).toFixed(2);
-            //     remainder = convertToCurrency(remainder);
-
-            //     if(orderIsBuy && remainder != tickSize){
-            //         const newPrice = (orderPrice - remainder).toFixed(2);
-            //         orderObject.order_open_price = newPrice;
-            //     }else if(!orderIsBuy && remainder != 0){
-            //         const newPrice = ( orderPrice + (tickSize - remainder)).toFixed(2);
-            //          orderObject.order_open_price = newPrice;
-            //     }
-                
-            // }
-
-            // const isGreaterThan250 = orderObject.order_open_price >= 250;
-            // if (isGreaterThan250) {
-            //     const orderIsBuy = orderObject.order_type == "BUY";
-            //     const difference = orderIsBuy
-            //         ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
-            //         : (
-            //             0.05 -
-            //             (convertToCurrency(orderObject.order_open_price) % 0.05)
-            //         ).toFixed(2);
-
-            //     if (convertToCurrency(difference) != 0.05) {
-            //         if (orderIsBuy) {
-            //             const newPrice = (
-            //                 convertToCurrency(orderObject.order_open_price) -
-            //                 convertToCurrency(difference)
-            //             ).toFixed(2);
-            //             orderObject.order_open_price = newPrice;
-            //         } else {
-            //             const newPrice = (
-            //                 convertToCurrency(orderObject.order_open_price) +
-            //                 convertToCurrency(difference)
-            //             ).toFixed(2);
-            //             orderObject.order_open_price = newPrice;
-            //         }
-            //     }
-            // }
+            
 
             await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
 
-            const message = await verifyOrderBookOfUser(orderObject.order_user_id);
+            // const message = await verifyOrderBookOfUser(orderObject.order_user_id);
 
             // before creating new order clear timeOut if there is any close socket connection exist
             if (userSockets[orderObject.order_user_id]?.closeSocketTimeout) {
@@ -122,20 +101,49 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 console.log("placeOrderDetails", placeOrderDetails);
 
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
+                    if(user.broker == "5PAISA"){
+                        console.log("1599999")
+                        const orderDetails = await fetchOrderDetailsbyUniqueID(response.data.uniqueorderid)
+                        console.log("orderDetail161", orderDetails)
+                        orderObject.order_id = orderDetails.order_id;
+                         createOrderList.push(orderDetails);
+                    }else{
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
                     createOrderList.push(orderDetails);
+                    }
 
                 } else if (placeOrderDetails.status == "rejected") {
+                    if(user.broker == "5PAISA"){
+                        const reason = await waitFor5PaisaRejectionReason(orderObject.order_user_id, response.data.uniqueorderid);
+                        console.log("reason118", reason);
+                        
+                        const orderDetails = await fetchOrderDetailsbyUniqueID(response.data.uniqueorderid)
+                        console.log("orderDetail172", orderDetails)
+                        orderObject.order_id = orderDetails.order_id;
+
+                        if(reason.includes("circuit limit")){
+                            console.log("1788888")
+                            createOrderList.push(orderDetails);
+                        }else{
+                            await dd_orders.update({ order_status:"REJECTED_BY_BROKER"}, {where:{order_id:orderDetails.order_id}});
+                            throw new InternalServerError("Order rejected by 5Paisa", 422, reason);
+                        }
+
+                    }else{
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
                     // If reason is ckt limit
+                    
+                         console.log("placeOrderDetails",placeOrderDetails )
                     if (placeOrderDetails.text.includes("circuit limit")) {
+                        console.log("18333")
                         createOrderList.push(orderDetails);
                     } else {
                         await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
                         throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
                     }
+                }
                 }
             } else {
                 console.log("Error in createRealTradingOrder_____", response);
@@ -156,6 +164,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 orderObject.order_user_id,
                 orderObject.order_trading_mode
             );
+            console.log("  createOrderList: createOrderList",   createOrderList)
 
             return {
                 status: true,
@@ -164,7 +173,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             };
         }
     } catch (error) {
-        console.log("Error in createRealTradingOrder: ", error);
+        console.log("Error in createRealTradingOrder 217: ", error);
         throw error;
         // return { status: false, message: "Error", error: error };
     }

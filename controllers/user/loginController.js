@@ -52,14 +52,12 @@ const client = new OAuth2Client(
   "1044513120066-ilfrajov5ie6iipjgt3apco53j67flq7.apps.googleusercontent.com"
 );
 
-const appleclient = jwksClient({
-  jwksUri: 'https://appleid.apple.com/auth/keys',
-});
+
 const axios = require("axios");
 const { getClientIp, generateLoginToken, generateRefreshToken } = require("../../util/token.js");
 
 const { convertPositionAngelOneCustomerPortfolio } = require("../brokerApis/angelOneApis/angelOneApiController.js");
-const { dd_run } = require("../../models/run/runModel.js");
+
 
 
 const { default: Redis } = require("ioredis");

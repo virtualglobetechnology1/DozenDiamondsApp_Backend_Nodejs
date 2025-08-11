@@ -504,7 +504,7 @@ const executeOrderForRealTrading = async (
         // if (brokerOrderDetails.status == "Rejected") {
         //     await cancelRealOrder(orderObject.order_user_id, orderObject);
         // }
-        sendOrderExecutionNotification(orderObject,orderObject.order_user_id)
+        // sendOrderExecutionNotification(orderObject,orderObject.order_user_id)
         if(orderObject.order_status == "CLOSED"){
             console.log("Order is already executed...", orderObject);
         }
@@ -725,6 +725,8 @@ const executeOrderForRealTrading = async (
                     null,
                     res
                 );
+
+                console.log("orderTradeData",orderTradeData)
 
                 await updateOrderStatusParameters(
                     orderObject.order_id,
