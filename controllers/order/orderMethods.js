@@ -4577,7 +4577,6 @@ const handleExecutionOfReplicateTradeOrder = async (
     const trade = await dd_trades.findOne({
       where: {
         trade_id: orderObject.manual_order_trade_id,
-        trade_id: orderObject.manual_order_trade_id,
         trade_status: "UNSETTLED",
       },
       order: [["createdAt", "DESC"]],
