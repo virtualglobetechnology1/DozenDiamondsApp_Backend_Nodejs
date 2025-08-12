@@ -2180,15 +2180,6 @@ const mergeLadders = async (req, res) => {
       res
     );
 
-    if (tradingMode == "REALTIME-PAPER") {
-      await addOrderInRedisOrderBook(
-        sellOrderData.order_stock_name,
-        sellOrderData.order_exchange,
-        sellOrderDetails.createOrderList[0].order_open_price,
-        sellOrderDetails.createOrderList[0].order_id,
-        "SELL"
-      );
-    }
     await dd_orders.update(
       { recent_run: recentRun?.dataValues?.recent_run_id },
       {
@@ -2260,15 +2251,6 @@ const mergeLadders = async (req, res) => {
       null
     );
 
-    if (tradingMode == "REALTIME-PAPER") {
-      await addOrderInRedisOrderBook(
-        buyOrderData.order_stock_name,
-        buyOrderData.order_exchange,
-        buyOrderDetails.createOrderList[0].order_open_price,
-        buyOrderDetails.createOrderList[0].order_id,
-        "BUY"
-      );
-    }
     await dd_orders.update(
       { recent_run: recentRun?.dataValues?.recent_run_id },
       {
