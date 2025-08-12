@@ -1969,7 +1969,7 @@ const mergeLadders = async (req, res) => {
     console.log("D3__________", D3)
     console.log("S3__________", S3)
 
-    const averagePurchasePrice = (P03 - ((Q3 - i3) * S3) / D3) / 2;
+    const averagePurchasePrice = P03 / 2;
     const newCurrentFutureStockToBuy = Math.floor(nb3 * D3);
     const cashNeededForCurrentOrder = newCurrentFutureStockToBuy * averagePurchasePrice;
 
