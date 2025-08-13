@@ -41,8 +41,10 @@ const searchCustomerFromRegistration = async (req, res) => {
 
 const addBrokerCustomerAgent = async (req, res) => {
     try {
-        const { customer_id, broker_agent_id } = req.body;
-
+        const { customer_id, broker_agent_id, access_type } = req.body;
+        const access = access_type == "EDIT_ACCESS"
+            ? "EDIT"
+            : "VIEW";
         const brokerDetails = await dd_registrations.findOne({
             where: {
                 reg_id: broker_agent_id,
@@ -61,6 +63,7 @@ const addBrokerCustomerAgent = async (req, res) => {
             return errorResponse(res, 400, "Customer ID and Broker Agent ID are required.");
         }
         const brokerCustomerAgentObject = {
+            access_type: access,
             customer_id: customer_id,
             broker_agent_id: broker_agent_id,
         }
@@ -128,6 +131,8 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
         if (brokerCustomerAgentDetails.customers.length > 0) {
             await Promise.all(
                 brokerCustomerAgentDetails.customers.map(async (customer) => {
+                    const brokerDetails = await dd_broker_customer_agents.findOne({ attributes: ["access_type"], where: { broker_agent_id: broker_agent_id, customer_id: customer.reg_id }, raw: true });
+
                     const accountDetails = await calculateUserAccountDetails(customer.reg_id, trading_mode, customer.reg_username);
                     if (accountDetails) {
                         accountDetails.reg_id = customer.reg_id;
@@ -135,7 +140,7 @@ const getAllCustomersByBrokerAgentId = async (req, res) => {
                         const userIp = getClientIp(req);
                         const payload = { reg_id: customer.reg_id, ip: userIp };
                         const accessToken = generateLoginToken(payload);
-
+                        accountDetails.access_type = brokerDetails.access_type;
                         accountDetails.token = accessToken;
                         customerData.unshift(accountDetails);
                     }
