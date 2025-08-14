@@ -33,7 +33,7 @@ const fomoInitialBuyCash = async (order, res) => {
     if (order.order_trading_mode == "SIMULATION-PAPER") {
       currentPrice = await getUserSimulatedPrice(order.order_ticker_id, order.order_user_id);
     } else {
-      const tickerDetails = { tickerId: order.order_ticker_id, ticker: order.order_stock_name, order: orderObject.order_exchange }
+      const tickerDetails = { tickerId: order.order_ticker_id, ticker: order.order_stock_name, exchange: order.order_exchange }
       currentPrice = await getLatestStockPrice(tickerDetails);
     }
 
@@ -226,7 +226,7 @@ const fomoInitialBuyCash = async (order, res) => {
           const initialBuy = isInitialBuyExecuted;
           if (orderDetails && orderDetails?.createOrderList.length > 0) {
             const openOrderList = [orderDetails.createOrderList[0]];
-            if (order.order_trading_mode !== "REAL") {
+            if (order.order_trading_mode == "SIMULATION-PAPER") {
               await executeOrderForSimulation(
                 openOrderList,
                 initialBuy,
@@ -240,7 +240,7 @@ const fomoInitialBuyCash = async (order, res) => {
       }
       else {
         const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
-        if (order.order_trading_mode !== "REAL") {
+        if (order.order_trading_mode == "SIMULATION-PAPER") {
           if (ladderDetails.lad_status == "ACTIVE") {
             const initialBuy = isInitialBuyExecuted;
             const openOrderList = [order];
@@ -262,7 +262,7 @@ const fomoInitialBuyCash = async (order, res) => {
     }
     else {
       const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { attributes: ["lad_status"], raw: true });
-      if (order.order_trading_mode !== "REAL") {
+      if (order.order_trading_mode == "SIMULATION-PAPER") {
         if (ladderDetails.lad_status == "ACTIVE") {
           const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
           const initialBuy = isInitialBuyExecuted;

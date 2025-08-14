@@ -77,8 +77,6 @@ const addBrokerCustomerAgent = async (req, res) => {
 
         if (!isBrokerCustomerAgentExist) {
             const brokerCustomerAgentDetails = await dd_broker_customer_agents.create(brokerCustomerAgentObject);
-            userDetails.broker_admin = "";
-            await userDetails.save();
             if (brokerCustomerAgentDetails) {
                 return successResponse(res, 200, "Broker customer relationship added successfully.", brokerCustomerAgentDetails);
             }
