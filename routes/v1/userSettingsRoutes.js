@@ -27,7 +27,7 @@ userSettingRouter.post(
 );
 
 userSettingRouter.get(
-  "/user/settings/fetchCDSL-NSDL-authenication",
+  "/user/settings/fetchCDSL-NSDL-authentication",
   getActiveBrokers,
   getAuthenicationCDSLNSDL
 );
