@@ -77,12 +77,7 @@ const calculateNewCashNeededForCurrentOrder = async (
     const currentStockOwn =
       convertToUnits(ladder.lad_current_quantity) +
       convertToUnits(executedUnits);
-    const averagePurchasePrice =
-      (convertToCurrency(ladder.lad_initial_buy_price) -
-        ((currentStockOwn - convertToUnits(ladder.lad_initial_buy_quantity)) *
-          convertToCurrency(ladder.lad_step_size)) /
-          convertToUnits(ladder.lad_default_buy_sell_quantity)) /
-      2;
+    const averagePurchasePrice = convertToCurrency(orderDetails.order_open_price) / 2;
     const cashNeededForCurrentOrder =
       averagePurchasePrice * convertToUnits(stockToBuyInFuture);
 
