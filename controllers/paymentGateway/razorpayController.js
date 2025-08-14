@@ -31,14 +31,14 @@ const TradingService = require("../../broker/tradingService");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
 const { recreateRealOrdersDueToSubscription } = require("../order/orderMethods");
 
-// const razorpay = new Razorpay({
-//     key_id: 'rzp_live_obtwaSdefyy35Y',
-//     key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
-// });
 const razorpay = new Razorpay({
-  key_id: "rzp_test_7xgb6XiL2s3DFC",
-  key_secret: "dt7yHp44IXYP4MVbPklyoIWD",
+  key_id: 'rzp_live_obtwaSdefyy35Y',
+  key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
 });
+// const razorpay = new Razorpay({
+//   key_id: "rzp_test_7xgb6XiL2s3DFC",
+//   key_secret: "dt7yHp44IXYP4MVbPklyoIWD",
+// });
 
 const createSubscription = async (userId, planId) => {
   try {
