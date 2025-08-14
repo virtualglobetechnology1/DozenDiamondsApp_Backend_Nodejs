@@ -1,7 +1,8 @@
 const { WebSocket } = require("ws");
 const { BadRequestError, InternalServerError, SessionRequestError } = require("../../errorhandler/responseHandler");
 const { dd_broker } = require("../../../models/broker/brokerModel");
-const { userSockets, userSocketConnecting, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, limitOrderToGtt } = require("../angelOneWebSocket/brokerWebSocketMethods");
+const { userSockets, userSocketConnecting,  fetchLadderDetails, limitOrderToGtt } = require("../angelOneWebSocket/brokerWebSocketMethods");
+
 const { dd_orders } = require("../../../models/order/orderModel");
 const { currentTime } = require("../../../helpers/moment");
 const TradingService = require("../../../broker/tradingService");
@@ -10,10 +11,15 @@ const { dd_stock_price_range } = require("../../../models/stock/stockPriceRangeM
 const { convertToCurrency } = require("../../reuse/conversion");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 
+const { fetchOrderDetailsbyUniqueID } = require("./brokerWebSocketMethod");
+
+
+
 
 
 const panchPaisaWebSocketOrderStatus = async (user_id) => {
     try {
+        console.log("user_id",user_id)
         if (!user_id) {
             console.log("userId not found.......");
             return;
@@ -29,7 +35,7 @@ const panchPaisaWebSocketOrderStatus = async (user_id) => {
         }
 
         const ws = new WebSocket(`wss://openfeed.5paisa.com/feeds/api/chat?Value1=${dd_broker_details.broker_other_details?.accessToken}|${dd_broker_details?.broker_api_credentials?.clientId}`);
-
+         
         ws.on("open", () => {
             console.log("WebSocket connection opened for 5Paisa Order Status");
             ws.clientId = user_id;
@@ -37,12 +43,13 @@ const panchPaisaWebSocketOrderStatus = async (user_id) => {
             delete userSocketConnecting[user_id];
         });
 
-        ws.on("message", (data) => {
+        ws.on("message", async(data) => {
             try {
                 const response = JSON.parse(data);
                 console.log("WebSocket message received:", response);
-                if (response.status) {
-                    handlePanchPaisaOrderStatus(response.Status, response, ws.clientId);
+                 await handleExchangeOrder(response)
+                if (response.Status) {
+                   await handlePanchPaisaOrderStatus(response.Status, response, ws.clientId);
                 }
             } catch (error) {
                 console.error("Error parsing WebSocket message:", error);
@@ -53,15 +60,106 @@ const panchPaisaWebSocketOrderStatus = async (user_id) => {
     }
 };
 
-panchPaisaWebSocketOrderStatus(8261)
+const waitFor5PaisaRejectionReason = async(user_id , uniqueOrderId) =>{
+    // try {
+    //       console.log("user_id",user_id)
+    //     if (!user_id) {
+    //         console.log("user_id not found.......");
+    //         return;
+    //     }
+
+    //     const dd_broker_details = await dd_broker.findOne({
+    //         where: { reg_id: user_id, broker_name: "5Paisa" },
+    //         raw: true,
+    //     })
+
+    //      if (!dd_broker_details || !dd_broker_details.broker_other_details) {
+    //         throw new BadRequestError("Authorization token not found.");
+    //     }
+
+    //     const ws = new WebSocket(`wss://openfeed.5paisa.com/feeds/api/chat?Value1=${dd_broker_details.broker_other_details?.accessToken}|${dd_broker_details?.broker_api_credentials?.clientId}`);
+
+    //     ws.on("open", () => {
+    //         console.log("WebSocket connection opened for 5Paisa Order Status");
+    //         ws.clientId = user_id;
+    //         userSockets[user_id] = ws;
+    //         delete userSocketConnecting[user_id];
+    //     });
+
+    //     ws.on("message" , async(data) =>{
+    //         try{
+    //             const response = JSON.parse(data);
+    //             console.log("WebSocket message received:", response);
+    //             if(response?.RemoteOrderId == uniqueOrderId && response?.Status == "Rejected By 5P"){
+    //                 console.log("response", response);
+    //                 ws.close();
+    //                 return response?.Remark;
+    //             }
+    //         }catch (error) {
+    //             console.error("Error parsing WebSocket message:", error);
+    //         }
+    //     })
+
+    // } catch (error) {
+    //      throw error;
+    // }
+
+    return new Promise((resolve) => {
+        const ws = userSockets[user_id];
+        if(!ws){
+            console.error(`No Active WebSocket for ${user_id}`);
+            return resolve(null);
+        }
+
+        const messageHandler = (data) =>{
+            try {
+                 const response = JSON.parse(data);
+                 if(response?.RemoteOrderId == uniqueOrderId && response?.Status == "Rejected By 5P"){
+                    console.log("response1181", response);
+                    ws.off("message", messageHandler);
+                    resolve(response?.Remark); 
+                 }
+                
+            } catch (error) {
+               console.error("Error parsing WebSocket message:", error);  
+            } 
+        }
+
+        ws.on("message", messageHandler);
+
+        setTimeout(() =>{
+            ws.off("message", messageHandler);
+            resolve(null);
+        },5000)
+    })
+}
+
+const handleExchangeOrder = async(response) =>{
+    try {
+        const orderDetail = await dd_orders.findOne({where:{broker_uid:response?.RemoteOrderId}, raw:true})
+
+        if(orderDetail?.broker_order_id == 0 ){
+            return dd_orders.update({
+                broker_order_id: String(response?.ExchOrderID)
+            }, { where :{broker_uid:response?.RemoteOrderId }})
+        }
+        return true
+    } catch (error) {
+        throw error
+    }
+}
 
 
 async function handlePanchPaisaOrderStatus(orderStatus, response, user_id) {
     try {
         const brokerOrderId = response?.RemoteOrderId;
-        const orderObject = await fetchOrderDetailsByBrokerOrderId(brokerOrderId);
+   
+        console.log("brokerOrderId80",brokerOrderId)
+        const orderObject = await fetchOrderDetailsbyUniqueID(brokerOrderId);
+        console.log("orderObject82",orderObject)
         const ladderDetails = await fetchLadderDetails(orderObject?.order_ladder_id);
-
+        console.log(ladderDetails,"ladderDetails84")
+             
         switch (orderStatus) {
             case "Pending":
                 console.log("Order is pending:", response);
@@ -74,11 +172,27 @@ async function handlePanchPaisaOrderStatus(orderStatus, response, user_id) {
             case "Rejected By 5P" || "Rejected by Exch" || "RMS Rejected":
                 await handleRejectedOrder(orderObject, ladderDetails, response, user_id);
                 break;
-
-
+            case "Fully Executed":
+                console.log("orderObject",orderObject, ladderDetails)
+                await  handlePanchPaisaCompletedOrder(orderObject, ladderDetails, "socket", user_id);
         }
     } catch (error) {
         throw error
+    }
+}
+
+async function handlePanchPaisaCompletedOrder(orderObject, ladderDetails, from, user_id) {
+    try {
+        const { executeOrderForRealTrading } = require("../angelOneWebSocket/brokerWebSocketController");
+        console.log("from", from, user_id)
+        console.log("orderObject__handleCompletedOrder", orderObject)
+        if (orderObject && orderObject.order_user_id == user_id) {// order already exist
+            const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
+            await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
+        }
+    } catch (error) {
+        console.log("Error in handleCompletedOrder: ", error);
+        // throw error;
     }
 }
 const handlePartialFilledOrder = async (orderObject, ladderDetails, response, userId) => {
@@ -362,7 +476,8 @@ async function handleRejectedOrder(orderObject, ladderDetails, response, user_id
         if (orderObject && orderObject.order_user_id == user_id) {
             const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
             const message = response.Remark;
-            const match = message.match(/Low Price Range:(\d+\.\d+)\s+High Price Range:(\d+\.\d+)/);
+            // const match = message.match(/Low Price Range:(\d+\.\d+)\s+High Price Range:(\d+\.\d+)/);
+              const match = message.match(/circuit limit\s*\(([\d.]+)\s*-\s*([\d.]+)\)/i);
             console.log("match", match);
             if (match) {
                 await handleRejectedOrderDueToCircuitLimit(orderObject, response, match)
@@ -448,7 +563,7 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
             const gttOrderObject = limitOrderToGtt(orderObject)
             const gtt_order_response = await traTradingService.placeGttOrder(gttOrderObject);
             if (gtt_order_response?.status == true) {
-                const broker_gtt_id = gtt_order_response?.body?.VTTOrderId;
+                const broker_gtt_id = gtt_order_response?.data?.id;
                 const orderDetails = await dd_orders.findOne({ where: { broker_gtt_id: broker_gtt_id }, raw: true });
                 const type = `Open Order`;
                 const jsonData = {};
@@ -500,6 +615,9 @@ const startPanchPaisaSocketPrice = async() =>{
     }
 }
 
-// module.exports = {
-//     panchPaisaWebSocketOrderStatus
-// };
+module.exports = {
+    panchPaisaWebSocketOrderStatus,
+    startPanchPaisaSocketPrice,
+    handleRejectedOrderDueToCircuitLimit,
+    waitFor5PaisaRejectionReason
+};

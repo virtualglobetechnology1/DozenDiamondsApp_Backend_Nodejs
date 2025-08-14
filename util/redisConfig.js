@@ -3,7 +3,7 @@ dotenv.config();
 const redisOptions = {
   host: process.env.REDIS_HOST,
   port: process.env.REDIS_PORT,
-  password: process.env.REDIS_PASSWORD,
+  // password: process.env.REDIS_PASSWORD,
 };
 
 // if (process.env.REDIS_USE_TLS === "true") {

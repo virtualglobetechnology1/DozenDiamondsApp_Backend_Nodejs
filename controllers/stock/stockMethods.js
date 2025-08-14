@@ -1,7 +1,7 @@
 const fetch = require("node-fetch");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
-const BASE_URL = process.env.REAL_TIME_BASE_URL;
+// const BASE_URL = "https://dh9hsj16-5000.inc1.devtunnels.ms"
 
 const Redis = require("ioredis");
 const { redisOptions } = require("../../util/redisConfig");

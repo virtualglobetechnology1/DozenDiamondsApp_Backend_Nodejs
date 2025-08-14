@@ -6,9 +6,7 @@ const { errorResponse, successResponse } = require("../../errorhandler/responseH
 const { convertToUnits } = require("../../reuse/conversion")
 const { generateIciciSecuritySession, getMarketPrice, getMarketQuotes, getIciciCustomerDetailsViaApis } = require("./iciciSecuritiesApiMethods")
 const iciciCustomerLogin = async (req, res) => {
-
     try {
-
         const userId = convertToUnits(req.params.id)
         const apiKey = req.body.api_key
         const apiSecret = req.body.api_secret_key

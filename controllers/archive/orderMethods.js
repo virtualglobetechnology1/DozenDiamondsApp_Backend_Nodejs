@@ -86,6 +86,7 @@ const { dd_stock } = require("../../models/stock/stockModel.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 const { updateNumberOfTradesCountOfLadder } = require("../order/orderMethods.js");
 const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods.js");
+const TradingService = require("../../broker/tradingService.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -2486,7 +2487,9 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
 
             await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
 
-            const message = await verifyOrderBookOfUser(orderObject.order_user_id);
+            await traTradingService.verifyOrderBookofUser(orderObject.order_user_id)
+
+            // const message = await verifyOrderBookOfUser(orderObject.order_user_id);
 
             // before creating new order clear timeOut if there is any close socket connection exist
             if (userSockets[orderObject.order_user_id]?.closeSocketTimeout) {

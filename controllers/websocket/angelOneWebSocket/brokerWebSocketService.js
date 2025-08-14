@@ -2,7 +2,7 @@ const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
-const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder, adjustOrderPrice } = require('./brokerWebSocketMethods');
+const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder } = require('./brokerWebSocketMethods');
 const { convertToCurrency, convertToUnits } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
 const { dd_stock_price_range } = require('../../../models/stock/stockPriceRangeModel');
@@ -20,6 +20,7 @@ const { waitFor5PaisaRejectionReason } = require('../panchPaisaWebSocket/brokerW
 
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
+
 function adjustOrderPrice(orderObject) {
   try {
     const orderPrice = convertToCurrency(orderObject.order_open_price);
@@ -53,6 +54,8 @@ function adjustOrderPrice(orderObject) {
     throw error
   }
 }
+
+
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
         let isInitialBuy = false;
@@ -80,6 +83,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             
 
             await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
+
+            await traTradingService.verifyOrderBookofUser(orderObject.order_user_id)
 
             // const message = await verifyOrderBookOfUser(orderObject.order_user_id);
 

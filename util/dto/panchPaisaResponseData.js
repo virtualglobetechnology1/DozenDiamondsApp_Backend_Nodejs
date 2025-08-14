@@ -1,5 +1,5 @@
 
-const { angelOnePlaceOrderDTO, angelOneModifyOrderDTO, angelOneCancelOrderDTO, angelOneOrderBookDTO, angelOneGTTPlaceOrderDTO, angelOneGTTModifyOrderDTO, angelOneGTTCancelOrderDTO, angelOneGTTGetOrderDTO, angelOneOrderStatusDTO } = require("./baseResponseData");
+const { angelOnePlaceOrderDTO, angelOneModifyOrderDTO, angelOneCancelOrderDTO, angelOneOrderBookDTO, angelOneGTTPlaceOrderDTO, angelOneGTTModifyOrderDTO, angelOneGTTCancelOrderDTO, angelOneGTTGetOrderDTO, angelOneOrderStatusDTO, angelOneFundAndMarginDTO } = require("./baseResponseData");
 
 const mapInitialStatus = (status) => {
     switch (status) {
@@ -50,19 +50,23 @@ const parseOrderStatus = (status) => {
     case "partially executed":
       return "partial";
     case "cancelled":
+        return "cancelled";
     case "rejected":
       return "rejected";
     case "Placed":
     case "waiting in q on exch link":
       return "open";
     default:
-      return "unknown";
+      return "rejected";
   }
 };
 
-const placeOrderResponseDTO = (response, script = "UNKNOWN") => {
-    const status = response?.head?.status === "0" && response?.body?.Status === 0;
-
+const placeOrderResponseDTO = (response, script = "UNKNOWN" ,remoteOrderId) => {
+    const message = response?.body?.Message?.toLowerCase() || "";
+    const hasCircuitLimit = message.includes("circuit limit");
+    // status is true if both head.status and body.Status are 0, OR if message contains 'circuit limit' (even if body.Status is 1)
+    const status = (response?.head?.status === "0" && response?.body?.Status === 0) || hasCircuitLimit;
+    console.log("response", response);
     return angelOnePlaceOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
@@ -116,6 +120,7 @@ const orderBookResponseDTO = (response, script = "UNKNOW") => {
 
 
 const  orderStatusResponseDTO = (response, script = "UNKNOW") => {
+    console.log("Response",response)
     const rawData = response?.body?.OrdStatusResLst?.[0] || {};
 
     const isSuccess = response?.head?.status === "0" &&
@@ -222,15 +227,17 @@ const gttGetOrderResponse = (response, script = "UNKNOW") => {
 }
 
 const fundAndMarginResponse = (response, script = "UNKNOW") => {
+    console.log("response", response)
     const status = response?.body?.Status === 0;
-    const equityMargin = data?.body?.EquityMargin?.[0];
+    const equityMargin = response?.body?.EquityMargin[0];
+   
     return angelOneFundAndMarginDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.Message || response?.head?.statusDescription,
         data: {
-            net: equityMargin?.NetAvailableMargin?.toString() ?? "0",
-            availablecash: equityMargin?.Ledgerbalance?.toString() ?? "0",
+            net: equityMargin?.Ledgerbalance?.toString() ?? "0",
+            availablecash: equityMargin?.NetAvailableMargin?.toString() ?? "0",
             availableintradaypayin: "0",
             availablelimitmargin: "0",
             collateral: equityMargin?.TotalCollateralValue?.toString() ?? "0",

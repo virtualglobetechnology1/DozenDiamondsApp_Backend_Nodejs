@@ -57,7 +57,7 @@ const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMe
 const updateLadderParameters = async (
   ladId,
   userId,
-  requestParameterToUpdate
+  requestParameterToUpdate 
 ) => {
   try {
     const isRequestedParametersUpdated = await dd_ladders_implementation.update(
@@ -236,7 +236,7 @@ const handleStartTradingMode = async (
     // fetching all active ladders where initial buy executed is false
     const allActiveLadderList = await fetchAllActiveLadder(userId, tradingMode);
     if (
-      allActiveLadderList.length === 0 &&
+      allActiveLadderList.length === 0 && 
       userDetails.reg_trading_status == true
     ) {
       // only active ladders are there no initial buy return trading start true
@@ -364,9 +364,11 @@ const handleStartTradingMode = async (
         ot_realized_profit: 0,
         ot_exchange: ladder.lad_exchange,
       };
+
       if (orderDetails.createOrderList.length != 0) {
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
         //create entry in orders-trades tabel
+        console.log("orderTradeObject",orderTradeObject)
         await createOrderTrades(orderTradeObject, tradingMode, res);
       }
 
@@ -669,7 +671,7 @@ const isUserBrokerAccountLogin = async (req, res, next) => {
       console.log("AngelOne__");
       
       const userId = convertToUnits(req.params.id);
-      const user = { broker: "AngelOne", userId: userId }
+      const user = { broker: "5PAISA", userId: userId }
       const traTradingService = new TradingService(user);
       const brokerAccountFundsDetails = await traTradingService.getFundsAndMargin();
       // console.log("brokerAccountFundsDetails",brokerAccountFundsDetails);

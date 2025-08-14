@@ -33,7 +33,7 @@ const fomoInitialBuyCash = async (order, res) => {
     if (order.order_trading_mode == "SIMULATION-PAPER") {
       currentPrice = await getUserSimulatedPrice(order.order_ticker_id, order.order_user_id);
     } else {
-      const tickerDetails = { tickerId: order.order_ticker_id, ticker: order.order_stock_name, order: orderObject.order_exchange }
+      const tickerDetails = { tickerId: order.order_ticker_id, ticker: order.order_stock_name, exchange: order.order_exchange }
       currentPrice = await getLatestStockPrice(tickerDetails);
     }
 

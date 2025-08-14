@@ -18,9 +18,8 @@
             "BSE": 0.00375
         },
          "STT":0.1,
-         "SEBI_Chargers":0.0001,
+         "SEBI_Chargers":0.00001,
           "GST": 18,
           "Stamp_Duty":0.015
-
     }
 }

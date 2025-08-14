@@ -35,13 +35,13 @@ const crypto = require("crypto");
 dotenv.config();
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ noServer: true });
+
 const {
   genericWs,
   userActivityWs,
   ddStockTableWs,
 } = require("./controllers/websocket/webSocketInitializer");
-const { useTreblle } = require("treblle");
+
 const {
   cronScheduler,
   cronSchedulerToUpdatePreviousClosePriceOfTicker,
@@ -58,8 +58,6 @@ const {
 
 const { dd_stock } = require("./models/stock/stockModel");
 const {
-  dd_selected_stocks,
-  dd_registrations,
   dd_user_configurations,
 } = require("./util/associations");
 const {
@@ -124,6 +122,7 @@ const {
 } = require("./controllers/cronScheduler/updateTickerListDB");
 const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
 
+
 app.use(express.json());
 
 function validateWebhookSignature(payload, signature, secret) {
@@ -133,6 +132,7 @@ function validateWebhookSignature(payload, signature, secret) {
     .digest("hex");
   return expectedSignature === signature;
 }
+
 
 app.post("/razorpay/webhook", async (req, res) => {
   try {
@@ -469,30 +469,30 @@ notificationQueue.process(async (job) => {
 //   }
 // });
 
-orderQueue.process(async (job) => {
-  try {
-    const jobId = job.id;
-    const orderId = await getOrderFromRedis(jobId);
-    const orderDetail = await dd_orders.findOne({
-      where: { order_id: orderId, isDeletedOrders: false },
-      raw: true,
-    });
-    if (!orderDetail) {
-      console.warn("Order not found for ID:", orderId);
-      return; // job completes and is removed
-    }
-    console.log("is_order_executed", orderDetail);
-    if (orderDetail.order_status === "CLOSED") {
-      console.log("Order is CLOSED. Removing from queue.");
-      return; // resolves -> job removed from queue
-    }
-    // Order is not executed — take action
-    await fomoInitialBuyCash(orderDetail); // might requeue internally
-    return;
-  } catch (error) {
-    console.error("Error in orderQueue process:", error);
-  }
-});
+// orderQueue.process(async (job) => {
+//   try {
+//     const jobId = job.id;
+//     const orderId = await getOrderFromRedis(jobId);
+//     const orderDetail = await dd_orders.findOne({
+//       where: { order_id: orderId, isDeletedOrders: false },
+//       raw: true,
+//     });
+//     if (!orderDetail) {
+//       console.warn("Order not found for ID:", orderId);
+//       return; // job completes and is removed
+//     }
+//     console.log("is_order_executed", orderDetail);
+//     if (orderDetail.order_status === "CLOSED") {
+//       console.log("Order is CLOSED. Removing from queue.");
+//       return; // resolves -> job removed from queue
+//     }
+//     // Order is not executed — take action
+//     await fomoInitialBuyCash(orderDetail); // might requeue internally
+//     return;
+//   } catch (error) {
+//     console.error("Error in orderQueue process:", error);
+//   }
+// });
 
 webinarOtpQueue.process(async (job) => {
   try {

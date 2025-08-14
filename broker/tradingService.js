@@ -3,7 +3,7 @@ const BrokerFactory = require("./brokerFactory");
 
 class TradingService {
   constructor(user) { 
-    this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
+    this.broker = BrokerFactory.getBrokerInstance("Zerodha", 8261);
   }
 
   async webSocketOrderStatus(userId, options) {
@@ -19,6 +19,14 @@ class TradingService {
       return await this.broker.verifyOrderBookofUser(userId);
     }catch (error) {
       throw error;
+    }
+  }
+
+  async verifyOrderBookOfAllUser(){
+    try {
+       return await this.broker.verifyOrderBookOfAllUser();
+    } catch (error) {
+       throw error;
     }
   }
 

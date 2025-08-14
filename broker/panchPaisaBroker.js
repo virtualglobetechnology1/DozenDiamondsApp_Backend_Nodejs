@@ -1,4 +1,4 @@
-const { panchPaisaPlaceOrder, panchPaisaCancelOrder, panchPaisaIndividualOrderStatus, panchPaisaCreateVTTOrder, panchPaisaCancelVTTOrder, panchPaisaVttOrderList, panchPaisaFundsAndMargins, getPanchPaisaCustomerPortflioGetAllHoldings, panchPaisaModifyVTTOrder  } = require("../controllers/brokerApis/5paisaApis/5paisaAPiMethod");
+  const { panchPaisaPlaceOrder, panchPaisaCancelOrder, panchPaisaIndividualOrderStatus, panchPaisaCreateVTTOrder, panchPaisaCancelVTTOrder, panchPaisaVttOrderList, panchPaisaFundsAndMargins, getPanchPaisaCustomerPortflioGetAllHoldings, panchPaisaModifyVTTOrder  } = require("../controllers/brokerApis/5paisaApis/5paisaAPiMethod");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 const { convertToUnits } = require("../controllers/reuse/conversion");
@@ -42,7 +42,7 @@ class PanchPaisaBroker extends BrokerInterface {
     try {
       const placeOrderObject = create5paisaOrderObject(order, options);
       const response =  await panchPaisaPlaceOrder(placeOrderObject, order);
-      const formatResponse =   placeOrderResponseDTO(response)
+      const formatResponse =   placeOrderResponseDTO(response, order.order_stock_name);
       return formatResponse;
       // modifiedresponsse = file(response)
       // return modifiedresponsse
@@ -205,7 +205,7 @@ const create5paisaModifyOrderObject = (orderObject,options={}) => {
         userID :  orderObject.order_user_id
       }
        
-      if(orderType == "LIMIT")
+        if(orderType == "LIMIT")
         modifyOrderObject.Price = orderObject.order_open_price;
 
       return modifyOrderObject

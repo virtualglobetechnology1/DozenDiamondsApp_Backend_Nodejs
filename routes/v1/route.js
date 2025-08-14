@@ -26,6 +26,7 @@ const historicalDataRoutes = require("./historicalDataRoutes.js");
 const sharkhanRouter = require("./sharkhanRoutes.js");
 const analyticsRoutes = require("./analyticsRoutes.js");
 const websocketRouter = require("./websocketRoutes.js");
+const ZerodhaRouter = require("./zerodhaRoutes.js");
 const smcRouter = require("./smcRoutes.js");
 const fivePaisaRouter = require("./5paisaRoutes.js");
 const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js");
@@ -69,6 +70,7 @@ router.use("/", iciciBreezeRouter);
 router.use("/", sharkhanRouter);
 router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
+router.use("/", ZerodhaRouter);
 router.use("/", cron);
 
 // =======

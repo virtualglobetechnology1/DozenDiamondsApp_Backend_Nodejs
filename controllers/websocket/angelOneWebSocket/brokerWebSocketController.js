@@ -273,7 +273,7 @@ async function handleRejectedOrder(orderObject, ladderDetails, response, user_id
             if (openOrderList.length == 0) {
                 closeWebSocketConnection(orderObject.order_user_id);
             }
-            // await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
+            await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
         }
     } catch (error) {
         console.log("Error in handleRejectedOrder: ", error);
@@ -2909,5 +2909,6 @@ module.exports = {
     handleExecutedOrdersOnRestart,
     initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
     verifyRangeOfStock,
-    startAngelOneSocketPrice
+    startAngelOneSocketPrice,
+    executeOrderForRealTrading
 }

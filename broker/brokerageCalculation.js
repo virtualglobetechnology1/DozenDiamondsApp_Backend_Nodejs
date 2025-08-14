@@ -115,26 +115,26 @@ class BrokerageCalculator {
   }
 }
 
-// (async () => {
-//   const calculator = new BrokerageCalculator("5PAISA");
+(async () => {
+  const calculator = new BrokerageCalculator("Zerodha");
 
-//   // Mock broker details since you are not hitting DB
-//   calculator.brokerDetails = {
-//     minimum_brokerage_cost_per_order: 20,
-//     maximum_brokerage_cost_per_order: 20,
-//   };
+  // Mock broker details since you are not hitting DB
+  calculator.brokerDetails = {
+    minimum_brokerage_cost_per_order: 0,
+    maximum_brokerage_cost_per_order: 0,
+  };
 
-//   const units = 21;
-//   const price = 6.91;
-//   const isBuy = false;
-// //0.84  //0.88
-//   // 8.79 //8.41
-//   const brokerage = calculator.calculationBrokerage(units, price);
-//   const taxes = calculator.taxCalculation(units, price, brokerage, isBuy);
+  const units = 100;
+  const price = 150;
+  const isBuy = false;
+//0.84  //0.88
+  // 8.79 //8.41
+  const brokerage = calculator.calculationBrokerage(units, price);
+  const taxes = calculator.taxCalculation(units, price, brokerage, isBuy);
 
-//   console.log("Brokerage:", brokerage);
-//   console.log("Taxes:", taxes);
-// })();
+  console.log("Brokerage:", brokerage);
+  console.log("Taxes:", taxes);
+})();
 // (async () => {
 //   const calculator = new BrokerageCalculator("Angel one");
 //   await calculator.loadBrokerDetails(); // Load details from DB

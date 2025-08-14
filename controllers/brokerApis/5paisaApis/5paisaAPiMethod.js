@@ -334,9 +334,13 @@ const panchPaisaCreateVTTOrder = async (vttDetails, orderObject) => {
     }
 }
 
+
+
 const panchPaisaModifyVTTOrder = async (vttDetails, orderObject) => {
     try {
-        const allowedFields = ["VTTOrderId", "InitialTriggerPrice", "Qty"]
+
+        console.log("vttDetails, orderObject",vttDetails, orderObject)
+        const allowedFields = ["VTTOrderId", "InitialTriggerPrice", "Qty" , "Exch"]
         const requestBodyObject = vttDetails;
 
         const isValidated = Object.keys(requestBodyObject).every(keys => allowedFields.includes(keys));
@@ -347,13 +351,14 @@ const panchPaisaModifyVTTOrder = async (vttDetails, orderObject) => {
             );
         }
 
-        const { VTTOrderId, InitialTriggerPrice, Qty } = vttDetails;
+        const { VTTOrderId, InitialTriggerPrice, Qty ,Exch } = vttDetails;
         const accessToken = await dd_broker.findOne({ where: { reg_id: orderObject?.order_user_id, broker_name: "5PAISA" }, raw: true });
         const token = accessToken?.broker_other_details?.accessToken;
         const appKey = accessToken?.broker_other_details?.Key;
         const clientCode = accessToken?.broker_api_credentials?.clientId
 
-        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: orderObject.order_exchange, ticker: orderObject.order_ticker_id }, raw: true });
+        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_exchange: orderObject.order_exchange, ticker_id: orderObject.order_ticker_id }, raw: true });
+         console.log(stockDetails,"stockDetails")
         if (stockDetails == null) {
             throw new NotFoundError("Stock not found.");
         }
@@ -363,7 +368,7 @@ const panchPaisaModifyVTTOrder = async (vttDetails, orderObject) => {
 
         const tokenSymbolList = {
             Exch: Exch,
-            ExchType: ExchType,
+            ExchType: "C",
             ScripCode: stockDetails?.ticker_security_code
         }
         //1199723
@@ -392,10 +397,14 @@ const panchPaisaModifyVTTOrder = async (vttDetails, orderObject) => {
 
         const responseData = await response.json();
         if (responseData?.body?.Message == "Success") {
-            return responseData;
-        } else {
-            return responseData;
-        }
+            if (orderObject) {
+                orderObject.broker_gtt_id = responseData.body?.VTTOrderId;
+                 await dd_orders.create(orderObject);
+                 return responseData;
+                } 
+                return responseData;
+            }
+          
     } catch (error) {
         throw error;
     }
@@ -601,9 +610,10 @@ const panchPaisaFundsAndMargins = async (userId) => {
 
         const responseData = await response.json();
         console.log("responseData", responseData);
-        // if (responseData?.head?.statusDescription == "Success") {
-        //     return responseData?.body?.EquityMargin
-        // }
+        
+        if (responseData?.head?.statusDescription == "Success") {
+            return responseData
+        }
 
     } catch (error) {
         throw error;

@@ -1,4 +1,7 @@
+const TradingService = require("../../../broker/tradingService");
 const { dd_broker } = require("../../../models/broker/brokerModel");
+const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
+const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
 const { dd_user_configurations } = require("../../../util/associations");
 
 
@@ -130,13 +133,52 @@ const get5paisaCustomerAccessToken = async (req, res) => {
                 {
                     broker_other_details: {
                         accessToken: data?.body?.AccessToken,
-                        Key:Key
+                        Key: Key
                     },
                 },
                 {
                     where: { reg_id: id, broker_name: "5PAISA" },
                 }
             );
+        }
+
+        const user = { broker: "5PAIsA", userId: id }
+        const traTradingService = new TradingService(user);
+
+        const response = await traTradingService.getFundsAndMargin(id)
+
+        console.log("response149", response)
+
+        const recent_run = await dd_recent_run.findOne({
+            where: { user_id: id, trading_mode: "REAL" },
+            raw: true,
+        });
+
+        const unallocatedCash = response?.data?.availablecash
+
+        if (unallocatedCash !== undefined) {
+            const accountExists = await dd_user_account_details.findOne({
+                where: {
+                    account_user_id: id,
+                    account_trading_mode: "REAL",
+                    isAccountDetailsDeleted: 0
+                },
+                raw: true
+            });
+
+            console.log("accountExits", accountExists);
+            if (!accountExists) {
+                await dd_user_account_details.create({
+                    account_user_id: id,
+                    account_funds_in_play: unallocatedCash,
+                    account_cash_left: unallocatedCash,
+                    account_cash_deposit: unallocatedCash,
+                    account_unallocated_cash: unallocatedCash,
+                    account_cash_for_new_ladders: unallocatedCash,
+                    account_trading_mode: "REAL",
+                    recent_run: recent_run?.recent_run_id,
+                })
+            }
         }
 
         return res.status(200).send({ status: true, message: "Success", data: { broker_name: "5PAISA" } });
