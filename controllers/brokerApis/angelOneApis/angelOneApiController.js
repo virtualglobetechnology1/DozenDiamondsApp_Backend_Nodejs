@@ -107,6 +107,7 @@ const angelOneCustomerLogin = async (req, res) => {
             refreshToken: data?.data?.refreshToken,
             feedToken: data?.data?.feedToken,
           },
+          broker_warning_status:"ACTIVE"
         });
         const isBrokerIdUpdated = await dd_user_configurations.update(
           { broker_id: brokerDetail.dataValues?.broker_id },
@@ -131,6 +132,7 @@ const angelOneCustomerLogin = async (req, res) => {
               refreshToken: data?.data?.refreshToken,
               feedToken: data?.data?.feedToken,
             },
+              broker_warning_status:"ACTIVE"
           },
           {
             where: { reg_id: userId, broker_name: "AngelOne" },
