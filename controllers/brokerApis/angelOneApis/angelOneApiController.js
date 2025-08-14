@@ -139,6 +139,11 @@ const angelOneCustomerLogin = async (req, res) => {
         // my-notification-queue
         // console.log("NotificationQueue",notificationQueue)
 
+        const isBrokerIdUpdated = await dd_user_configurations.update(
+          { broker_id: isBrokerIdPresent?.broker_id },
+          { where: { reg_id: userId } }
+        );
+
         const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
       }
 
