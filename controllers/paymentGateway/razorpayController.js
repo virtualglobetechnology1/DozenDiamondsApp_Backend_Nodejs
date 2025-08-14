@@ -31,14 +31,14 @@ const TradingService = require("../../broker/tradingService");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
 const { recreateRealOrdersDueToSubscription } = require("../order/orderMethods");
 
-// const razorpay = new Razorpay({
-//     key_id: 'rzp_live_obtwaSdefyy35Y',
-//     key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
-// });
 const razorpay = new Razorpay({
-  key_id: "rzp_test_7xgb6XiL2s3DFC",
-  key_secret: "dt7yHp44IXYP4MVbPklyoIWD",
+    key_id: 'rzp_live_obtwaSdefyy35Y',
+    key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
 });
+// const razorpay = new Razorpay({
+//   key_id: "rzp_test_7xgb6XiL2s3DFC",
+//   key_secret: "dt7yHp44IXYP4MVbPklyoIWD",
+// });
 
 const createSubscription = async (userId, planId) => {
   try {
@@ -49,15 +49,7 @@ const createSubscription = async (userId, planId) => {
       start_at: Math.floor(Date.now() / 1000) + 60, // Schedule to start 1 minute in the future
     });
 
-    // Store subscription in database
-    // await Subscription.create({
-    //     userId,
-    //     planId,
-    //     subscriptionId: subscription.id,
-    //     status: subscription.status,
-    //     startDate: subscription.current_start,
-    //     endDate: subscription.current_end,
-    // });
+  
 
     return subscription;
   } catch (error) {
