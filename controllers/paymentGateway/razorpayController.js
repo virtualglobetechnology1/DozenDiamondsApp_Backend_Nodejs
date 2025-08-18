@@ -179,8 +179,9 @@ const razorpayVerifyOrder = async (req, res) => {
         user_subscription_verified: "ACTIVE",
       },
       {
-        where: { reg_id: id, 
-          trading_mode: "REAL" 
+        where: {
+          reg_id: id,
+          trading_mode: "REAL"
         },
       }
     );
@@ -201,15 +202,15 @@ const razorpayVerifyOrder = async (req, res) => {
 
     let newPlanStartDate = new Date();
 
-    if (existingPlan &&  existingPlan.status === 'ACTIVE' && moment(existingPlan.plan_expiry).isAfter(moment())) {
+    if (existingPlan && existingPlan.status === 'ACTIVE' && moment(existingPlan.plan_expiry).isAfter(moment())) {
       await dd_user_subscribed_plans.update(
         { status: "RENEWED" },
         { where: { user_subscribed_plan_id: existingPlan?.user_subscribed_plan_id } }
       );
       newPlanStartDate = moment(existingPlan.plan_expiry).toDate();
-    }else if(existingPlan && (existingPlan.status == 'EXPIRED' || moment(existingPlan.plan_expiry).isBefore(moment()))) {
-      console.log("existingPlan.status",existingPlan)
-       await dd_ladders_implementation.update(
+    } else if (existingPlan && (existingPlan.status == 'EXPIRED' || moment(existingPlan.plan_expiry).isBefore(moment()))) {
+      console.log("existingPlan.status", existingPlan)
+      await dd_ladders_implementation.update(
         { lad_status: "ACTIVE" },
         {
           where: {
@@ -222,8 +223,8 @@ const razorpayVerifyOrder = async (req, res) => {
 
       await recreateRealOrdersDueToSubscription(id);
 
-    }else{
-        newPlanStartDate = new Date();
+    } else {
+      newPlanStartDate = new Date();
     }
 
     const planExpiry = moment(newPlanStartDate).add(30, 'days').toDate();
@@ -302,9 +303,9 @@ const createOneTimeOrder = async (req, res) => {
 const getAllSubscriptionPlans = async (req, res) => {
   try {
     const userId = req.userId;
-    console.log("userId",userId)
+    console.log("userId", userId)
     const tradingMode = req.current_trading_mode;
-    console.log("tradingMode",tradingMode)
+    console.log("tradingMode", tradingMode)
 
     if (tradingMode == "REAL") {
 
@@ -335,17 +336,17 @@ const getAllSubscriptionPlans = async (req, res) => {
 
       let allowedPrice;
 
-     if (nav >= 100 && nav <= 500000) {
-      allowedPrice = 30000;
-    } else if (nav > 500000 && nav <= 2500000) {
-      allowedPrice = 100000;
-    } else if (nav > 2500000 && nav <= 5000000) {
-      allowedPrice = 300000;
-    } else if (nav > 5000000) {
-      allowedPrice = 500000;
-    } else {
-      return successResponse(res, 200, "User NAV is below ₹1,00,000. No plan eligible.", []);
-    }
+      if (nav >= 100 && nav <= 500000) {
+        allowedPrice = 30000;
+      } else if (nav > 500000 && nav <= 2500000) {
+        allowedPrice = 100000;
+      } else if (nav > 2500000 && nav <= 5000000) {
+        allowedPrice = 300000;
+      } else if (nav > 5000000) {
+        allowedPrice = 500000;
+      } else {
+        return successResponse(res, 200, "User NAV is below ₹1,00,000. No plan eligible.", []);
+      }
 
       const filteredPlans = await dd_subscription_plans.findAll({
         where: {
@@ -410,7 +411,8 @@ const createPlanSubscription = async (req, res) => {
       message: "Plan created successfully",
       data: plan,
     });
-  } catch (error) {
+
+  } catch (error) {  
     console.error("error", error);
 
     return res.status(500).json({
@@ -474,6 +476,66 @@ const getUserSubscriptionDetails = async (req, res) => {
   }
 };
 
+const getFreeSubscription = async (req, res) => {
+  try {
+    const { userIds , durationDays = 30 } = req.body;
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      return res.status(400).json({ message: "userIds array required" });
+    }
+
+    for (const reg_id of userIds) {
+      await dd_razorpay_transactions.create({
+        plan_id: 18,
+        reg_id,
+        razorpay_order_id: `FREE_${Date.now()}`,
+        amount: 0.0,
+        currency: "INR",
+        receipt_id: `FREE-${reg_id}-${Date.now()}`,
+        status: "paid",
+        payment_id: `FREE_PAYMENT_${Date.now()}`,
+        payment_method: "FREE",
+        payment_capture: 1,
+        created_at: new Date(),
+        updated_at: new Date(),
+      })
+
+      await dd_user_subscribed_plans.create({
+        reg_id,
+        plan_id: 18,
+        transaction_id: `FREE_PAYMENT_${Date.now()}`,
+        plan_expiry: moment().add(durationDays, "days").toDate(),
+        status: "ACTIVE",
+        created_at: new Date(),
+        updated_at: new Date(),
+      })
+
+      await dd_user_configurations.update(
+        { user_subscription_verified: "ACTIVE" },
+        { where: { reg_id } }
+      );
+    }
+
+     return res.status(200).json({
+      message: "Free subscription assigned successfully",
+      users: userIds,
+    });
+
+
+
+
+  } catch (error) {
+    console.error("error", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "An unexpected error occurred on the server.",
+      error: error.message,
+    });
+  }
+}
+
+
+
 module.exports = {
   getUserSubscriptionDetails,
   createSubscription,
@@ -483,4 +545,5 @@ module.exports = {
   razorpayVerifyOrder,
   createOneTimeOrder,
   getAllSubscriptionPlans,
+  getFreeSubscription
 };
