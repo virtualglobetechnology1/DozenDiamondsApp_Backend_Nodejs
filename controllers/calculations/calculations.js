@@ -72,7 +72,7 @@ const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
 };
 
 const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
-  let numberOfStepsBelow = Math.floor(
+  let numberOfStepsBelow = (
     convertToCurrency(ladderDetails.lad_last_trade_order_price) /
       convertToCurrency(ladderDetails.lad_step_size)
   );
