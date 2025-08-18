@@ -263,7 +263,7 @@ const authenicationCDSLNSDL = async (req, res) => {
 
 
     const user = {
-      brokerName: "AngelOne",
+      brokerName: authStatus.broker_name,
       userId: userId,
     };
 
@@ -288,7 +288,7 @@ const authenicationCDSLNSDL = async (req, res) => {
     ) {
       await dd_broker.update(
         { auth_status: "in-process" },
-        { where: { reg_id: userId, broker_name: "AngelOne" }, raw: true }
+        { where: { reg_id: userId, broker_name: authStatus.broker_name }, raw: true }
       );
 
       console.log("here is the successResponse executing");
