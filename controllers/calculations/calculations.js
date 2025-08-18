@@ -53,36 +53,13 @@ const calculateNewCashNeededForCurrentOrder = async (
   executedUnits,
   lad_id
 ) => {
-  if (isInitialBuy == true) {
-    const averagePurchasePrice =
-      convertToCurrency(orderDetails.order_open_price) / 2;
-    const cashNeededForCurrentOrder =
-      averagePurchasePrice * convertToUnits(stockToBuyInFuture);
-    return cashNeededForCurrentOrder;
-  } else {
-    let ladderId = orderDetails.order_ladder_id;
-    if (!orderDetails.order_ladder_id) {
-      ladderId = lad_id;
-    }
-    const ladder = await dd_ladders_implementation.findByPk(ladderId, {
-      attributes: [
-        "lad_step_size",
-        "lad_default_buy_sell_quantity",
-        "lad_current_quantity",
-        "lad_initial_buy_price",
-        "lad_initial_buy_quantity",
-      ],
-      raw: true,
-    });
-    const currentStockOwn =
-      convertToUnits(ladder.lad_current_quantity) +
-      convertToUnits(executedUnits);
+    const ladderDetails = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity"], raw: true });
+    const s = convertToCurrency(ladderDetails.lad_step_size);
+    const d = convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
+    const nb = convertToCurrency(orderDetails.order_open_price) / s;
     const averagePurchasePrice = convertToCurrency(orderDetails.order_open_price) / 2;
-    const cashNeededForCurrentOrder =
-      averagePurchasePrice * convertToUnits(stockToBuyInFuture);
-
+    const cashNeededForCurrentOrder = averagePurchasePrice * nb * d;
     return cashNeededForCurrentOrder;
-  }
 };
 const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
   let cashNeededOfPreviousOrder =
