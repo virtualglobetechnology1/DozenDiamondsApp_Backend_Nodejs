@@ -16,7 +16,7 @@ global.__basedir = __dirname;
 const { swagerSpecs, swaggerUIExpress } = require("./swagger");
 const session = require("express-session");
 const compression = require("compression");
-const { generateSmartApiToken } = require("./controllers/cronScheduler/corn");
+const { generateSmartApiToken, getZerodhausers } = require("./controllers/cronScheduler/corn");
 const { errorLogger } = require("./controllers/logs/errorLogger");
 const WebSocket = require("ws");
 const nodemailer = require("nodemailer");
@@ -386,6 +386,10 @@ app.use((req, res) => {
 cron.schedule("* 10 * * *", runSubscriptionExpiryNotification, {
   timezone: "Asia/Kolkata",
 });
+
+// cron.schedule("*/15 * * * * *", getZerodhausers , {
+//     timezone: "Asia/Kolkata",
+// })
 
 
 notificationQueue.process("notification", async (job) => {
