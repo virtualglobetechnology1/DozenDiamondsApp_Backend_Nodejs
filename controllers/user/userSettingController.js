@@ -259,7 +259,7 @@ const authenicationCDSLNSDL = async (req, res) => {
       where: { reg_id: userId, broker_name: brokerName },
       raw: true,
     });
-   
+
 
 
     const user = {
@@ -283,7 +283,7 @@ const authenicationCDSLNSDL = async (req, res) => {
 
     if (
       tradingMode === "REAL" &&
-       (authStatus?.auth_status === "not_authorized" || authStatus?.auth_status === "in-process")  &&
+      authStatus?.auth_status === "not_authorized" &&
       nsdl_csdl_status === "YES"
     ) {
       await dd_broker.update(
@@ -307,7 +307,7 @@ const authenicationCDSLNSDL = async (req, res) => {
         order_open_price: ltp_data.upperCircuit,
         order_trading_mode: "REAL",
         order_units: -1,
-        order_closed_units: 0,
+        order_closed_units: 0,   
         order_cash_gain: 0,
         order_realized_profit: 0,
         order_exchange: "BSE",
@@ -321,13 +321,13 @@ const authenicationCDSLNSDL = async (req, res) => {
         productType: "INTRADAY",
       });
 
-      console.log("orderDetails",orderDetails)
+      console.log("orderDetails", orderDetails)
 
       const orderDetailsRes = await traTradingService.getOrderDetails({
         broker_uid: orderDetails.createOrderList[0]?.broker_uid,
       });
 
-      console.log("orderDetailsRes",orderDetailsRes)
+      console.log("orderDetailsRes", orderDetailsRes)
       if (
         orderDetailsRes?.status === "open" ||
         orderDetailsRes?.orderstatus === "open"
@@ -348,6 +348,14 @@ const authenicationCDSLNSDL = async (req, res) => {
         return successResponse(res, 200, "Broker Authorized", {
           broker_status: "authorized",
         });
+      } else if (authStatus?.auth_status == "in-process") {
+        console.log("here is the data");
+        successResponse(
+          res,
+          202,
+          "CDSL and NSDL Authorization verification are in Processing",
+          { broker_status: "in-process" }
+        );
       } else {
         await dd_broker.update(
           { auth_status: "not_authorized" },
@@ -358,7 +366,7 @@ const authenicationCDSLNSDL = async (req, res) => {
           broker_status: "unauthorized",
         });
       }
-    } 
+    }
   } catch (error) {
     console.log("error", error.message);
     return errorResponse(
