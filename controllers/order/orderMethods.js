@@ -8120,9 +8120,10 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
 
 const cancelRealOrder = async (orderToCancel) => {
   try {
+    console.log("orderToCancel",orderToCancel)
     if (orderToCancel && orderToCancel.broker_uid) {
       const user = {
-        broker: "AngelOne",
+        brokerName: "AngelOne",
         userId: orderToCancel.order_user_id,
       };
       const traTradingService = new TradingService(user);
@@ -8138,6 +8139,8 @@ const cancelRealOrder = async (orderToCancel) => {
         const cancelOrderResponse = await traTradingService.cancelOrder(
           orderToCancel
         );
+
+        console.log(cancelOrderResponse,"cancelOrderResponse8142")
         if (cancelOrderResponse.status == true) {
           await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
         }
@@ -8157,7 +8160,7 @@ const cancelGTTRealOrder = async (orderToCancel) => {
   try {
     if (orderToCancel) {
       const user = {
-        broker: "AngelOne",
+        brokerName: "AngelOne",
         userId: orderToCancel.order_user_id,
       };
       const traTradingService = new TradingService(user);
