@@ -259,10 +259,11 @@ const authenicationCDSLNSDL = async (req, res) => {
       where: { reg_id: userId, broker_name: brokerName },
       raw: true,
     });
+   
 
 
     const user = {
-      brokerName: brokerName,
+      brokerName: "AngelOne",
       userId: userId,
     };
 
@@ -282,7 +283,7 @@ const authenicationCDSLNSDL = async (req, res) => {
 
     if (
       tradingMode === "REAL" &&
-      authStatus?.auth_status === "not_authorized" &&
+       (authStatus?.auth_status === "not_authorized" || authStatus?.auth_status === "in-process")  &&
       nsdl_csdl_status === "YES"
     ) {
       await dd_broker.update(
@@ -357,15 +358,7 @@ const authenicationCDSLNSDL = async (req, res) => {
           broker_status: "unauthorized",
         });
       }
-    } else if (authStatus?.auth_status === "in-process") {
-      console.log("here is the data");
-      successResponse(
-        res,
-        202,
-        "CDSL and NSDL Authorization verification are in Processing",
-        { broker_status: "in-process" }
-      );
-    }
+    } 
   } catch (error) {
     console.log("error", error.message);
     return errorResponse(
