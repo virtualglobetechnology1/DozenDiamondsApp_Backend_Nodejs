@@ -111,7 +111,7 @@ const fetchAllUnsettledTradesPostMethod = async (req, res) => {
           ...row,
           order_follow_up: orders[0]?.order_follow_up ?? null,
           active_orders_count: orders.length,
-          current_price: price, // Fixed this line
+          current_price: String(price), // Fixed this line
           createdAt: formatDate(row.createdAt),
           updatedAt: formatDate(row.updatedAt),
         };
