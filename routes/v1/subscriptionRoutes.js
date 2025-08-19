@@ -10,6 +10,7 @@ const {
   createPlanSubscription,
   getRazorPayPlaneDetails,
   getUserSubscriptionDetails,
+  getFreeSubscription,
 } = require("../../controllers/paymentGateway/razorpayController");
 const {
   createSubscriptionPlan,
@@ -47,9 +48,14 @@ subscriptionRoutes.post(
 
 subscriptionRoutes.get(
    "/user/get-subscription-details",
-  
     getUserSubscriptionDetails
 );
+
+subscriptionRoutes.post(
+   "/user/freeSubscriptions",
+   getFreeSubscription 
+
+)
 
 subscriptionRoutes.post("/order/webhook", razorpayOrderWebhook);
 subscriptionRoutes.post("/user/verify-payment", razorpayVerifyOrder);
