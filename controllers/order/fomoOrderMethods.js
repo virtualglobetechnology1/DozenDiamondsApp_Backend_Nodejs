@@ -446,6 +446,29 @@ const executePartialSellOrder = async (
   }
 };
 
+const calculateAddCashToLadderValues = (ca, p, ladder) => {
+  const t = convertToCurrency(ladder.lad_target_price);
+  const s = convertToCurrency(ladder.lad_step_size);
+  const q = convertToUnits(ladder.lad_current_quantity);
+  const x = (ca / p) * (2 * t - 2 * p) / (2 * t - p);
+  const newX = Math.floor(x);
+  const r = q / (t - p);
+  const r1 = r + newX / (t - p);
+  const d = Math.floor(s * r1);
+  const newR1 = d / s;
+  const cn = p * p * newR1 / 2;
+  const cashToBeReturned = ca - x * p - (p * p * (newR1 - r) / 2);
+  const extraCashGeneratedPerTrade = d * s / 2;
+
+  return {
+    newX: newX,
+    newOrderSize: d,
+    cashToBeReturned: cashToBeReturned,
+    extraCashGeneratedPerTrade: extraCashGeneratedPerTrade,
+    newCashNeeded: cn
+  }
+}
+
 const executePartialBuyOrder = async (
   cashAdded,
   lad_id,
