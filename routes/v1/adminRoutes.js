@@ -11,16 +11,21 @@ const {
 } = require("../../controllers/admin/adminController");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
-adminRouter.post(
-  "/user/admin/backupTblById",
+adminRouter.use(
+  "/user/admin",
+  function errorer(){console.log("here is the admin use");}
+);
 
+// adminRouter.post("/login", adminLogin);
+adminRouter.post(
+  "/backupTblById",
   validateTradingIsEnable,
   checkCurrentTradingMode,
   backupTableById
 );
 
 adminRouter.post(
-  "/user/admin/modifyTblByLadId",
+  "/modifyTblByLadId",
 
   validateTradingIsEnable,
   checkCurrentTradingMode,
@@ -28,14 +33,13 @@ adminRouter.post(
 );
 
 adminRouter.post(
-  "/user/admin/softDeleteWrongOrders",
+  "/softDeleteWrongOrders",
   validateTradingIsEnable,
   checkCurrentTradingMode,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated
 );
 adminRouter.post(
-  "/user/admin/createLadderForWrongOrder",
-
+  "/createLadderForWrongOrder",
   validateTradingIsEnable,
   checkCurrentTradingMode,
   createAnotherLadderForWronglyCreatedInitialOrder
