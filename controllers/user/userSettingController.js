@@ -263,7 +263,7 @@ const authenicationCDSLNSDL = async (req, res) => {
 
 
     const user = {
-      brokerName: "AngelOne",
+      broker: "AngelOne",
       userId: userId,
     };
 

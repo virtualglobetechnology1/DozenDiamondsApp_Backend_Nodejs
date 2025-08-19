@@ -8123,7 +8123,7 @@ const cancelRealOrder = async (orderToCancel) => {
     console.log("orderToCancel",orderToCancel)
     if (orderToCancel && orderToCancel.broker_uid) {
       const user = {
-        brokerName: "AngelOne",
+        broker: "AngelOne",
         userId: orderToCancel.order_user_id,
       };
       const traTradingService = new TradingService(user);
@@ -8160,7 +8160,7 @@ const cancelGTTRealOrder = async (orderToCancel) => {
   try {
     if (orderToCancel) {
       const user = {
-        brokerName: "AngelOne",
+        broker: "AngelOne",
         userId: orderToCancel.order_user_id,
       };
       const traTradingService = new TradingService(user);
