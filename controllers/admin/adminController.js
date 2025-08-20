@@ -918,9 +918,6 @@ const executeRealTradingOrderFromTheCodeStuck = async (req, res) => {
       executedUnits: -26
     }
 
-    const totalRealizedProfit = 353.5999999999991;
-    const extraCashGenerated = 152.64910766963112;
-
     const previousTradeId = await findPreviousTradeId(
       orderObject.order_ladder_id,
       orderObject.order_user_id,
@@ -986,14 +983,6 @@ const executeRealTradingOrderFromTheCodeStuck = async (req, res) => {
         res
       );
     }
-
-
-    await updateOrderPerformanceParameters(
-      orderObject.order_id,
-      totalRealizedProfit,
-      extraCashGenerated,
-      res
-    );
 
     const result = await checkWithPrice(
       convertToCurrency(brokerOrderDetails.executedPrice),
