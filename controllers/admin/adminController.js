@@ -40,6 +40,7 @@ const {
 const { createLadderName } = require("../ladder/ladderMethods.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 const { dd_user_activity } = require("../../models/Activity/activityModel.js");
+const { system_constants } = require("../../models/system/systemConstants.js");
 
 const backupTableById = async (req, res) => {
   try {
@@ -116,9 +117,8 @@ const backupTableById = async (req, res) => {
       { title: "User stocks data", data: userStockData },
     ];
 
-    const csv_name = `Backing up ${
-      userDetails.reg_username
-    } table data at ${new Date().toLocaleString()}`;
+    const csv_name = `Backing up ${userDetails.reg_username
+      } table data at ${new Date().toLocaleString()}`;
 
     await customCsvFunctionForBackupUsersTbl(
       finalResult,
@@ -1205,7 +1205,7 @@ const findNext2Order = async (
       if (isAlreadyExist && flag) {
         if (
           convertToCurrency(price) ==
-            convertToCurrency(currOrder.order_open_price) &&
+          convertToCurrency(currOrder.order_open_price) &&
           currOrder.previous_ladder_order_id == order.order_id &&
           !isSellOrderEnter &&
           currOrder.order_type == "SELL"
@@ -1218,7 +1218,7 @@ const findNext2Order = async (
       if (!isAlreadyExist) {
         if (
           convertToCurrency(price) ==
-            convertToCurrency(currOrder.order_open_price) &&
+          convertToCurrency(currOrder.order_open_price) &&
           currOrder.previous_ladder_order_id == order.order_id &&
           currOrder.order_type == "SELL"
         ) {
@@ -1250,7 +1250,7 @@ const findNext2Order = async (
       if (isAlreadyExist && flag) {
         if (
           convertToCurrency(price) ==
-            convertToCurrency(currOrder.order_open_price) &&
+          convertToCurrency(currOrder.order_open_price) &&
           currOrder.previous_ladder_order_id == order.order_id &&
           !isBuyOrderEnter &&
           currOrder.order_type == "BUY"
@@ -1263,7 +1263,7 @@ const findNext2Order = async (
       if (!isAlreadyExist) {
         if (
           convertToCurrency(price) ==
-            convertToCurrency(currOrder.order_open_price) &&
+          convertToCurrency(currOrder.order_open_price) &&
           currOrder.previous_ladder_order_id == order.order_id &&
           currOrder.order_type == "BUY"
         ) {
@@ -1321,7 +1321,49 @@ const findNext2Order = async (
   return buy_sell_order;
 };
 
+const addDDPIReferenceStock = async (req, res) => {
+  try {
+    const { stock, exchange } = req.body;
+    const addStock = await system_constants.create({
+      key: "DDPI_reference_stock", value: { stock, exchange }
+    });
+    return successResponse(res, 200, "Successfully added the stock in the table", { stock, exchange });
+  } catch (err) {
+    return errorResponse(res, err, req.url);
+  }
+}
+const updateDDPIReferenceStock = async (req, res) => {
+  try {
+    const { stock, exchange } = req.body;
+    const updateStock = await system_constants.update(
+      { value: { stock, exchange } },
+      { where: { key: "DDPI_reference_stock" } }
+    );
+    return successResponse(res, 200, "Stock for sell order for DDPI authorization process in the backend changed.", {
+      stock, exchange
+    });
+  } catch (err) {
+    return errorResponse(res, err, req.url);
+  }
+}
+
+const getDDPIReferenceStock = async (req, res) => {
+  try {
+    const referenceStocks = await system_constants.findOne({ where: { key: "DDPI_reference_stock" }, raw: true });
+    const stock = referenceStocks.value.stock;
+    const exchange = referenceStocks.value.exchange;
+
+    return successResponse(res, 200, "Stock for sell order for DDPI authorization process in the backend changed.", {
+      stock, exchange
+    });
+  } catch (err) {
+    return errorResponse(res, err, req.url);
+  }
+}
 module.exports = {
+  addDDPIReferenceStock,
+  getDDPIReferenceStock,
+  updateDDPIReferenceStock,
   backupTableById,
   modifyTableByLadderId,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated,

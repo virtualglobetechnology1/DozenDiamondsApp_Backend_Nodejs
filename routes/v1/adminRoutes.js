@@ -1,6 +1,5 @@
 const express = require("express");
 const adminRouter = express.Router();
-const { isAuthenticated } = require("../../controllers/authentication");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -8,36 +7,57 @@ const {
   modifyTableByLadderId,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated,
   createAnotherLadderForWronglyCreatedInitialOrder,
+  updateDDPIReferenceStock,
+  getDDPIReferenceStock,
+  addDDPIReferenceStock
 } = require("../../controllers/admin/adminController");
-const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
+const {  verifyAdminToken } = require("../../middleware/authLoginMiddleware");
+const { adminLogin } = require("../../controllers/user/loginController");
 
 adminRouter.post(
-  "/user/admin/backupTblById",
+  "/user/admin/login",
+  adminLogin
+);
+adminRouter.put(
+  "/user/admin/ddpi-reference-stock",
+  verifyAdminToken,
+  updateDDPIReferenceStock
+)
 
+adminRouter.get(
+  "/user/admin/ddpi-reference-stock",
+  verifyAdminToken,
+  getDDPIReferenceStock
+)
+adminRouter.post(
+  "/user/admin/ddpi-reference-stock",
+  verifyAdminToken,
+  addDDPIReferenceStock
+)
+adminRouter.use(
+  "/user/admin",
   validateTradingIsEnable,
   checkCurrentTradingMode,
+);
+
+// adminRouter.post("/login", adminLogin);
+adminRouter.post(
+  "/backupTblById",
   backupTableById
 );
 
 adminRouter.post(
-  "/user/admin/modifyTblByLadId",
+  "/modifyTblByLadId",
 
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
   modifyTableByLadderId
 );
 
 adminRouter.post(
-  "/user/admin/softDeleteWrongOrders",
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
+  "/softDeleteWrongOrders",
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated
 );
 adminRouter.post(
-  "/user/admin/createLadderForWrongOrder",
-
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
+  "/createLadderForWrongOrder",
   createAnotherLadderForWronglyCreatedInitialOrder
 );
 
