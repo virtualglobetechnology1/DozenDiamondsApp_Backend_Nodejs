@@ -8,6 +8,7 @@ const {
   modifyTableByLadderId,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated,
   createAnotherLadderForWronglyCreatedInitialOrder,
+  executeRealTradingOrderFromTheCodeStuck,
 } = require("../../controllers/admin/adminController");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
 
@@ -17,6 +18,14 @@ adminRouter.post(
   validateTradingIsEnable,
   checkCurrentTradingMode,
   backupTableById
+);
+
+adminRouter.post(
+  "/user/admin/executeRealTradingOrderFromTheCodeStuck",
+
+  // validateTradingIsEnable,
+  // checkCurrentTradingMode,
+  executeRealTradingOrderFromTheCodeStuck
 );
 
 adminRouter.post(
