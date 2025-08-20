@@ -22,9 +22,6 @@ adminRouter.post(
 
 adminRouter.post(
   "/user/admin/executeRealTradingOrderFromTheCodeStuck",
-
-  // validateTradingIsEnable,
-  // checkCurrentTradingMode,
   executeRealTradingOrderFromTheCodeStuck
 );
 
