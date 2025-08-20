@@ -32,6 +32,10 @@ const {
 const {
   fetchAllOpenOrderOfByLadId,
   handleLimitOrders,
+  cancelGTTRealOrder,
+  cancelRealOrder,
+  updateOrderPerformanceParameters,
+  updateCumulativeExtraCashGenerated,
 } = require("../order/orderMethods.js");
 const { checkWithPrice } = require("../order/orderGenerationMethods.js");
 const {
@@ -40,7 +44,13 @@ const {
 const { createLadderName } = require("../ladder/ladderMethods.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 const { dd_user_activity } = require("../../models/Activity/activityModel.js");
+
+const { create_user_activity } = require("../activity/activityMethods.js");
+const { reduceOrderExtremeOrderNotExecuted } = require("../websocket/angelOneWebSocket/brokerWebSocketService.js");
+const { findPreviousTradeId } = require("../trade/tradeMethods.js");
+
 const { system_constants } = require("../../models/system/systemConstants.js");
+
 
 const backupTableById = async (req, res) => {
   try {
@@ -884,6 +894,172 @@ const createAnotherLadderForWronglyCreatedInitialOrder = async (req, res) => {
   }
 };
 
+const executeRealTradingOrderFromTheCodeStuck = async (req, res) => {
+  try {
+    const orderId = 197511;
+    const orderObject = await dd_orders.findByPk(orderId, { raw: true });
+    const order = {
+      id: orderObject.order_id,
+      units: orderObject.order_units,
+      price: orderObject.order_open_price,
+      productType: "LIMIT",
+      orderType: orderObject.order_type,
+      tickerId: orderObject.order_ticker_id,
+      userId: orderObject.order_user_id,
+      tradingMode: orderObject.order_trading_mode,
+      broker_order_id: orderObject.broker_order_id,
+      broker_uid: orderObject.broker_uid,
+    };
+
+    const userId = orderObject.order_user_id;
+    const ladderDetails = await dd_ladders_implementation.findByPk(
+      orderObject.order_ladder_id, { raw: true }
+    );
+
+    const brokerOrderDetails = {
+      executedPrice: 321.65,
+      executedUnits: -26
+    }
+
+    const previousTradeId = await findPreviousTradeId(
+      orderObject.order_ladder_id,
+      orderObject.order_user_id,
+      res
+    );
+
+    const ladderDefaultBuySellQty = await fetchDefaultBuySellQtyOfLadder(
+      orderObject.order_ladder_id
+    );
+
+    const ladderStepSize = await fetchLadderStepSize(
+      orderObject.order_ladder_id
+    );
+
+    const ladderQuantity = await fetchLadderQuantity(
+      orderObject.order_ladder_id
+    );
+
+
+    const ladderOpenOrderDetails = await fetchAllOpenOrderOfByLadId(
+      orderObject.order_ladder_id,
+      orderObject.order_id,
+      "SELL",
+      res
+    );
+
+    const orderToCancel = await dd_orders.findOne({
+      where: {
+        order_ladder_id: ladderDetails.lad_id,
+        previous_ladder_order_id: orderObject.previous_ladder_order_id,
+        order_status: "OPEN",
+        order_id: { [Op.ne]: orderObject.order_id }
+      },
+      raw: true,
+    });
+
+    if (orderToCancel) {
+      await create_user_activity(
+        `Order to cancel is ${orderToCancel.order_id}.`,
+        userId,
+        ladderDetails.lad_id,
+        {},
+        "Calculate Details",
+        2,
+        null,
+        res
+      );
+      if (orderToCancel.broker_gtt_id) {
+        await cancelGTTRealOrder(orderToCancel);
+      } else {
+        await cancelRealOrder(orderToCancel);
+      }
+      const jsonData = {};
+      const type = `buyOrderClosed`;
+      await create_user_activity(
+        `${orderToCancel.order_stock_name} (${orderToCancel.order_exchange}) Buy Order Closed. ${orderToCancel.order_id}`,
+        order.userId,
+        orderObject.order_ladder_id,
+        jsonData,
+        type,
+        1,
+        null,
+        res
+      );
+    }
+
+    const result = await checkWithPrice(
+      convertToCurrency(brokerOrderDetails.executedPrice),
+      ladderQuantity,
+      ladderOpenOrderDetails.sellPrice,
+      ladderOpenOrderDetails.buyPrice,
+      Math.abs(ladderOpenOrderDetails.sellQty),
+      ladderOpenOrderDetails.buyQty,
+      ladderStepSize,
+      ladderDefaultBuySellQty
+    );
+    await create_user_activity(
+      `Validating new limit order: \nBuy Price: ${result[2]} and Buy Quantity: ${result[3]}, \nSell Price: ${result[0]} and Sell Quantity: ${result[1]}`,
+      userId,
+      ladderDetails.lad_id,
+      {},
+      "Calculate Details",
+      2,
+      null,
+      res
+    );
+    await updateCumulativeExtraCashGenerated(
+      orderObject.order_ladder_id,
+      orderObject.order_id,
+      userId,
+      res
+    );
+    if (result[4] == true) {
+      const limitOrderBuyPrice = result[2];
+      let limitOrderBuyQty = result[3];
+      const limitOrderSellPrice = result[0];
+      let limitOrderSellQty = result[1];
+
+      if (
+        ladderQuantity <= ladderDefaultBuySellQty &&
+        ladderQuantity != 0
+      ) {
+        limitOrderSellQty = ladderQuantity;
+        limitOrderBuyQty = ladderDefaultBuySellQty;
+      }
+      const orderValidationDetails = await handleLimitOrdersValidations(
+        orderObject.order_id,
+        orderObject.order_user_id,
+        limitOrderBuyPrice,
+        limitOrderBuyQty,
+        limitOrderSellPrice,
+        limitOrderSellQty,
+        res
+      );
+
+      const createOrderList = await handleLimitOrders(
+        orderObject.order_id,
+        orderObject.order_user_id,
+        previousTradeId,
+        limitOrderBuyPrice,
+        limitOrderBuyQty,
+        limitOrderSellPrice,
+        limitOrderSellQty,
+        orderValidationDetails.tradesToSettle,
+        res,
+      );
+
+      for (const order of createOrderList) {
+        await reduceOrderExtremeOrderNotExecuted(order)
+      }
+    }
+
+
+  } catch (error) {
+    console.log(error);
+
+  }
+}
+
 const getUserActivityByLadIdAndDate = async (req, res) => {
   try {
     const lad_id = req?.body?.lad_id;
@@ -1370,4 +1546,5 @@ module.exports = {
   createAnotherLadderForWronglyCreatedInitialOrder,
   deleteLadderByLadId,
   getUserActivityByLadIdAndDate,
+  executeRealTradingOrderFromTheCodeStuck
 };

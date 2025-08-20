@@ -7,9 +7,13 @@ const {
   modifyTableByLadderId,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated,
   createAnotherLadderForWronglyCreatedInitialOrder,
+
+  executeRealTradingOrderFromTheCodeStuck,
+
   updateDDPIReferenceStock,
   getDDPIReferenceStock,
   addDDPIReferenceStock
+
 } = require("../../controllers/admin/adminController");
 const {  verifyAdminToken } = require("../../middleware/authLoginMiddleware");
 const { adminLogin } = require("../../controllers/user/loginController");
@@ -47,7 +51,14 @@ adminRouter.post(
 );
 
 adminRouter.post(
+  "/executeRealTradingOrderFromTheCodeStuck",
+  executeRealTradingOrderFromTheCodeStuck
+);
+
+adminRouter.post(
+
   "/modifyTblByLadId",
+
 
   modifyTableByLadderId
 );
