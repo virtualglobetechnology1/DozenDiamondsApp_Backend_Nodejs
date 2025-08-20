@@ -1,6 +1,5 @@
 const express = require("express");
 const adminRouter = express.Router();
-const { isAuthenticated } = require("../../controllers/authentication");
 const { validateTradingIsEnable } = require("../../middleware/validate");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -8,40 +7,57 @@ const {
   modifyTableByLadderId,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated,
   createAnotherLadderForWronglyCreatedInitialOrder,
+  updateDDPIReferenceStock,
+  getDDPIReferenceStock,
+  addDDPIReferenceStock
 } = require("../../controllers/admin/adminController");
-const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
+const {  verifyAdminToken } = require("../../middleware/authLoginMiddleware");
+const { adminLogin } = require("../../controllers/user/loginController");
 
+adminRouter.post(
+  "/user/admin/login",
+  adminLogin
+);
+adminRouter.put(
+  "/user/admin/ddpi-reference-stock",
+  verifyAdminToken,
+  updateDDPIReferenceStock
+)
+
+adminRouter.get(
+  "/user/admin/ddpi-reference-stock",
+  verifyAdminToken,
+  getDDPIReferenceStock
+)
+adminRouter.post(
+  "/user/admin/ddpi-reference-stock",
+  verifyAdminToken,
+  addDDPIReferenceStock
+)
 adminRouter.use(
   "/user/admin",
-  function errorer(){console.log("here is the admin use");}
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
 );
 
 // adminRouter.post("/login", adminLogin);
 adminRouter.post(
   "/backupTblById",
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
   backupTableById
 );
 
 adminRouter.post(
   "/modifyTblByLadId",
 
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
   modifyTableByLadderId
 );
 
 adminRouter.post(
   "/softDeleteWrongOrders",
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated
 );
 adminRouter.post(
   "/createLadderForWrongOrder",
-  validateTradingIsEnable,
-  checkCurrentTradingMode,
   createAnotherLadderForWronglyCreatedInitialOrder
 );
 

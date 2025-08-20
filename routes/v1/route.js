@@ -108,7 +108,7 @@ router.use("/", temporaryRouter);
 
 router.use("/", profileRouter);
 router.use("/", searchRouter);
-
+router.use("/", adminRouter);
 // contains verification token
 router.use("/user", verifyUserToken, isAuthenticated);
 router.use("/", contactSupportRouter);
@@ -116,7 +116,7 @@ router.use("/", userSettingRouter);
 router.use("/", accountRouter);
 router.use("/", stockParameterRecommendationRouter);
 router.use("/", ladderRouter);
-router.use("/", adminRouter);
+
 router.use("/", selectedStockRouter);
 router.use("/", userStockInUsedRouter);
 router.use("/", watchListRouter);
