@@ -44,9 +44,14 @@ const {
 const { createLadderName } = require("../ladder/ladderMethods.js");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 const { dd_user_activity } = require("../../models/Activity/activityModel.js");
+
 const { create_user_activity } = require("../activity/activityMethods.js");
 const { reduceOrderExtremeOrderNotExecuted } = require("../websocket/angelOneWebSocket/brokerWebSocketService.js");
 const { findPreviousTradeId } = require("../trade/tradeMethods.js");
+
+const { system_constants } = require("../../models/system/systemConstants.js");
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel.js");
+
 
 const backupTableById = async (req, res) => {
   try {
@@ -123,9 +128,8 @@ const backupTableById = async (req, res) => {
       { title: "User stocks data", data: userStockData },
     ];
 
-    const csv_name = `Backing up ${
-      userDetails.reg_username
-    } table data at ${new Date().toLocaleString()}`;
+    const csv_name = `Backing up ${userDetails.reg_username
+      } table data at ${new Date().toLocaleString()}`;
 
     await customCsvFunctionForBackupUsersTbl(
       finalResult,
@@ -1378,7 +1382,7 @@ const findNext2Order = async (
       if (isAlreadyExist && flag) {
         if (
           convertToCurrency(price) ==
-            convertToCurrency(currOrder.order_open_price) &&
+          convertToCurrency(currOrder.order_open_price) &&
           currOrder.previous_ladder_order_id == order.order_id &&
           !isSellOrderEnter &&
           currOrder.order_type == "SELL"
@@ -1391,7 +1395,7 @@ const findNext2Order = async (
       if (!isAlreadyExist) {
         if (
           convertToCurrency(price) ==
-            convertToCurrency(currOrder.order_open_price) &&
+          convertToCurrency(currOrder.order_open_price) &&
           currOrder.previous_ladder_order_id == order.order_id &&
           currOrder.order_type == "SELL"
         ) {
@@ -1423,7 +1427,7 @@ const findNext2Order = async (
       if (isAlreadyExist && flag) {
         if (
           convertToCurrency(price) ==
-            convertToCurrency(currOrder.order_open_price) &&
+          convertToCurrency(currOrder.order_open_price) &&
           currOrder.previous_ladder_order_id == order.order_id &&
           !isBuyOrderEnter &&
           currOrder.order_type == "BUY"
@@ -1436,7 +1440,7 @@ const findNext2Order = async (
       if (!isAlreadyExist) {
         if (
           convertToCurrency(price) ==
-            convertToCurrency(currOrder.order_open_price) &&
+          convertToCurrency(currOrder.order_open_price) &&
           currOrder.previous_ladder_order_id == order.order_id &&
           currOrder.order_type == "BUY"
         ) {
@@ -1494,7 +1498,76 @@ const findNext2Order = async (
   return buy_sell_order;
 };
 
+const addDDPIReferenceStock = async (req, res) => {
+  try {
+    const { stock, exchange } = req.body;
+     if (!stock || !exchange) {
+      return errorResponse(res, new BadRequestError("Stock and Exchange are required fields.", 400, "The stock and exchange is not provided"), req.url)
+
+    }
+    stock = stock ? stock.toUpperCase() : null;
+    exchange = exchange ? exchange.toUpperCase() : null;
+    if (exchange != "BSE" && exchange != "NSE") {
+      return errorResponse(res, new BadRequestError("Exchange is invalid", 400, "The Exchange you have added should be either BSE or NSE"), req.url)
+    }
+    
+    const stockFound = await dd_ticker_list.findOne({ attributes: ["ticker_id"], where: { ticker: stock, ticker_exchange: exchange } });
+    if (!stockFound) {
+      return errorResponse(res, new BadRequestError("Stock name is invalid", 400, "The stock name you have added should be either of BSE or NSE"), req.url)
+    }
+    const addStock = await system_constants.create({
+      key: "DDPI_reference_stock", value: { stock, exchange }
+    });
+    return successResponse(res, 200, "Successfully added the stock in the table", { stock, exchange });
+  } catch (err) {
+    return errorResponse(res, err, req.url);
+  }
+}
+const updateDDPIReferenceStock = async (req, res) => {
+  try {
+    let { stock, exchange } = req.body;
+    if (!stock || !exchange) {
+      return errorResponse(res, new BadRequestError("Stock and Exchange are required fields.", 400, "The stock and exchange is not provided"), req.url)
+
+    }
+    stock = stock ? stock.toUpperCase() : null;
+    exchange = exchange ? exchange.toUpperCase() : null;
+    if (exchange != "BSE" && exchange != "NSE") {
+      return errorResponse(res, new BadRequestError("Exchange is invalid", 400, "The Exchange you have added should be either BSE or NSE"), req.url)
+    }
+    const stockFound = await dd_ticker_list.findOne({ attributes: ["ticker_id"], where: { ticker: stock, ticker_exchange: exchange } });
+    if (!stockFound) {
+      return errorResponse(res, new BadRequestError("Stock name is invalid", 400, "The stock name you have added should be either of BSE or NSE"), req.url)
+    }
+    const updateStock = await system_constants.update(
+      { value: { stock, exchange } },
+      { where: { key: "DDPI_reference_stock" } }
+    );
+    return successResponse(res, 200, "Stock for sell order for DDPI authorization process in the backend changed.", {
+      stock, exchange
+    });
+  } catch (err) {
+    return errorResponse(res, err, req.url);
+  }
+}
+
+const getDDPIReferenceStock = async (req, res) => {
+  try {
+    const referenceStocks = await system_constants.findOne({ where: { key: "DDPI_reference_stock" }, raw: true });
+    const stock = referenceStocks.value.stock;
+    const exchange = referenceStocks.value.exchange;
+
+    return successResponse(res, 200, "Stock for sell order for DDPI authorization process in the backend changed.", {
+      stock, exchange
+    });
+  } catch (err) {
+    return errorResponse(res, err, req.url);
+  }
+}
 module.exports = {
+  addDDPIReferenceStock,
+  getDDPIReferenceStock,
+  updateDDPIReferenceStock,
   backupTableById,
   modifyTableByLadderId,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated,
