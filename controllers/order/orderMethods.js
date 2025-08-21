@@ -8742,12 +8742,10 @@ const updateSellOrderTradeRelation = async (
       }
 
       if (sellOrderDetails) {
-        if (sellOrderDetails.createOrderList.length != 0) {
-          for (const trade of tradesToSettle) {
-            (sellOrderTradeObject.ot_trade_id = trade.tradeId),
-              (sellOrderTradeObject.ot_trade_order_units = trade.qtySettled),
-              await updateOrderTrades(sellOrderTradeObject);
-          }
+        for (const trade of tradesToSettle) {
+          (sellOrderTradeObject.ot_trade_id = trade.tradeId),
+            (sellOrderTradeObject.ot_trade_order_units = trade.qtySettled),
+            await updateOrderTrades(sellOrderTradeObject);
         }
       }
     }
@@ -8853,7 +8851,65 @@ const createSellOrderTradeRelationForClosePosition = async (
   }
 };
 
+const cancelPartialOrder = async (orderDetails, anotherPartialOrder) => {
+  try {
+    const orderType = orderDetails.order_type;
+    const totalUnits = convertToUnits(orderDetails.order_units) + convertToUnits(anotherPartialOrder.order_units);
+    const user = { broker: "AngelOne", userId: orderDetails.order_user_id };
+    const tradingService = new TradingService(user);
+    anotherPartialOrder.order_units = totalUnits;
 
+    if (orderDetails.order_trading_mode == "REAL") {
+      if (orderDetails.broker_gtt_id) {
+        await cancelGTTRealOrder(orderDetails);
+      } else {
+        await cancelRealOrder(orderDetails);
+      }
+
+      let modifyResponse = {};
+      if (anotherPartialOrder.broker_gtt_id) {
+        modifyResponse = await tradingService.modifyGttOrder(anotherPartialOrder);
+      } else {
+        modifyResponse = await tradingService.modifyOrder(anotherPartialOrder);
+      }
+
+      if (modifyResponse?.status == true) {
+        await dd_orders.update(
+          { order_units: totalUnits },
+          { where: { order_id: anotherPartialOrder.order_id } }
+        );
+      }
+
+    } else {
+      await cancelSimulatedOrder(orderDetails.order_id);
+      await dd_orders.update(
+        { order_units: totalUnits },
+        { where: { order_id: anotherPartialOrder.order_id } }
+      );
+    }
+
+
+    const updateOrderTradeObject = {
+      ot_order_units: totalUnits,
+      ot_trade_order_units: totalUnits,
+    }
+
+    if (orderType == "BUY") {
+      await updateBuyOrderTradeRelation(
+        updateOrderTradeObject,
+        anotherPartialOrder
+      );
+    } else {
+      const ladderDetails = await dd_ladders_implementation.findByPk(anotherPartialOrder.order_ladder_id);
+      await updateSellOrderTradeRelation(
+        anotherPartialOrder,
+        ladderDetails
+      );
+    }
+  } catch (error) {
+    throw error;
+  }
+}
 
 
 module.exports = {
@@ -8892,5 +8948,6 @@ module.exports = {
   cancelRealOrdersDueToSubscription,
   checkSellOrderForLadder,
   checkSellOrderForPositionReachedToSimulatedPrice,
-  handleExecutionOfModifyTargetOrder
+  handleExecutionOfModifyTargetOrder,
+  cancelPartialOrder
 };
