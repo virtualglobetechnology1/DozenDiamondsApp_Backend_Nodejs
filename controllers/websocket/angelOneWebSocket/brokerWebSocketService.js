@@ -637,11 +637,23 @@ const cancelRealOrder = async (orderToCancel) => {
             if (orderStatusResponse.status == "rejected") {
                 await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
             } else {
-                const cancelOrderResponse = await traTradingService.cancelOrder(
-                    orderToCancel
-                );
-                if (cancelOrderResponse.status == true) {
-                    await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                const brokerOrderId = orderStatusResponse.orderid;
+                if (brokerOrderId == orderToCancel.broker_order_id) {
+                    const cancelOrderResponse = await traTradingService.cancelOrder(
+                        orderToCancel
+                    );
+                    if (cancelOrderResponse.status == true) {
+                        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                    }
+                } else {
+                    orderToCancel.broker_order_id = brokerOrderId;
+                    const cancelOrderResponse = await traTradingService.cancelOrder(
+                        orderToCancel
+                    );
+                    console.log(cancelOrderResponse, "cancelOrderResponse8142")
+                    if (cancelOrderResponse.status == true) {
+                        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                    }
                 }
             }
         } else {
