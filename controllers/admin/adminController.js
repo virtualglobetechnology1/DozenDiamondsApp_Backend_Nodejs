@@ -50,6 +50,7 @@ const { reduceOrderExtremeOrderNotExecuted } = require("../websocket/angelOneWeb
 const { findPreviousTradeId } = require("../trade/tradeMethods.js");
 
 const { system_constants } = require("../../models/system/systemConstants.js");
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel.js");
 
 
 const backupTableById = async (req, res) => {
@@ -1500,6 +1501,20 @@ const findNext2Order = async (
 const addDDPIReferenceStock = async (req, res) => {
   try {
     const { stock, exchange } = req.body;
+     if (!stock || !exchange) {
+      return errorResponse(res, new BadRequestError("Stock and Exchange are required fields.", 400, "The stock and exchange is not provided"), req.url)
+
+    }
+    stock = stock ? stock.toUpperCase() : null;
+    exchange = exchange ? exchange.toUpperCase() : null;
+    if (exchange != "BSE" && exchange != "NSE") {
+      return errorResponse(res, new BadRequestError("Exchange is invalid", 400, "The Exchange you have added should be either BSE or NSE"), req.url)
+    }
+    
+    const stockFound = await dd_ticker_list.findOne({ attributes: ["ticker_id"], where: { ticker: stock, ticker_exchange: exchange } });
+    if (!stockFound) {
+      return errorResponse(res, new BadRequestError("Stock name is invalid", 400, "The stock name you have added should be either of BSE or NSE"), req.url)
+    }
     const addStock = await system_constants.create({
       key: "DDPI_reference_stock", value: { stock, exchange }
     });
@@ -1510,7 +1525,20 @@ const addDDPIReferenceStock = async (req, res) => {
 }
 const updateDDPIReferenceStock = async (req, res) => {
   try {
-    const { stock, exchange } = req.body;
+    let { stock, exchange } = req.body;
+    if (!stock || !exchange) {
+      return errorResponse(res, new BadRequestError("Stock and Exchange are required fields.", 400, "The stock and exchange is not provided"), req.url)
+
+    }
+    stock = stock ? stock.toUpperCase() : null;
+    exchange = exchange ? exchange.toUpperCase() : null;
+    if (exchange != "BSE" && exchange != "NSE") {
+      return errorResponse(res, new BadRequestError("Exchange is invalid", 400, "The Exchange you have added should be either BSE or NSE"), req.url)
+    }
+    const stockFound = await dd_ticker_list.findOne({ attributes: ["ticker_id"], where: { ticker: stock, ticker_exchange: exchange } });
+    if (!stockFound) {
+      return errorResponse(res, new BadRequestError("Stock name is invalid", 400, "The stock name you have added should be either of BSE or NSE"), req.url)
+    }
     const updateStock = await system_constants.update(
       { value: { stock, exchange } },
       { where: { key: "DDPI_reference_stock" } }
