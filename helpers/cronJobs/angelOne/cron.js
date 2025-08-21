@@ -1,5 +1,5 @@
 const node_cron = require("node-cron");
-const { recreateRealTradingOrder, verifyRangeOfStock } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
 
 module.exports = {
@@ -10,6 +10,20 @@ module.exports = {
       node_cron.schedule(
         "30 8 * * *",  // Runs every day at 8:30 AM IST
         async () => { await recreateRealTradingOrder(); },
+        { timezone: "Asia/Kolkata" }
+      );
+    } catch (err) {
+      console.log("err in cronSchedulerToPlaceOrder", err);
+    }
+  },
+
+  cronSchedulerToReplaceAmoOrderId: async () => {
+    try {
+      console.log("In cronSchedulerToPlaceOrder scheduler");
+
+      node_cron.schedule(
+        "05 9 * * *",  // Runs every day at 8:30 AM IST
+        async () => { await handleAmoOrderIdConversionToRegularOrderId(); },
         { timezone: "Asia/Kolkata" }
       );
     } catch (err) {

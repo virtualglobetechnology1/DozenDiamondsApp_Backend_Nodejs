@@ -2761,6 +2761,55 @@ const recreateRealTradingOrder = async () => {
     }
 };
 
+const handleAmoOrderIdConversionToRegularOrderId = async () => {
+    const real_trading_users = await dd_broker.findAll({
+        where: { broker_name: "ANGELONE" },
+        attributes: ["reg_id"],
+        raw: true
+    });
+
+    for (const user of real_trading_users) {
+        try {
+            const orderDetailsMap = {};
+            const orderList = await dd_orders.findAll({
+                where: {
+                    order_user_id: user.reg_id,
+                    order_status: "OPEN",
+                    isDeletedOrders: false,
+                    order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                    broker_gtt_id: null
+                },
+                raw: true
+            });
+
+
+            if (orderList.length > 0) {
+                const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
+                if (api_order_book_details?.status === true && Array.isArray(api_order_book_details?.data)) {
+                    for (const order of api_order_book_details.data) {
+                        if (order?.uniqueorderid) {
+                            orderDetailsMap[order.uniqueorderid] = order;
+                        }
+                    }
+                }
+            }
+
+            for (const order of orderList) {
+                const apiOrder = orderDetailsMap[order.broker_uid];
+                if (apiOrder && apiOrder.orderid != order.broker_order_id) {
+                    await dd_orders.update(
+                        { broker_order_id: apiOrder.orderid },
+                        { where: { order_id: order.order_id } }
+                    )
+                }
+            }
+        } catch (error) {
+            console.warn(`error for user ${user.reg_id} in handleAmoOrderIdConversionToRegularOrderId`, error);
+        }
+
+    }
+}
+
 const initializeSocketsForOpenOrdersAndPriceForCircuitLimit = async () => {
     try {
         const user = { broker: "AngelOne", userId: null };
@@ -2907,5 +2956,6 @@ module.exports = {
     handleExecutedOrdersOnRestart,
     initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
     verifyRangeOfStock,
-    startAngelOneSocketPrice
+    startAngelOneSocketPrice,
+    handleAmoOrderIdConversionToRegularOrderId
 }
