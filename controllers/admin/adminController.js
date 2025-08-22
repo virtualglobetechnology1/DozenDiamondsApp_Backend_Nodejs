@@ -1500,7 +1500,7 @@ const findNext2Order = async (
 
 const addDDPIReferenceStock = async (req, res) => {
   try {
-    const { stock, exchange } = req.body;
+    let { stock, exchange } = req.body;
      if (!stock || !exchange) {
       return errorResponse(res, new BadRequestError("Stock and Exchange are required fields.", 400, "The stock and exchange is not provided"), req.url)
 
@@ -1539,8 +1539,9 @@ const updateDDPIReferenceStock = async (req, res) => {
     if (!stockFound) {
       return errorResponse(res, new BadRequestError("Stock name is invalid", 400, "The stock name you have added should be either of BSE or NSE"), req.url)
     }
+    const ticker_id = stockFound.ticker_id;
     const updateStock = await system_constants.update(
-      { value: { stock, exchange } },
+      { value: { stock, exchange, ticker_id} },
       { where: { key: "DDPI_reference_stock" } }
     );
     return successResponse(res, 200, "Stock for sell order for DDPI authorization process in the backend changed.", {
@@ -1556,9 +1557,10 @@ const getDDPIReferenceStock = async (req, res) => {
     const referenceStocks = await system_constants.findOne({ where: { key: "DDPI_reference_stock" }, raw: true });
     const stock = referenceStocks.value.stock;
     const exchange = referenceStocks.value.exchange;
-
+    const ticker_id = referenceStocks.value.ticker_id;
+ 
     return successResponse(res, 200, "Stock for sell order for DDPI authorization process in the backend changed.", {
-      stock, exchange
+      stock, exchange, ticker_id
     });
   } catch (err) {
     return errorResponse(res, err, req.url);
