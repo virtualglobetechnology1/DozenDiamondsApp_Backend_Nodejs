@@ -43,6 +43,7 @@ const fs = require("fs");
 const path = require("path");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { getLatestStockPrice } = require("../../stock/stockMethods");
+const moment = require("moment");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -2946,6 +2947,154 @@ const startAngelOneSocketPrice = async () => {
     }
 }
 
+const executeOrderReconciliation = async () => {
+    try {
+        const brokerList = await dd_broker.findAll({
+            where: {
+                auth_status: "authorized",
+                broker_status: "ACTIVE"
+            },
+            raw: true
+        });
+
+        for (const broker of brokerList) {
+            try {
+                const userId = broker.reg_id;
+                console.log("In executeOrderReconciliation");
+                const user = { broker: "AngelOne", userId: userId };
+                const traTradingService = new TradingService(user);
+                const orderBook = await traTradingService.getOrderBook();
+
+                const startOfToday = moment().startOf('day').utc().toDate();
+                const endOfToday = moment().endOf('day').utc().toDate();
+
+                const orderList = await dd_orders.findAll({
+                    where: {
+                        order_user_id: userId,
+                        isDeletedOrders: false,
+                        order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                        createdAt: {
+                            [Op.between]: [startOfToday, endOfToday],
+                        },
+                    },
+                    raw: true,
+                });
+
+                const orderListMap = {};
+                for (const order of orderList) {
+                    orderListMap[order.broker_uid] = order;
+                }
+
+                const additionalOrderInAngelOneBrokerApp = {}
+                const synchronizedOrdersInAngelOneBrokerApp = {}
+                if (orderBook.status == true && Array.isArray(orderBook?.data)) {
+                    for (const order of orderBook.data) {
+                        if (order?.uniqueorderid) {
+                            if (!orderListMap[order?.uniqueorderid]) {
+                                additionalOrderInAngelOneBrokerApp[order.uniqueorderid] = order;
+                            }
+                            else {
+                                synchronizedOrdersInAngelOneBrokerApp[order.uniqueorderid] = order;
+                            }
+                        }
+                    }
+                }
+
+                if (orderBook.status == true && Array.isArray(orderBook?.data)) {
+                    for (const order of orderBook.data) {
+                        if (order?.uniqueorderid) {
+                            if (!orderListMap[order?.uniqueorderid]) {
+                                if (order.orderstatus == "complete") {
+                                    const executedOrder = getSameOrderFromDb(order, orderList);
+                                    const orderObject = {
+                                        order_type: executedOrder.order_type,
+                                        order_status: "OPEN",
+                                        order_user_id: executedOrder.order_user_id,
+                                        order_position_id: executedOrder.order_position_id,
+                                        order_ladder_id: executedOrder.order_ladder_id,
+                                        order_automated: executedOrder.order_automated,
+                                        order_trading_mode: executedOrder.order_trading_mode,
+                                        order_units: executedOrder.order_units,
+                                        order_cash_gain: executedOrder.order_cash_gain,
+                                        order_ladder_name: executedOrder.order_ladder_name,
+                                        order_open_price: executedOrder.order_open_price,
+                                        order_closed_units: 0,
+                                        order_realized_profit: 0,
+                                        order_exchange: executedOrder.order_exchange,
+                                        order_ticker_id: executedOrder.order_ticker_id,
+                                        order_stock_name: executedOrder.order_stock_name,
+                                        order_follow_up: executedOrder.order_follow_up,
+                                        previous_ladder_order_id: executedOrder.previous_ladder_order_id,
+                                        cumulative_executed_orders:
+                                            executedOrder?.cumulative_executed_orders,
+                                        order_settled_trade_units: 0,
+                                        order_unsettled_trade_units: 0,
+                                        order_lad_unsold_stocks_cash_gain: 0.0,
+                                    };
+
+                                    const ladderDetails = await dd_ladders_implementation.findByPk(executedOrder.order_ladder_id);
+
+                                    const previousTradeId = await findPreviousTradeId(
+                                        ladderDetails.lad_id,
+                                        ladderDetails.lad_user_id,
+                                    );
+
+                                    const orderDetails = await createRealTradingOrder(orderObject);
+
+                                    if (orderObject.order_type == "SELL") {
+                                        await createSellOrderTradeRelation(
+                                            orderDetails,
+                                            ladderDetails,
+                                            previousTradeId,
+                                        );
+                                    } else {
+                                        await createBuyOrderTradeRelation(
+                                            orderDetails,
+                                            ladderDetails,
+                                            previousTradeId,
+                                        );
+                                    }
+
+                                    console.log("executedOrder", executedOrder);
+                                }
+                            }
+                            else {
+                                // synchronizedOrdersInAngelOneBrokerApp[order.uniqueorderid] = order;
+                            }
+
+                        }
+                    }
+                }
+            } catch (error) {
+                console.log(`error in executeOrderReconciliation ${userId}`, error);
+            }
+        }
+
+    } catch (error) {
+        console.log("error in executeOrderReconciliation", error);
+
+    }
+
+}
+
+const getSameOrderFromDb = (order, orderList) => {
+    console.log("order____orderList", orderList);
+
+    for (const orderDetails of orderList) {
+
+        console.log(convertToUnits(orderDetails.order_units), (orderDetails.order_open_price), (orderDetails.order_type), (orderDetails.order_exchange));
+
+        if (convertToUnits(order.quantity) == convertToUnits(orderDetails.order_units) && convertToCurrency(order.price) == convertToCurrency(orderDetails.order_open_price) && (order.transactiontype) == (orderDetails.order_type) && (order.exchange) == (orderDetails.order_exchange)) {
+            console.log("orderDetails_______", orderDetails);
+
+            orderDetails.broker_order_id = order.orderid;
+            orderDetails.broker_uid = order.uniqueorderid;
+            return orderDetails;
+        }
+    }
+}
+
+
 module.exports = {
     angelOneWebsocketOrderStatus,
     handleCompletedOrder,
@@ -2957,5 +3106,6 @@ module.exports = {
     initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
     verifyRangeOfStock,
     startAngelOneSocketPrice,
-    handleAmoOrderIdConversionToRegularOrderId
+    handleAmoOrderIdConversionToRegularOrderId,
+    executeOrderReconciliation
 }
