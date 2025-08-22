@@ -11,6 +11,7 @@ const {
   downloadOrdersCsv,
   downloadExecutedOrderCSV,
   downloadAllOrderCSV,
+  cancelOpenOrder,
 } = require("../../controllers/order/orderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const { getGradedOrderList, updateGradedOrder } = require("../../controllers/gradedLogic/gradedLogicController");
@@ -33,6 +34,7 @@ orderRouter.get(
 );
 
 orderRouter.post("/user/:id/order/partial-order", createPartialOrder);
+orderRouter.post("/user/:id/order/cancelOpenOrder", cancelOpenOrder);
 orderRouter.get("/user/:id/order/downloadCsv", downloadOrdersCsv);
 orderRouter.post(
   "/user/:id/order/downloadExecutedOrderCsv",

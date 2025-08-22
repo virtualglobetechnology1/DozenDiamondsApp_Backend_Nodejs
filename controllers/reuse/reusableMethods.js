@@ -311,10 +311,15 @@ const getSimulatedCurrentPriceWithTickerAndTickerId = async (
     }, {});
     // Combine the results
     const combinedResults = AllRequiredSimulatedValueParameterList.map(
-      (item) => ({
-        ...item, // Spread the properties from the first query
-        us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || "0", // Match price using the map
-      })
+      (item) => {
+        if (tradingMode !== "SIMULATION-PAPER") {
+          item.us_simulated_price = priceMap[item.us_ticker_id] || "0"
+        }
+        return {
+          ...item, 
+          us_ltp_provided_by_broker: priceMap[item.us_ticker_id] || "0", 
+        }
+      }
     );
     return combinedResults; // Return the combined results
   } catch (error) {
