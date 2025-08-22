@@ -8152,7 +8152,7 @@ const cancelRealOrder = async (orderToCancel) => {
       }
     }
   } catch (error) {
-    throw error;
+    console.error("here is the error from the cancel real order from the order methods: ",error);
   }
 };
 
