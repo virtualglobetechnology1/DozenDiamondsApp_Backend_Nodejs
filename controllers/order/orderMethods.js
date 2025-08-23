@@ -4216,7 +4216,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         raw: true,
       });
 
-      if (buyOrderDetails.broker_gtt_id) {
+
+      if (sellOrderDetails.broker_gtt_id) {
         await cancelGTTRealOrder(sellOrderDetails);
       } else {
         await cancelRealOrder(sellOrderDetails);
