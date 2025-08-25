@@ -3105,8 +3105,6 @@ const cancelOpenOrderWhichIsNotPlacedByKoshApp = async (userId) => {
             symbolExchangeMap[`${order.order_stock_name}-${order.order_exchange}`] = true
         }
 
-        console.log("orderList",orderList);
-        
         if (orderBook.status == true && Array.isArray(orderBook?.data)) {
             for (const order of orderBook.data) {
                 if (order?.uniqueorderid) {

@@ -1,5 +1,5 @@
 const node_cron = require("node-cron");
-const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
 
 module.exports = {
@@ -19,10 +19,10 @@ module.exports = {
 
   cronSchedulerToReplaceAmoOrderId: async () => {
     try {
-      console.log("In cronSchedulerToPlaceOrder scheduler");
+      console.log("In cronSchedulerToReplaceAmoOrderId scheduler");
 
       node_cron.schedule(
-        "05 9 * * *",  // Runs every day at 8:30 AM IST
+        "05 9 * * *",  // Runs every day at 9:05 AM IST
         async () => { await handleAmoOrderIdConversionToRegularOrderId(); },
         { timezone: "Asia/Kolkata" }
       );
@@ -31,23 +31,14 @@ module.exports = {
     }
   },
 
-  cronSchedulerToVerifyOrderBook: async () => {
+  cronSchedulerRunsEvery15Minutes: async () => {
     try {
-      console.log("In cronSchedulerToVerifyOrderBook scheduler");
       node_cron.schedule(
         "*/15 * * * *",  // Runs every 15 minutes
-        async () => { await verifyOrderBookOfAllUser(); },
-      );
-    } catch (err) {
-      console.log("err in cronSchedulerToVerifyOrderBook", err);
-    }
-  },
-  cronSchedulerExecuteOrderCreatedByAngelOneAPP: async () => {
-    try {
-      console.log("In cronSchedulerToVerifyOrderBook scheduler");
-      node_cron.schedule(
-        "*/15 * * * *",  // Runs every 15 minutes
-        async () => { await executeOrderReconciliation(); },
+        async () => {
+          await cancelOpenOrderWhichIsNotPlacedByKoshApp();
+          await verifyOrderBookOfAllUser();
+        },
       );
     } catch (err) {
       console.log("err in cronSchedulerToVerifyOrderBook", err);
