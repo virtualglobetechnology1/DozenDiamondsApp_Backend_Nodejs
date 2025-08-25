@@ -8166,7 +8166,7 @@ const cancelRealOrder = async (orderToCancel) => {
       }
     }
   } catch (error) {
-    throw error;
+    console.log("error in cancel", error);
   }
 };
 
@@ -8174,7 +8174,7 @@ const cancelGTTRealOrder = async (orderToCancel) => {
   try {
     if (orderToCancel) {
       const user = {
-        brokerName: "AngelOne",
+        broker: "AngelOne",
         userId: orderToCancel.order_user_id,
       };
       const traTradingService = new TradingService(user);
