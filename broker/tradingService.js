@@ -2,6 +2,7 @@ const { dd_broker } = require("../models/broker/brokerModel");
 const BrokerFactory = require("./brokerFactory");
 
 class TradingService {
+
   constructor(user) {
     this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
   }

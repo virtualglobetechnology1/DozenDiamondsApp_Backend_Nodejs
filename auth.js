@@ -31,12 +31,7 @@ const   verifyToken = (req, res, next) => {
   } catch (err) {
     return errorResponse(
       res,
-      new UnauthorizedError(
-        "Invalid Token",
-        401,
-        "The token provided is invalid or has expired.",
-        "Please provide a valid token with your request. Contact support if you continue to experience issues."
-      ),
+      err,
       req.url
     );
   }

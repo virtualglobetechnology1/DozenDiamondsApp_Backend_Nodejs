@@ -37,7 +37,6 @@ const addDataInExecutionTimeByOrderId = async () => {
             },
             raw: true
         });
-        console.log("userActivity.length", userActivity.length);
         let cnt = 0;
         for (const activity of userActivity) {
             cnt++;
