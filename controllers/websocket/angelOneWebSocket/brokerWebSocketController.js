@@ -2763,53 +2763,69 @@ const recreateRealTradingOrder = async () => {
 };
 
 const handleAmoOrderIdConversionToRegularOrderId = async () => {
-    const real_trading_users = await dd_broker.findAll({
-        where: { broker_name: "ANGELONE" },
-        attributes: ["reg_id"],
-        raw: true
-    });
+    try {
+        const real_trading_users = await dd_broker.findAll({
+            where: { broker_name: "ANGELONE" },
+            attributes: ["reg_id"],
+            raw: true
+        });
 
-    for (const user of real_trading_users) {
-        try {
-            const orderDetailsMap = {};
-            const orderList = await dd_orders.findAll({
-                where: {
-                    order_user_id: user.reg_id,
-                    order_status: "OPEN",
-                    isDeletedOrders: false,
-                    order_follow_up: { [Op.ne]: "Cash_holding_order" },
-                    broker_gtt_id: null
-                },
-                raw: true
-            });
+        const startOfYesterday = moment.tz("Asia/Kolkata").subtract(1, "day").startOf("day").utc().toDate();
+        const now = moment.tz("Asia/Kolkata").utc().toDate();
 
+        for (const user of real_trading_users) {
+            try {
+                const orderList = await dd_orders.findAll({
+                    where: {
+                        order_user_id: user.reg_id,
+                        order_status: "OPEN",
+                        isDeletedOrders: false,
+                        order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                        broker_gtt_id: null,
+                        createdAt: {
+                            [Op.between]: [startOfYesterday, now],
+                        },
+                    },
+                    raw: true
+                });
 
-            if (orderList.length > 0) {
-                const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
-                if (api_order_book_details?.status === true && Array.isArray(api_order_book_details?.data)) {
-                    for (const order of api_order_book_details.data) {
-                        if (order?.uniqueorderid) {
-                            orderDetailsMap[order.uniqueorderid] = order;
+                const orderListMap = {};
+                for (const order of orderList) {
+                    orderListMap[order.broker_uid] = order;
+                }
+
+                if (orderList.length > 0) {
+                    const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
+                    if (api_order_book_details?.status === true && Array.isArray(api_order_book_details?.data)) {
+                        for (const order of api_order_book_details.data) {
+                            if (order?.uniqueorderid && orderListMap[order?.uniqueorderid]) {
+                                const dbOrder = orderListMap[order?.uniqueorderid];
+                                if (dbOrder.broker_uid == order?.uniqueorderid && dbOrder.broker_order_id !== order.orderid) {
+                                    console.log("here is the order", dbOrder);
+
+                                    await dd_orders.update(
+                                        { broker_order_id: order.orderid },
+                                        { where: { order_id: dbOrder.order_id } }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+
+
+            } catch (error) {
+                console.warn(`error for user ${user.reg_id} in handleAmoOrderIdConversionToRegularOrderId`, error);
             }
 
-            for (const order of orderList) {
-                const apiOrder = orderDetailsMap[order.broker_uid];
-                if (apiOrder && apiOrder.orderid != order.broker_order_id) {
-                    await dd_orders.update(
-                        { broker_order_id: apiOrder.orderid },
-                        { where: { order_id: order.order_id } }
-                    )
-                }
-            }
-        } catch (error) {
-            console.warn(`error for user ${user.reg_id} in handleAmoOrderIdConversionToRegularOrderId`, error);
         }
+    } catch (error) {
+        console.warn(`error in handleAmoOrderIdConversionToRegularOrderId`, error);
 
     }
+
 }
+
 
 const initializeSocketsForOpenOrdersAndPriceForCircuitLimit = async () => {
     try {
