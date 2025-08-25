@@ -35,7 +35,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             raw: true,
         });
 
-        const user = { brokerName: "AngelOne", userId: orderObject.order_user_id }
+        const user = { broker: "AngelOne", userId: orderObject.order_user_id }
         const traTradingService = new TradingService(user);
         if (isDuplicateOrder != null && options.GTT_ORDER) {
             duplicateOrderList.push(orderObject);
@@ -663,7 +663,7 @@ const cancelRealOrder = async (orderToCancel) => {
             }
         }
     } catch (error) {
-        throw error;
+        console.log("error in cancel", error);
     }
 };
 
