@@ -372,7 +372,7 @@ const handleStartTradingMode = async (
 
 
       //send openOrder list to executeOrderForSimulation
-      if (tradingMode !== "REAL") {
+      if (tradingMode !== "REAL" && tradingMode !== "REALTIME-PAPER") {
         //find all open order and send it to handle executeOrderForSimulation
         const openOrderList = !isTradingActivated
           ? await fetchAllOpenOrder(userId, tradingMode)

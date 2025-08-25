@@ -11,6 +11,7 @@ const {
   getAngelOneCustomerPortfolioGetAllHoldings,
   angelOneModifyOrder,
   angelOneModifyGTTOrder,
+  angelOneOrderBookMethod,
 } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
@@ -196,6 +197,15 @@ class AngelOneBroker extends BrokerInterface {
         },
       };
       return await getAngelOneLiveMarketData(req_body, this.userId);
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getOrderBook() {
+    try {
+      const api_order_book_details = await angelOneOrderBookMethod(this.userId);
+      return api_order_book_details;
     } catch (error) {
       throw error;
     }

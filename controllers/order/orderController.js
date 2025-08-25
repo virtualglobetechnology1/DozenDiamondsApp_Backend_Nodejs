@@ -470,7 +470,7 @@ const createPartialOrder = async function (req, res) {
         order_automated: 0,
         order_trading_mode: ladderDetails?.dataValues?.lad_trading_mode || "",
         order_units: order_type == "SELL" ? -units : units,
-        order_cash_gain: ladderDetails?.dataValues?.lad_cash_gain || 0,
+        order_cash_gain: 0,
         order_ladder_name: ladderDetails?.dataValues?.lad_name,
         order_open_price: isNoFollowUpOrder
           ? price
