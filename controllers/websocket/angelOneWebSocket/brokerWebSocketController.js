@@ -3077,20 +3077,53 @@ const executeOrderReconciliation = async () => {
 
 }
 
-const getSameOrderFromDb = (order, orderList) => {
-    console.log("order____orderList", orderList);
+const cancelOpenOrderWhichIsNotPlacedByKoshApp = async (userId) => {
+    try {
+        const user = { broker: "AngelOne", userId: userId };
+        const traTradingService = new TradingService(user);
+        const orderBook = await traTradingService.getOrderBook();
+        const startOfYesterday = moment.tz("Asia/Kolkata").subtract(1, "day").startOf("day").utc().toDate();
+        const now = moment.tz("Asia/Kolkata").utc().toDate();
+        const orderList = await dd_orders.findAll({
+            where: {
+                order_status: {
+                    [Op.notIn]: ["Cash_holding_order", "CANCELLED_BY_BROKER"],
+                },
+                order_user_id: userId,
+                isDeletedOrders: false,
+                createdAt: {
+                    [Op.between]: [startOfYesterday, now],
+                },
+            },
+            raw: true
+        });
 
-    for (const orderDetails of orderList) {
-
-        console.log(convertToUnits(orderDetails.order_units), (orderDetails.order_open_price), (orderDetails.order_type), (orderDetails.order_exchange));
-
-        if (convertToUnits(order.quantity) == convertToUnits(orderDetails.order_units) && convertToCurrency(order.price) == convertToCurrency(orderDetails.order_open_price) && (order.transactiontype) == (orderDetails.order_type) && (order.exchange) == (orderDetails.order_exchange)) {
-            console.log("orderDetails_______", orderDetails);
-
-            orderDetails.broker_order_id = order.orderid;
-            orderDetails.broker_uid = order.uniqueorderid;
-            return orderDetails;
+        const orderListMap = {};
+        const symbolExchangeMap = {};
+        for (const order of orderList) {
+            orderListMap[order.broker_uid] = order;
+            symbolExchangeMap[`${order.order_stock_name}-${order.order_exchange}`] = true
         }
+
+        console.log("orderList",orderList);
+        
+        if (orderBook.status == true && Array.isArray(orderBook?.data)) {
+            for (const order of orderBook.data) {
+                if (order?.uniqueorderid) {
+                    if (!orderListMap[order?.uniqueorderid]) {
+                        const symbol = order.tradingsymbol.split("-")[0];
+                        const exchange = order.exchange;
+
+                        if (symbolExchangeMap[`${symbol}-${exchange}`] && (order?.status == "open" || order?.orderstatus == "open")) {
+                            const orderToCancel = { broker_order_id: order.orderid };
+                            await traTradingService.cancelOrder(orderToCancel);
+                        }
+                    }
+                }
+            }
+        }
+    } catch (error) {
+        console.log(`Error in cancelOpenOrderWhichIsNotPlacedByKoshApp for userId:${userId}`, error);
     }
 }
 
@@ -3107,5 +3140,6 @@ module.exports = {
     verifyRangeOfStock,
     startAngelOneSocketPrice,
     handleAmoOrderIdConversionToRegularOrderId,
-    executeOrderReconciliation
+    executeOrderReconciliation,
+    cancelOpenOrderWhichIsNotPlacedByKoshApp
 }
