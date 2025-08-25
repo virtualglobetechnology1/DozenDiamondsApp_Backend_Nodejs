@@ -714,6 +714,18 @@ const executeOrderForFomoBuySellOrder = async (
         const calculatedAddCashValues = calculateAddCashToLadderValues(convertToCurrency(cashAdded), convertToCurrency(orderObject.order_open_price), ladderDetails);
 
         const actualCashAdded = convertToCurrency(cashAdded) - convertToCurrency(calculatedAddCashValues.cashToBeReturned);
+
+        await create_user_activity(
+          `Calculate cash added foe ladder: ${actualCashAdded}.`,
+          order.userId,
+          orderObject.order_ladder_id,
+          {},
+          "Calculate Details",
+          2,
+          null,
+          res
+        );
+
         await dd_user_account_details.decrement(
           {
             account_unallocated_cash: actualCashAdded,
@@ -728,7 +740,6 @@ const executeOrderForFomoBuySellOrder = async (
           }
         );
 
-        console.log("after execute calculatedAddCashValues", calculatedAddCashValues);
 
         const ladderObject = {
           lad_default_buy_sell_quantity: convertToUnits(calculatedAddCashValues.newOrderSize),
@@ -1400,6 +1411,43 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       brokerOrderDetails.status == "Executed" &&
       brokerOrderDetails.orderType == "BUY"
     ) {
+      const addCashKey = `addCash-${orderObject.order_ladder_id}`;
+      const cashAdded = await getAddCashValue(addCashKey);
+      await deleteAddCashValue(addCashKey);
+      const calculatedAddCashValues = calculateAddCashToLadderValues(convertToCurrency(cashAdded), convertToCurrency(orderObject.order_open_price), ladderDetails);
+      const actualCashAdded = convertToCurrency(cashAdded) - convertToCurrency(calculatedAddCashValues.cashToBeReturned);
+
+      await create_user_activity(
+        `Calculate cash added foe ladder: ${actualCashAdded}.`,
+        order.userId,
+        orderObject.order_ladder_id,
+        {},
+        "Calculate Details",
+        2,
+        null,
+        res
+      );
+
+      await dd_user_account_details.decrement(
+        {
+          account_unallocated_cash: actualCashAdded,
+          account_cash_for_new_ladders: actualCashAdded,
+        },
+        {
+          where: {
+            account_user_id: orderObject.order_user_id,
+            isAccountDetailsDeleted: false,
+            account_trading_mode: ladderDetails.lad_trading_mode,
+          },
+        }
+      );
+
+      const ladderObject = {
+        lad_default_buy_sell_quantity: convertToUnits(calculatedAddCashValues.newOrderSize),
+      };
+
+      await modifyLadder(orderObject.order_ladder_id, orderObject.order_user_id, ladderObject);
+
       let type = `BUY Trade Execute`;
       let jsonData = {};
       jsonData.trade_exe_price = convertToCurrency(
