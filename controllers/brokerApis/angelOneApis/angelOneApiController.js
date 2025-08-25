@@ -198,11 +198,10 @@ const angelOneCustomerLogin = async (req, res) => {
           });
         }
       }
-
+      await angelOneWebsocketOrderStatus(userId);
       return successResponse(res, 200, "Success", { broker_name: "AngelOne" });
     } else {
-      throw new BadRequestError(data);
-      // return errorResponse(res, 400, data?.data, data?.status?.data)
+      throw new BadRequestError(data.message);
     }
   } catch (error) {
     console.log(error);

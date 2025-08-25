@@ -2,7 +2,8 @@ const { dd_broker } = require("../models/broker/brokerModel");
 const BrokerFactory = require("./brokerFactory");
 
 class TradingService {
-  constructor(user) { 
+
+  constructor(user) {
     this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
   }
 
@@ -140,6 +141,13 @@ class TradingService {
     }
   }
 
+  async getOrderBook() {
+    try {
+      return this.broker.getOrderBook();
+    } catch (error) {
+      throw error;
+    }
+  }
 
 }
 

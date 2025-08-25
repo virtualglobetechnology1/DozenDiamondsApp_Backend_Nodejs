@@ -940,8 +940,7 @@ const verifyOrderBookOfAllUser = async () => {
             }
         }
     } catch (error) {
-        console.log(error);
-        throw error;
+        console.log("error in verifyOrderBookOfAllUser", error);
     }
 }
 

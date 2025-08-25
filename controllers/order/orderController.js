@@ -27,10 +27,12 @@ const {
   cancelSimulatedOrder,
   createSellOrderTradeRelation,
   createBuyOrderTradeRelation,
+  cancelPartialOrder,
 } = require("./orderMethods");
 const { customCsvFunction } = require("../analytics/analyticsMethods");
 const { findPreviousTradeId } = require("../trade/tradeMethods");
 const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
+const { Op } = require("sequelize");
 
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
@@ -468,7 +470,7 @@ const createPartialOrder = async function (req, res) {
         order_automated: 0,
         order_trading_mode: ladderDetails?.dataValues?.lad_trading_mode || "",
         order_units: order_type == "SELL" ? -units : units,
-        order_cash_gain: ladderDetails?.dataValues?.lad_cash_gain || 0,
+        order_cash_gain: 0,
         order_ladder_name: ladderDetails?.dataValues?.lad_name,
         order_open_price: isNoFollowUpOrder
           ? price
@@ -565,6 +567,54 @@ const createPartialOrder = async function (req, res) {
     return errorResponse(res, error, req.url);
   }
 };
+
+const cancelOpenOrder = async (req, res) => {
+  try {
+    const { orderId } = req.body
+    if(!orderId){
+      throw new BadRequestError("orderId is required to cancel order");
+    }
+    const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
+    if (orderDetails.order_follow_up == "PARTIAL_NO_FOLLOW_UP") {
+      if (orderDetails.order_type == "BUY") {
+        const anotherPartialBuyOrder = await dd_orders.findOne({
+          where: {
+            order_status: "OPEN",
+            order_type: "BUY",
+            previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+            isDeletedOrders: false,
+            order_id: { [Op.ne]: orderDetails.order_id }
+          }
+        });
+
+        if (anotherPartialBuyOrder) {
+          await cancelPartialOrder(orderDetails, anotherPartialBuyOrder);
+        }
+      } else {
+        const anotherPartialBuyOrder = await dd_orders.findOne({
+          where: {
+            order_status: "OPEN",
+            order_type: "SELL",
+            previous_ladder_order_id: orderDetails.previous_ladder_order_id,
+            isDeletedOrders: false,
+            order_id: { [Op.ne]: orderDetails.order_id }
+          }
+        });
+
+        if (anotherPartialBuyOrder) {
+          await cancelPartialOrder(orderDetails, anotherPartialBuyOrder);
+        }
+      }
+    } else {
+      throw new BadRequestError("Only partial order can be cancelled")
+    }
+
+    successResponse(res, 200, "Successfully cancelled open order.");
+  } catch (error) {
+    return errorResponse(res, error, req.url);
+  }
+}
+
 const downloadExecutedOrderCSV = async (req, res) => {
   try {
     const user_id = convertToUnits(req.userId);
@@ -684,4 +734,5 @@ module.exports = {
   getAllCashHoldingOpenOrderForFrontend,
   downloadExecutedOrderCSV,
   downloadAllOrderCSV,
+  cancelOpenOrder
 };
