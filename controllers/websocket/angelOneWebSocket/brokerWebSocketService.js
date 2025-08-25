@@ -663,7 +663,7 @@ const cancelRealOrder = async (orderToCancel) => {
             }
         }
     } catch (error) {
-        console.log("error in cancel", error);
+        console.error("Here is the error from the cancelRealOrder in brokerWebSocketService: ", error);
     }
 };
 

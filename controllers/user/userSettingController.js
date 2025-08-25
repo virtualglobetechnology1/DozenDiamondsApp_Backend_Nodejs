@@ -31,6 +31,7 @@ const {
 const {
   ANGEL_ONE_CUSTOMER_PROFILE_URL,
 } = require("../brokerApis/angelOneApis/angelOneApiConstant");
+const { system_constants } = require("../../models/system/systemConstants");
 const toggleTradingMode = async (req, res) => {
   try {
     const { trading_mode } = req.body;
@@ -293,9 +294,16 @@ const authenicationCDSLNSDL = async (req, res) => {
 
       console.log("here is the successResponse executing");
 
-      const ticker_id = 9335;
-      const ltp_data = await traTradingService.getMarketData(ticker_id);
+      
 
+      const DDPIReferenceStock = await system_constants.findOne({ where: { key: "DDPI_reference_stock" }, raw: true });
+      if(!DDPIReferenceStock.value.stock || !DDPIReferenceStock.value.exchange){
+        throw new Error("Error in the ddpi reference stock, sell order stock");
+      }
+      const ticker_id = DDPIReferenceStock.value.ticker_id;
+      const ltp_data = await traTradingService.getMarketData(ticker_id);
+      const exchange = DDPIReferenceStock.value.exchange;
+      const stock = DDPIReferenceStock.value.stock;
       const sellOrderObject = {
         order_type: "SELL",
         order_status: "OPEN",
@@ -310,9 +318,9 @@ const authenicationCDSLNSDL = async (req, res) => {
         order_closed_units: 0,
         order_cash_gain: 0,
         order_realized_profit: 0,
-        order_exchange: "BSE",
-        order_ticker_id: "9335",
-        order_stock_name: "SUZLON",
+        order_exchange: exchange,
+        order_ticker_id: ticker_id,
+        order_stock_name: stock,
         order_lad_unsold_stocks_cash_gain: "0",
         isDeletedOrders: false,
       };
