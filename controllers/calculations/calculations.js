@@ -53,13 +53,16 @@ const calculateNewCashNeededForCurrentOrder = async (
   executedUnits,
   lad_id
 ) => {
-    const ladderDetails = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity"], raw: true });
-    const s = convertToCurrency(ladderDetails.lad_step_size);
-    const d = convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
-    const nb = convertToCurrency(orderDetails.order_open_price) / s;
-    const averagePurchasePrice = convertToCurrency(orderDetails.order_open_price) / 2;
-    const cashNeededForCurrentOrder = averagePurchasePrice * nb * d;
-    return cashNeededForCurrentOrder;
+  const ladderDetails = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity"], raw: true });
+  const s = convertToCurrency(ladderDetails.lad_step_size);
+  const d = convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
+  const p01 = convertToCurrency(ladderDetails.lad_initial_buy_price);
+  const i = convertToCurrency(ladderDetails.lad_initial_buy_quantity);
+  const stockOwn = convertToUnits(executedUnits) + convertToUnits(ladderDetails.lad_current_quantity);
+
+  const app = (p01 - (stockOwn - i) * s / d) / 2;
+  const cashNeededForCurrentOrder = app * convertToUnits(stockToBuyInFuture);
+  return cashNeededForCurrentOrder;
 };
 const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
   let cashNeededOfPreviousOrder =

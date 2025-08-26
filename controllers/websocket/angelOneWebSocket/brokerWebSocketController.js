@@ -1150,8 +1150,7 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const cashNeededForPreviousOrder =
-                    await calculateCashNeededForPreviousOrder(ladderDetails);
+                const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
                 await create_user_activity(
                     `Calculate cash needed for previous order: ${cashNeededForPreviousOrder}.`,
@@ -1649,8 +1648,7 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const cashNeededForPreviousOrder =
-                    await calculateCashNeededForPreviousOrder(ladderDetails);
+                const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
                 await create_user_activity(
                     `Calculate cash needed for previous order: ${cashNeededForPreviousOrder}.`,
@@ -2133,8 +2131,7 @@ const executeOrderForRealTrading = async (
                         res
                     );
 
-                    const cashNeededForPreviousOrder =
-                        await calculateCashNeededForPreviousOrder(ladderDetails);
+                    const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
                     await create_user_activity(
                         `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}.`,
