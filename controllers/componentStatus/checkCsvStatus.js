@@ -60,7 +60,6 @@ module.exports = {
       raw: true,
     });
 
-    console.log("isAbleToSendActivityCsv",isAbleToSendActivityCsv)
     return {
       isAbleToSendCsv: {
         position: isAbleToSendPositionCsv.length == 0 ? false : true,
