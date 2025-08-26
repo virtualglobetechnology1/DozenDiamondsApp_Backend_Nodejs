@@ -1,11 +1,10 @@
-const { cronSchedulerToPlaceOrder, cronSchedulerToVerifyOrderBook, cronSchedulerToVerifyOrderCancelByBroker, cronSchedulerToVerifyRangeOfStock, cronSchedulerToReplaceAmoOrderId, cronSchedulerExecuteOrderCreatedByAngelOneAPP } = require("./angelOne/cron");
+const { cronSchedulerToPlaceOrder, cronSchedulerToVerifyOrderCancelByBroker, cronSchedulerToVerifyRangeOfStock, cronSchedulerToReplaceAmoOrderId, cronSchedulerRunsEvery15Minutes } = require("./angelOne/cron");
 
 const cronJobs = async () => {
     await cronSchedulerToPlaceOrder();
-    await cronSchedulerToVerifyOrderBook();
+    await cronSchedulerRunsEvery15Minutes();
     await cronSchedulerToVerifyOrderCancelByBroker();
     await cronSchedulerToReplaceAmoOrderId();
-    await cronSchedulerExecuteOrderCreatedByAngelOneAPP();
     // await cronSchedulerToVerifyRangeOfStock();
 }
 module.exports = {
