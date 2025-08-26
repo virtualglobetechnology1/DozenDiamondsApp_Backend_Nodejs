@@ -253,7 +253,7 @@ const calculateFutureStockToBuyAndUpdate = async (
     return currentFutureStockToBuy;
   } else {
     const nb = convertToCurrency(price) / convertToCurrency(step_size)
-    const currentFutureStockToBuy = Math.floor(nb * convertToUnits(order_size))
+    const currentFutureStockToBuy = (nb * convertToUnits(order_size))
 
     await dd_ladders_implementation.update(
       { future_stock_to_buy: currentFutureStockToBuy },
