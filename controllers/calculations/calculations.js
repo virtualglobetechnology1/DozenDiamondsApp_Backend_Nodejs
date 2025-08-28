@@ -521,6 +521,7 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
   const t = convertToCurrency(ladder.lad_target_price);
   const s = convertToCurrency(ladder.lad_step_size);
   const q = convertToUnits(ladder.lad_current_quantity);
+  const i = convertToUnits(ladder.lad_initial_buy_quantity);
   const x = (ca / p) * (2 * t - 2 * p) / (2 * t - p);
   const newX = Math.floor(x);
   const r = q / (t - p);
@@ -530,13 +531,21 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
   const cn = p * p * newR1 / 2;
   const cashToBeReturned = ca - x * p - (p * p * (newR1 - r) / 2);
   const extraCashGeneratedPerTrade = d * s / 2;
+  const i1 = i + newX;
+  const Q1 = q + newX;
+  const t1 = convertToCurrency(p) + Q1 / newR1;
+  const P01 = t1 - i1 / newR1;
 
   return {
     newX: newX,
     newOrderSize: d,
     cashToBeReturned: cashToBeReturned,
     extraCashGeneratedPerTrade: extraCashGeneratedPerTrade,
-    newCashNeeded: cn
+    newCashNeeded: cn,
+    newInitialBuyQuantity: i1,
+    newCurrentQuantity: Q1,
+    newTargetPrice: t1,
+    newInitialBuyPrice: P01,
   }
 }
 
