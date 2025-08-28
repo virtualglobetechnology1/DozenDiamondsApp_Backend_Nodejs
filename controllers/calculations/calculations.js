@@ -247,7 +247,7 @@ const calculateFutureStockToBuyAndUpdate = async (
       attributes: ["future_stock_to_buy"],
       raw: true,
     });
-    const previousFutureStockToBuy = convertToUnits(ladder.future_stock_to_buy);
+    const previousFutureStockToBuy = convertToCurrency(ladder.future_stock_to_buy);
     const currentFutureStockToBuy =
       previousFutureStockToBuy - convertToUnits(order_units);
     await dd_ladders_implementation.update(
