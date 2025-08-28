@@ -467,7 +467,7 @@ const createPartialOrder = async function (req, res) {
         order_user_id: ladderDetails?.dataValues?.lad_user_id,
         order_position_id: ladderDetails?.dataValues?.lad_position_id,
         order_ladder_id: ladderDetails?.dataValues?.lad_id,
-        order_automated: 0,
+        order_automated: 1,
         order_trading_mode: ladderDetails?.dataValues?.lad_trading_mode || "",
         order_units: order_type == "SELL" ? -units : units,
         order_cash_gain: 0,
