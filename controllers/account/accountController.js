@@ -30,6 +30,7 @@ const { dd_trades } = require("../../models/trade/tradeModels");
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_selected_stocks } = require("../../util/associations");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { dd_transactions } = require("../../models/transactions/ddTransactionModel");
 
 const getAccountDetailsApi = async (req, res) => {
   try {
@@ -239,6 +240,18 @@ const getUserAccountDetails = async (req, res) => {
         req.originalUrl
       );
     }
+
+    const transactionDetails = await dd_transactions.findOne({
+      where: { user_id: userId },
+      order: [["createdAt", "DESC"]],
+    });
+
+    if (transactionDetails) {
+      accountDetails.account_transaction_cash_left = convertToCurrency(transactionDetails.cash_left);
+    } else {
+      accountDetails.account_transaction_cash_left = convertToCurrency(accountDetails.account_cash_left);
+    }
+
     console.log("ladderDetails", ladderDetails);
     const activeTradesCount = await dd_trades.count({
       where: {
