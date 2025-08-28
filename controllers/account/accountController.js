@@ -31,6 +31,7 @@ const { dd_orders } = require("../../models/order/orderModel");
 const { dd_selected_stocks } = require("../../util/associations");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_transactions } = require("../../models/transactions/ddTransactionModel");
+const TradingService = require("../../broker/tradingService");
 
 const getAccountDetailsApi = async (req, res) => {
   try {
@@ -246,10 +247,12 @@ const getUserAccountDetails = async (req, res) => {
       order: [["createdAt", "DESC"]],
     });
 
-    if (transactionDetails) {
-      accountDetails.account_transaction_cash_left = convertToCurrency(transactionDetails.cash_left);
-    } else {
-      accountDetails.account_transaction_cash_left = convertToCurrency(accountDetails.account_cash_left);
+    if (tradingMode == "REAL") {
+      const user = { broker: "AngelOne", userId: userId };
+      const traTradingService = new TradingService(user);
+      const fundsAndMarginData = await traTradingService.getFundsAndMargin();
+      accountDetails.account_transaction_cash_left = convertToCurrency(fundsAndMarginData.utilisedpayout) + convertToCurrency(fundsAndMarginData.utiliseddebits);
+    
     }
 
     console.log("ladderDetails", ladderDetails);
