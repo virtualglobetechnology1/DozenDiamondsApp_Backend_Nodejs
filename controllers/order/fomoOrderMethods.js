@@ -743,6 +743,9 @@ const executeOrderForFomoBuySellOrder = async (
 
         const ladderObject = {
           lad_default_buy_sell_quantity: convertToUnits(calculatedAddCashValues.newOrderSize),
+          lad_initial_buy_quantity: convertToUnits(calculatedAddCashValues.newInitialBuyQuantity),
+          lad_target_price: convertToCurrency(calculatedAddCashValues.newTargetPrice),
+          lad_initial_buy_price: convertToCurrency(calculatedAddCashValues.newInitialBuyPrice),
         };
 
         await modifyLadder(orderObject.order_ladder_id, orderObject.order_user_id, ladderObject);
@@ -785,7 +788,7 @@ const executeOrderForFomoBuySellOrder = async (
           res
         );
 
-        const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderDetails.order_ladder_id, true);
+        const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderObject.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderDetails.order_ladder_id, true);
 
         await create_user_activity(
           `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
@@ -1444,6 +1447,9 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
 
       const ladderObject = {
         lad_default_buy_sell_quantity: convertToUnits(calculatedAddCashValues.newOrderSize),
+        lad_initial_buy_quantity: convertToUnits(calculatedAddCashValues.newInitialBuyQuantity),
+        lad_target_price: convertToCurrency(calculatedAddCashValues.newTargetPrice),
+        lad_initial_buy_price: convertToCurrency(calculatedAddCashValues.newInitialBuyPrice),
       };
 
       await modifyLadder(orderObject.order_ladder_id, orderObject.order_user_id, ladderObject);
@@ -1487,7 +1493,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         res
       );
 
-      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderObject.order_ladder_id, true);
+      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderObject.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderObject.order_ladder_id, true);
 
       await create_user_activity(
         `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
