@@ -2,19 +2,9 @@ const axios = require('axios')
 const crypto = require('crypto')
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_user_configurations } = require("../../../util/associations");
-const {
-    errorResponse,
-    successResponse,
-    BadRequestError,
-    NotFoundError,
-    InternalServerError,
-} = require("../../errorhandler/responseHandler");
+
 const { convertToUnits } = require("../../reuse/conversion");
 const { SHOONYA_CUSTOMER_LOGIN_API } = require('./shoonyaApiConstant');
-
-const SHOONYA_HEADER = {
-    'Content-Type': 'application/x-www-form-urlencoded'
-}
 
 const shoonyaLogin = async (req, res) => {
     try {
@@ -26,15 +16,13 @@ const shoonyaLogin = async (req, res) => {
             update(userid + "|" + apiKey).
             digest('hex')
 
+             
         const hashPass = crypto
             .createHash('sha256')
             .update(`${pwd}`)
             .digest('hex');
 
-
-        let jData = {}
-
-        jData = JSON.stringify({
+       const jData ={
             apkversion: "1.0.0",
             uid: userid,
             pwd: hashPass,
@@ -43,17 +31,17 @@ const shoonyaLogin = async (req, res) => {
             source: "API",
             vc,
             appkey
-        });
+        };
 
-
-        const payload = 'jData=' + jData
+        const payload = "jData=" + JSON.stringify(jData);
 
         const response = await axios.post(SHOONYA_CUSTOMER_LOGIN_API, payload, {
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
             }
         });
-
+       
+        console.log("response",response)
 
         if (response?.data?.stat == 'Ok') {
             const isBrokerIdPresent = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "SHOONYA" }, raw: true })
@@ -105,14 +93,11 @@ const shoonyaLogin = async (req, res) => {
         }
 
     } catch (error) {
-        console.log('error', error)
+        console.log('error', error.message)
         res.status(500).json({ error: "An Error Occured while login", error })
 
     }
 }
-
-
-
 
 module.exports = {
     shoonyaLogin

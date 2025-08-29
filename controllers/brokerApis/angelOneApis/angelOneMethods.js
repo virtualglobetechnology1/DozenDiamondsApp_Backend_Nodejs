@@ -1169,5 +1169,7 @@ module.exports = {
     getAngelOneLiveMarketData,
     angelOneFundsAndMargins,
     getAngelOneCustomerPortfolioGetAllHoldings,
-    cancelOrderAndOrderTradesDueToSubscription
+    cancelOrderAndOrderTradesDueToSubscription,
+    getUserIdsWithOpenOrders,
+    fetchUserNormalOpenOrder,
 }

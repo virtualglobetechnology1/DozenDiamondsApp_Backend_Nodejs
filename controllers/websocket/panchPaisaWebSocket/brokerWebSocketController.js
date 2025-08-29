@@ -470,6 +470,24 @@ const handleCancelOrdersByBroker = async (orderObject) => {
 
 }
 
+const closeWebSocketConnection = (user_id) => {
+    if (userSockets[user_id]) {
+        console.log(`Closing WebSocket connection for user ${user_id}`);
+
+        const closeSocketTimeout = setTimeout(() => {
+            userSockets[user_id].closedByUser = true;
+            userSockets[user_id].close();
+            delete userSockets[user_id];
+        }, 5000);
+
+        const previousCloseSocketTimeout = userSockets[user_id].closeSocketTimeout;
+        clearInterval(previousCloseSocketTimeout);
+
+        userSockets[user_id].closeSocketTimeout = closeSocketTimeout;
+
+    }
+}
+
 async function handleRejectedOrder(orderObject, ladderDetails, response, user_id) {
     try {
 
@@ -487,6 +505,7 @@ async function handleRejectedOrder(orderObject, ladderDetails, response, user_id
             if (openOrderList.length == 0) {
                 closeWebSocketConnection(orderObject.order_user_id);
             }
+              await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode);
         }
     } catch (error) {
         console.log("Error in handleRejectedOrder: ", error);

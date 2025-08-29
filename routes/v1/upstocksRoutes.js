@@ -9,7 +9,9 @@ const {
   upstoxHolding,
   upstoxShortPositions,
   upstoxConvertPosition,
+  getAccessToken,
 } = require("../../controllers/brokerApis/upstocksApis/upstocksApiController");
+
 
 // upstocksRouter.use(
 //   "/user/:id/",
@@ -19,6 +21,8 @@ const {
 // );
 
 upstocksRouter.post("/user/:id/upstox/login", upstoxLogin);
+
+upstocksRouter.get("/upstox/callback" ,getAccessToken)
 upstocksRouter.post("/user/:id/upstox/fetch-market-price", upstoxFetchMarket);
 // tradeRouter.get("/ticker/sector-list", auth, searchSectorSymbolList)
 

@@ -1,5 +1,5 @@
 
-const { angelOnePlaceOrderDTO, angelOneModifyOrderDTO, angelOneCancelOrderDTO, angelOneOrderBookDTO, angelOneGTTPlaceOrderDTO, angelOneGTTModifyOrderDTO, angelOneGTTCancelOrderDTO, angelOneGTTGetOrderDTO, angelOneOrderStatusDTO, angelOneFundAndMarginDTO } = require("./baseResponseData");
+const { genericPlaceOrderDTO, genericModifyOrderDTO, genericCancelOrderDTO, genericOrderBookDTO, genericGTTPlaceOrderDTO, genericGTTModifyOrderDTO, genericGTTCancelOrderDTO, genericGTTGetOrderDTO, genericOrderStatusDTO, genericFundAndMarginDTO } = require("./baseResponseData");
 
 const mapInitialStatus = (status) => {
     switch (status) {
@@ -34,13 +34,13 @@ const getProductType = (exchType, IsSLTrigrered, IsProfitTrigrered) => {
     }
 }
 
-const parseFivePaisaDate = (dateStr) => {
-    const match = dateStr?.match(/\/Date\((\d+)([+-]\d{4})?\)\//);
-    if (!match) return "";
-    const timestamp = parseInt(match[1], 10);
-    const date = new Date(timestamp);
-    return date.toISOString().replace("T", " ").split(".")[0]; // Convert to "YYYY-MM-DD HH:mm:ss"
-};
+    const parseFivePaisaDate = (dateStr) => {
+        const match = dateStr?.match(/\/Date\((\d+)([+-]\d{4})?\)\//);
+        if (!match) return "";
+        const timestamp = parseInt(match[1], 10);
+        const date = new Date(timestamp);
+        return date.toISOString().replace("T", " ").split(".")[0]; // Convert to "YYYY-MM-DD HH:mm:ss"
+    };
 
 
 const parseOrderStatus = (status) => {
@@ -67,7 +67,7 @@ const placeOrderResponseDTO = (response, script = "UNKNOWN" ,remoteOrderId) => {
     // status is true if both head.status and body.Status are 0, OR if message contains 'circuit limit' (even if body.Status is 1)
     const status = (response?.head?.status === "0" && response?.body?.Status === 0) || hasCircuitLimit;
     console.log("response", response);
-    return angelOnePlaceOrderDTO({
+    return genericPlaceOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.RMSResponseCode || "UNKNOWN_ERROR",
@@ -82,7 +82,7 @@ const placeOrderResponseDTO = (response, script = "UNKNOWN" ,remoteOrderId) => {
 const modifyOrderResponseDTO = (response, script = "UNKNOW") => {
     const status = response?.head?.status === "0" && response?.body?.Status === 0;
 
-    return angelOneModifyOrderDTO({
+    return genericModifyOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.RMSResponseCode || "UNKNOWN_ERROR",
@@ -96,7 +96,7 @@ const modifyOrderResponseDTO = (response, script = "UNKNOW") => {
 const cancelOrderResponseDTO = (response, script = "UNKNOW") => {
     const status = response?.head?.status === "0" && response?.body?.Status === 0;
 
-    return angelOneCancelOrderDTO({
+    return genericCancelOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.RMSResponseCode || "UNKNOW_ERROR",
@@ -110,7 +110,7 @@ const cancelOrderResponseDTO = (response, script = "UNKNOW") => {
 const orderBookResponseDTO = (response, script = "UNKNOW") => {
     const status = response?.head?.status === "0" && response?.body?.Status === 0;
 
-    return angelOneOrderBookDTO({
+    return genericOrderBookDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.Message || "UNKNOW_ERROR",
@@ -129,7 +129,7 @@ const  orderStatusResponseDTO = (response, script = "UNKNOW") => {
 
     const status = isSuccess;
 
-    return angelOneOrderStatusDTO({
+    return genericOrderStatusDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.Message || "UNKNOW_ERROR",
@@ -163,7 +163,7 @@ const  orderStatusResponseDTO = (response, script = "UNKNOW") => {
 const gttPlaceOrderResponse = (response, script = "UNKNOW") => {
     const status = response?.head?.status === "0" && response?.body?.Status === 0;
 
-    return angelOneGTTPlaceOrderDTO({
+    return genericGTTPlaceOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.statusDescription || "UNKNOW_ERROR",
@@ -176,7 +176,7 @@ const gttPlaceOrderResponse = (response, script = "UNKNOW") => {
 const gttModifyOrderResponse = (response, script = "UNKNOW") => {
     const status = response?.head?.status === "0" && response?.body?.Status === 0;
 
-    return angelOneGTTModifyOrderDTO({
+    return genericGTTModifyOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.statusDescription || "UNKNOW_ERROR",
@@ -189,7 +189,7 @@ const gttModifyOrderResponse = (response, script = "UNKNOW") => {
 const gttCancelOrderResponse = (response, script = "UNKNOW") => {
     const status = response?.head?.status === "0" && response?.body?.Status === 0;
 
-    return angelOneGTTCancelOrderDTO({
+    return genericGTTCancelOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.statusDescription || "UNKNOW_ERROR",
@@ -203,7 +203,7 @@ const gttCancelOrderResponse = (response, script = "UNKNOW") => {
 const gttGetOrderResponse = (response, script = "UNKNOW") => {
     const status = response?.body?.Status === 0;
     const rawData = response?.body?.VTTOrderData?.[0]
-    return angelOneGTTGetOrderDTO({
+    return genericGTTGetOrderDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.Message || "UNKNOW_ERROR",
@@ -231,7 +231,7 @@ const fundAndMarginResponse = (response, script = "UNKNOW") => {
     const status = response?.body?.Status === 0;
     const equityMargin = response?.body?.EquityMargin[0];
    
-    return angelOneFundAndMarginDTO({
+    return genericFundAndMarginDTO({
         status,
         message: status ? "SUCCESS" : response?.body?.Message || "rejected",
         errorcode: status ? "" : response?.body?.Message || response?.head?.statusDescription,

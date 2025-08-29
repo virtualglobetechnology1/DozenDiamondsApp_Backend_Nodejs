@@ -1,7 +1,7 @@
 const { messaging } = require("firebase-admin");
 const { error } = require("winston");
 
-const angelOnePlaceOrderDTO = ({
+const genericPlaceOrderDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -10,7 +10,7 @@ const angelOnePlaceOrderDTO = ({
     return { status, message, errorcode, data };
 }
 
-const angelOneModifyOrderDTO = ({
+const genericModifyOrderDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -19,7 +19,7 @@ const angelOneModifyOrderDTO = ({
     return { status , message , errorcode , data};
 }
 
-const angelOneCancelOrderDTO = ({
+const genericCancelOrderDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -28,7 +28,7 @@ const angelOneCancelOrderDTO = ({
     return { status , message , errorcode ,data};
 }
 
-const angelOneOrderBookDTO = ({
+const genericOrderBookDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -37,7 +37,7 @@ const angelOneOrderBookDTO = ({
     return {status , message , errorcode , data}
 }
 
-const angelOneOrderStatus = ({
+const genericOrderStatus = ({
     status = false,
     message = "",
     errorcode = "",
@@ -46,7 +46,7 @@ const angelOneOrderStatus = ({
     return {status,message , errorcode , data}
 }
 
-const angelOneGTTPlaceOrderDTO = ({
+const genericGTTPlaceOrderDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -55,7 +55,7 @@ const angelOneGTTPlaceOrderDTO = ({
     return { status , message ,errorcode ,data}
 }
 
-const angelOneGTTModifyOrderDTO = ({
+const genericGTTModifyOrderDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -64,7 +64,7 @@ const angelOneGTTModifyOrderDTO = ({
     return { status , message , errorcode , data}
 }
 
-const angelOneGTTCancelOrderDTO = ({
+const genericGTTCancelOrderDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -73,7 +73,7 @@ const angelOneGTTCancelOrderDTO = ({
     return { status , message , errorcode , data}
 }
 
-const angelOneGTTGetOrderDTO = ({
+const genericGTTGetOrderDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -82,7 +82,7 @@ const angelOneGTTGetOrderDTO = ({
     return { status , message , errorcode , data}
 }
 
-const angelOneFundAndMarginDTO = ({
+const genericFundAndMarginDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -91,7 +91,7 @@ const angelOneFundAndMarginDTO = ({
     return { status , message , errorcode , data}
 }
 
-const angelOneOrderStatusDTO = ({
+const genericOrderStatusDTO = ({
     status = false,
     message = "",
     errorcode = "",
@@ -99,7 +99,7 @@ const angelOneOrderStatusDTO = ({
 }) => {
     return { status , message , errorcode , data}
 }
-module.exports = { angelOneGTTGetOrderDTO ,angelOnePlaceOrderDTO ,angelOneModifyOrderDTO ,angelOneCancelOrderDTO ,angelOneOrderBookDTO ,angelOneOrderStatus ,angelOneGTTPlaceOrderDTO ,angelOneGTTModifyOrderDTO , angelOneGTTCancelOrderDTO , angelOneFundAndMarginDTO , angelOneOrderStatusDTO}
+module.exports = { genericGTTGetOrderDTO ,genericPlaceOrderDTO ,genericModifyOrderDTO ,genericCancelOrderDTO ,genericOrderBookDTO ,genericOrderStatus ,genericGTTPlaceOrderDTO ,genericGTTModifyOrderDTO , genericGTTCancelOrderDTO , genericFundAndMarginDTO , genericOrderStatusDTO}
 
 
 
