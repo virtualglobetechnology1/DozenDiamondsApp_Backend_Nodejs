@@ -61,7 +61,7 @@ const calculateNewCashNeededForCurrentOrder = async (
   const stockOwn = convertToUnits(executedUnits) + convertToUnits(ladderDetails.lad_current_quantity);
 
   const app = (p01 - (stockOwn - i) * s / d) / 2;
-  const cashNeededForCurrentOrder = app * convertToUnits(stockToBuyInFuture);
+  const cashNeededForCurrentOrder = app * convertToCurrency(stockToBuyInFuture);
   
   return cashNeededForCurrentOrder;
 };
@@ -528,13 +528,14 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
   const r1 = r + newX / (t - p);
   const d = Math.floor(s * r1);
   const newR1 = d / s;
-  const cn = p * p * newR1 / 2;
   const cashToBeReturned = ca - x * p - (p * p * (newR1 - r) / 2);
   const extraCashGeneratedPerTrade = d * s / 2;
   const i1 = i + newX;
   const Q1 = q + newX;
   const t1 = convertToCurrency(p) + Q1 / newR1;
   const P01 = t1 - i1 / newR1;
+  const fstb = d * p / s;
+  const cn = fstb * p / 2;
 
   return {
     newX: newX,
@@ -546,6 +547,7 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
     newCurrentQuantity: Q1,
     newTargetPrice: t1,
     newInitialBuyPrice: P01,
+    newFutureStockToBuy: fstb,
   }
 }
 
