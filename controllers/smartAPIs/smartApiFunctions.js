@@ -70,7 +70,7 @@ module.exports = {
 
       console.log("body", body);
       const headers = {
-        "X-PrivateKey": "1eJAppsH",
+        "X-PrivateKey": process.env.API_KEY,
         Authorization: `Bearer ${jwtToken}`,
         "Content-Type": "application/json",
       };
