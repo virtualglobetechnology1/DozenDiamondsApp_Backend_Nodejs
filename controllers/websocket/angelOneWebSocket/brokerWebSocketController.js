@@ -555,7 +555,7 @@ const executeOrderForRealTrading = async (
             ) {
                 await executeOrderForFomoBuySellOrderRealTrading(
                     orderObject,
-                    ladderDetails,
+                    ladderDetails.lad_id,
                     res,
                     userId,
                     tradingMode,
