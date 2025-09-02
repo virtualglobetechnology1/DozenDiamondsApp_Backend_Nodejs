@@ -1486,10 +1486,9 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       brokerOrderDetails.orderType == "BUY"
     ) {
       const addCashKey = `addCash-${orderObject.order_ladder_id}`;
-      const cashAdded = await getAddCashValue(addCashKey);
+      const value = await getAddCashValue(addCashKey);
       await deleteAddCashValue(addCashKey);
-      const calculatedAddCashValues = calculateAddCashToLadderValues(convertToCurrency(cashAdded), convertToCurrency(orderObject.order_open_price), ladderDetails);
-      const actualCashAdded = convertToCurrency(cashAdded) - convertToCurrency(calculatedAddCashValues.cashToBeReturned);
+      const actualCashAdded = convertToCurrency(value.cashAdded) - convertToCurrency(value.cashToBeReturned);
 
       await create_user_activity(
         `Calculate cash added foe ladder: ${actualCashAdded}.`,
