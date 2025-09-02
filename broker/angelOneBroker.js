@@ -14,6 +14,7 @@ const {
   angelOneOrderBookMethod,
 } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { convertToUnits } = require("../controllers/reuse/conversion");
+const { handlePlaceOrderResponse, handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 
@@ -66,8 +67,9 @@ class AngelOneBroker extends BrokerInterface {
     // Call Angel One API
     try {
       const placeOrderObject = createPlaceOrderObject(order, options);
-      return await angelOnePlaceOrder(placeOrderObject, order);
-      
+      const responseData = await angelOnePlaceOrder(placeOrderObject, order);
+      await handlePlaceOrderResponse(responseData, order);
+      return responseData;
     } catch (error) {
       throw error;
     }
@@ -86,7 +88,9 @@ class AngelOneBroker extends BrokerInterface {
   async placeGttOrder(order, options) {
     try {
       const gttOrderObject = createGttOrderObject(order, options);
-      return await angelOneCreateRuleMethod(gttOrderObject, order);
+      const responseData = await angelOneCreateRuleMethod(gttOrderObject, order);
+      await handlePlaceGTTOrderResponse(responseData, order);
+      return responseData;
     } catch (error) {
       throw error;
     }

@@ -14,6 +14,7 @@ const {
   decrementLadderCount,
   ordergenerator,
   checkLadderLimitForUser,
+  handleCancelOrderWhenActivateLadder,
 } = require("./ladderMethods");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -893,6 +894,7 @@ const updateLadderImplementationStatus = async (req, res) => {
         updateObject.lad_inactivate_time = lad_time;
       }
       updateObject.lad_status = ladderStatus;
+      await handleCancelOrderWhenActivateLadder(ladderDetails, ladderStatus);
     }
     if (
       ladderReinvestExtraCash !== null &&
