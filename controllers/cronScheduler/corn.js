@@ -6,30 +6,31 @@ const { errorLogger } = require("../logs/errorLogger");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { ANGEL_ONE_CUSTOMER_LOGIN_URL } = require("../brokerApis/angelOneApis/angelOneApiConstant");
 let smart_api = new SmartAPI({
-  api_key: "1eJAppsH",
+  api_key: "4Wzz3Vul",
 });
 
 const generateSmartApiToken = async () => {
   try {
-    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+    const token = TOTP.generate("ZCJCXYUV64KRGCO7FK6SQOOM3E");
 
     let sessionData = await smart_api.generateSession(
-      "AAAA921645",
-      "0786",
+      "S60810286",
+      "2244",
       `${token.otp}`
     );
 
-    while (!sessionData.data) {
+    let i =0;
+    while (i<3) {
       sessionData = await smart_api
-        .generateSession("AAAA921645", "0786", `${token.otp}`)
+        .generateSession("S60810286", "2244", `${token.otp}`)
         .catch((err) => {
           console.error("Session generation error:", err);
           return null;
         });
+        i++;
     }
     if (sessionData.data) {
       const jwtToken = sessionData.data.jwtToken;
-
       fs.writeFileSync("smart-api-token.txt", jwtToken);
 
       return jwtToken;
