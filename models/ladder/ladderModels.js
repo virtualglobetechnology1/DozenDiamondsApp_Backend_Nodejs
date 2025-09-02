@@ -320,6 +320,11 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0,
     },
+    lad_current_status: {
+      type: DataTypes.ENUM("CURRENT", "MODIFIED"),
+      allowNull: false,
+      defaultValue: "CURRENT",
+    },
   },
   {
     tableName: "dd_ladders_implementation",
