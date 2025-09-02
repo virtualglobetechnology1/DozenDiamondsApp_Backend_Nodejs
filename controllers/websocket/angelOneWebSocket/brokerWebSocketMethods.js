@@ -404,6 +404,51 @@ function adjustOrderPrice(orderObject) {
   return orderObject;
 }
 
+const handlePlaceOrderResponse = async (responseData, orderObject) => {
+    if (responseData?.message == "SUCCESS" && orderObject) {
+        orderObject.broker_order_id = responseData.data.orderid;
+        orderObject.broker_uid = responseData.data.uniqueorderid;
+        if (orderObject.order_status == "CANCELLED_BY_LADDER") {
+            const updateOrderObject = {
+                broker_order_id: orderObject.broker_order_id,
+                broker_uid: orderObject.broker_uid,
+                order_status: "OPEN"
+            }
+            await dd_orders.update(updateOrderObject, { where: { order_id: orderObject.order_id } });
+        } else {
+            const order = await dd_orders.create(orderObject);
+            if (!orderObject.order_original_id) {
+                await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
+            }
+            return responseData;
+        }
+    }
+    return responseData;
+}
+const handlePlaceGTTOrderResponse = async (responseData, orderObject) => {
+    if (responseData?.status == true) {
+        if (orderObject) {
+            orderObject.broker_gtt_id = responseData.data.id;
+            if (orderObject.order_status == "CANCELLED_BY_LADDER") {
+                const updateGttOrderObject = {
+                    broker_gtt_id: orderObject.broker_gtt_id,
+                    order_status: "OPEN",
+                }
+                await dd_orders.update(updateGttOrderObject, { where: { order_id: orderObject.order_id } });
+            } else {
+                const order = await dd_orders.create(orderObject);
+                if (!orderObject.order_original_id) {
+                    await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
+                }
+                return responseData;
+            }
+        }
+        return responseData;
+    } else {
+        await handleAngelOneErrorStatus(responseData);
+    }
+    return responseData;
+}
 
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
@@ -422,5 +467,7 @@ module.exports = {
     userSockets,
     userSocketConnecting,
     handleAngelOneErrorStatus,
-    adjustOrderPrice
+    adjustOrderPrice,
+    handlePlaceOrderResponse,
+    handlePlaceGTTOrderResponse
 }

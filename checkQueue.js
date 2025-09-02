@@ -372,15 +372,20 @@ const getAllGradedOrders = async () => {
   }
 };
 
-const setAddCashValue = async (addCashKey, cashAdded) => {
-  await redis.hset('ADD_CASH', addCashKey, cashAdded);
+const setAddCashValue = async (addCashKey, cashAdded, cashToBeReturned) => {
+  const data = JSON.stringify({
+    cashAdded,
+    cashToBeReturned
+  });
+  await redis.hset('ADD_CASH', addCashKey, data);
   console.log(`Set ${addCashKey} : ${cashAdded}`);
 };
 
 const getAddCashValue = async (addCashKey) => {
   const value = await redis.hget('ADD_CASH', addCashKey);
-  console.log(`Get ${addCashKey} : ${value}`);
-  return value;
+  const parsedValue = JSON.parse(value);
+  console.log(`Get ${addCashKey} : ${parsedValue}`);
+  return parsedValue;
 };
 
 const deleteAddCashValue = async (addCashKey) => {

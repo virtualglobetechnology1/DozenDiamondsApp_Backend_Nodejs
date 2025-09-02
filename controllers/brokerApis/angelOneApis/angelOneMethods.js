@@ -93,20 +93,7 @@ const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
         }
         const responseData = await response.json();
         console.log("responseData", responseData)
-        if (responseData?.message == "SUCCESS") {
-            if (orderObject) {
-                orderObject.broker_order_id = responseData.data.orderid;
-                orderObject.broker_uid = responseData.data.uniqueorderid;
-                const order = await dd_orders.create(orderObject);
-                if (!orderObject.order_original_id) {
-                    await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
-                }
-                return responseData;
-            }
-            return responseData;
-        } else {
-            return responseData;
-        }
+        return responseData;
     } catch (error) {
         throw error;
     }
@@ -404,19 +391,8 @@ const angelOneCreateRuleMethod = async (ruleDetails, orderObject) => {
 
         const responseData = await response.json();
         console.log("response____", responseData);
-        if (responseData?.status == true) {
-            if (orderObject) {
-                orderObject.broker_gtt_id = responseData.data.id;
-                const order = await dd_orders.create(orderObject);
-                if (!orderObject.order_original_id) {
-                    await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
-                }
-                return responseData;
-            }
-            return responseData;
-        } else {
-            await handleAngelOneErrorStatus(responseData);
-        }
+      
+        return responseData;
     } catch (error) {
         throw error;
     }
