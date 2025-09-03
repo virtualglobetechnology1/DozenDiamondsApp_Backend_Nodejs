@@ -501,7 +501,12 @@ const executePartialBuyOrder = async (
           order_status: "OPEN",
           order_ladder_id: lad_id,
           order_trading_mode: ladderDetails.lad_trading_mode,
-          order_follow_up: "Buy&Sell",
+          [Op.or]: [
+            { order_follow_up: "PARTIAL_NO_FOLLOW_UP" },
+            { order_follow_up: "Buy&Sell" },
+            { order_follow_up: "ADD_CASH" },
+            { order_follow_up: "Cash_holding_order" },
+          ],
           isDeletedOrders: false,
         },
         raw: true,
@@ -623,17 +628,17 @@ const executePartialBuyOrder = async (
         );
 
         await dd_trades.update(
-          { trade_ladder_id: ladderDetails.lad_id },
+          { trade_ladder_id: newLadderDetails.lad_id },
           {
             where: {
-              trade_ladder_id: newLadderDetails.lad_id,
+              trade_ladder_id: ladderDetails.lad_id,
               trade_status: "UNSETTLED",
             },
             raw: true,
           }
         );
 
-        let buyOrderObject = {
+        const buyOrderObject = {
           order_type: "BUY",
           order_status: "OPEN",
           order_user_id: user_id,
@@ -661,6 +666,38 @@ const executePartialBuyOrder = async (
         let buyOrderDetails;
         const addCashKey = `addCash-${newLadderDetails.lad_id}`;
         if (newLadderDetails.lad_trading_mode == "REAL") {
+          const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+            cashHoldingOrder(
+              convertToCurrency(newLadderDetails.lad_cash_needed),
+              convertToCurrency(newLadderDetails.lad_initial_buy_price)
+            );
+          const buyHoldingOrderObject = {
+            order_type: "BUY",
+            order_status: "OPEN",
+            order_ladder_name: newLadderDetails.lad_name,
+            order_user_id: user_id,
+            order_position_id: buyOrderObject.order_position_id,
+            order_ladder_id: buyOrderObject.order_ladder_id,
+            order_automated: 1,
+            order_open_price: actualLowerBuyOrderPrice,
+            order_trading_mode: buyOrderObject.order_trading_mode,
+            order_units: unitsToBuyAtLowerPrice,
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: buyOrderObject.order_exchange,
+            order_ticker_id: buyOrderObject.order_ticker_id,
+            order_stock_name: buyOrderObject.order_stock_name,
+            previous_ladder_order_id: null,
+            order_follow_up: "Cash_holding_order",
+            cumulative_executed_orders: 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+          };
+
+          await createRealCashHoldingOrder(buyHoldingOrderObject);
+
           let type = `Open Order`;
           let jsonData = {};
           buyOrderDetails = await createRealTradingOrder(
