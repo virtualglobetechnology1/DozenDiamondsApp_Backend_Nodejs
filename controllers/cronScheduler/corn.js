@@ -12,24 +12,24 @@ let smart_api = new SmartAPI({
 const generateSmartApiToken = async () => {
   try {
     const token = TOTP.generate(process.env.TOTP_SECRET);
-    
     let sessionData = await smart_api.generateSession(
       process.env.CLIENT_CODE,
       process.env.CLIENT_SECRET,
       `${token.otp}`
     );
 
-    while (!sessionData.data) {
+    let i =0;
+    while (i<3) {
       sessionData = await smart_api
         .generateSession(process.env.CLIENT_CODE, process.env.CLIENT_SECRET, `${token.otp}`)
         .catch((err) => {
           console.error("Session generation error:", err);
           return null;
         });
+        i++;
     }
     if (sessionData.data) {
       const jwtToken = sessionData.data.jwtToken;
-
       fs.writeFileSync("smart-api-token.txt", jwtToken);
 
       return jwtToken;

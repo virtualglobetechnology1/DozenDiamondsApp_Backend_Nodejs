@@ -79,7 +79,7 @@ module.exports = {
         body: JSON.stringify(body),
         headers: headers,
       });
-
+      console.log("here is the response: ");
       let responseData = await response.json();
 
       if (responseData.success == false) {
