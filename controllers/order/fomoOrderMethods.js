@@ -19,6 +19,7 @@ const {
   createBuyOrderTradeRelation,
   modifyRealCashHoldingOrder,
   updateCumulativeExtraCashGenerated,
+  createRealCashHoldingOrder,
 } = require("./orderMethods.js");
 const ladder = require("../../validation/ladder.js");
 const { Op } = require("sequelize");
