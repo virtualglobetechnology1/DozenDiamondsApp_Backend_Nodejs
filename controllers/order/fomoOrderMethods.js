@@ -558,7 +558,7 @@ const executePartialBuyOrder = async (
         const currentTime = new Date();
         const newCashAllocated = convertToCurrency(ladderDetails.lad_cash_allocated) + (convertToUnits(calculatedAddCashValues.newX) * convertToCurrency(currentPrice));
         const k = convertToCurrency(calculatedAddCashValues.newTargetPrice) / convertToCurrency(calculatedAddCashValues.newInitialBuyPrice);
-        const na = convertToUnits(calculatedAddCashValues.newCurrentQuantity);
+        const na = convertToCurrency(calculatedAddCashValues.newNumberOfStepsAbove);
         const nb = convertToCurrency(currentPrice) / convertToCurrency(ladderDetails.lad_step_size);
 
         const createLadderObject = {
