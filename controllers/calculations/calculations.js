@@ -536,6 +536,8 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
   const P01 = t1 - i1 / newR1;
   const fstb = d * p / s;
   const cn = fstb * p / 2;
+  const na = (t1 - p) / s;
+  const nb = p / s;
 
   return {
     newX: newX,
@@ -548,8 +550,58 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
     newTargetPrice: t1,
     newInitialBuyPrice: P01,
     newFutureStockToBuy: fstb,
+    newNumberOfStepsBelow: nb,
+    newNumberOfStepsAbove: na,
   }
 }
+
+const calculateModifyTargetLadderValues = (mt, p, ladder) => {
+  mt = convertToCurrency(mt);
+  p = convertToCurrency(p);
+  const q = convertToUnits(ladder.lad_current_quantity);
+  const t = convertToCurrency(ladder.lad_target_price);
+  const s = convertToCurrency(ladder.lad_step_size);
+  const r1 = q / (t - p);
+
+  let d = 0;
+  let x = 0;
+
+  if (convertToCurrency(mt) > convertToCurrency(t)) {
+    x = Math.floor(r1 * ((mt - p) * (t - p / 2) / (mt - p / 2) - (t - p)));
+    d = Math.ceil((q + x) / (mt - p) * s);
+  } else {
+    x = Math.ceil(r1 * ((mt - p) * (t - p / 2) / (mt - p / 2) - (t - p)))
+    d = Math.floor((q + x) / (mt - p) * s);
+  }
+
+  const na = (mt - p) / s;
+  const newS = s;
+  const newNb = p / newS;
+  const qNew = q + x;
+  const app = p / 2;
+  const fstb = newNb * d;
+  const cn = app * fstb;
+  const i = q + x;
+  const P01 = p;
+  const k = mt / P01;
+
+  return {
+    newX: x,
+    newOrderSize: d,
+    newStepSize: newS,
+    newCashNeeded: cn,
+    newInitialBuyQuantity: i,
+    newCurrentQuantity: qNew,
+    newTargetPrice: mt,
+    newInitialBuyPrice: P01,
+    newFutureStockToBuy: fstb,
+    newNumberOfStepsAbove: newNb,
+    newNumberOfStepsBelow: na,
+    k: k
+  }
+}
+
+
 
 module.exports = {
   calculateCashGain,
@@ -564,5 +616,6 @@ module.exports = {
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
   calculateFutureStockToBuyAndUpdate,
   calculateNewCashNeededForCurrentOrder,
-  calculateAddCashToLadderValues
+  calculateAddCashToLadderValues,
+  calculateModifyTargetLadderValues
 };
