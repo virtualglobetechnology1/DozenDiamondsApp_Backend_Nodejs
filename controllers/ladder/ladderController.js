@@ -2616,14 +2616,12 @@ const updateLadderOrderSize = async (req, res) => {
         }
       }
 
-      const ladderDetails = await dd_ladders_implementation.findByPk(newLadderDetails.lad_id, {
-        raw: true,
-      });
+      const ladderDetails = await dd_ladders_implementation.findByPk(newLadderDetails.lad_id, { raw: true });
 
       await create_user_activity(
-        `Going to cancel all OPEN order after updating target price of ladder: ${ladderDetails.lad_id}.`,
+        `Going to cancel all OPEN order after updating target price of ladder: ${ladder.lad_id}.`,
         id,
-        ladderDetails.lad_id,
+        ladder.lad_id,
         {},
         "Calculate Details",
         3,
@@ -2639,7 +2637,7 @@ const updateLadderOrderSize = async (req, res) => {
 
       const lastExecutedOrder = await dd_orders.findOne({
         where: {
-          order_ladder_id: ladderDetails.lad_id,
+          order_ladder_id: ladder.lad_id,
           order_status: "CLOSED",
           isDeletedOrders: false,
           order_follow_up: "Buy&Sell"
