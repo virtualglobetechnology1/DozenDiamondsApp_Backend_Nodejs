@@ -825,7 +825,7 @@ const executeOrderForFomoBuySellOrder = async (
       if (
         isInitialBuy == false &&
         brokerOrderDetails.status == "Executed" &&
-        brokerOrderDetails.orderType == "BUY",
+        brokerOrderDetails.orderType == "BUY" &&
         orderObject.order_follow_up == "ADD_CASH"
       ) {
         const ladderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true });
