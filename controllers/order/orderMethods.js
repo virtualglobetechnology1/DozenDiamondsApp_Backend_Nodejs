@@ -5260,24 +5260,6 @@ const handleExecutionOfModifyTargetOrder = async (
         raw: true,
       });
 
-      const totalQty = convertToUnits(ladderDetails.lad_current_quantity) + convertToUnits(order.units);
-      const stepSize = convertToCurrency(ladderDetails.lad_step_size);
-      const modifiedTargetPrice = convertToCurrency(ladderDetails.lad_target_price);
-      const d = Math.ceil((totalQty) / (modifiedTargetPrice - convertToCurrency(order.price)) * stepSize)
-      const na = totalQty / d;
-      const newStepSize = (modifiedTargetPrice - convertToCurrency(order.price)) / na;
-      const nb = Math.floor(convertToCurrency(order.price) / newStepSize);
-      const i = convertToUnits(ladderDetails.lad_initial_buy_quantity) + convertToUnits(order.units);
-
-      const ladderUpdateObject = {
-        lad_step_size: newStepSize,
-        lad_default_buy_sell_quantity: d,
-        lad_num_of_steps_above: na,
-        lad_num_of_steps_below: nb,
-        lad_initial_buy_quantity: i,
-      }
-
-      await dd_ladders_implementation.update(ladderUpdateObject, { where: { lad_id: ladderDetails.lad_id } });
       ladderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true })
       await create_user_activity(
         `${orderDetails.order_stock_name} BUY Order Executed.`,
@@ -5306,7 +5288,7 @@ const handleExecutionOfModifyTargetOrder = async (
         res
       );
 
-      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, d, ladderDetails.lad_step_size, order.units, orderDetails.order_ladder_id, true);
+      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderDetails.order_ladder_id, true);
 
       await create_user_activity(
         `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
@@ -5621,24 +5603,6 @@ const handleExecutionOfModifyTargetOrder = async (
         res
       );
 
-      const totalQty = convertToUnits(ladderDetails.lad_current_quantity) + convertToUnits(order.units);
-      const stepSize = convertToCurrency(ladderDetails.lad_step_size);
-      const modifiedTargetPrice = convertToCurrency(ladderDetails.lad_target_price);
-      const d = Math.ceil((totalQty) / (modifiedTargetPrice - convertToCurrency(order.price)) * stepSize)
-      const na = totalQty / d;
-      const newStepSize = (modifiedTargetPrice - convertToCurrency(order.price)) / na;
-      const nb = Math.floor(convertToCurrency(order.price) / newStepSize)
-      const i = convertToUnits(ladderDetails.lad_initial_buy_quantity) + convertToUnits(order.units);
-
-      const ladderUpdateObject = {
-        lad_step_size: newStepSize,
-        lad_default_buy_sell_quantity: d,
-        lad_num_of_steps_above: na,
-        lad_num_of_steps_below: nb,
-        lad_initial_buy_quantity: i,
-      }
-
-      await dd_ladders_implementation.update(ladderUpdateObject, { where: { lad_id: ladderDetails.lad_id } });
       ladderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true })
 
       const cashGain = await calculateCashGain(
