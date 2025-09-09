@@ -1,5 +1,20 @@
-
+const {
+  angelOnePlaceOrder,
+  angelOneIndividualOrderStatus,
+  angelOneCancelRuleMethod,
+  angelOneCancelOrder,
+  angelOneCreateRuleMethod,
+  angelOneListRuleMethod,
+  getAngelOneLTPData,
+  getAngelOneLiveMarketData,
+  angelOneFundsAndMargins,
+  getAngelOneCustomerPortfolioGetAllHoldings,
+  angelOneModifyOrder,
+  angelOneModifyGTTOrder,
+  angelOneOrderBookMethod,
+} = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { convertToUnits } = require("../controllers/reuse/conversion");
+const { handlePlaceOrderResponse, handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 
@@ -52,9 +67,10 @@ class AngelOneBroker extends BrokerInterface {
   async placeOrder(order, options = {}) {
     // Call Angel One API
     try {
-      const placeOrderObject =  createPlaceOrderObject(order, options);
-      return await this.brokerMethods.angelOnePlaceOrder(placeOrderObject, order);
-      
+      const placeOrderObject = createPlaceOrderObject(order, options);
+      const responseData = await angelOnePlaceOrder(placeOrderObject, order);
+      await handlePlaceOrderResponse(responseData, order);
+      return responseData;
     } catch (error) {
       throw error;
     }
@@ -73,7 +89,9 @@ class AngelOneBroker extends BrokerInterface {
   async placeGttOrder(order, options) {
     try {
       const gttOrderObject = createGttOrderObject(order, options);
-      return await  this.brokerMethods.angelOneCreateRuleMethod(gttOrderObject, order);
+      const responseData = await angelOneCreateRuleMethod(gttOrderObject, order);
+      await handlePlaceGTTOrderResponse(responseData, order);
+      return responseData;
     } catch (error) {
       throw error;
     }
@@ -193,7 +211,16 @@ class AngelOneBroker extends BrokerInterface {
           [exchange]: [symboltoken],
         },
       };
-      return await this.brokerMethods.getAngelOneLiveMarketData(req_body, this.userId);
+      return await getAngelOneLiveMarketData(req_body, this.userId);
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getOrderBook() {
+    try {
+      const api_order_book_details = await angelOneOrderBookMethod(this.userId);
+      return api_order_book_details;
     } catch (error) {
       throw error;
     }

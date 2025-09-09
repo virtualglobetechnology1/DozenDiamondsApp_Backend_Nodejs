@@ -1,8 +1,8 @@
 const jwt = require("jsonwebtoken");
 
-const generateLoginToken = (payload, expiresIn = "3000s") => {
+const generateLoginToken = (payload) => {
   payload.type = "access";
-  return jwt.sign(payload, process.env.JWT_SECRET_KEY);
+  return jwt.sign(payload, process.env.JWT_SECRET_KEY, { noTimestamp: true });
 };
 
 const getClientIp = (req) => {

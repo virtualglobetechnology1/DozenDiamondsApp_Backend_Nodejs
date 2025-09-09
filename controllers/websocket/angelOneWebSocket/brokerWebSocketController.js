@@ -43,7 +43,7 @@ const fs = require("fs");
 const path = require("path");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { getLatestStockPrice } = require("../../stock/stockMethods");
-const DatabaseInterfaceVersion2 = require("../../../broker/brokerInterfaceVersion2");
+const moment = require("moment");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -555,7 +555,7 @@ const executeOrderForRealTrading = async (
             ) {
                 await executeOrderForFomoBuySellOrderRealTrading(
                     orderObject,
-                    ladderDetails,
+                    ladderDetails.lad_id,
                     res,
                     userId,
                     tradingMode,
@@ -1152,8 +1152,7 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const cashNeededForPreviousOrder =
-                    await calculateCashNeededForPreviousOrder(ladderDetails);
+                const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
                 await create_user_activity(
                     `Calculate cash needed for previous order: ${cashNeededForPreviousOrder}.`,
@@ -1651,8 +1650,7 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const cashNeededForPreviousOrder =
-                    await calculateCashNeededForPreviousOrder(ladderDetails);
+                const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
                 await create_user_activity(
                     `Calculate cash needed for previous order: ${cashNeededForPreviousOrder}.`,
@@ -2135,8 +2133,7 @@ const executeOrderForRealTrading = async (
                         res
                     );
 
-                    const cashNeededForPreviousOrder =
-                        await calculateCashNeededForPreviousOrder(ladderDetails);
+                    const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
                     await create_user_activity(
                         `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}.`,
@@ -2764,6 +2761,71 @@ const recreateRealTradingOrder = async () => {
     }
 };
 
+const handleAmoOrderIdConversionToRegularOrderId = async () => {
+    try {
+        const real_trading_users = await dd_broker.findAll({
+            where: { broker_name: "ANGELONE" },
+            attributes: ["reg_id"],
+            raw: true
+        });
+
+        const startOfYesterday = moment.tz("Asia/Kolkata").subtract(1, "day").startOf("day").utc().toDate();
+        const now = moment.tz("Asia/Kolkata").utc().toDate();
+
+        for (const user of real_trading_users) {
+            try {
+                const orderList = await dd_orders.findAll({
+                    where: {
+                        order_user_id: user.reg_id,
+                        order_status: "OPEN",
+                        isDeletedOrders: false,
+                        order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                        broker_gtt_id: null,
+                        createdAt: {
+                            [Op.between]: [startOfYesterday, now],
+                        },
+                    },
+                    raw: true
+                });
+
+                const orderListMap = {};
+                for (const order of orderList) {
+                    orderListMap[order.broker_uid] = order;
+                }
+
+                if (orderList.length > 0) {
+                    const api_order_book_details = await angelOneOrderBookMethod(user.reg_id);
+                    if (api_order_book_details?.status === true && Array.isArray(api_order_book_details?.data)) {
+                        for (const order of api_order_book_details.data) {
+                            if (order?.uniqueorderid && orderListMap[order?.uniqueorderid]) {
+                                const dbOrder = orderListMap[order?.uniqueorderid];
+                                if (dbOrder.broker_uid == order?.uniqueorderid && dbOrder.broker_order_id !== order.orderid) {
+                                    console.log("here is the order", dbOrder);
+
+                                    await dd_orders.update(
+                                        { broker_order_id: order.orderid },
+                                        { where: { order_id: dbOrder.order_id } }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+
+            } catch (error) {
+                console.warn(`error for user ${user.reg_id} in handleAmoOrderIdConversionToRegularOrderId`, error);
+            }
+
+        }
+    } catch (error) {
+        console.warn(`error in handleAmoOrderIdConversionToRegularOrderId`, error);
+
+    }
+
+}
+
+
 const initializeSocketsForOpenOrdersAndPriceForCircuitLimit = async () => {
     try {
         const user = { broker: "AngelOne", userId: null };
@@ -2901,6 +2963,185 @@ const startAngelOneSocketPrice = async () => {
     }
 }
 
+const executeOrderReconciliation = async () => {
+    try {
+        const brokerList = await dd_broker.findAll({
+            where: {
+                auth_status: "authorized",
+                broker_status: "ACTIVE"
+            },
+            raw: true
+        });
+
+        for (const broker of brokerList) {
+            try {
+                const userId = broker.reg_id;
+                console.log("In executeOrderReconciliation");
+                const user = { broker: "AngelOne", userId: userId };
+                const traTradingService = new TradingService(user);
+                const orderBook = await traTradingService.getOrderBook();
+
+                const startOfToday = moment().startOf('day').utc().toDate();
+                const endOfToday = moment().endOf('day').utc().toDate();
+
+                const orderList = await dd_orders.findAll({
+                    where: {
+                        order_user_id: userId,
+                        isDeletedOrders: false,
+                        order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                        createdAt: {
+                            [Op.between]: [startOfToday, endOfToday],
+                        },
+                    },
+                    raw: true,
+                });
+
+                const orderListMap = {};
+                for (const order of orderList) {
+                    orderListMap[order.broker_uid] = order;
+                }
+
+                const additionalOrderInAngelOneBrokerApp = {}
+                const synchronizedOrdersInAngelOneBrokerApp = {}
+                if (orderBook.status == true && Array.isArray(orderBook?.data)) {
+                    for (const order of orderBook.data) {
+                        if (order?.uniqueorderid) {
+                            if (!orderListMap[order?.uniqueorderid]) {
+                                additionalOrderInAngelOneBrokerApp[order.uniqueorderid] = order;
+                            }
+                            else {
+                                synchronizedOrdersInAngelOneBrokerApp[order.uniqueorderid] = order;
+                            }
+                        }
+                    }
+                }
+
+                if (orderBook.status == true && Array.isArray(orderBook?.data)) {
+                    for (const order of orderBook.data) {
+                        if (order?.uniqueorderid) {
+                            if (!orderListMap[order?.uniqueorderid]) {
+                                if (order.orderstatus == "complete") {
+                                    const executedOrder = getSameOrderFromDb(order, orderList);
+                                    const orderObject = {
+                                        order_type: executedOrder.order_type,
+                                        order_status: "OPEN",
+                                        order_user_id: executedOrder.order_user_id,
+                                        order_position_id: executedOrder.order_position_id,
+                                        order_ladder_id: executedOrder.order_ladder_id,
+                                        order_automated: executedOrder.order_automated,
+                                        order_trading_mode: executedOrder.order_trading_mode,
+                                        order_units: executedOrder.order_units,
+                                        order_cash_gain: executedOrder.order_cash_gain,
+                                        order_ladder_name: executedOrder.order_ladder_name,
+                                        order_open_price: executedOrder.order_open_price,
+                                        order_closed_units: 0,
+                                        order_realized_profit: 0,
+                                        order_exchange: executedOrder.order_exchange,
+                                        order_ticker_id: executedOrder.order_ticker_id,
+                                        order_stock_name: executedOrder.order_stock_name,
+                                        order_follow_up: executedOrder.order_follow_up,
+                                        previous_ladder_order_id: executedOrder.previous_ladder_order_id,
+                                        cumulative_executed_orders:
+                                            executedOrder?.cumulative_executed_orders,
+                                        order_settled_trade_units: 0,
+                                        order_unsettled_trade_units: 0,
+                                        order_lad_unsold_stocks_cash_gain: 0.0,
+                                    };
+
+                                    const ladderDetails = await dd_ladders_implementation.findByPk(executedOrder.order_ladder_id);
+
+                                    const previousTradeId = await findPreviousTradeId(
+                                        ladderDetails.lad_id,
+                                        ladderDetails.lad_user_id,
+                                    );
+
+                                    const orderDetails = await createRealTradingOrder(orderObject);
+
+                                    if (orderObject.order_type == "SELL") {
+                                        await createSellOrderTradeRelation(
+                                            orderDetails,
+                                            ladderDetails,
+                                            previousTradeId,
+                                        );
+                                    } else {
+                                        await createBuyOrderTradeRelation(
+                                            orderDetails,
+                                            ladderDetails,
+                                            previousTradeId,
+                                        );
+                                    }
+
+                                    console.log("executedOrder", executedOrder);
+                                }
+                            }
+                            else {
+                                // synchronizedOrdersInAngelOneBrokerApp[order.uniqueorderid] = order;
+                            }
+
+                        }
+                    }
+                }
+            } catch (error) {
+                console.log(`error in executeOrderReconciliation ${userId}`, error);
+            }
+        }
+
+    } catch (error) {
+        console.log("error in executeOrderReconciliation", error);
+
+    }
+
+}
+
+const cancelOpenOrderWhichIsNotPlacedByKoshApp = async (userId) => {
+    try {
+        const user = { broker: "AngelOne", userId: userId };
+        const traTradingService = new TradingService(user);
+        const orderBook = await traTradingService.getOrderBook();
+        const startOfYesterday = moment.tz("Asia/Kolkata").subtract(1, "day").startOf("day").utc().toDate();
+        const now = moment.tz("Asia/Kolkata").utc().toDate();
+        const orderList = await dd_orders.findAll({
+            where: {
+                order_status: {
+                    [Op.notIn]: ["Cash_holding_order", "CANCELLED_BY_BROKER"],
+                },
+                order_user_id: userId,
+                isDeletedOrders: false,
+                createdAt: {
+                    [Op.between]: [startOfYesterday, now],
+                },
+            },
+            raw: true
+        });
+
+        const orderListMap = {};
+        const symbolExchangeMap = {};
+        for (const order of orderList) {
+            orderListMap[order.broker_uid] = order;
+            symbolExchangeMap[`${order.order_stock_name}-${order.order_exchange}`] = true
+        }
+
+        if (orderBook.status == true && Array.isArray(orderBook?.data)) {
+            for (const order of orderBook.data) {
+                if (order?.uniqueorderid) {
+                    if (!orderListMap[order?.uniqueorderid]) {
+                        const symbol = order.tradingsymbol.split("-")[0];
+                        const exchange = order.exchange;
+
+                        if (symbolExchangeMap[`${symbol}-${exchange}`] && (order?.status == "open" || order?.orderstatus == "open")) {
+                            const orderToCancel = { broker_order_id: order.orderid };
+                            await traTradingService.cancelOrder(orderToCancel);
+                        }
+                    }
+                }
+            }
+        }
+    } catch (error) {
+        console.log(`Error in cancelOpenOrderWhichIsNotPlacedByKoshApp for userId:${userId}`, error);
+    }
+}
+
+
 module.exports = {
     angelOneWebsocketOrderStatus,
     handleCompletedOrder,
@@ -2912,5 +3153,7 @@ module.exports = {
     initializeSocketsForOpenOrdersAndPriceForCircuitLimit,
     verifyRangeOfStock,
     startAngelOneSocketPrice,
-    executeOrderForRealTrading
+    handleAmoOrderIdConversionToRegularOrderId,
+    executeOrderReconciliation,
+    cancelOpenOrderWhichIsNotPlacedByKoshApp
 }

@@ -41,7 +41,6 @@ const downloadActivityCsv = async (req, res) => {
       raw: true,
     });
     const finalResult = [];
-    console.log(result);
     let i = 0;
     while (i < result.length) {
       const parseData = JSON.parse(result[i].act_message_subtitle);

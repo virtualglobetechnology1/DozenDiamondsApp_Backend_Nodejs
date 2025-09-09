@@ -378,6 +378,27 @@ const getAllGradedOrders = async () => {
   }
 };
 
+const setAddCashValue = async (addCashKey, cashAdded, cashToBeReturned) => {
+  const data = JSON.stringify({
+    cashAdded,
+    cashToBeReturned
+  });
+  await redis.hset('ADD_CASH', addCashKey, data);
+  console.log(`Set ${addCashKey} : ${cashAdded}`);
+};
+
+const getAddCashValue = async (addCashKey) => {
+  const value = await redis.hget('ADD_CASH', addCashKey);
+  const parsedValue = JSON.parse(value);
+  console.log(`Get ${addCashKey} : ${parsedValue}`);
+  return parsedValue;
+};
+
+const deleteAddCashValue = async (addCashKey) => {
+  await redis.hdel('ADD_CASH', addCashKey);
+  console.log(`Deleted ${addCashKey} from ADD_CASH`);
+};
+
 
 module.exports = {
   orderQueue,
@@ -395,5 +416,8 @@ module.exports = {
   getNotificationFromRedis,
   getTickerFromRedis,
   handleSubscriptionExpiryNotification,
-  getAllGradedOrders
+  getAllGradedOrders,
+  setAddCashValue,
+  getAddCashValue,
+  deleteAddCashValue
 };

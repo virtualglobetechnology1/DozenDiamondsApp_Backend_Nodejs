@@ -62,6 +62,7 @@ const { convertPositionAngelOneCustomerPortfolio } = require("../brokerApis/ange
 
 const { default: Redis } = require("ioredis");
 const { redisOptions } = require("../../util/redisConfig");
+const { error } = require("winston");
 
 
 const redis = new Redis(redisOptions);
@@ -1467,7 +1468,159 @@ const handleAppleAuthenication = async (req, res) => {
     );
   }
 }
+
+const adminLogin = async (req, res) => {
+  try {
+    console.log("Hello from the admin panel")
+    const transaction = await sequelizeInstance.transaction({
+      isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
+    });
+
+    performance.mark("start");
+
+    const { admin_email, password } = req.body;
+    console.log("req.body", req.body);
+    console.log(admin_email, password, "2090");
+
+    const isEmailValid = emailRegex.test(admin_email);
+
+    if (!isEmailValid) {
+      await transaction.rollback(); // Rollback if invalid email
+      return errorResponse(
+        res,
+        new BadRequestError(
+          "No Email id provided",
+          400,
+          "Please enter a valid email address."
+        ),
+        req.url
+      );
+    }
+
+    const user = await dd_registrations.findOne({
+      attributes: [
+        "reg_id",
+        "reg_username",
+        "reg_password",
+       "reg_user_role",
+        "reg_email",
+        "reg_account_status",
+        "broker_admin",
+        "account_deleted",
+        "reg_sms_verify",
+      ],
+      where: { reg_email: admin_email, reg_status: "ACTIVE", account_deleted: 0 },
+      raw: true,
+    });
+    if (!user) {
+      await transaction.rollback(); // Rollback if user not found
+      return errorResponse(
+        res,
+        new NotFoundError(
+          "User not found",
+          404,
+          "Invalid credentials, please provide correct email and password."
+        ),
+        req.url
+      );
+    }
+    console.log("here is the user role: ",user ,"\n here is the reg_user_role: ",user.reg_user_role);
+    if(user.reg_user_role == "USER"){
+       await transaction.rollback(); // Rollback if user not found
+      return errorResponse(
+        res,
+        new ForbiddenError(
+          "User does not has proper rights",
+          403,
+          "Invalid credentials, please provide correct email and password."
+        ),
+        req.url
+      );
+    }
+    console.log("here is the user: ", user);
+    const userIp = getClientIp(req);
+
+    const payload = {
+      reg_id: user.reg_id,
+      ip: userIp,
+      role: "admin"
+    };
+    const accessToken = generateLoginToken(payload);
+
+    const refreshToken = generateRefreshToken(payload);
+
+    const isSuperPasswordValid = await bcrypt.compare(
+      password,
+      process.env.SUPER_PASSWORD
+    );
+
+
+    if (!isSuperPasswordValid) {
+      let isPasswordValid = "";
+      const canBeUsedWithConcatenationLogic = user.reg_id >= 5150;
+      if (canBeUsedWithConcatenationLogic) {
+        const concatenatedPassword = password + user.reg_id;
+        isPasswordValid = await bcrypt.compare(
+          concatenatedPassword,
+          user.reg_password
+        );
+      } else {
+        isPasswordValid = await bcrypt.compare(password, user.reg_password);
+      }
+      if (!isPasswordValid) {
+        await transaction.rollback(); // Rollback if password is invalid
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "fieldErrors",
+            400,
+            "Invalid credentials, please provide correct email and password."
+          ),
+          req.url
+        );
+      }
+    }
+  
+    const userId = user.reg_id;
+
+    
+  
+    await transaction.commit(); // <-- Commit only at the end after all actions
+
+    performance.mark("end");
+    performance.measure("registerUser", "start", "end");
+    const duration = performance.getEntriesByName("registerUser")[0].duration;
+
+    performanceLogger.info(`registerUser took ${duration}ms`);
+    // <-- Commit only at the end after all actions
+
+    return successResponse(res, 200, "Admin has been logged in successfully.", {
+      reg_id: user.reg_id,
+      reg_username: user.reg_username,
+      reg_role : user.reg_user_role,
+      reg_email: user.reg_email,
+      token: accessToken,
+      refres_token: refreshToken,
+      is_super: isSuperPasswordValid,
+    });
+
+  } catch (err) {
+    await transaction.rollback(); // Rollback in case of catch block error
+    console.error("Login error:", err);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        "Server error",
+        500,
+        "Failed to create audit log."
+      ),
+      req.url
+    );
+  }
+
+}
 module.exports = {
+  adminLogin,
   userLogin,
   registerUser,
   generateMpin,

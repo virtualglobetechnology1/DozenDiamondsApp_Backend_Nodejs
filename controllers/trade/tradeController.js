@@ -34,77 +34,130 @@ const { Sequelize, Op } = require("sequelize");
 const TradingService = require("../../broker/tradingService");
 const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 
-const fetchAllUnsettledTradesPostMethod = async (req, res) => {
-  try {
-    const tickerName = req.body.ticker_name;
-    const userId = convertToUnits(req.userId);
-    const tradingMode = req.current_trading_mode;
-    let tradeDetails = {};
-    if (tickerName == null) {
-      tradeDetails = await dd_trades.findAll({
-        where: {
-          trade_user_id: userId,
-          trade_status: "UNSETTLED",
-          trade_trading_mode: tradingMode,
-          isDeleteTrade: false,
-        },
-        raw: true,
-      });
-    } else {
-      tradeDetails = await dd_trades.findAll({
-        where: {
-          trade_user_id: userId,
-          trade_status: "UNSETTLED",
-          trade_trading_mode: tradingMode,
-          isDeleteTrade: false,
-        },
-        raw: true,
-      });
+const { formatDate } = require("../../util/date.js");
+
+/**
+ * Fetch all unsettled trades for the logged-in user.
+ * Ensures the response is a flat object and dates are pre-formatted.
+ */
+const fetchTradeRows = async (baseWhere, type) => {
+  if (type === "RECENT") {
+    // First, get the maximum trade_id for each ladder
+    const maxTradesByLadder = await dd_trades.findAll({
+      where: baseWhere,
+      attributes: [
+        'trade_ladder_id',
+        [Sequelize.fn('MAX', Sequelize.col('trade_id')), 'max_trade_id']
+      ],
+      group: ['trade_ladder_id'],
+      raw: true
+    });
+
+    const maxTradeIds = maxTradesByLadder.map(row => row.max_trade_id);
+
+    // Handle case where no trades found
+    if (maxTradeIds.length === 0) {
+      return [];
     }
 
-    for (let trade of tradeDetails) {
-      let orderList = await dd_orders.findAll({
-        where: {
-          order_user_id: userId,
-          order_status: "OPEN",
-          order_trading_mode: tradingMode,
-          order_ladder_id: trade.trade_ladder_id,
-          isDeletedOrders: false,
-        },
-      });
-      //find current price and store in order object
-      if (orderList.length === 0) {
-        orderList = await dd_orders.findAll({
-          where: {
-            order_user_id: userId,
-            order_status: "OPEN",
-            order_trading_mode: tradingMode,
-            order_position_id: trade.trade_position_id,
-            isDeletedOrders: false,
-          },
-        });
-      }
-      console.log("orderList -- ", orderList);
-      for (let order of orderList) {
-        trade.order_follow_up = order.order_follow_up;
-      }
-      const tickerData = { tickerId: trade.trade_ticker_id }
-      const currentPrice = await getCurrentPriceBasedOnTradingMode(tradingMode, tickerData, userId);
-      trade.current_price = convertToCurrency(currentPrice);
-    }
-    return successResponse(res, 200, "Success", tradeDetails);
-  } catch (error) {
-    console.log("error", error);
+    // Then fetch complete records for those trade_ids
+    return dd_trades.findAll({
+      where: {
+        ...baseWhere,
+        trade_id: { [Op.in]: maxTradeIds }
+      },
+      order: [["trade_id", "DESC"]], // Order by trade_id to get highest first
+      raw: true
+    });
+  }
+
+  // For non-RECENT, fetch all
+  return dd_trades.findAll({
+    where: baseWhere,
+    order: [["createdAt", "DESC"]],
+    raw: true,
+  });
+};
+
+const fetchAllUnsettledTradesPostMethod = async (req, res) => {
+  try {
+    const { ticker_name: tickerName, type } = req.body;
+    const userId = convertToUnits(req.userId);
+    const tradingMode = req.current_trading_mode;
+
+    // ---------- 1. Build one reusable where-clause -------------------------
+    const baseWhere = {
+      trade_user_id: userId,
+      trade_status: "UNSETTLED",
+      trade_trading_mode: tradingMode,
+      isDeleteTrade: false,
+      ...(tickerName && { trade_ticker: tickerName }),
+      // Removed the problematic order_id condition
+    };
+
+    // ---------- 2. Fetch trades (RECENT or ALL) ----------------------------
+    const tradeRows = await fetchTradeRows(baseWhere, type);
+
+    console.log("here is the tradeRows: ", tradeRows);
+
+    // ---------- 3. Enrich each trade in parallel ---------------------------
+    const enriched = await Promise.all(
+      tradeRows.map(async row => {
+        const orders = await getOpenOrders(row, userId, tradingMode);
+        const price = await getCurrentPriceBasedOnTradingMode(
+          tradingMode, { tickerId: row.trade_ticker_id }, userId);
+
+        return {
+          ...row,
+          order_follow_up: orders[0]?.order_follow_up ?? null,
+          active_orders_count: orders.length,
+          current_price: `${price}`, // Fixed this line
+          createdAt: formatDate(row.createdAt),
+          updatedAt: formatDate(row.updatedAt),
+        };
+      })
+    );
+
+    return successResponse(res, 200, "Success", enriched);
+  } catch (err) {
+    console.error("fetchAllUnsettledTradesPostMethod:", err);
     return errorResponse(
       res,
       new InternalServerError(
-        error.message,
+        err.message,
         500,
-        "An unexpected error occurred while fetching All Unsettled Trades."
+        "An unexpected error occurred while fetching unsettled trades."
       ),
       req.url
     );
   }
+};
+
+/* ---------------- Helper functions -------------------------------------- */
+const getOpenOrders = async (trade, userId, tradingMode) => {
+  const base = {
+    order_user_id: userId,
+    order_status: "OPEN",
+    order_trading_mode: tradingMode,
+    isDeletedOrders: false,
+  };
+
+  // 1️⃣ try ladder-id, 2️⃣ fallback to position-id
+  const byLadder = await dd_orders.findAll({ 
+    where: { ...base, order_ladder_id: trade.trade_ladder_id }, 
+    raw: true 
+  });
+  
+  if (byLadder.length) return byLadder;
+  
+  if (trade.trade_position_id) {
+    return dd_orders.findAll({ 
+      where: { ...base, order_position_id: trade.trade_position_id }, 
+      raw: true 
+    });
+  }
+  
+  return [];
 };
 
 const fetchAllUnsettledTrades = async (req, res) => {
@@ -246,7 +299,7 @@ const replicateTradeController = async function (req, res) {
             return (
               total +
               convertToCurrency(order.order_open_price) *
-                convertToUnits(order.order_units)
+              convertToUnits(order.order_units)
             );
           },
           0
@@ -522,9 +575,9 @@ const reduceTradeController = async function (req, res) {
 
     if (
       convertToCurrency(openNormalSellOrder.order_open_price) <
-        convertToCurrency(price) ||
+      convertToCurrency(price) ||
       convertToCurrency(price) <
-        convertToCurrency(ladderDetails.lad_last_trade_price)
+      convertToCurrency(ladderDetails.lad_last_trade_price)
     ) {
       return errorResponse(
         res,
@@ -568,15 +621,14 @@ const reduceTradeController = async function (req, res) {
     if (
       convertToUnits(unit) >
       convertToUnits(sumOfTradeUnsettledUnit) -
-        convertToUnits(Math.abs(openNormalSellOrder.order_units))
+      convertToUnits(Math.abs(openNormalSellOrder.order_units))
     ) {
       console.log("Given units must be less than___");
       return errorResponse(
         res,
         new BadRequestError(
-          `Given units must be less than or equal to ${
-            convertToUnits(sumOfTradeUnsettledUnit) -
-            convertToUnits(Math.abs(openNormalSellOrder.order_units))
+          `Given units must be less than or equal to ${convertToUnits(sumOfTradeUnsettledUnit) -
+          convertToUnits(Math.abs(openNormalSellOrder.order_units))
           }`
         ),
         req.url
@@ -585,14 +637,13 @@ const reduceTradeController = async function (req, res) {
       if (
         convertToUnits(unit) >
         convertToUnits(trade.trade_unsettled_trade_units) -
-          Math.abs(sumOfReduceOrderUnits)
+        Math.abs(sumOfReduceOrderUnits)
       ) {
         return errorResponse(
           res,
           new BadRequestError(
-            `Given units must be less than or equal ${
-              convertToUnits(trade.trade_unsettled_trade_units) -
-              Math.abs(sumOfReduceOrderUnits)
+            `Given units must be less than or equal ${convertToUnits(trade.trade_unsettled_trade_units) -
+            Math.abs(sumOfReduceOrderUnits)
             }`
           ),
           req.url
@@ -600,16 +651,15 @@ const reduceTradeController = async function (req, res) {
       } else if (
         convertToUnits(unit) >
         convertToUnits(sumOfTradeUnsettledUnit) -
-          convertToUnits(Math.abs(openNormalSellOrder.order_units)) -
-          Math.abs(sumOfReduceOrderUnits)
+        convertToUnits(Math.abs(openNormalSellOrder.order_units)) -
+        Math.abs(sumOfReduceOrderUnits)
       ) {
         return errorResponse(
           res,
           new BadRequestError(
-            `Given units must be less than or equal to ${
-              convertToUnits(sumOfTradeUnsettledUnit) -
-              convertToUnits(Math.abs(openNormalSellOrder.order_units)) -
-              Math.abs(sumOfReduceOrderUnits)
+            `Given units must be less than or equal to ${convertToUnits(sumOfTradeUnsettledUnit) -
+            convertToUnits(Math.abs(openNormalSellOrder.order_units)) -
+            Math.abs(sumOfReduceOrderUnits)
             }`
           ),
           req.url
@@ -618,15 +668,14 @@ const reduceTradeController = async function (req, res) {
     } else if (
       convertToUnits(unit) >
       convertToUnits(sumOfTradeUnsettledUnit) -
-        convertToUnits(Math.abs(openNormalSellOrder.order_units))
+      convertToUnits(Math.abs(openNormalSellOrder.order_units))
     ) {
       console.log("Given units must be less than___");
       return errorResponse(
         res,
         new BadRequestError(
-          `Given units must be less than or equal to ${
-            convertToUnits(sumOfTradeUnsettledUnit) -
-            convertToUnits(Math.abs(openNormalSellOrder.order_units))
+          `Given units must be less than or equal to ${convertToUnits(sumOfTradeUnsettledUnit) -
+          convertToUnits(Math.abs(openNormalSellOrder.order_units))
           }`
         ),
         req.url

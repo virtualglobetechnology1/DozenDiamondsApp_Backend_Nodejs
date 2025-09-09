@@ -53,8 +53,7 @@ const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionMo
 const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
 const moment = require('moment');
 const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
-const BrokerInterfaceVersion2 = require("../../broker/brokerInterfaceVersion2");
- const brokerInterface = new BrokerInterfaceVersion2();
+const { removeOrderFromRedisOrderBook, addOrderInRedisOrderBook } = require("../order/orderBookRedis");
 
 const updateLadderParameters = async (
   ladId,
@@ -379,7 +378,7 @@ const handleStartTradingMode = async (
 
 
       //send openOrder list to executeOrderForSimulation
-      if (tradingMode !== "REAL") {
+      if (tradingMode !== "REAL" && tradingMode !== "REALTIME-PAPER") {
         //find all open order and send it to handle executeOrderForSimulation
         const openOrderList = !isTradingActivated
           ? await fetchAllOpenOrder(userId, tradingMode)
@@ -887,7 +886,121 @@ const checkLadderLimitForUser = async (tradingMode, userId) => {
   }
 }
 
+const handleCancelOrderWhenActivateLadder = async (ladderDetails, ladderStatus) => {
+  try {
+    const tradingMode = ladderDetails.lad_trading_mode;
+    const ladderId = ladderDetails.lad_id;
+    if (ladderStatus == "ACTIVE") {
+      const orderList = await dd_orders.findAll({
+        where: {
+          order_ladder_id: ladderId,
+          isDeletedOrders: false,
+          order_status: "CANCELLED_BY_LADDER",
+        },
+        raw: true
+      });
 
+      console.log('ladderDetails, ladderStatus', ladderDetails, ladderStatus);
+
+      for (const order of orderList) {
+        if (tradingMode == "SIMULATION-PAPER") {
+          await dd_orders.update(
+            { order_status: "OPEN" },
+            { where: { order_id: order.order_id } }
+          )
+        }
+        else if (tradingMode == "REALTIME-PAPER") {
+          // if REAL-TIME 
+          await dd_orders.update(
+            { order_status: "OPEN" },
+            { where: { order_id: order.order_id } }
+          )
+
+          await addOrderInRedisOrderBook(
+            order.order_stock_name,
+            order.order_exchange,
+            order.order_open_price,
+            order.order_id,
+            order.order_type
+          );
+        }
+        else if (tradingMode == "REAL") {
+          const user = { broker: "AngelOne", userId: order.order_user_id };
+          const traTradingService = new TradingService(user);
+          if (order.broker_gtt_id) {
+            await traTradingService.placeGttOrder(order);
+          } else {
+            await createRealTradingOrder(order);
+          }
+        }
+      }
+
+    }
+    else {
+      const orderList = await dd_orders.findAll({
+        where: {
+          order_ladder_id: ladderId,
+          isDeletedOrders: false,
+          [Op.or]: [
+            { order_status: "OPEN" },
+            {
+              [Op.and]: [
+                { order_status: "CANCELED" },
+                { order_cancelled_by_broker: "YES" }
+              ]
+            }
+          ]
+        },
+        raw: true
+      });
+
+      for (const order of orderList) {
+        if (tradingMode == "REAL") {
+          const user = { broker: "AngelOne", userId: order.order_user_id };
+          const traTradingService = new TradingService(user);
+          try {
+            if (order.order_status == "OPEN") {
+              if (order.broker_gtt_id) {
+                await traTradingService.cancelGttOrder(order);
+              } else {
+                await traTradingService.cancelOrder(order);
+              }
+            }
+          } catch (error) {
+            await create_user_activity(
+              `Error in cancelling order: ${order.order_id}, ${error.message}.`,
+              order.order_user_id,
+              order.order_ladder_id,
+              {},
+              "Error",
+              4,
+              null,
+            );
+          }
+          await dd_orders.update(
+            { order_status: "CANCELLED_BY_LADDER" },
+            { where: { order_id: order.order_id } }
+          )
+        }
+        else if (tradingMode == "REALTIME-PAPER") {
+          await removeOrderFromRedisOrderBook(order.order_id);
+          await dd_orders.update(
+            { order_status: "CANCELLED_BY_LADDER" },
+            { where: { order_id: order.order_id } }
+          )
+        }
+        else if (tradingMode == "SIMULATION-PAPER") {
+          await dd_orders.update(
+            { order_status: "CANCELLED_BY_LADDER" },
+            { where: { order_id: order.order_id } }
+          )
+        }
+      }
+    }
+  } catch (error) {
+    throw error;
+  }
+}
 
 module.exports = {
   findNameAndExchange,
@@ -906,5 +1019,6 @@ module.exports = {
   isBrokerHasEnoughCashProvideToUser,
   ordergenerator,
   checkIsBrokerHasEnoughCash,
-  isUserBrokerAccountLogin
+  isUserBrokerAccountLogin,
+  handleCancelOrderWhenActivateLadder
 };                                                                                                                                                                                                         

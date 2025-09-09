@@ -107,6 +107,7 @@ const angelOneCustomerLogin = async (req, res) => {
             refreshToken: data?.data?.refreshToken,
             feedToken: data?.data?.feedToken,
           },
+          broker_warning_status:"ACTIVE"
         });
         const isBrokerIdUpdated = await dd_user_configurations.update(
           { broker_id: brokerDetail.dataValues?.broker_id },
@@ -131,6 +132,7 @@ const angelOneCustomerLogin = async (req, res) => {
               refreshToken: data?.data?.refreshToken,
               feedToken: data?.data?.feedToken,
             },
+              broker_warning_status:"ACTIVE"
           },
           {
             where: { reg_id: userId, broker_name: "AngelOne" },
@@ -138,6 +140,11 @@ const angelOneCustomerLogin = async (req, res) => {
         );
         // my-notification-queue
         // console.log("NotificationQueue",notificationQueue)
+
+        const isBrokerIdUpdated = await dd_user_configurations.update(
+          { broker_id: isBrokerIdPresent?.broker_id },
+          { where: { reg_id: userId } }
+        );
 
         const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
       }
@@ -191,11 +198,10 @@ const angelOneCustomerLogin = async (req, res) => {
           });
         }
       }
-
+      await angelOneWebsocketOrderStatus(userId);
       return successResponse(res, 200, "Success", { broker_name: "AngelOne" });
     } else {
-      throw new BadRequestError(data);
-      // return errorResponse(res, 400, data?.data, data?.status?.data)
+      throw new BadRequestError(data.message);
     }
   } catch (error) {
     console.log(error);

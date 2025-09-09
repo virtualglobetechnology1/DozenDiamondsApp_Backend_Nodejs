@@ -4,7 +4,8 @@ const BrokerFactory = require("./brokerFactory");
 const { dd_orders } = require("../models/order/orderModel");
 
 class TradingService {
-  constructor (user) { 
+
+  constructor(user) {
     this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
   }
 
@@ -158,11 +159,11 @@ class TradingService {
     }
   }
 
-  async fetchOrderDetailsByBrokerOrderId(BrokerOrderId){
+  async getOrderBook() {
     try {
-      return dd_orders.findOne({ where: { broker_order_id: BrokerOrderId }, raw: true });
+      return this.broker.getOrderBook();
     } catch (error) {
-      
+      throw error;
     }
   }
 

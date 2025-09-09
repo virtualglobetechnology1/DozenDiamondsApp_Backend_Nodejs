@@ -82,14 +82,12 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             duplicateOrderList.push(orderObject);
         } else {
             console.log("Going in angelOneWebsocketOrderStatus");
-              adjustOrderPrice(orderObject);
-            
+            adjustOrderPrice(orderObject);
+           
 
-            // await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
+            await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
 
-            await traTradingService.verifyOrderBookofUser(orderObject.order_user_id)
-
-            // const message = await verifyOrderBookOfUser(orderObject.order_user_id);
+            const message = await verifyOrderBookOfUser(orderObject.order_user_id);
 
             // before creating new order clear timeOut if there is any close socket connection exist
             if (userSockets[orderObject.order_user_id]?.closeSocketTimeout) {
@@ -717,11 +715,23 @@ const cancelRealOrder = async (orderToCancel) => {
             if (orderStatusResponse.status == "rejected") {
                 await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
             } else {
-                const cancelOrderResponse = await traTradingService.cancelOrder(
-                    orderToCancel
-                );
-                if (cancelOrderResponse.status == true) {
-                    await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                const brokerOrderId = orderStatusResponse.orderid;
+                if (brokerOrderId == orderToCancel.broker_order_id) {
+                    const cancelOrderResponse = await traTradingService.cancelOrder(
+                        orderToCancel
+                    );
+                    if (cancelOrderResponse.status == true) {
+                        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                    }
+                } else {
+                    orderToCancel.broker_order_id = brokerOrderId;
+                    const cancelOrderResponse = await traTradingService.cancelOrder(
+                        orderToCancel
+                    );
+                    console.log(cancelOrderResponse, "cancelOrderResponse8142")
+                    if (cancelOrderResponse.status == true) {
+                        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                    }
                 }
             }
         } else {
@@ -731,7 +741,7 @@ const cancelRealOrder = async (orderToCancel) => {
             }
         }
     } catch (error) {
-        throw error;
+        console.error("Here is the error from the cancelRealOrder in brokerWebSocketService: ", error);
     }
 };
 // const DbInterface = new DatabaseInterfaceVersion2();

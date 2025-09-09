@@ -316,9 +316,14 @@ const dd_ladders_implementation = sequelizeInstance.define(
       defaultValue: 0.0,
     },
     future_stock_to_buy: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.DECIMAL(13, 2),
       allowNull: true,
       defaultValue: 0,
+    },
+    lad_current_status: {
+      type: DataTypes.ENUM("CURRENT", "MODIFIED"),
+      allowNull: false,
+      defaultValue: "CURRENT",
     },
   },
   {

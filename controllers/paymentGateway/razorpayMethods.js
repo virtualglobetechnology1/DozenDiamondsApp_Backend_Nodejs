@@ -16,17 +16,15 @@ const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorp
 const { sequelizeInstance } = require("../../util/database");
 const { dd_user_subscribed_plans } = require("../../models/UserSubscribedPlans/dd_user_subscribed_plans");
 const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
-// const razorpay = new Razorpay({
-//     key_id: 'rzp_live_asEhMW1JKqF44m',
-//     key_secret: 'SCinNcwo5AcRP3GhVBmHB3o1',
-// });
-
 const razorpay = new Razorpay({
-  key_id: "rzp_test_7xgb6XiL2s3DFC",
-  // key_id: "rzp_live_obtwaSdefyy35Y",
-  // key_secret: "9eCjO00YKFqG7TDiIwWcVGrc",
-  key_secret: "dt7yHp44IXYP4MVbPklyoIWD",
+    key_id: 'rzp_live_obtwaSdefyy35Y',
+    key_secret: '9eCjO00YKFqG7TDiIwWcVGrc',
 });
+
+// const razorpay = new Razorpay({
+//   key_id: "rzp_test_7xgb6XiL2s3DFC",
+//   key_secret: "dt7yHp44IXYP4MVbPklyoIWD",
+// });
 
 const getPlanDetails = async (planId) => {
   try {

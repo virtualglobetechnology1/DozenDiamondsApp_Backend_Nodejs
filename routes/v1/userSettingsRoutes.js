@@ -18,6 +18,19 @@ userSettingRouter.put(
   validateToggleTradingMode,
   toggleTradingMode
 );
+// adding the user routes of the authentication spelling for mobile app
+userSettingRouter.post(
+  "/user/settings/CDSL-NSDL-authenication",
+  checkCurrentTradingMode,
+  getActiveBrokers,
+  authenicationCDSLNSDL
+);
+
+userSettingRouter.get(
+  "/user/settings/fetchCDSL-NSDL-authenication",
+  getActiveBrokers,
+  getAuthenicationCDSLNSDL
+);
 
 userSettingRouter.post(
   "/user/settings/CDSL-NSDL-authentication",
@@ -27,7 +40,7 @@ userSettingRouter.post(
 );
 
 userSettingRouter.get(
-  "/user/settings/fetchCDSL-NSDL-authenication",
+  "/user/settings/fetchCDSL-NSDL-authentication",
   getActiveBrokers,
   getAuthenicationCDSLNSDL
 );
