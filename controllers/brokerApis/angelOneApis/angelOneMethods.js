@@ -12,6 +12,8 @@ const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_
 const { Op, Sequelize } = require("sequelize");
 const moment = require("moment");
 const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
+const TradingService = require("../../../broker/tradingService");
+const DatabaseInterfaceVersion2 = require("../../../broker/brokerInterfaceVersion2");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
@@ -721,8 +723,6 @@ const cancelOrderAndOrderTradesFromDb = async (order_id) => {
 }
 
 const cancelOrderAndOrderTradesDueToSubscription = async (order_id) => {
-
-
     await dd_orders.update(
         { order_status: "CANCELLED_BY_SUBSCRIPTION" },
         { where: { order_id: order_id, order_status: "OPEN" } }
@@ -961,28 +961,30 @@ const getUserIdsWithOpenOrders = async () => {
     }
 }
 
-const handleCancelOrdersByBroker = async (orderObject) => {
-    await dd_orders.update(
-        { order_status: "CANCELED", order_cancelled_by_broker: "YES", },
-        { where: { broker_uid: orderObject.broker_uid } }
-    )
-}
+
 
 
 const verifyOrderCancelledByBroker = async () => {
     try {
         console.log("In verifyOrderBookOfAllUser");
-        const userIds = await getUserIdsWithOpenOrders();
+        const DbInterface =  new DatabaseInterfaceVersion2()
+        const userIds = await DbInterface.getUserIdsWithOpenOrders();
 
         console.log("userIds__", userIds)
 
         if (userIds.length > 0) {
             for (const user_id of userIds) {
                 try {
-                    const openOrderList = await fetchUserNormalOpenOrder(user_id, "REAL");
+                    const DbInterface =  new DatabaseInterfaceVersion2()
+                    const openOrderList = await  DbInterface.fetchUserNormalOpenOrder(user_id, "REAL");
                     console.log("openOrderList__", openOrderList)
                     if (openOrderList.length > 0) {
-                        const order_book_details = await angelOneOrderBookMethod(user_id);
+                         const user = { broker: "Zerodha", userId: user_id }
+                         const traTradingService = new TradingService(user);
+                         const order_book_details = await traTradingService.orderBookOfUser(user_id)
+
+                         console.log("order_book_details990",order_book_details)
+                        // const order_book_details = await angelOneOrderBookMethod(user_id);
                         const order_book_details_set = new Set();
                         if (order_book_details.data) {
                             order_book_details.data.forEach((order_book) => {
@@ -996,9 +998,10 @@ const verifyOrderCancelledByBroker = async () => {
                             for (const order of openOrderList) {
                                 // check open order is cancelled by broker
                                 if (order_book_details_set.has(order.broker_uid)) {
-                                    await handleCancelOrdersByBroker(order);
+                                    const DbInterface =  new DatabaseInterfaceVersion2()
+                                    await DbInterface.handleCancelOrdersByBroker(order);
                                 } else {
-                                    await handleCancelOrdersByBroker(order);
+                                    await DbInterface.handleCancelOrdersByBroker(order);
                                 }
                             }
                         }

@@ -9,7 +9,7 @@ const { dd_stock_price_range } = require('../../../models/stock/stockPriceRangeM
 const { dd_stock } = require('../../../models/stock/stockModel');
 const { Op } = require('sequelize');
 const { WebSocketV2 } = require('smartapi-javascript');
-const { orderQueue } = require('../../../checkQueue');
+
 const { FOMO_TIME_IN_MINUTES } = require('../../../helpers/constants/queueContant');
 const { dd_ladders_implementation } = require('../../../models/ladder/ladderModels');
 const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtremeFluctuation');
@@ -17,6 +17,8 @@ const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesM
 const { create_user_activity } = require('../../activity/activityMethods');
 const { fetchOrderDetailsbyUniqueID } = require('../panchPaisaWebSocket/brokerWebSocketMethod');
 const { waitFor5PaisaRejectionReason } = require('../panchPaisaWebSocket/brokerWebSocketController');
+const  DatabaseInterfaceVersion2  = require('../../../broker/brokerInterfaceVersion2');
+
 
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
@@ -57,6 +59,7 @@ function adjustOrderPrice(orderObject) {
 
 
 const createRealTradingOrder = async (orderObject, options = {}) => {
+    const { orderQueue } = require('../../../checkQueue');
     try {
         let isInitialBuy = false;
         if (options.isInitialBuy && options.isInitialBuy == true) {
@@ -73,7 +76,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             raw: true,
         });
 
-        const user = { broker: "5PAISA", userId: orderObject.order_user_id }
+        const user = { broker: "Zerodha", userId: orderObject.order_user_id }
         const traTradingService = new TradingService(user);
         if (isDuplicateOrder != null && options.GTT_ORDER) {
             duplicateOrderList.push(orderObject);
@@ -82,7 +85,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
               adjustOrderPrice(orderObject);
             
 
-            await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
+            // await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
 
             await traTradingService.verifyOrderBookofUser(orderObject.order_user_id)
 
@@ -101,19 +104,25 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             if (response.status == true) {
                 orderObject.broker_order_id = response.data.orderid;
                 orderObject.broker_uid = response.data.uniqueorderid;
-                const placeOrderDetails = await traTradingService.getOrderDetails({ broker_uid: response.data.uniqueorderid });
+                // const placeOrderDetails = await traTradingService.getOrderDetails({ broker_uid: response.data.uniqueorderid });
+                  const placeOrderDetails = await traTradingService.getOrderDetails(orderObject);
                 // const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
                 console.log("placeOrderDetails", placeOrderDetails);
 
+                
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
                     if(user.broker == "5PAISA"){
                         console.log("1599999")
-                        const orderDetails = await fetchOrderDetailsbyUniqueID(response.data.uniqueorderid)
+                      const DbInterface = new DatabaseInterfaceVersion2();
+                        const orderDetails = await DbInterface.fetchOrderDetailsbyUniqueID(String(response.data.uniqueorderid))
                         console.log("orderDetail161", orderDetails)
                         orderObject.order_id = orderDetails.order_id;
                          createOrderList.push(orderDetails);
                     }else{
-                    const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                        console.log("response.data.orderid1118",response.data.orderid)
+                        const DbInterface = new DatabaseInterfaceVersion2();
+                    const orderDetails = await DbInterface.fetchOrderDetailsByBrokerOrderId(String(response.data.orderid));
+                    console.log("orderDetails",orderDetails)
                     orderObject.order_id = orderDetails.order_id;
                     createOrderList.push(orderDetails);
                     }
@@ -122,8 +131,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                     if(user.broker == "5PAISA"){
                         const reason = await waitFor5PaisaRejectionReason(orderObject.order_user_id, response.data.uniqueorderid);
                         console.log("reason118", reason);
-                        
-                        const orderDetails = await fetchOrderDetailsbyUniqueID(response.data.uniqueorderid)
+                         const DbInterface = new DatabaseInterfaceVersion2();
+                        const orderDetails = await DbInterface.fetchOrderDetailsbyUniqueID(response.data.uniqueorderid)
                         console.log("orderDetail172", orderDetails)
                         orderObject.order_id = orderDetails.order_id;
 
@@ -136,7 +145,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                         }
 
                     }else{
-                    const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                         const DbInterface = new DatabaseInterfaceVersion2();
+                    const orderDetails = await DbInterface.fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
                     // If reason is ckt limit
                     
@@ -164,12 +174,12 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                     removeOnComplete: true,
                 }); // 5 min delay
             }
-
-            await updateCountFieldsInAccountTbl(
+             const DbInterface = new DatabaseInterfaceVersion2();
+            await DbInterface.updateCountFieldsInAccountTbl(
                 orderObject.order_user_id,
                 orderObject.order_trading_mode
             );
-            console.log("  createOrderList: createOrderList",   createOrderList)
+            console.log("createOrderList: createOrderList",   createOrderList)
 
             return {
                 status: true,
@@ -724,7 +734,8 @@ const cancelRealOrder = async (orderToCancel) => {
         throw error;
     }
 };
-
+// const DbInterface = new DatabaseInterfaceVersion2();
+// await DbInterface.fetchOrderDetailsByBrokerOrderId("1963510209242734592")
 module.exports = {
     createRealTradingOrder,
     restartWebSocket2POINT0,

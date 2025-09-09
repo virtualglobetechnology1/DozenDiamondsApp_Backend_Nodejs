@@ -1,17 +1,4 @@
-const {
-  angelOnePlaceOrder,
-  angelOneIndividualOrderStatus,
-  angelOneCancelRuleMethod,
-  angelOneCancelOrder,
-  angelOneCreateRuleMethod,
-  angelOneListRuleMethod,
-  getAngelOneLTPData,
-  getAngelOneLiveMarketData,
-  angelOneFundsAndMargins,
-  getAngelOneCustomerPortfolioGetAllHoldings,
-  angelOneModifyOrder,
-  angelOneModifyGTTOrder,
-} = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
+
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
@@ -45,17 +32,18 @@ class AngelOneBroker extends BrokerInterface {
   async startAngelOneSocketPrice() {
     return await this.brokerWebSocketController.startAngelOneSocketPrice();
   }
+  
 
   async getFundsAndMargin() {
     try {
-      return await angelOneFundsAndMargins(this.userId);
+      return await this.brokerMethods.angelOneFundsAndMargins(this.userId);
     } catch (error) {
       throw error;
     }
   }
   async getCustomerPortfolioGetAllHoldings() {
     try {
-      return await getAngelOneCustomerPortfolioGetAllHoldings(this.userId);
+      return await this.brokerMethods.getAngelOneCustomerPortfolioGetAllHoldings(this.userId);
     } catch (error) {
       throw error;
     }
@@ -64,8 +52,8 @@ class AngelOneBroker extends BrokerInterface {
   async placeOrder(order, options = {}) {
     // Call Angel One API
     try {
-      const placeOrderObject = createPlaceOrderObject(order, options);
-      return await angelOnePlaceOrder(placeOrderObject, order);
+      const placeOrderObject =  createPlaceOrderObject(order, options);
+      return await this.brokerMethods.angelOnePlaceOrder(placeOrderObject, order);
       
     } catch (error) {
       throw error;
@@ -76,7 +64,7 @@ class AngelOneBroker extends BrokerInterface {
     // Call Angel One API
     try {
       const modifyOrderObject = createModifyOrderObject(order, options);
-      return await angelOneModifyOrder(modifyOrderObject, order);
+      return await  this.brokerMethods.angelOneModifyOrder(modifyOrderObject, order);
     } catch (error) {
       throw error;
     }
@@ -85,7 +73,7 @@ class AngelOneBroker extends BrokerInterface {
   async placeGttOrder(order, options) {
     try {
       const gttOrderObject = createGttOrderObject(order, options);
-      return await angelOneCreateRuleMethod(gttOrderObject, order);
+      return await  this.brokerMethods.angelOneCreateRuleMethod(gttOrderObject, order);
     } catch (error) {
       throw error;
     }
@@ -94,7 +82,7 @@ class AngelOneBroker extends BrokerInterface {
   async modifyGttOrder(order, options) {
     try {
       const gttOrderObject = modifyGttOrderObject(order, options);
-      return await angelOneModifyGTTOrder(gttOrderObject, order);
+      return await  this.brokerMethods.angelOneModifyGTTOrder(gttOrderObject, order);
     } catch (error) {
       throw error;
     }
@@ -103,7 +91,7 @@ class AngelOneBroker extends BrokerInterface {
   async cancelOrder(orderToCancel) {
     try {
       const order_id = orderToCancel.broker_order_id;
-      const cancelOrderResponse = await angelOneCancelOrder(
+      const cancelOrderResponse = await  this.brokerMethods.angelOneCancelOrder(
         order_id,
         this.userId
       );
@@ -116,7 +104,7 @@ class AngelOneBroker extends BrokerInterface {
   async cancelGttOrder(orderToCancel) {
     try {
       const ruleDetailsObj = cancelGttOrderObject(orderToCancel);
-      const cancelGttOrderResponse = await angelOneCancelRuleMethod(
+      const cancelGttOrderResponse = await  this.brokerMethods.angelOneCancelRuleMethod(
         this.userId,
         ruleDetailsObj
       );
@@ -129,7 +117,7 @@ class AngelOneBroker extends BrokerInterface {
   async getOrderDetails(orderDetails) {
     try {
       const uniqueOrderId = orderDetails.broker_uid;
-      const orderStatusResponse = await angelOneIndividualOrderStatus(
+      const orderStatusResponse = await  this.brokerMethods.angelOneIndividualOrderStatus(
         this.userId,
         uniqueOrderId
       );
@@ -139,11 +127,21 @@ class AngelOneBroker extends BrokerInterface {
     }
   }
 
+  async getOrderBook(userId){
+    try {
+      const response = await this.brokerMethods.angelOneOrderBookMethod(userId)
+      return response;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+
   async getGttOrderDetails(orderDetails) {
     try {
       console.log("orderDetails",orderDetails)
       const gtt_order_id = orderDetails.broker_gtt_id;
-      const rule_details_res = await angelOneListRuleMethod(
+      const rule_details_res = await  this.brokerMethods.angelOneListRuleMethod(
         this.userId,
         gtt_order_id
       );
@@ -174,7 +172,7 @@ class AngelOneBroker extends BrokerInterface {
         tradingsymbol: stockDetails?.ticker_exchange,
         symboltoken: stockDetails?.ticker_security_code,
       };
-      return await getAngelOneLTPData(req_body, this.userId);
+      return await this.brokerMethods.getAngelOneLTPData(req_body, this.userId);
     } catch (error) {
       throw error;
     }
@@ -195,7 +193,7 @@ class AngelOneBroker extends BrokerInterface {
           [exchange]: [symboltoken],
         },
       };
-      return await getAngelOneLiveMarketData(req_body, this.userId);
+      return await this.brokerMethods.getAngelOneLiveMarketData(req_body, this.userId);
     } catch (error) {
       throw error;
     }

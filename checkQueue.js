@@ -14,7 +14,6 @@ const { sendSMS } = require("./controllers/sms/smsService");
 const { dd_user_subscribed_plans } = require("./models/UserSubscribedPlans/dd_user_subscribed_plans");
 const { dd_orders } = require("./models/order/orderModel");
 const TradingService = require("./broker/tradingService");
-const { cancelOrderAndOrderTradesDueToSubscription } = require("./controllers/brokerApis/angelOneApis/angelOneMethods");
 const { NotFoundError } = require("./controllers/errorhandler/responseHandler");
 
 const redis = new Redis(redisOptions);
@@ -33,6 +32,7 @@ const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
 
 const gradedLogicQueueName = `${process.env.REDIS_GRADED_LOGIC_QUEUE_NAME}`;
 
+const realOrderQueueName = `${process.env.REDIS_REAL_ORDER_QUEUE}`;
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
 });
@@ -47,6 +47,10 @@ const notificationQueue = new Queue(queueNotificationName, {
 
 const subscribeExpiryQueue = new Queue(subscriptionExpiryQueue, {
   redis: redisOptions,
+})
+
+const realOrderQueue = new Queue(realOrderQueueName,{
+   redis:redisOptions,
 })
 
 const userQueue = new Queue(userQueueName, {
@@ -190,6 +194,8 @@ const getNotificationFromRedis = async (userId) => {
 };
 
 const CancelRealOrderDueToSubscription = async (userId) => {
+   const { cancelOrderAndOrderTradesDueToSubscription } = require("./controllers/brokerApis/angelOneApis/angelOneMethods");
+
   try {
     console.log("CancelRealOrderDueToSubscription called for userId:", userId);
     
@@ -381,6 +387,7 @@ module.exports = {
   subscribeExpiryQueue,
   userQueue,
   webinarOtpQueue,
+  realOrderQueue,
   getOrderFromRedis,
   getGradedOrderFromRedis,
   getOtpFromRedis,

@@ -1,9 +1,11 @@
-const { dd_broker } = require("../models/broker/brokerModel");
+
+const Redis = require("ioredis");
 const BrokerFactory = require("./brokerFactory");
+const { dd_orders } = require("../models/order/orderModel");
 
 class TradingService {
-  constructor(user) { 
-    this.broker = BrokerFactory.getBrokerInstance("SHOONYA", 8261);
+  constructor (user) { 
+    this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
   }
 
   async webSocketOrderStatus(userId, options) {
@@ -11,6 +13,14 @@ class TradingService {
       return await this.broker.webSocketOrderStatus(userId, options);
     } catch (error) {
       throw error;
+    }
+  }
+
+  async orderBookOfUser(userId){
+    try {
+      return await this.broker.getOrderBook(userId)
+    } catch (error) {
+       throw error
     }
   }
 
@@ -148,6 +158,13 @@ class TradingService {
     }
   }
 
+  async fetchOrderDetailsByBrokerOrderId(BrokerOrderId){
+    try {
+      return dd_orders.findOne({ where: { broker_order_id: BrokerOrderId }, raw: true });
+    } catch (error) {
+      
+    }
+  }
 
 }
 

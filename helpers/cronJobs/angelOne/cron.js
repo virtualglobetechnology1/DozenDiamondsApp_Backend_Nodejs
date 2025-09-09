@@ -34,7 +34,7 @@ module.exports = {
       console.log("In cronSchedulerToVerifyOrderCancelByBroker scheduler");
 
       node_cron.schedule(
-        "00 18 * * *",  // Runs every day at 6:00 PM IST
+        "54 16 * * *",  // Runs every day at 6:00 PM IST
         async () => { await verifyOrderCancelledByBroker(); },
         { timezone: "Asia/Kolkata" }
       );

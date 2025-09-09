@@ -21,18 +21,7 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
         raw: true
     });
 
-    // const cancelAndClosedOrders = await dd_orders.findAll({
-    //     where: {
-    //         order_status: ["CANCELED", "CLOSED"],
-    //         order_trading_mode: "REAL",
-    //         isDeletedOrders: false,
-    //     },
-    //     raw: true
-    // });
-
-    // const cancelAndClosedOrders_set = new Set(cancelAndClosedOrders.map((order) => order.order_original_id));
-
-    // const recreateOrderList = ordersCancelByBroker.filter(order => !cancelAndClosedOrders_set.has(order.order_original_id))
+    
 
     const filteredOrders = {}
     ordersCancelByBroker.reduce((acc, order) => {
@@ -50,9 +39,7 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
     return filteredOrders;
 }
 
-async function fetchOrderDetailsByBrokerOrderId(brokerOrderId) {
-    return dd_orders.findOne({ where: { broker_order_id: brokerOrderId }, raw: true });
-}
+
 
 async function fetchOrderDetailsByBrokerGttOrderId(broker_gtt_id) {
     return dd_orders.findOne({ where: { broker_gtt_id: broker_gtt_id }, raw: true });
@@ -407,7 +394,6 @@ function adjustOrderPrice(orderObject) {
 
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
-    fetchOrderDetailsByBrokerOrderId,
     fetchLadderDetails,
     processOrders,
     handleAngelOneWebSocketOrderStatusError,

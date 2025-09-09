@@ -11,7 +11,7 @@ const getClientIp = (req) => {
 }; 
 
 const generateRefreshToken = (payload, expiresIn = "90d") =>{
-
+  console.log("process.env.JWT_REFRESH_SECRET_KEY",process.env.JWT_REFRESH_SECRET_KEY)
 const tokenPayload = {
   ...payload,
   type: "refresh",

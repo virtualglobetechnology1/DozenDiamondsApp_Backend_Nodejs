@@ -7,7 +7,7 @@ const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOr
     // cancelPartialExecutedOrderForRealTrading
 } = require("../../order/orderMethods");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
-const { createAngelOnePlaceOrderObject, angelOnePlaceOrder, verifyOrderBookOfUser, angelOneOrderBookMethod, getAngelOneLTPData } = require("../../brokerApis/angelOneApis/angelOneMethods");
+const {  verifyOrderBookOfUser, angelOneOrderBookMethod, getAngelOneLTPData } = require("../../brokerApis/angelOneApis/angelOneMethods");
 const { realTradingBroker } = require("../../broker/brokerMethods");
 const { scheduleCronJob } = require("../../cronScheduler/cronMethods");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
@@ -43,6 +43,7 @@ const fs = require("fs");
 const path = require("path");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { getLatestStockPrice } = require("../../stock/stockMethods");
+const DatabaseInterfaceVersion2 = require("../../../broker/brokerInterfaceVersion2");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -2704,8 +2705,8 @@ const handleCancelOrdersByBroker = async (orderObject) => {
 const recreateRealTradingOrder = async () => {
     try {
         console.log("IN recreateRealTradingOrder");
-
-        const cancelled_order = await fetchAllPreviousOrderCancelledByBroker();
+        const dbInterface = new DatabaseInterfaceVersion2()
+        const cancelled_order = await dbInterface.fetchAllPreviousOrderCancelledByBroker();
         const sortedOrder = []
         for (const ticker_id in cancelled_order) {
             const stock = await dd_stock.findOne({ where: { ticker_id: ticker_id }, raw: true })
@@ -2833,6 +2834,7 @@ const handleExecutedOrdersOnRestart = async (user_id) => {
 }
 
 const verifyRangeOfStock = async () => {
+    const {angelOnePlaceOrder ,createAngelOnePlaceOrderObject} = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods")
     try {
         console.log("In verifyRangeOfStock")
         const stockList = ["YESBANK", "SUZLON", "PRAKASHSTL", "TCS", "NDL", "WIPRO", "COALINDIA", "TATVA", "UCOBANK"]

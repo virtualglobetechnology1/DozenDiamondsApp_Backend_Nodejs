@@ -53,6 +53,8 @@ const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionMo
 const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
 const moment = require('moment');
 const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
+const BrokerInterfaceVersion2 = require("../../broker/brokerInterfaceVersion2");
+ const brokerInterface = new BrokerInterfaceVersion2();
 
 const updateLadderParameters = async (
   ladId,
@@ -342,7 +344,10 @@ const handleStartTradingMode = async (
         orderDetails = await createRealTradingOrder(orderObject, options);
         await createRealCashHoldingOrder(holdingOrderDetails);
       } else {
-        orderDetails = await createOrder(orderObject, tradingMode, true);
+        // orderDetails = await createOrder(orderObject, tradingMode, true);
+        orderDetails = await brokerInterface.createOrder(orderObject, tradingMode, true);
+
+
       }
 
       // sendWhatsAppMessage("918956757529",orderObject)
@@ -671,9 +676,9 @@ const isUserBrokerAccountLogin = async (req, res, next) => {
       console.log("AngelOne__");
       
       const userId = convertToUnits(req.params.id);
-      const user = { broker: "5PAISA", userId: userId }
+      const user = { broker: "SHOONYA", userId: userId }
       const traTradingService = new TradingService(user);
-      const brokerAccountFundsDetails = await traTradingService.getFundsAndMargin();
+      // const brokerAccountFundsDetails = await traTradingService.getFundsAndMargin();
       // console.log("brokerAccountFundsDetails",brokerAccountFundsDetails);
       next();
     } else {

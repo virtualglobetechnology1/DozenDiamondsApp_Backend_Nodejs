@@ -852,7 +852,7 @@ const updateLadder = async (req, res) => {
   }
 };
 
-const updateLadderImplementationStatus = async (req, res) => {
+const  updateLadderImplementationStatus = async (req, res) => {
   const t = await sequelizeInstance.transaction({
     isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
   });
@@ -881,9 +881,9 @@ const updateLadderImplementationStatus = async (req, res) => {
 
     const ladderReinvestExtraCash = req.body.lad_reinvest_extra_cash;
     const tradingMode = req.current_trading_mode;
-    if (ladderStatus == "ACTIVE" && tradingMode == "REAL") {
-      const ladderLimit = await checkLadderLimitForUser(tradingMode, userId);
-    }
+    // if (ladderStatus == "ACTIVE" && tradingMode == "REAL") {
+    //   const ladderLimit = await checkLadderLimitForUser(tradingMode, userId);
+    // }
     const updateObject = {};
     if (ladderStatus !== null && ladderStatus !== undefined) {
       const lad_time = new Date();

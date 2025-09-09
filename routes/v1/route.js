@@ -51,12 +51,15 @@ const { isAuthenticated } = require("../../controllers/authentication.js");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware.js");
 const contactSupportRouter = require("./contactSupportRoutes.js");
 const shoonyaRouter = require("./shoonyaRoutes.js");
+const dhanRouter = require("./DhanRoutes.js");
 
 const router = express.Router();
 router.use("/", historicalDataRoutes);
 router.use("/", smartApiRouters);
 router.use("/", healthRouter);
 //midleware
+
+
 
 //
 
@@ -73,6 +76,7 @@ router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
 router.use("/", ZerodhaRouter);
 router.use("/",shoonyaRouter)
+router.use("/",dhanRouter)
 router.use("/", cron);
 
 // =======
