@@ -2552,9 +2552,9 @@ const updateLadderOrderSize = async (req, res) => {
       "recent_run": ladder.recent_run,
       "lad_initial_order_executed_time": ladder.lad_initial_order_executed_time,
       "total_tax_cost": ladder.total_tax_cost,
-      "estimated_brokerage_cost": ladder.estimated_brokerage_cost,
-      "actual_brokerage_cost": ladder.actual_brokerage_cost,
-      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month,
+      "estimated_brokerage_cost": ladder.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladder.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month || 0.0,
       "future_stock_to_buy": convertToCurrency(fstb),
       "lad_activate_time": currentTime
     }
@@ -2971,9 +2971,9 @@ const updateLadderStepSize = async (req, res) => {
       "recent_run": ladder.recent_run,
       "lad_initial_order_executed_time": ladder.lad_initial_order_executed_time,
       "total_tax_cost": ladder.total_tax_cost,
-      "estimated_brokerage_cost": ladder.estimated_brokerage_cost,
-      "actual_brokerage_cost": ladder.actual_brokerage_cost,
-      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month,
+      "estimated_brokerage_cost": ladder.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladder.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month || 0.0,
       "future_stock_to_buy": convertToCurrency(fstb),
       "lad_activate_time": currentTime
     }
@@ -3368,9 +3368,9 @@ const updateLadderTargetPrice = async (req, res) => {
       "recent_run": ladderDetails.recent_run,
       "lad_initial_order_executed_time": currentTime,
       "total_tax_cost": ladderDetails.total_tax_cost,
-      "estimated_brokerage_cost": ladderDetails.estimated_brokerage_cost,
-      "actual_brokerage_cost": ladderDetails.actual_brokerage_cost,
-      "estimated_extra_cash_per_month": ladderDetails.estimated_extra_cash_per_month,
+      "estimated_brokerage_cost": ladderDetails.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladderDetails.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladderDetails.estimated_extra_cash_per_month || 0.0,
       "future_stock_to_buy": convertToCurrency(calculatedModifiedTargetValues.newFutureStockToBuy),
       "lad_activate_time": currentTime
     }
@@ -3902,9 +3902,9 @@ const moveFundsToLadder = async (req, res) => {
         "recent_run": toLadderDetails.recent_run,
         "lad_initial_order_executed_time": toLadderDetails.lad_initial_order_executed_time,
         "total_tax_cost": toLadderDetails.total_tax_cost,
-        "estimated_brokerage_cost": toLadderDetails.estimated_brokerage_cost,
-        "actual_brokerage_cost": toLadderDetails.actual_brokerage_cost,
-        "estimated_extra_cash_per_month": toLadderDetails.estimated_extra_cash_per_month,
+        "estimated_brokerage_cost": toLadderDetails.estimated_brokerage_cost || 0.0,
+        "actual_brokerage_cost": toLadderDetails.actual_brokerage_cost || 0.0,
+        "estimated_extra_cash_per_month": toLadderDetails.estimated_extra_cash_per_month || 0.0,
         "future_stock_to_buy": convertToCurrency(fstb),
         "lad_activate_time": currentTime
       }

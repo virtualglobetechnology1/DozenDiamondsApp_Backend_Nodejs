@@ -62,7 +62,16 @@ const calculateNewCashNeededForCurrentOrder = async (
 
   const app = (p01 - (stockOwn - i) * s / d) / 2;
   const cashNeededForCurrentOrder = app * convertToCurrency(stockToBuyInFuture);
-  
+
+  await dd_orders.update(
+    { order_lad_cash_needed: cashNeededForCurrentOrder },
+    {
+      where: {
+        order_id: orderDetails.order_id
+      }
+    }
+  )
+
   return cashNeededForCurrentOrder;
 };
 const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
