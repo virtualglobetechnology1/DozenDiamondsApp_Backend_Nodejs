@@ -541,8 +541,8 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
   const extraCashGeneratedPerTrade = d * s / 2;
   const i1 = i + newX;
   const Q1 = q + newX;
-  const t1 = convertToCurrency(p) + Q1 / newR1;
-  const P01 = t1 - i1 / newR1;
+  const t1 = t;
+  const P01 = p;
   const fstb = d * p / s;
   const cn = fstb * p / 2;
   const na = (t1 - p) / s;
