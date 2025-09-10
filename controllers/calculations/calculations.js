@@ -578,7 +578,7 @@ const calculateWithdrawCashFromLadderValues = (ca, p, ladder) => {
   const newR1 = d / s;
   const cashToBeReturned = ca - x * p - (p * p * (newR1 - r) / 2);
   const extraCashGeneratedPerTrade = d * s / 2;
-  const i1 = i + newX;
+  const i1 = q + newX;
   const Q1 = q + newX;
   const t1 = t;
   const P01 = p;
