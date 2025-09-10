@@ -8,7 +8,7 @@ const {
 const { TOTP } = require("totp-generator");
 
 let smart_api = new SmartAPI({
-  api_key: process.env.API_KEY,
+  api_key: process.env.API_KEY || "1CDXunND",
 });
 const moment = require("moment");
 
