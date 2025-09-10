@@ -6,7 +6,7 @@ const { errorLogger } = require("../logs/errorLogger");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { ANGEL_ONE_CUSTOMER_LOGIN_URL } = require("../brokerApis/angelOneApis/angelOneApiConstant");
 let smart_api = new SmartAPI({
-  api_key: process.env.API_KEY,
+  api_key: process.env.API_KEY || "1CDXunND",
 });
 
 const generateSmartApiToken = async () => {
