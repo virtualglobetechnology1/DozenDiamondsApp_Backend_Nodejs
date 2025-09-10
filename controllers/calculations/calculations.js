@@ -665,5 +665,6 @@ module.exports = {
   calculateFutureStockToBuyAndUpdate,
   calculateNewCashNeededForCurrentOrder,
   calculateAddCashToLadderValues,
-  calculateModifyTargetLadderValues
+  calculateModifyTargetLadderValues,
+  calculateWithdrawCashFromLadderValues
 };
