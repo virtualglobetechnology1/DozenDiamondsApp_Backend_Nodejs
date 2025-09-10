@@ -3301,13 +3301,23 @@ const updateLadderTargetPrice = async (req, res) => {
     const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, { raw: true });
     const tradingMode = ladderDetails.lad_trading_mode;
 
-    const account_details = await dd_user_account_details.findOne({
+    if (ladderDetails.lad_current_status == "MODIFIED") {
+      throw new BadRequestError("Can not place order of modified ladder, your order is already placed")
+
+    }
+    const orderDetails = await dd_orders.findOne({
       where: {
-        account_user_id: id,
-        account_trading_mode: tradingMode,
-        isAccountDetailsDeleted: false,
+        order_user_id: id,
+        order_ladder_id: lad_id,
+        order_follow_up: "MODIFY_TARGET",
+        order_status: "OPEN",
+        isDeletedOrders: false,
       },
     });
+
+    if (orderDetails) {
+      throw new BadRequestError("Order already placed for modify-target of ladder")
+    }
 
     if (stock_to_be_bought == 0) {
       throw new BadRequestError(
@@ -3317,8 +3327,8 @@ const updateLadderTargetPrice = async (req, res) => {
     currentPrice = convertToCurrency(currentPrice);
     const currentTime = new Date();
     const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(lad_target_price, currentPrice, ladderDetails);
-    console.log("calculatedModifiedTargetValues",calculatedModifiedTargetValues);
-    
+    console.log("calculatedModifiedTargetValues", calculatedModifiedTargetValues);
+
     const ca = convertToCurrency(ladderDetails.lad_cash_allocated);
 
     const createLadderObject = {
