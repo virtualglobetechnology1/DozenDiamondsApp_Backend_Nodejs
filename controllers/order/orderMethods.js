@@ -266,9 +266,9 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       const orderDetails = await dd_orders.create(orderObject);
       if (tradingMode == "REALTIME-PAPER") {
         await addOrderInRedisOrderBook(
-          orderObject.order_stock_name,
-          orderObject.order_exchange,
-          orderObject.order_open_price,
+          orderDetails.order_stock_name,
+          orderDetails.order_exchange,
+          orderDetails.order_open_price,
           orderDetails.order_id,
           orderIsBuy ? "buy" : "sell"
         );
