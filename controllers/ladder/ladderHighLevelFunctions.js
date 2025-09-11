@@ -46,8 +46,12 @@ const addFomoCash = async function (req, res) {
 
     const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, {
       raw: true,
-      attributes: ["lad_ticker_id", "lad_trading_mode"],
+      attributes: ["lad_ticker_id", "lad_trading_mode", "lad_current_status"],
     });
+
+    if (ladderDetails.lad_current_status == "MODIFIED") {
+      throw new BadRequestError("Can not place order of modified ladder, your order is already placed")
+    }
     const account_details = await dd_user_account_details.findOne({
       where: {
         account_user_id: lad_user_id,
@@ -55,6 +59,22 @@ const addFomoCash = async function (req, res) {
         isAccountDetailsDeleted: false,
       },
     });
+
+    const orderDetails = await dd_orders.findOne({
+      where: {
+        order_user_id: lad_user_id,
+        order_ladder_id: lad_id,
+        order_follow_up: "ADD_CASH",
+        order_status: "OPEN",
+        isDeletedOrders: false,
+      },
+    });
+
+    if (orderDetails) {
+      throw new BadRequestError("Buy order already placed for add-cash to ladder")
+    }
+
+    console.log("account_details", account_details);
 
     let currentPrice = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
@@ -140,8 +160,26 @@ const withdrawFomoCash = async function (req, res) {
 
     const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, {
       raw: true,
-      attributes: ["lad_ticker_id", "lad_trading_mode"],
+      attributes: ["lad_ticker_id", "lad_trading_mode", "lad_current_status"],
     });
+
+    if (ladderDetails.lad_current_status == "MODIFIED") {
+      throw new BadRequestError("Can not place order of modified ladder, your order is already placed")
+    }
+
+    const orderDetails = await dd_orders.findOne({
+      where: {
+        order_user_id: lad_user_id,
+        order_ladder_id: lad_id,
+        order_follow_up: "WITHDRAW_CASH",
+        order_status: "OPEN",
+        isDeletedOrders: false,
+      },
+    });
+
+    if (orderDetails) {
+      throw new BadRequestError("Sell order already placed for withdraw-cash to ladder")
+    }
 
     let currentPrice = null;
     if (ladderDetails.lad_trading_mode == "REAL") {

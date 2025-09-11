@@ -393,6 +393,27 @@ const deleteAddCashValue = async (addCashKey) => {
   console.log(`Deleted ${addCashKey} from ADD_CASH`);
 };
 
+const setWithdrawCashValue = async (withdrawCashKey, cashWithdraw, cashToBeReturned) => {
+  const data = JSON.stringify({
+    cashWithdraw,
+    cashToBeReturned
+  });
+  await redis.hset('WITHDRAW_CASH', withdrawCashKey, data);
+  console.log(`Set ${withdrawCashKey} : ${cashWithdraw}`);
+};
+
+const getWithdrawCashValue = async (withdrawCashKey) => {
+  const value = await redis.hget('WITHDRAW_CASH', withdrawCashKey);
+  const parsedValue = JSON.parse(value);
+  console.log(`Get ${withdrawCashKey} : ${parsedValue}`);
+  return parsedValue;
+};
+
+const deleteWithdrawCashValue = async (withdrawCashKey) => {
+  await redis.hdel('WITHDRAW_CASH', withdrawCashKey);
+  console.log(`Deleted ${withdrawCashKey} from WITHDRAW_CASH`);
+};
+
 
 module.exports = {
   orderQueue,
@@ -412,5 +433,8 @@ module.exports = {
   getAllGradedOrders,
   setAddCashValue,
   getAddCashValue,
-  deleteAddCashValue
+  deleteAddCashValue,
+  setWithdrawCashValue,
+  getWithdrawCashValue,
+  deleteWithdrawCashValue
 };
