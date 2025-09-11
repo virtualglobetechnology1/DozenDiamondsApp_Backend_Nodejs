@@ -2897,16 +2897,14 @@ const updateLadderStepSize = async (req, res) => {
     const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
     const s = convertToCurrency(ladder.lad_step_size);
     const t = convertToCurrency(ladder.lad_target_price);
-    const Na = ladder.lad_num_of_steps_above;
+    const Na = (t - p) / s;
     // const d = convertToUnits(lad_default_buy_sell_quantity);
     // const s = convertToCurrency(lad_step_size);
-    const newD = Math.ceil(lad_step_size * d / s)
+    const newD = convertToUnits(lad_default_buy_sell_quantity)
     const newNa = Na * d / newD;
-    const newS = (t - p) / newNa;
+    const newS = ladderObject.lad_step_size;
     const newNb = p / newS;
-    const newR1 = newD / newS;
-    const newQ = convertToUnits(ladder.lad_current_quantity)
-    const newT = p + newQ / newR1;
+    const newT = t;
     const app = p / 2;
     const fstb = newD * newNb;
     const CN = app * fstb;
@@ -2970,7 +2968,7 @@ const updateLadderStepSize = async (req, res) => {
       "no_of_orders": ladder.no_of_orders,
       "recent_run": ladder.recent_run,
       "lad_initial_order_executed_time": ladder.lad_initial_order_executed_time,
-      "total_tax_cost": ladder.total_tax_cost,
+      "total_tax_cost": ladder.total_tax_cost || 0,
       "estimated_brokerage_cost": ladder.estimated_brokerage_cost || 0.0,
       "actual_brokerage_cost": ladder.actual_brokerage_cost || 0.0,
       "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month || 0.0,
