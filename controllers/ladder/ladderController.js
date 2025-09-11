@@ -2941,7 +2941,7 @@ const updateLadderStepSize = async (req, res) => {
       "lad_minimum_price": ladder.lad_minimum_price,
       "lad_extra_cash_generated": ladder.lad_extra_cash_generated,
       "lad_realized_profit": ladder.lad_realized_profit,
-      "lad_initial_buy_quantity": convertToUnits(ladder.lad_initial_buy_quantity),
+      "lad_initial_buy_quantity": convertToUnits(ladder.lad_current_quantity),
       "lad_default_buy_sell_quantity": convertToUnits(newD),
       "lad_target_price": convertToCurrency(newT),
       "lad_minimum_price": 0,
