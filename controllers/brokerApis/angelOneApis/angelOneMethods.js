@@ -13,7 +13,7 @@ const { Op, Sequelize } = require("sequelize");
 const moment = require("moment");
 const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
 const TradingService = require("../../../broker/tradingService");
-const DatabaseInterfaceVersion2 = require("../../../broker/brokerInterfaceVersion2");
+
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
@@ -942,16 +942,15 @@ const getUserIdsWithOpenOrders = async () => {
 const verifyOrderCancelledByBroker = async () => {
     try {
         console.log("In verifyOrderBookOfAllUser");
-        const DbInterface =  new DatabaseInterfaceVersion2()
-        const userIds = await DbInterface.getUserIdsWithOpenOrders();
+        const DbInterface =  new TradingService()
+        const userIds = await DbInterface.broker.getUserIdsWithOpenOrders();
 
         console.log("userIds__", userIds)
 
         if (userIds.length > 0) {
             for (const user_id of userIds) {
                 try {
-                    const DbInterface =  new DatabaseInterfaceVersion2()
-                    const openOrderList = await  DbInterface.fetchUserNormalOpenOrder(user_id, "REAL");
+                    const openOrderList = await  DbInterface.broker.fetchUserNormalOpenOrder(user_id, "REAL");
                     console.log("openOrderList__", openOrderList)
                     if (openOrderList.length > 0) {
                          const user = { broker: "Zerodha", userId: user_id }
@@ -973,10 +972,10 @@ const verifyOrderCancelledByBroker = async () => {
                             for (const order of openOrderList) {
                                 // check open order is cancelled by broker
                                 if (order_book_details_set.has(order.broker_uid)) {
-                                    const DbInterface =  new DatabaseInterfaceVersion2()
-                                    await DbInterface.handleCancelOrdersByBroker(order);
+                                   
+                                    await DbInterface.broker.handleCancelOrdersByBroker(order);
                                 } else {
-                                    await DbInterface.handleCancelOrdersByBroker(order);
+                                    await DbInterface.broker.handleCancelOrdersByBroker(order);
                                 }
                             }
                         }

@@ -14,10 +14,8 @@ const { convertToUnits } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
 const {
   fetchAllOpenOrder,
-  executeOrderForSimulation,
 } = require("../order/orderMethods");
 const { findPreviousTradeId } = require("./tradeMethods");
-const { createOrder } = require("../order/orderMethods");
 const { convertToCurrency } = require("../reuse/conversion");
 const { create_user_activity } = require("../activity/activityMethods");
 const nodemailer = require("../nodemailer");
@@ -35,6 +33,7 @@ const TradingService = require("../../broker/tradingService");
 const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 
 const { formatDate } = require("../../util/date.js");
+const { BrokerInterface } = require("../../broker/broker.js");
 
 /**
  * Fetch all unsettled trades for the logged-in user.
@@ -221,6 +220,7 @@ const fetchAllUnsettledTrades = async (req, res) => {
 };
 
 const replicateTradeController = async function (req, res) {
+  const {executeOrderForSimulation  } = require("../order/orderMethods.js")
   try {
     const { userId } = req;
     const trade_user_id = userId;
@@ -404,7 +404,8 @@ const replicateTradeController = async function (req, res) {
     if (ladderDetails.lad_trading_mode == "REAL") {
       buyOrderDetails = await createRealTradingOrder(buyOrderObject);
     } else {
-      buyOrderDetails = await createOrder(
+      const brokerInterface = new BrokerInterface();
+      buyOrderDetails = await brokerInterface.createOrder(
         buyOrderObject,
         ladderDetails.lad_trading_mode,
         res
@@ -523,6 +524,7 @@ const replicateTradeController = async function (req, res) {
 };
 
 const reduceTradeController = async function (req, res) {
+    const {executeOrderForSimulation  } = require("../order/orderMethods.js")
   try {
     const { userId } = req;
     const trade_user_id = userId;
@@ -724,7 +726,8 @@ const reduceTradeController = async function (req, res) {
     if (ladderDetails.lad_trading_mode == "REAL") {
       sellOrderDetails = await createRealTradingOrder(sellOrderObject);
     } else {
-      sellOrderDetails = await createOrder(
+      const brokerInterface = new BrokerInterface();
+      sellOrderDetails = await brokerInterface.createOrder(
         sellOrderObject,
         ladderDetails.lad_trading_mode,
         res

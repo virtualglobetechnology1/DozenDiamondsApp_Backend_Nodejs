@@ -79,6 +79,7 @@ const {
   getOtpFromRedis,
   gradedLogicQueue,
   getGradedOrderFromRedis,
+  realOrderQueue,
 } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
 const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
@@ -121,6 +122,7 @@ const {
   scheduleUpdateOfTickerListInDBCron,
 } = require("./controllers/cronScheduler/updateTickerListDB");
 const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
+const { handleZerodhaRealTimeOrder } = require("./controllers/websocket/zerodhaWebSocket/zerodhaWebSocketMethod");
 
 
 app.use(express.json());
@@ -391,6 +393,22 @@ cron.schedule("* 10 * * *", runSubscriptionExpiryNotification, {
 //     timezone: "Asia/Kolkata",
 // })
 
+realOrderQueue.process("orderJob",async(job)=>{
+  try {
+    const { order_id } = job.data;
+    console.log("realOrderQueue",order_id)
+    // handleZerodhaRealTimeOrder(165312)
+          // handleZerodhaRealTimeOrder(order_id,job)
+       console.log(`✅ Finished processing order_id: ${order_id}`);
+     } catch (error) {
+      console.error("❌ Error processing job:", error);
+    throw error; 
+     }
+})
+
+
+
+
 
 notificationQueue.process("notification", async (job) => {
   try {
@@ -536,6 +554,9 @@ gradedLogicQueue.process(async (job) => {
   }
 });
 
+
+  // handleZerodhaRealTimeOrder(165200)
+
 // changeTimeToRecoverInLadder();
 setInterval(addDeviceLog, intervalForSocketData);
 setInterval(addPlatformActiveLog, intervalForSocketData);
@@ -547,8 +568,8 @@ app.get("/", function (req, res) {
 
 cronJobs();
 // initializeFunctionsForRealTradingWhenServerRestart();
-initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
-cronSchedulerToUpdatePreviousClosePriceOfTicker();
+// initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
+// cronSchedulerToUpdatePreviousClosePriceOfTicker();
 
 server.on("upgrade", (request, socket, head) => {
   const pathname = new URL(request.url, `http://${request.headers.host}`)

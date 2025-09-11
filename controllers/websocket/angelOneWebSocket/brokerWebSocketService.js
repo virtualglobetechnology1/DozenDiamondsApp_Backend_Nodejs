@@ -1,7 +1,6 @@
-const TradingService = require('../../../broker/tradingService');
+
 const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
-const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
 const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder } = require('./brokerWebSocketMethods');
 const { convertToCurrency, convertToUnits } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
@@ -17,7 +16,8 @@ const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesM
 const { create_user_activity } = require('../../activity/activityMethods');
 const { fetchOrderDetailsbyUniqueID } = require('../panchPaisaWebSocket/brokerWebSocketMethod');
 const { waitFor5PaisaRejectionReason } = require('../panchPaisaWebSocket/brokerWebSocketController');
-const  DatabaseInterfaceVersion2  = require('../../../broker/brokerInterfaceVersion2');
+// const  DatabaseInterfaceVersion2  = require('../../../broker/brokerInterfaceVersion2');
+const TradingService = require('../../../broker/tradingService');
 
 
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
@@ -60,6 +60,8 @@ function adjustOrderPrice(orderObject) {
 
 const createRealTradingOrder = async (orderObject, options = {}) => {
     const { orderQueue } = require('../../../checkQueue');
+    const { verifyOrderBookOfUser } = require('../../brokerApis/angelOneApis/angelOneMethods')
+     const TradingService = require('../../../broker/tradingService');
     try {
         let isInitialBuy = false;
         if (options.isInitialBuy && options.isInitialBuy == true) {
@@ -82,12 +84,12 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             duplicateOrderList.push(orderObject);
         } else {
             console.log("Going in angelOneWebsocketOrderStatus");
-            adjustOrderPrice(orderObject);
+            this.adjustOrderPrice(orderObject);
            
 
-            await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
+            // await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
 
-            const message = await verifyOrderBookOfUser(orderObject.order_user_id);
+            // const message = await verifyOrderBookOfUser(orderObject.order_user_id);
 
             // before creating new order clear timeOut if there is any close socket connection exist
             if (userSockets[orderObject.order_user_id]?.closeSocketTimeout) {
@@ -95,7 +97,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 clearTimeout(previousCloseSocketTimeout);
             }
 
-            const response = await traTradingService.placeOrder(orderObject, options);
+            const response = await this.placeOrder(orderObject, options);
             // const response = await angelOnePlaceOrder(createAngelOnePlaceOrderObject(orderObject, options), orderObject);
 
             console.log("response from angelOnePlaceOrder", response);
@@ -103,7 +105,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 orderObject.broker_order_id = response.data.orderid;
                 orderObject.broker_uid = response.data.uniqueorderid;
                 // const placeOrderDetails = await traTradingService.getOrderDetails({ broker_uid: response.data.uniqueorderid });
-                  const placeOrderDetails = await traTradingService.getOrderDetails(orderObject);
+                  const placeOrderDetails = await this.getOrderDetails(orderObject);
                 // const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
                 console.log("placeOrderDetails", placeOrderDetails);
 
@@ -111,14 +113,14 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
                     if(user.broker == "5PAISA"){
                         console.log("1599999")
-                      const DbInterface = new DatabaseInterfaceVersion2();
+                      const DbInterface = new TradingService();
                         const orderDetails = await DbInterface.fetchOrderDetailsbyUniqueID(String(response.data.uniqueorderid))
                         console.log("orderDetail161", orderDetails)
                         orderObject.order_id = orderDetails.order_id;
                          createOrderList.push(orderDetails);
                     }else{
                         console.log("response.data.orderid1118",response.data.orderid)
-                        const DbInterface = new DatabaseInterfaceVersion2();
+                        const DbInterface = new TradingService();
                     const orderDetails = await DbInterface.fetchOrderDetailsByBrokerOrderId(String(response.data.orderid));
                     console.log("orderDetails",orderDetails)
                     orderObject.order_id = orderDetails.order_id;
@@ -129,7 +131,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                     if(user.broker == "5PAISA"){
                         const reason = await waitFor5PaisaRejectionReason(orderObject.order_user_id, response.data.uniqueorderid);
                         console.log("reason118", reason);
-                         const DbInterface = new DatabaseInterfaceVersion2();
+                         const DbInterface = new TradingService();
                         const orderDetails = await DbInterface.fetchOrderDetailsbyUniqueID(response.data.uniqueorderid)
                         console.log("orderDetail172", orderDetails)
                         orderObject.order_id = orderDetails.order_id;
@@ -143,7 +145,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                         }
 
                     }else{
-                         const DbInterface = new DatabaseInterfaceVersion2();
+                         const DbInterface = new TradingService();
                     const orderDetails = await DbInterface.fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
                     // If reason is ckt limit
@@ -172,7 +174,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                     removeOnComplete: true,
                 }); // 5 min delay
             }
-             const DbInterface = new DatabaseInterfaceVersion2();
+             const DbInterface = new TradingService();
             await DbInterface.updateCountFieldsInAccountTbl(
                 orderObject.order_user_id,
                 orderObject.order_trading_mode
@@ -699,6 +701,7 @@ const reduceOrderExtremeOrderNotExecuted = async (orderObject) => {
 }
 
 const cancelRealOrder = async (orderToCancel) => {
+    const { cancelOrderAndOrderTradesFromDb } = require("../../brokerApis/angelOneApis/angelOneMethods")
     try {
         if (orderToCancel && orderToCancel.broker_uid) {
             const user = {
@@ -706,7 +709,7 @@ const cancelRealOrder = async (orderToCancel) => {
                 userId: orderToCancel.order_user_id,
             };
             const traTradingService = new TradingService(user);
-            const orderStatusResponse = await traTradingService.getOrderDetails(
+            const orderStatusResponse = await traTradingService.broker.getOrderDetails(
                 orderToCancel
             );
 
@@ -717,7 +720,7 @@ const cancelRealOrder = async (orderToCancel) => {
             } else {
                 const brokerOrderId = orderStatusResponse.orderid;
                 if (brokerOrderId == orderToCancel.broker_order_id) {
-                    const cancelOrderResponse = await traTradingService.cancelOrder(
+                    const cancelOrderResponse = await traTradingService.broker.cancelOrder(
                         orderToCancel
                     );
                     if (cancelOrderResponse.status == true) {
@@ -725,7 +728,7 @@ const cancelRealOrder = async (orderToCancel) => {
                     }
                 } else {
                     orderToCancel.broker_order_id = brokerOrderId;
-                    const cancelOrderResponse = await traTradingService.cancelOrder(
+                    const cancelOrderResponse = await traTradingService.broker.cancelOrder(
                         orderToCancel
                     );
                     console.log(cancelOrderResponse, "cancelOrderResponse8142")
@@ -744,7 +747,7 @@ const cancelRealOrder = async (orderToCancel) => {
         console.error("Here is the error from the cancelRealOrder in brokerWebSocketService: ", error);
     }
 };
-// const DbInterface = new DatabaseInterfaceVersion2();
+// const DbInterface = new TradingService();
 // await DbInterface.fetchOrderDetailsByBrokerOrderId("1963510209242734592")
 module.exports = {
     createRealTradingOrder,

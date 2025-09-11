@@ -28,14 +28,14 @@ const genericCancelOrderDTO = ({
     return { status , message , errorcode ,data};
 }
 
-const genericOrderBookDTO = ({
-    status = false,
-    message = "",
-    errorcode = "",
-    data = []
-}) => {
-    return {status , message , errorcode , data}
-}
+// const genericOrderBookDTO = ({
+//     status = false,
+//     message = "",
+//     errorcode = "",
+//     data = []
+// }) => {
+//     return {status , message , errorcode , data}
+// }
 
 const genericOrderStatus = ({
     status = false,
@@ -99,7 +99,14 @@ const genericOrderStatusDTO = ({
 }) => {
     return { status , message , errorcode , data}
 }
-module.exports = { genericGTTGetOrderDTO ,genericPlaceOrderDTO ,genericModifyOrderDTO ,genericCancelOrderDTO ,genericOrderBookDTO ,genericOrderStatus ,genericGTTPlaceOrderDTO ,genericGTTModifyOrderDTO , genericGTTCancelOrderDTO , genericFundAndMarginDTO , genericOrderStatusDTO}
+
+
+const genericOrderBookDTO = ({
+    data = []
+}) => {
+    return data
+}
+module.exports = { genericGTTGetOrderDTO ,genericOrderBookDTO ,genericPlaceOrderDTO ,genericModifyOrderDTO ,genericCancelOrderDTO ,genericOrderBookDTO ,genericOrderStatus ,genericGTTPlaceOrderDTO ,genericGTTModifyOrderDTO , genericGTTCancelOrderDTO , genericFundAndMarginDTO , genericOrderStatusDTO}
 
 
 

@@ -20,10 +20,7 @@ const {
   InternalServerError,
   UnauthorizedError,
 } = require("../errorhandler/responseHandler");
-const {
-  cancelRealOrder,
-  cancelGTTRealOrder,
-} = require("../order/orderMethods");
+
 const { convertToUnits } = require("../reuse/conversion");
 const {
   createRealTradingOrder,
@@ -249,6 +246,10 @@ const toggleTradingMode = async (req, res) => {
 // CDSL and NSDL
 const authenicationCDSLNSDL = async (req, res) => {
   let code = 500;
+  const {
+  cancelRealOrder,
+  cancelGTTRealOrder,
+} = require("../order/orderMethods");
   try {
     const { nsdl_csdl_status } = req.body;
 

@@ -3,23 +3,7 @@ const {
 } = require("../../models/ladder/ladderModels");
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods");
 const { dd_orders } = require("../../models/order/orderModel.js");
-const {
-  executeOrderForSimulation,
-  createOrder,
-  updateOrderStatusParameters,
-  updateOrderPerformanceParameters,
-  updateLadderRecentOrderAndPrevNextParameters,
-  fetchAllOpenOrderOfByLadId,
-  handleLimitOrders,
-  cancelRealOrder,
-  cancelGTTRealOrder,
-  cancelSimulatedOrder,
-  updateNumberOfTradesCountOfLadder,
-  createSellOrderTradeRelation,
-  createBuyOrderTradeRelation,
-  modifyRealCashHoldingOrder,
-  updateCumulativeExtraCashGenerated,
-} = require("./orderMethods.js");
+
 const ladder = require("../../validation/ladder.js");
 const { Op } = require("sequelize");
 // const { modifyLadder } = require("../ladder/ladderMethods.js");
@@ -87,6 +71,7 @@ const {
 } = require("../websocket/angelOneWebSocket/brokerWebSocketService.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
 const { setAddCashValue, getAddCashValue, deleteAddCashValue } = require("../../checkQueue.js");
+const { BrokerInterface } = require("../../broker/broker.js");
 
 const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
   try {
@@ -147,6 +132,8 @@ const executePartialSellOrder = async (
   time,
   res
 ) => {
+
+  const { cancelRealOrder ,cancelGTTRealOrder ,cancelSimulatedOrder ,createSellOrderTradeRelation ,modifyRealCashHoldingOrder} = require("../order/orderMethods.js")
   try {
     console.log(
       "executePartialBuyOrder",
@@ -207,7 +194,7 @@ const executePartialSellOrder = async (
 
       if (!orderDetails) {
         const currentFutureStockToBuy = convertToUnits(ladderDetails.future_stock_to_buy);
-        const ladderData = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity", "lad_current_quantity","lad_initial_buy_price","lad_initial_buy_quantity"], raw: true });
+        const ladderData = await dd_ladders_implementation.findByPk(lad_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity", "lad_current_quantity", "lad_initial_buy_price", "lad_initial_buy_quantity"], raw: true });
         const currentStockOwn = convertToUnits(ladderData.lad_current_quantity);
 
         const averagePurchasePrice = (convertToCurrency(ladderData.lad_initial_buy_price) - (currentStockOwn - convertToUnits(ladderData.lad_initial_buy_quantity)) * convertToCurrency(new_step_size) / convertToUnits(new_order_size)) / 2;
@@ -370,7 +357,8 @@ const executePartialSellOrder = async (
           );
         } else {
           //create order
-          sellOrderDetails = await createOrder(
+          const brokerInterface = new BrokerInterface()
+          sellOrderDetails = await brokerInterface.createOrder(
             sellOrderObject,
             ladderDetails.lad_trading_mode,
           );
@@ -462,6 +450,7 @@ const executePartialBuyOrder = async (
   time,
   res
 ) => {
+  const { createRealCashHoldingOrder ,cancelRealOrder ,cancelGTTRealOrder,cancelSimulatedOrder ,createBuyOrderTradeRelation } = require("../order/orderMethods.js")
   try {
     const user_id = lad_user_id;
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -501,7 +490,12 @@ const executePartialBuyOrder = async (
           order_status: "OPEN",
           order_ladder_id: lad_id,
           order_trading_mode: ladderDetails.lad_trading_mode,
-          order_follow_up: "Buy&Sell",
+          [Op.or]: [
+            { order_follow_up: "PARTIAL_NO_FOLLOW_UP" },
+            { order_follow_up: "Buy&Sell" },
+            { order_follow_up: "ADD_CASH" },
+            { order_follow_up: "Cash_holding_order" },
+          ],
           isDeletedOrders: false,
         },
         raw: true,
@@ -552,7 +546,7 @@ const executePartialBuyOrder = async (
         const currentTime = new Date();
         const newCashAllocated = convertToCurrency(ladderDetails.lad_cash_allocated) + (convertToUnits(calculatedAddCashValues.newX) * convertToCurrency(currentPrice));
         const k = convertToCurrency(calculatedAddCashValues.newTargetPrice) / convertToCurrency(calculatedAddCashValues.newInitialBuyPrice);
-        const na = convertToUnits(calculatedAddCashValues.newCurrentQuantity);
+        const na = convertToCurrency(calculatedAddCashValues.newNumberOfStepsAbove);
         const nb = convertToCurrency(currentPrice) / convertToCurrency(ladderDetails.lad_step_size);
 
         const createLadderObject = {
@@ -623,17 +617,17 @@ const executePartialBuyOrder = async (
         );
 
         await dd_trades.update(
-          { trade_ladder_id: ladderDetails.lad_id },
+          { trade_ladder_id: newLadderDetails.lad_id },
           {
             where: {
-              trade_ladder_id: newLadderDetails.lad_id,
+              trade_ladder_id: ladderDetails.lad_id,
               trade_status: "UNSETTLED",
             },
             raw: true,
           }
         );
 
-        let buyOrderObject = {
+        const buyOrderObject = {
           order_type: "BUY",
           order_status: "OPEN",
           order_user_id: user_id,
@@ -661,6 +655,38 @@ const executePartialBuyOrder = async (
         let buyOrderDetails;
         const addCashKey = `addCash-${newLadderDetails.lad_id}`;
         if (newLadderDetails.lad_trading_mode == "REAL") {
+          const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } =
+            cashHoldingOrder(
+              convertToCurrency(newLadderDetails.lad_cash_needed),
+              convertToCurrency(newLadderDetails.lad_initial_buy_price)
+            );
+          const buyHoldingOrderObject = {
+            order_type: "BUY",
+            order_status: "OPEN",
+            order_ladder_name: newLadderDetails.lad_name,
+            order_user_id: user_id,
+            order_position_id: buyOrderObject.order_position_id,
+            order_ladder_id: buyOrderObject.order_ladder_id,
+            order_automated: 1,
+            order_open_price: actualLowerBuyOrderPrice,
+            order_trading_mode: buyOrderObject.order_trading_mode,
+            order_units: unitsToBuyAtLowerPrice,
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: buyOrderObject.order_exchange,
+            order_ticker_id: buyOrderObject.order_ticker_id,
+            order_stock_name: buyOrderObject.order_stock_name,
+            previous_ladder_order_id: null,
+            order_follow_up: "Cash_holding_order",
+            cumulative_executed_orders: 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+          };
+
+          await createRealCashHoldingOrder(buyHoldingOrderObject);
+
           let type = `Open Order`;
           let jsonData = {};
           buyOrderDetails = await createRealTradingOrder(
@@ -684,7 +710,8 @@ const executePartialBuyOrder = async (
           );
           await setAddCashValue(addCashKey, cashAdded, convertToCurrency(calculatedAddCashValues.cashToBeReturned));
         } else {
-          buyOrderDetails = await createOrder(
+          const brokerInterface = new BrokerInterface()
+          buyOrderDetails = await brokerInterface.createOrder(
             buyOrderObject,
             newLadderDetails.lad_trading_mode,
           );
@@ -768,6 +795,14 @@ const executeOrderForFomoBuySellOrder = async (
   tradingMode,
   isInitialBuy
 ) => {
+
+  const { updateOrderStatusParameters,
+    updateOrderPerformanceParameters,
+    updateLadderRecentOrderAndPrevNextParameters,
+    handleLimitOrders,
+    updateNumberOfTradesCountOfLadder,
+    updateCumulativeExtraCashGenerated,
+  } = require("../order/orderMethods.js")
   try {
     let rejectedOrders = [];
     for (const orderObject of orderList) {
@@ -1460,6 +1495,12 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
   isInitialBuy,
   brokerOrderDetails
 ) => {
+  const { updateOrderStatusParameters,
+    updateLadderRecentOrderAndPrevNextParameters,
+    fetchAllOpenOrderOfByLadId,
+    handleLimitOrders,
+    updateNumberOfTradesCountOfLadder,
+  } = require("../order/orderMethods.js")
   try {
     let rejectedOrders = [];
 

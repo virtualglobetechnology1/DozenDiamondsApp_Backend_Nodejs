@@ -1,3 +1,4 @@
+const { Redis } = require("ioredis");
 const { dd_broker } = require("../../../models/broker/brokerModel")
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel")
 const { dd_user_configurations } = require("../../../util/associations")
@@ -5,20 +6,24 @@ const { ZERODHA_LOGIN_URL } = require("./zerodhaApiConstant")
 const { KiteConnect } = require('kiteconnect')
 const ShortUniqueId = require("short-unique-id");
 const { InternalServerError, BadRequestError } = require("../../errorhandler/responseHandler")
-
+const { redisOptions } = require("../../../util/redisConfig");
 const { dd_orders } = require("../../../models/order/orderModel")
 const dd_zerodha_order_book = require("../../../models/ZerodhaOrderBook/zerodhaOrderBook")
-const { token } = require("morgan")
+const moment = require("moment");
+
+const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
+const { Op } = require("sequelize");
+const { convertToCurrency } = require("../../reuse/conversion");
 const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
+const redis = new Redis(redisOptions);
 
 const saveCredsToDB = async (id, apiKey, apiSecret) => {
-
     const isBrokerPresent = await dd_broker.findOne({
         where: {
             reg_id: id,
             broker_name: "Zerodha"
         }
-    })
+    });
 
     if (!isBrokerPresent) {
         const brokerDetail = await dd_broker.create({
@@ -28,28 +33,27 @@ const saveCredsToDB = async (id, apiKey, apiSecret) => {
                 api_key: apiKey,
                 api_secret: apiSecret
             }
-        })
-        return brokerDetail.broker_id
+        });
+        return brokerDetail.broker_id;
     } else {
-        const current = isBrokerPresent.broker_api_credentials || {}
-        console.log("Current API Key: ", current)
-        const credsChanged = current.api_key !== apiKey || current.api_secret !== apiSecret
-
-        if (credsChanged) {
-            await dd_broker.update({
+        await dd_broker.update(
+            {
                 broker_api_credentials: {
                     api_key: apiKey,
                     api_secret: apiSecret
-                },
+                }
+            },
+            {
                 where: {
                     reg_id: id,
                     broker_name: "Zerodha"
                 }
-            })
-        }
-        return isBrokerPresent.broker_id
+            }
+        );
+        return isBrokerPresent.broker_id;
     }
-}
+};
+
 
 const generateLoginUrl = async (broker_id) => {
     const broker = await dd_broker.findByPk(broker_id)
@@ -125,8 +129,8 @@ const ZERODHA_HEADER = (api_key, access_token) => {
 
 const zerodhaPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
-        console.log("orderObject__", orderObject);
-        const requiredFields = ["tradingsymbol", "exchange", "transaction_type", "order_type", "quantity", "user_id", "price", "trigger_price", "product", "disclosed_quantity", "validity"]
+        console.log("orderObject__", orderObject, placeOrderObject);
+        const requiredFields = ["tradingsymbol", "exchange", "transaction_type", "order_type", "quantity", "user_id", "Price", "trigger_price", "product", "disclosed_quantity", "validity"]
 
         const orderFields = Object.keys(placeOrderObject);
 
@@ -139,12 +143,11 @@ const zerodhaPlaceOrder = async (placeOrderObject, orderObject) => {
             );
         }
 
-        const { tradingsymbol, exchange, transaction_type, order_type, quantity, user_id, price, trigger_price, disclosed_quantity, validity, product } = placeOrderObject;
-
+        const { tradingsymbol, exchange, transaction_type, order_type, quantity, user_id, Price, trigger_price, disclosed_quantity, validity, product } = placeOrderObject;
 
         const remoteOrderId = uid.rnd();
-
-
+        
+        
         const payload = {
             tradingsymbol: tradingsymbol,
             exchange: exchange,
@@ -152,34 +155,59 @@ const zerodhaPlaceOrder = async (placeOrderObject, orderObject) => {
             order_type: order_type,
             quantity: quantity,
             product: product,
-            price: price,
+            price: Price,
             trigger_price: trigger_price,
             disclosed_quantity: disclosed_quantity,
             validity: validity,
-            tag: remoteOrderId
+            tag: remoteOrderId,
         }
+        console.log(placeOrderObject,payload, "placeOrderObject")
 
         const kc = await getKiteInstance(user_id);
 
-        const response = await kc.placeOrder(variety, payload);
+        const response = await kc.placeOrder("amo", payload);
 
         console.log("Order Response156: ", response);
-        if (!response.ok) {
-            throw new InternalServerError(`Error: ${response.statusText}`);
-        }
 
-        orderObject.order_broker_id = response.order_id;
-        orderObject.broker_uid = remoteOrderId;
 
-        const order = await dd_orders.create(orderObject);
-        console.log("Created Zerodha Order", order)
-        if (!orderObject.order_original_id) {
-            await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
-        }
+
+        const allOrders = await kc.getOrders()
+        const orderStatus = allOrders.find(o => o.order_id === response.order_id)
+        console.log("orderStatus176", orderStatus, orderStatus.status)
         return {
             ...response,
-            remoteOrderId: remoteOrderId
-        };
+            remoteOrderId: remoteOrderId,
+            status:orderStatus.status
+        }
+
+        // if (orderStatus.status == "COMPLETE") {
+        //     const ladderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id)
+        //     const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
+        //     await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode)
+        // } else {
+        //     console.log("Order not executed, pushing to Redis...");
+
+        //     // const orderBook = "orderbook";
+        //     // const stockName = tradingsymbol;
+        //     // const upperCaseOrderType = transaction_type.toUpperCase();
+
+        //     // const orderKey = `${orderBook}:${stockName}:${exchange}:${upperCaseOrderType}`;
+        //     // const twoDigitPrice = convertToCurrency(parseFloat(Price).toFixed(2));
+
+        //     // const redisOutput = await redis.zadd(
+        //     //     orderKey,
+        //     //     twoDigitPrice,
+        //     //     order.order_id
+        //     // );
+
+        //     // console.log("Pushed to Redis:", redisOutput, orderKey);
+        //     return {
+        //         ...response,
+        //         remoteOrderId: remoteOrderId,
+        //         status: "PENDING"
+        //     };
+        // }
+
 
 
     } catch (error) {
@@ -217,10 +245,16 @@ const zerodhaIndividualOrderStatus = async (orderId, userID) => {
     try {
 
         const kc = await getKiteInstance(userID);
-        const responseData = await kc.getOrders(orderId);
-        const orderDetails = responseData.find(order => order.order_id === orderId);
+        console.log("kc249", orderId, userID)
+        const responseData = await kc.getOrders();
+        console.log("responseData", responseData)
+        const orderDetails = responseData.find(
+            (o) => String(o.order_id) === String(orderId)
+        );
+
+        console.log("orderDetails256", orderDetails)
         if (!orderDetails) {
-            throw new InternalServerError(`Order with ID ${orderId} not found`);
+            // throw new BadRequestError(`Order with ID ${orderId} not found`);
         }
 
         return orderDetails;
@@ -290,6 +324,9 @@ const getZerodhaOrderBook = async (userId) => {
     }
 }
 
+
+
+
 const zerodhaCreateGTTOrder = async (gttOrderObject, orderObject) => {
     try {
         console.log("gttOrderObject__", gttOrderObject);
@@ -326,11 +363,9 @@ const zerodhaCreateGTTOrder = async (gttOrderObject, orderObject) => {
 
         const response = await kc.placeGTT(gttPayload);
         console.log("GTT Order Response 307:", response);
-        if (!response.ok) {
-            throw new InternalServerError(`Error: ${response.statusText}`);
-        }
 
-        orderObject.order_broker_id = response?.trigger_id;
+
+        // orderObject.broker_gtt_id = response?.trigger_id;
         return response;
 
     } catch (error) {
@@ -378,14 +413,12 @@ const zerodhaModifyGTTOrder = async (modifyOrderObject, orderObject) => {
 
         const response = await kc.modifyGTT(trigger_id, gttPayload);
         console.log("Zerodha Modify GTT Order Response: ", response);
-        if (!response.ok) {
-            throw new InternalServerError(`Error: ${response.statusText}`);
-        }
-        if (orderObject) {
-            orderObject.order_broker_id = response.trigger_id;
-            await dd_orders.create(orderObject);
-            return response;
-        }
+        return response;
+        // if (orderObject) {
+        //     orderObject.broker_gtt_id = response.trigger_id;
+        // await dd_orders.create(orderObject);
+        //     return response;
+        // }
 
     } catch (error) {
         console.error("Error Modify GTT:", error.response?.data || error.message);
@@ -633,6 +666,7 @@ const getZerodhaLiveMarketData = async (req_body, user_id) => {
         const instruments = exchangeTokens.map(token => `${token.exchange}:${token.tradingsymbol}`)
 
         const responseData = await kc.getQuote(instruments);
+        console.log("responseData", responseData)
 
         const formattedData = instruments.map(inst => ({
             instruments: inst,
@@ -682,25 +716,7 @@ const getZerodhaLTPData = async (requestData, userId) => {
         throw error;
     }
 }
-// (async () => {
-//   try {
-//     const orderId = "250812000870305";
-//     const variety = "8261"; // double-check if this is actually a variety or exchange order ID
-//     const response = await zerodhaIndividualOrderStatus(orderId, variety);
 
-//     console.log("Zerodha Order Status Response: ", response);
-
-//     // ✅ Validate expected structure
-//     if (!response || !response.status) {
-//       console.error("❌ Invalid response format:", response);
-//     } else {
-//       console.log(`✅ Order status for ${orderId}: ${response.status}`);
-//     }
-
-//   } catch (error) {
-//     console.error("❌ Error while fetching order status:", error);
-//   }
-// })();
 
 module.exports = {
     saveCredsToDB,

@@ -105,17 +105,15 @@ const {
   updateOrderRelationParameters,
   checkOrderStatusParameter,
 } = require("./orderUpdateMethods.js");
-const {
-  angelOneModifyRuleMethod,
-  cancelOrderAndOrderTradesFromDb,
-  cancelOrderAndOrderTradesDueToSubscription,
-} = require("../brokerApis/angelOneApis/angelOneMethods.js");
+// const {
+  
+//   cancelOrderAndOrderTradesFromDb,
+//   cancelOrderAndOrderTradesDueToSubscription,
+// } = require("../brokerApis/angelOneApis/angelOneMethods.js");
 const { sequelizeInstance } = require("../../util/database.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
-const TradingService = require("../../broker/tradingService.js");
-const {
-  createRealTradingOrder,
-} = require("../websocket/angelOneWebSocket/brokerWebSocketService.js");
+
+
 const {
   addOrderInRedisOrderBook,
   removeOrderFromRedisOrderBook,
@@ -132,6 +130,8 @@ const {
 const { getLatestStockPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods.js");
 const { panchPaisaModifyVTTOrder } = require("../brokerApis/5paisaApis/5paisaAPiMethod.js");
 const { options } = require("joi");
+const { createRealTradingOrder } = require("../orderExecution/orderExecutionMethod.js");
+const { BrokerInterface } = require("../../broker/broker.js");
 
 
 
@@ -370,7 +370,8 @@ const handleLimitOrders = async (
     if (orderDetails.order_trading_mode == "REAL") {
       sellOrderDetails = await createRealTradingOrder(sellOrderObject);
     } else {
-      sellOrderDetails = await createOrder(
+       const brokerInterface = new BrokerInterface()
+      sellOrderDetails = await brokerInterface.createOrder(
         sellOrderObject,
         orderDetails.order_trading_mode
       );
@@ -442,7 +443,8 @@ const handleLimitOrders = async (
     if (orderDetails.order_trading_mode == "REAL") {
       buyOrderDetails = await createRealTradingOrder(buyOrderObject);
     } else {
-      buyOrderDetails = await createOrder(
+      const brokerInterface = new BrokerInterface()
+      buyOrderDetails = await brokerInterface.createOrder(
         buyOrderObject,
         orderDetails.order_trading_mode
       );
@@ -2406,7 +2408,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             order_unsettled_trade_units: 0,
             order_lad_unsold_stocks_cash_gain: 0.0,
           };
-          const buyOrder = await createOrder(
+          const brokerInterface = new BrokerInterface()
+          const buyOrder = await brokerInterface.createOrder(
             buyOrderObject,
             orderDetails.order_trading_mode
           );
@@ -2729,8 +2732,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             order_unsettled_trade_units: 0,
             order_lad_unsold_stocks_cash_gain: 0.0,
           };
-
-          const sellOrder = await createOrder(
+           const brokerInterface =  new BrokerInterface()
+          const sellOrder = await brokerInterface.createOrder(
             sellOrderObject,
             orderDetails.order_trading_mode
           );
@@ -3379,7 +3382,11 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
       previous_ladder_order_id: orderObject.order_id,
     };
 
-    const sellOrderDetails = await createOrder(
+        
+      const brokerInterface = new BrokerInterface()
+    
+  
+    const sellOrderDetails = await brokerInterface.createOrder(
       sellOrderObject,
       sellOrderObject.order_trading_mode
     );
@@ -3420,8 +3427,7 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
       order_stock_name: ladderDetails.lad_ticker,
       previous_ladder_order_id: orderObject.order_id,
     };
-
-    const buyOrderDetails = await createOrder(
+    const buyOrderDetails = await brokerInterface.createOrder(
       buyOrderObject,
       buyOrderObject.order_trading_mode
     );
@@ -4494,7 +4500,8 @@ const handleExecutionOfReplicateTradeOrder = async (
       if (orderObject.order_trading_mode == "REAL") {
         sellOrderDetails = await createRealTradingOrder(sellOrderObject);
       } else {
-        sellOrderDetails = await createOrder(
+         const brokerInterface = new BrokerInterface()
+        sellOrderDetails = await brokerInterface.createOrder(
           sellOrderObject,
           sellOrderObject.order_trading_mode
         );
@@ -5218,24 +5225,6 @@ const handleExecutionOfModifyTargetOrder = async (
         raw: true,
       });
 
-      const totalQty = convertToUnits(ladderDetails.lad_current_quantity) + convertToUnits(order.units);
-      const stepSize = convertToCurrency(ladderDetails.lad_step_size);
-      const modifiedTargetPrice = convertToCurrency(ladderDetails.lad_target_price);
-      const d = Math.ceil((totalQty) / (modifiedTargetPrice - convertToCurrency(order.price)) * stepSize)
-      const na = totalQty / d;
-      const newStepSize = (modifiedTargetPrice - convertToCurrency(order.price)) / na;
-      const nb = Math.floor(convertToCurrency(order.price) / newStepSize);
-      const i = convertToUnits(ladderDetails.lad_initial_buy_quantity) + convertToUnits(order.units);
-
-      const ladderUpdateObject = {
-        lad_step_size: newStepSize,
-        lad_default_buy_sell_quantity: d,
-        lad_num_of_steps_above: na,
-        lad_num_of_steps_below: nb,
-        lad_initial_buy_quantity: i,
-      }
-
-      await dd_ladders_implementation.update(ladderUpdateObject, { where: { lad_id: ladderDetails.lad_id } });
       ladderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true })
       await create_user_activity(
         `${orderDetails.order_stock_name} BUY Order Executed.`,
@@ -5264,7 +5253,7 @@ const handleExecutionOfModifyTargetOrder = async (
         res
       );
 
-      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, d, ladderDetails.lad_step_size, order.units, orderDetails.order_ladder_id, true);
+      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(order.price, ladderDetails.lad_default_buy_sell_quantity, ladderDetails.lad_step_size, order.units, orderDetails.order_ladder_id, true);
 
       await create_user_activity(
         `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
@@ -5579,24 +5568,6 @@ const handleExecutionOfModifyTargetOrder = async (
         res
       );
 
-      const totalQty = convertToUnits(ladderDetails.lad_current_quantity) + convertToUnits(order.units);
-      const stepSize = convertToCurrency(ladderDetails.lad_step_size);
-      const modifiedTargetPrice = convertToCurrency(ladderDetails.lad_target_price);
-      const d = Math.ceil((totalQty) / (modifiedTargetPrice - convertToCurrency(order.price)) * stepSize)
-      const na = totalQty / d;
-      const newStepSize = (modifiedTargetPrice - convertToCurrency(order.price)) / na;
-      const nb = Math.floor(convertToCurrency(order.price) / newStepSize)
-      const i = convertToUnits(ladderDetails.lad_initial_buy_quantity) + convertToUnits(order.units);
-
-      const ladderUpdateObject = {
-        lad_step_size: newStepSize,
-        lad_default_buy_sell_quantity: d,
-        lad_num_of_steps_above: na,
-        lad_num_of_steps_below: nb,
-        lad_initial_buy_quantity: i,
-      }
-
-      await dd_ladders_implementation.update(ladderUpdateObject, { where: { lad_id: ladderDetails.lad_id } });
       ladderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true })
 
       const cashGain = await calculateCashGain(
@@ -5878,6 +5849,7 @@ const executeOrderForSimulation = async (
   tradingMode,
   recursion = false
 ) => {
+ 
   try {
     console.log("orderList111", orderList);
     console.log("isInitialBuy", isInitialBuy);
@@ -7794,8 +7766,8 @@ const executeOrderForSimulation = async (
               order_unsettled_trade_units: 0,
               order_lad_unsold_stocks_cash_gain: 0.0,
             };
-
-            const buyOrderDetails = await createOrder(
+           const brokerInterface = new BrokerInterface()
+            const buyOrderDetails = await brokerInterface.createOrder(
               buyOrderObject,
               orderObject.order_trading_mode
             );
@@ -8076,6 +8048,11 @@ const cancelSimulatedOrderOfLadder = async (ladderId, tradingMode, res) => {
 };
 
 const cancelRealOrder = async (orderToCancel) => {
+  const {
+  
+  cancelOrderAndOrderTradesFromDb,
+  cancelOrderAndOrderTradesDueToSubscription,
+} = require("../brokerApis/angelOneApis/angelOneMethods.js");
   try {
     console.log("orderToCancel",orderToCancel)
     if (orderToCancel && orderToCancel.broker_uid) {
@@ -8303,6 +8280,7 @@ const recreateRealOrdersDueToSubscription = async (userId) => {
 }
 
 const createRealCashHoldingOrder = async (orderObject) => {
+  const TradingService = require("../../broker/tradingService.js");
   try {
     console.log("In cash holding order");
 
@@ -8888,7 +8866,7 @@ module.exports = {
   updateOrderStatusParameters,
   updateOrderPerformanceParameters,
   createOrder,
-  fetchOrderDetailsbyUniqueID,
+  
   handleInitialOrder,
   fetchAllOpenOrderOfLadder,
   cancelSimulatedOrder,

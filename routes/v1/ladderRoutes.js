@@ -63,7 +63,7 @@ ladderRouter.post(
   isUserStockInSelectedStockList,
   isDuplicateLadder,
   saveLadderDefinition,
-  validateCash,
+  // validateCash,
   implementTheLadder,
   updateAccountAndLadderCash
 );

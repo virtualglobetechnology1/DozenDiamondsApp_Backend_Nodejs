@@ -1,4 +1,4 @@
-const { where } = require("sequelize");
+
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");

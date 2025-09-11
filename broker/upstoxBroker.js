@@ -23,6 +23,8 @@ class upstoxBroker extends BrokerInterface {
         return await this.brokerMethods.verifyOrderBookOfUserUpstox(userId);
     }
 
+   
+
 
     async restartWebSocket2POINT0( token) {
     return await this.brokerWebSocketService.restartWebSocket2POINT0(
@@ -80,6 +82,7 @@ class upstoxBroker extends BrokerInterface {
         try {
             const uniqueOrderId = orderDetails.broker_order_id;
             const orderStatusResponse = await this.brokerMethods.upstoxIndividualOrderStatus(uniqueOrderId , this.userId)
+            console.log("orderStatusResponse",orderStatusResponse)
             const formatResponse = orderStatusResponseDTO(orderStatusResponse)
             console.log("formatResponse",formatResponse)
             return formatResponse
@@ -266,44 +269,5 @@ const modifyUpstoxOrderObject = (orderObject, options = {}) => {
 
 
 
-    (async () => {
-        try {
-            const broker = new upstoxBroker(8261);
-
-            const testOrder = {
-                order_type: "BUY",
-                order_status: "OPEN",
-                order_ladder_name: "Sample Ladder",   // from orderDetails.order_ladder_name
-                order_user_id: 8261,                   // userId
-                order_position_id: 5001,              // orderDetails.order_position_id
-                order_ladder_id: 2001,                // orderDetails.order_ladder_id
-                order_automated: 1,
-                order_open_price: 8.01,                 // limitOrderBuyPrice (example for IDEA)
-                order_trading_mode: "CNC",            // orderDetails.order_trading_mode (e.g., CNC/INTRADAY)
-                order_units: 2,                       // ✅ changed quantity to 1
-                order_closed_units: 0,
-                order_cash_gain: 0,
-                order_realized_profit: 0,
-                order_exchange: "BSE",                // orderDetails.order_exchange
-                order_ticker_id: "7298",              // tickerId for IDEA (example)
-                order_stock_name: "IDEA",             // ✅ changed from TCS → IDEA
-                order_lad_unsold_stocks_cash_gain: 0.00,
-                broker_order_id:"250827000001947"
-                // broker_gtt_id: "GTT-C25260800129370"
-            };
-
-            // const response = await broker.placeGttOrder(testOrder, options = {});
-            // const response = await broker.modifyGttOrder(testOrder, options = {})
-            // const response = await broker.cancelGttOrder(testOrder)
-            // const response  = await broker.getGttOrderDetails(testOrder)
-            // const response  = await broker.getFundsAndMargin(8261)
-            // const response = await broker.placeOrder(testOrder)
-            // const response  = await broker.modifyOrder(testOrder)
-            // const response  = await broker.cancelOrder(testOrder)
-            const response = await broker.getOrderDetails(testOrder)
-            console.log("✅ GTT Order Response:", response);
-        } catch (error) {
-            console.error("❌ Error placing GTT order:", error);
-        }
-    })();
+  
     module.exports = upstoxBroker;

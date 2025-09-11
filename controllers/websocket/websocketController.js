@@ -14,7 +14,7 @@ const {
   InternalServerError,
 } = require("../errorhandler/responseHandler");
 const { dd_selected_stocks } = require("../../util/associations");
-const { executeOrderForSimulation } = require("../order/orderMethods");
+
 const {
   handleRealTimePaper,
 } = require("../ladder/ladderPracticeMarketMethods");

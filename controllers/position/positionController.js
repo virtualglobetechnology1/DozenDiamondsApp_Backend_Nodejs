@@ -28,14 +28,6 @@ const {
 } = require("../trade/tradeMethods");
 const {
   updateLadderRecentOrderAndPrevNextParameters,
-  updateOrderPerformanceParameters,
-  updateOrderStatusParameters,
-  updateNumberOfTradesCountOfLadder,
-  createOrder,
-  cancelRealOrder,
-  cancelGTTRealOrder,
-  cancelSimulatedOrder,
-  createSellOrderTradeRelation,
   createSellOrderTradeRelationForClosePosition,
   checkSellOrderForPositionReachedToSimulatedPrice,
 } = require("../order/orderMethods");
@@ -87,6 +79,7 @@ const {
 const TradingService = require("../../broker/tradingService");
 const { addOrderToGradedLogicQueue } = require("../gradedLogic/gradedLogicAlgo");
 const { getCurrentPriceBasedOnTradingMode, getLatestStockPrice, getUserSimulatedPrice } = require("../stock/stockMethods");
+const { BrokerInterface } = require("../../broker/broker");
 
 const fetchAllOpenPositions = async (req, res) => {
   try {
@@ -248,6 +241,11 @@ const fetchAllOpenPositionsPostMethod = async (req, res) => {
   }
 };
 const closePosition = async (req, res) => {
+  const { updateOrderStatusParameters,
+    updateOrderPerformanceParameters,
+    updateNumberOfTradesCountOfLadder,
+    cancelSimulatedOrder,
+  } = require("../order/orderMethods")
   try {
     console.log("In close position___");
 
@@ -690,6 +688,7 @@ const closePosition = async (req, res) => {
 };
 
 const ClosePositions = async (req, res) => {
+    const { cancelRealOrder ,cancelGTTRealOrder ,cancelSimulatedOrder} = require("../order/orderMethods")
   try {
     const userId = convertToUnits(req.userId);
     const { postnId, minimumLimitPrice, timeInMinutes } = req.body;
@@ -828,7 +827,8 @@ const ClosePositions = async (req, res) => {
         "Sell order successfully created for close position."
       );
     } else {
-      sellOrderDetails = await createOrder(
+      const brokerInterface = new BrokerInterface()
+      sellOrderDetails = await brokerInterface.createOrder(
         orderData,
         orderData.order_trading_mode
       );
@@ -949,9 +949,9 @@ const downloadPositionCsv = async (req, res) => {
       // Calculate total profit/loss
       let totalProfitLoss =
         parseInt(position.postn_total_quantity) *
-          parseFloat(currentPrice.us_simulated_price) -
+        parseFloat(currentPrice.us_simulated_price) -
         parseFloat(ladderDetails.lad_initial_buy_price) *
-          parseInt(ladderDetails.lad_initial_buy_quantity);
+        parseInt(ladderDetails.lad_initial_buy_quantity);
 
       // Fill tempObj with calculated details
       tempObj.no = filteredPositions.length + 1;

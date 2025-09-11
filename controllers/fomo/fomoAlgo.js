@@ -1,3 +1,4 @@
+const { BrokerInterface } = require("../../broker/broker");
 const TradingService = require("../../broker/tradingService");
 const { orderQueue } = require("../../checkQueue");
 const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant");
@@ -10,12 +11,8 @@ const { sequelizeInstance } = require("../../util/database");
 const { calculateCashNeededForCurrentOrder } = require("../calculations/calculations");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
 const {
-  createOrder,
-  fetchAllOpenOrder,
-  fetchAllOpenOrderOfLadder,
-  executeOrderForSimulation,
   cancelGTTRealOrder,
-  cancelRealOrder,
+  
   cancelSimulatedOrder,
   modifyRealCashHoldingOrder,
 } = require("../order/orderMethods");
@@ -27,7 +24,10 @@ const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/broke
 const fomoInitialBuyCash = async (order, res) => {
   // const transaction = await sequelizeInstance.transaction();
   console.log("In fomoInitialBuyCash", order);
-
+   const { executeOrderForSimulation , cancelGTTRealOrder,
+  cancelRealOrder,
+  cancelSimulatedOrder,
+  modifyRealCashHoldingOrder } = require("../order/orderMethods")
   try {
     let currentPrice;
     if (order.order_trading_mode == "SIMULATION-PAPER") {
@@ -195,7 +195,8 @@ const fomoInitialBuyCash = async (order, res) => {
           const options = { isInitialBuy: true }
           orderDetails = await createRealTradingOrder(buyOrderObject, options);
         } else {
-          orderDetails = await createOrder(buyOrderObject, order.order_trading_mode, true);
+          const brokerInterface = new BrokerInterface()
+          orderDetails = await brokerInterface.createOrder(buyOrderObject, order.order_trading_mode, true);
         }
 
         let orderTradeObject = {

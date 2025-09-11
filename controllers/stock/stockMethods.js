@@ -20,7 +20,7 @@ const getLatestStockPrice = async (tickerDetails) => {
         //     tickerId: tickerId
         // };
         const tickerKey =   `${ticker.toUpperCase()}-${exchange.toUpperCase()}`;
-const price = await redis.hget('REALTIME_PRICE', tickerKey);
+        const price = await redis.hget('REALTIME_PRICE', tickerKey);
         // const response = await fetch(latestPriceUrl, {
         //     method: "POST",
         //     headers: { "Content-Type": "application/json" },

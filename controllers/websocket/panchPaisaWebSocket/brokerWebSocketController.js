@@ -196,6 +196,7 @@ async function handlePanchPaisaCompletedOrder(orderObject, ladderDetails, from, 
     }
 }
 const handlePartialFilledOrder = async (orderObject, ladderDetails, response, userId) => {
+    const {createSellOrderTradeRelation,createBuyOrderTradeRelation ,cancelGTTRealOrder} = require("../../order/orderMethods")
     try {
         console.log("orderObject__handlePartialFilledOrder", orderObject);
         const orderUnits = convertToUnits(orderObject.order_units);

@@ -7,7 +7,7 @@ const {
     WebSocketV2,
 } = require("smartapi-javascript");
 const { TOTP } = require("totp-generator");
-const TradingService = require('../../broker/tradingService');
+
 const { convertToUnits } = require('../reuse/conversion');
 // const { placeSimulateOrder } = require('../../simulated-broker-apis/simulated-broker-operations');
 // const { dd_ticker_list } = require('../../../models/symbolModels/symbolModel');
@@ -67,26 +67,30 @@ const placeLimitOrder = async (transactiontype, tradingsymbol, symboltoken, exch
 }
 
 const realTradingBroker = async (order) => {
+    const TradingService = require('../../broker/tradingService');
     const {
         orderType,
         userId,
         broker_uid,
         units,
+        broker_order_id
     } = order;
-
+      
     try {
+
+        console.log(order,"order79")
         const user = {
-            broker: "5PAISA",
-            userId: userId
+            broker: "Zerodha",
+            userId: 8261
         }
         const traTradingService = new TradingService(user);
-
+      console.log("traTradingService85",traTradingService)
         let executedUnits = 0;
         let executedPrice = null;
         let status = "Pending";
-        const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
+        const orderDetailsRes = await traTradingService.getOrderDetails(order);
         console.log(orderDetailsRes,"orderDetailsRes")
-        if (orderDetailsRes?.status == "complete" || orderDetailsRes?.orderstatus == "complete") {
+        if (orderDetailsRes?.status == "complete" || orderDetailsRes?.orderstatus == "complete" || orderDetailsRes?.status == "rejected" ) {
             status = "Executed";
             const orderUnits = convertToUnits(units);
             const totalOfFilledAndUnfilledShares = convertToUnits(orderDetailsRes?.filledshares) + convertToUnits(orderDetailsRes?.unfilledshares);
@@ -94,10 +98,11 @@ const realTradingBroker = async (order) => {
             const closeUnits = alreadyFilledShares + convertToUnits(orderDetailsRes?.filledshares);
             const filledUnits = Math.abs(convertToUnits(closeUnits));
             executedUnits = orderType == "BUY" ? convertToUnits(filledUnits) : -convertToUnits(filledUnits);
-        } else if (orderDetailsRes?.status == "rejected") {
+        } else if (orderDetailsRes?.status == "Rejected") {
             status = "Rejected";
         }
         executedPrice = orderDetailsRes.averageprice;
+       
         return {
             executedUnits,
             executedPrice: executedPrice,
@@ -110,6 +115,8 @@ const realTradingBroker = async (order) => {
         throw error;
     }
 };
+
+
 
 
 module.exports = {

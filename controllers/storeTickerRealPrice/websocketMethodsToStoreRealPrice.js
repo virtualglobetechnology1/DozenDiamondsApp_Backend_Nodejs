@@ -12,7 +12,6 @@ const {
   successResponse,
   errorResponse,
 } = require("../errorhandler/responseHandler");
-const { executeOrderForSimulation } = require("../order/orderMethods");
 const {
   handleSimulationPaper,
 } = require("../ladder/ladderPracticeMarketMethods");

@@ -10,11 +10,12 @@ const { nodemailerAttachMultipleTbls } = require("../nodemailer.js");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion.js");
 const { Op, Sequelize } = require("sequelize");
 const { dd_positions } = require("../../models/position/positionModels.js");
-const { handleLimitOrders, createOrder } = require("../order/orderMethods.js");
+const { handleLimitOrders } = require("../order/orderMethods.js");
 const { fetchLadderStepSize, fetchDefaultBuySellQtyOfLadder } = require("../reuse/reuseable2Methods.js");
 const { fetchLadderQuantity } = require("../reuse/reusableMethods.js");
 const { checkWithPrice } = require("../order/orderGenerationMethods.js");
 const { dd_user_account_details } = require("../../models/userAcount/userAccountModel.js");
+const { BrokerInterface } = require("../../broker/broker.js");
 
 const customCsvFunctionForBackupUsersTbl = async (finalResult, userID, csv_name, res) => {
   try {
@@ -529,7 +530,8 @@ const toCreateNewOrderByExecutedOrder = async (order_id = 154304) => {
   };
 
   // create sell order
-  await createOrder(sellOrderObject, executedOrder.order_trading_mode);
+  const brokerInterface = new BrokerInterface()
+  await brokerInterface.createOrder(sellOrderObject, executedOrder.order_trading_mode);
 
   const buyOrderObject = {
     order_type: "BUY",
@@ -557,7 +559,7 @@ const toCreateNewOrderByExecutedOrder = async (order_id = 154304) => {
   };
 
   // create buy order
-  await createOrder(buyOrderObject, executedOrder.order_trading_mode);
+  await brokerInterface.createOrder(buyOrderObject, executedOrder.order_trading_mode);
 
 
 

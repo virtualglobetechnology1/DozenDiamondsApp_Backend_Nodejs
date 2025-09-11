@@ -19,13 +19,11 @@ const {
   createRealTradingOrder,
 } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
 const {
-  createOrder,
+  
   fetchAllOpenOrder,
-  cancelRealOrder,
-  cancelGTTRealOrder,
   fetchOnlyCashHoldingOrder,
-  cancelSimulatedOrder,
-  createSellOrderTradeRelation,
+  
+  
   createBuyOrderTradeRelation,
   cancelPartialOrder,
 } = require("./orderMethods");
@@ -33,6 +31,7 @@ const { customCsvFunction } = require("../analytics/analyticsMethods");
 const { findPreviousTradeId } = require("../trade/tradeMethods");
 const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 const { Op } = require("sequelize");
+const { BrokerInterface } = require("../../broker/broker");
 
 const getAllOpenOrderForFrontendPostMethod = async (req, res) => {
   try {
@@ -342,6 +341,7 @@ const downloadOrdersCsv = async (req, res) => {
 };
 
 const createPartialOrder = async function (req, res) {
+  const { cancelRealOrder ,cancelGTTRealOrder ,cancelSimulatedOrder ,createSellOrderTradeRelation ,createBuyOrderTradeRelation } = require("../order/orderMethods")
   try {
     const { order_id, lad_id, order_type, partial_order } = req.body;
     const ladderDetails = await dd_ladders_implementation.findOne({
@@ -516,7 +516,8 @@ const createPartialOrder = async function (req, res) {
           );
         }
       } else {
-        orderDetails = await createOrder(
+        const brokerInterface =  new BrokerInterface()
+        orderDetails = await brokerInterface.createOrder(
           orderObject,
           ladderDetails.lad_trading_mode
         );

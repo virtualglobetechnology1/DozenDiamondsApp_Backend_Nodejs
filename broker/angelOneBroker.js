@@ -1,18 +1,4 @@
-const {
-  angelOnePlaceOrder,
-  angelOneIndividualOrderStatus,
-  angelOneCancelRuleMethod,
-  angelOneCancelOrder,
-  angelOneCreateRuleMethod,
-  angelOneListRuleMethod,
-  getAngelOneLTPData,
-  getAngelOneLiveMarketData,
-  angelOneFundsAndMargins,
-  getAngelOneCustomerPortfolioGetAllHoldings,
-  angelOneModifyOrder,
-  angelOneModifyGTTOrder,
-  angelOneOrderBookMethod,
-} = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
+
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { handlePlaceOrderResponse, handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
@@ -20,7 +6,7 @@ const { BrokerInterface } = require("./broker");
 
 class AngelOneBroker extends BrokerInterface {
   constructor(userId) {
-    super();
+    // super();
     this.userId = userId;
     this.brokerWebSocketController = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
     this.brokerWebSocketService = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketService");
@@ -68,7 +54,7 @@ class AngelOneBroker extends BrokerInterface {
     // Call Angel One API
     try {
       const placeOrderObject = createPlaceOrderObject(order, options);
-      const responseData = await angelOnePlaceOrder(placeOrderObject, order);
+      const responseData = await this.brokerMethods.angelOnePlaceOrder(placeOrderObject, order);
       await handlePlaceOrderResponse(responseData, order);
       return responseData;
     } catch (error) {
@@ -89,7 +75,7 @@ class AngelOneBroker extends BrokerInterface {
   async placeGttOrder(order, options) {
     try {
       const gttOrderObject = createGttOrderObject(order, options);
-      const responseData = await angelOneCreateRuleMethod(gttOrderObject, order);
+      const responseData = await this.brokerMethods.angelOneCreateRuleMethod(gttOrderObject, order);
       await handlePlaceGTTOrderResponse(responseData, order);
       return responseData;
     } catch (error) {

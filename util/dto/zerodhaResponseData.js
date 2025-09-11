@@ -1,84 +1,84 @@
-const { genericCancelOrderDTO, genericModifyOrderDTO, genericPlaceOrderDTO, genericGTTPlaceOrderDTO, genericGTTModifyOrderDTO, genericGTTCancelOrderDTO, genericOrderStatusDTO, genericGTTGetOrderDTO } = require("./baseResponseData");
+const { genericCancelOrderDTO, genericModifyOrderDTO, genericPlaceOrderDTO, genericGTTPlaceOrderDTO, genericGTTModifyOrderDTO, genericGTTCancelOrderDTO, genericOrderStatusDTO, genericGTTGetOrderDTO, genericFundAndMarginDTO } = require("./baseResponseData");
 
 const parseOrderStatusZerodha = (status) => {
-  switch (status?.toLowerCase()) {
-    case "complete":
-      return "complete";
-    case "partially filled":
-    case "partial":
-      return "partial";
-    case "cancelled":
-        return "cancelled";
-    case "rejected":
-      return "rejected";
-    case "open":
-    case "trigger pending":
-    case "validation pending":
-    case "put order req received":
-      return "open";
-    default:
-      return "rejected";
-  }
+    switch (status?.toLowerCase()) {
+        case "complete":
+            return "complete";
+        case "partially filled":
+        case "partial":
+            return "partial";
+        case "cancelled":
+            return "cancelled";
+        case "rejected":
+            return "rejected";
+        case "open":
+        case "trigger pending":
+        case "validation pending":
+        case "put order req received":
+            return "open";
+        default:
+            return "rejected";
+    }
 };
 
 
-const placeOrderResponseDTO = (response , script = "UNKNOWN",remoteOrderId) =>{
+const placeOrderResponseDTO = (response, script = "UNKNOWN", remoteOrderId) => {
     const hasOrderId = !!response.order_id;
 
     return genericPlaceOrderDTO({
-      status:hasOrderId,
-      message: hasOrderId ? "SUCCESS" : "FAILED",
-      errorcode : hasOrderId ? "" : "UNKNOWN_ERROR",
-      data :{
-          script,
-          orderid:response?.order_id || null,
-          uniqueorderid: remoteOrderId
-      }
+        status: hasOrderId,
+        message: hasOrderId ? "SUCCESS" : "FAILED",
+        errorcode: hasOrderId ? "" : "UNKNOWN_ERROR",
+        data: {
+            script,
+            orderid: response?.order_id || null,
+            uniqueorderid: remoteOrderId
+        }
     })
 }
 
-const modifyOrderResponseDTO = (response , script = "UNKNOWN",remoteOrderId) =>{
+const modifyOrderResponseDTO = (response, script = "UNKNOWN", remoteOrderId) => {
     const status = !!response?.order_id;
 
     return genericModifyOrderDTO({
         status,
-        message:status ? "SUCCESS" : "FAILED",
-        errorcode : status ? "" : "UNKNOWN_ERROR",
-        data:{
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : "UNKNOWN_ERROR",
+        data: {
             orderid: response?.order_id || null,
             uniqueorderid: remoteOrderId,
         }
     })
 }
 
-const cancelOrderResponseDTO = (response, script = "UNKNOWN" , remoteOrderId) => {
+const cancelOrderResponseDTO = (response, script = "UNKNOWN", remoteOrderId) => {
     const status = !!response?.order_id;
 
     return genericCancelOrderDTO({
-       status,
-         message: status ? "SUCCESS" : "FAILED",
-         errorcode: status ? "" : "UNKNOWN_ERROR",
-         data:{
-             orderid: response?.order_id || null,
-             uniqueorderid: remoteOrderId,
-         }
+        status,
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : "UNKNOWN_ERROR",
+        data: {
+            orderid: response?.order_id || null,
+            uniqueorderid: remoteOrderId,
+        }
     })
 }
 
-const orderStatusResponseDTO = (response) =>{
-    const rawData  = response || {};
+const orderStatusResponseDTO = (response) => {
+    const rawData = response || {};
     const status = !!rawData?.status;
-    
 
-     return genericOrderStatusDTO({
+
+    return genericOrderStatusDTO({
         status,
-        message : status ? "SUCCESS" : "FAILED",
-        errorcode:status ? "" : rawData?.status_message || "UNKNOWN_ERROR",
-        data:{
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : rawData?.status_message || "UNKNOWN_ERROR",
+        data: {
             variety: rawData?.variety,
-            ordertype: rawData?.order_type ,
-             producttype: rawData?.product,
-               duration: rawData?.validity || "",
+            ordertype: rawData?.order_type,
+            producttype: rawData?.product,
+            duration: rawData?.validity || "",
             price: rawData?.price ?? 0,
             triggerprice: rawData?.trigger_price ?? 0,
             quantity: String(rawData?.quantity ?? 0),
@@ -97,12 +97,12 @@ const orderStatusResponseDTO = (response) =>{
             updatetime: rawData?.order_timestamp || null,
             uniqueorderid: rawData?.tag || rawData?.tags?.[0] || ""
         }
-     })
+    })
 }
 
 
 const gttPlaceOrderResponse = (response, script = "UNKNOW") => {
-     const status = !!response?.trigger_id;
+    const status = !!response?.trigger_id;
 
     return genericGTTPlaceOrderDTO({
         status,
@@ -126,40 +126,40 @@ const gttModifyOrderResponse = (response, script = "UNKNOW") => {
     })
 }
 
-const gttCancelOrderResponse = (response , script = "UNKNOW") => {
+const gttCancelOrderResponse = (response, script = "UNKNOW") => {
     const status = !!response?.trigger_id;
     return genericGTTCancelOrderDTO({
         status,
         message: status ? "SUCCESS" : "FAILED",
         errorcode: status ? "" : "UNKNOW_ERROR",
-        data:{
+        data: {
             id: response?.trigger_id || null,
         }
     })
 }
 
-const fundAndMarginResponse = (response , script= "UNKNOWN") => {
+const fundAndMarginResponse = (response, script = "UNKNOWN") => {
 
     const status = !!response?.equity;
-     const equityMargin = response?.equity || {};
+    const equityMargin = response?.equity || {};
     const available = equityMargin?.available || {};
     const utilised = equityMargin?.utilised || {};
 
     return genericFundAndMarginDTO({
         status,
-        message:status ? "SUCCESS" : "FAILED",
-        errorcode:status ? "":"UNKNOWN_ERROR",
-        data:{
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : "UNKNOWN_ERROR",
+        data: {
             net: available?.net?.toString() ?? "0",
-            availablecash:available?.cash?.toString() ?? "0",
-            availableintradaypayin : available?.intraday_payin?.toString() ?? "0",
-            availablelimitmargin:"0",
-            collateral :available?.collateral?.toString() ?? "0",
-            m2munrealized : utilised?.m2m_unrealised?.toString() ??"0",
-            m2mrealized: utilised?.m2mrealized?.toString() ??"0",
+            availablecash: available?.cash?.toString() ?? "0",
+            availableintradaypayin: available?.intraday_payin?.toString() ?? "0",
+            availablelimitmargin: "0",
+            collateral: available?.collateral?.toString() ?? "0",
+            m2munrealized: utilised?.m2m_unrealised?.toString() ?? "0",
+            m2mrealized: utilised?.m2mrealized?.toString() ?? "0",
             utiliseddebits: utilised?.debits?.toString() ?? "0",
             utilisedspan: utilised?.span?.toString() ?? "0",
-             utilisedoptionpremium: utilised?.option_premium?.toString() ?? "0",
+            utilisedoptionpremium: utilised?.option_premium?.toString() ?? "0",
             utilisedholdingsales: utilised?.holding_sales?.toString() ?? "0",
             utilisedexposure: utilised?.exposure?.toString() ?? "0",
             utilisedturnover: utilised?.turnover?.toString() ?? "0",
@@ -170,15 +170,15 @@ const fundAndMarginResponse = (response , script= "UNKNOWN") => {
 }
 
 const gttGetOrderResponse = (response, script = "UNKNOW") => {
-     const status = !!response?.id;
-   const rawData = response || {};
+    const status = !!response?.id;
+    const rawData = response || {};
     const condition = rawData?.condition || {};
     const orderDetails = rawData?.orders?.[0] || {};
 
     return genericGTTGetOrderDTO({
         status,
         message: status ? "SUCCESS" : "FAILED",
-        errorcode: status ? "" :"UNKNOW_ERROR",
+        errorcode: status ? "" : "UNKNOW_ERROR",
         data: {
             status: rawData?.status || "UNKNOWN",
             createddate: rawData?.created_at || null,
@@ -197,9 +197,51 @@ const gttGetOrderResponse = (response, script = "UNKNOW") => {
             parent_trigger: rawData?.parent_trigger || null,
             type: rawData?.type || "single",
             meta: rawData?.meta || {}
-           
+
         }
     })
+}
+
+const orderBookResponseDTO = (response) => {
+    console.log(response,"206")
+    if (!response || !Array.isArray(response)) {
+        console.error("Invalid response format. Expected an object with a 'data' array.");
+        return [];
+    }
+
+     const mappedOrders =  response.map(order => {
+        const originalStatus = order.status;
+        let standardizedStatus;
+        switch (originalStatus.toUpperCase()) {
+            case 'CANCELLED':
+                standardizedStatus = 'cancelled';
+                break;
+            case 'REJECTED':
+                standardizedStatus = 'cancelled';
+                break;
+            case 'COMPLETE':
+            case 'FILLED':
+                standardizedStatus = 'filled';
+                break;
+            case 'OPEN':
+            case 'PENDING':
+            case 'VALIDATED':
+            case 'TRIGGER PENDING':
+                standardizedStatus = 'open';
+                break;
+            default:
+                console.warn(`Unknown order status: ${originalStatus}`);
+                standardizedStatus = 'unknown';
+                break;
+        }
+
+        return {
+            status: originalStatus,
+            orderstatus: standardizedStatus
+        };
+    })
+
+     return { data: mappedOrders };
 }
 
 module.exports = {
@@ -211,6 +253,7 @@ module.exports = {
     gttCancelOrderResponse,
     fundAndMarginResponse,
     orderStatusResponseDTO,
-    gttGetOrderResponse
+    gttGetOrderResponse,
+    orderBookResponseDTO
 }
 

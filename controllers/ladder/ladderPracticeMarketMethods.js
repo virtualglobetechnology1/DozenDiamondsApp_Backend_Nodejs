@@ -5,8 +5,6 @@ const {
 const { dd_orders } = require("../../models/order/orderModel");
 const { errorResponse } = require("../errorhandler/responseHandler");
 const {
-  executeOrderForSimulation,
-  cancelSimulatedOrder,
   fetchAllOpenOrderOfLadder,
 } = require("../order/orderMethods");
 const {
@@ -16,6 +14,7 @@ const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 //To do: here the function is going to be designed as if all the orders of that ticker and not by the user.
 
 const handleRealTimePaperWithOrder = async (tickerId, res) => {
+  const {executeOrderForSimulation } = require("../order/orderMethods")
   try {
     const tradingMode = "REALTIME-PAPER";
     const allOpenRealTimeTradingOrders = await dd_orders.findAll({
@@ -60,6 +59,7 @@ const handleRealTimePaperWithOrder = async (tickerId, res) => {
 };
 
 const handleRealTimePaper = async (securityCodes, res) => {
+  const { executeOrderForSimulation ,cancelSimulatedOrder} = require("../order/orderMethods")
   // Author: Saif Rahman
   // Date: 01/03/2025
   try {
@@ -159,6 +159,7 @@ const handleRealTimePaper = async (securityCodes, res) => {
 };
 
 const handleSimulationPaper = async (userId, tradingMode, tickerId, res) => {
+  const {executeOrderForSimulation ,cancelSimulatedOrder} = require("../order/orderMethods")
   try {
     console.log("inside handleSimulationPaper");
     const initialBuyLadderList =

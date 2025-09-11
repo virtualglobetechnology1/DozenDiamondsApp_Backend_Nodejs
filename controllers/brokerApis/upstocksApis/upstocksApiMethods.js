@@ -280,7 +280,7 @@ const upstoxCreateGTTOrderMethod = async (gttOrderObject, orderObject) => {
       transaction_type: transaction_type
 
     })
-
+ 
     const response = await axios.post(url, payload, { headers })
     console.log("response236", response?.data?.data?.gtt_order_ids[0])
     if (response?.data?.status == "success") {

@@ -8,7 +8,7 @@ const {
 } = require("../errorhandler/responseHandler");
 const {
   getPlanDetails,
-  createOrder,
+  
   createRazorpayOrder,
   verifyRazorpayPayment,
 } = require("./razorpayMethods");

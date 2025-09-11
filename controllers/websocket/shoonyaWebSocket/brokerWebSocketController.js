@@ -2,7 +2,7 @@ const WebSocket = require("ws");
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { fetchLadderDetails, limitOrderToGtt } = require("../angelOneWebSocket/brokerWebSocketMethods");
 const { dd_orders } = require("../../../models/order/orderModel");
-const { cancelGTTRealOrder, cancelRealOrder, createBuyOrderTradeRelation, updateBuyOrderTradeRelation, createSellOrderTradeRelation, updateSellOrderTradeRelation } = require("../../order/orderMethods");
+const {     updateBuyOrderTradeRelation,  updateSellOrderTradeRelation } = require("../../order/orderMethods");
 const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const { dd_trades } = require("../../../models/trade/tradeModels");
 const TradingService = require("../../../broker/tradingService");
@@ -160,6 +160,7 @@ async function handleShoonyaCompletedOrder(orderObject,ladderDetails, from, user
 }
 
 const handlePartialFilledOrder = async (orderObject, ladderDetails, response, userId) => {
+    const {cancelGTTRealOrder,cancelRealOrder , createSellOrderTradeRelation ,createBuyOrderTradeRelation} = require("../../order/orderMethods")
     try {
         console.log("orderObject__handlePartialFilledOrder", orderObject);
         const orderUnits = convertToUnits(orderObject.order_units);

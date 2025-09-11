@@ -1,17 +1,22 @@
-const { zerodhaPlaceOrder, zerodhaModifyOrder, zerodhaCancelOrder, zerodhaCreateGTTOrder, zerodhaModifyGTTOrder, zerodhaCancelGTTOrder, zerodhaIndividualOrderStatus, zerodhaGetGTTOrders, getZerodhaLiveMarketData, getZerodhaLTPData } = require("../controllers/brokerApis/zerodha/zerodhaMethod");
+const { zerodhaPlaceOrder, zerodhaModifyOrder, zerodhaCancelOrder, zerodhaCreateGTTOrder, zerodhaModifyGTTOrder, zerodhaCancelGTTOrder, zerodhaIndividualOrderStatus, zerodhaGetGTTOrders, getZerodhaLiveMarketData, getZerodhaLTPData, zerodhaGetFundsAndMargin } = require("../controllers/brokerApis/zerodha/zerodhaMethod");
 const { BrokerInterface } = require("./broker");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { options } = require("joi");
-const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, orderStatusResponseDTO, gttGetOrderResponse } = require("../util/dto/zerodhaResponseData");
+const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, orderStatusResponseDTO, gttGetOrderResponse, orderBookResponseDTO } = require("../util/dto/zerodhaResponseData");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
+const { dd_ladders_implementation } = require("../models/ladder/ladderModels");
+
+
 
 
 class ZerodhaBroker extends BrokerInterface {
     constructor(userId) {
         super();
         this.userId = userId;
-        // this.brokerWebSocketController = require("../controllers/websocket/zerodhaWebSocket/brokerWebSocketController");
-        // this.brokerMethods = require("../controllers/brokerApis/zerodha/zerodhaMethod");
+        this.brokerWebSocketController = require("../controllers/websocket/zerodhaWebSocket/zerodhaWebSocketController");
+        this.brokerMethods = require("../controllers/brokerApis/zerodha/zerodhaMethod")
+        this.webSocket = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController")
+        this.orderExecution = require("../controllers/orderExecution/orderExecutionMethod");
     }
 
     async webSocketOrderStatus(userId, options) {
@@ -39,10 +44,43 @@ class ZerodhaBroker extends BrokerInterface {
     async placeOrder(order, options = {}) {
         try {
             const placeOrderObject = createZerodhaOrderObject(order, options);
+            // const placeOrderObject = {
+            //     exchange: "BSE",                 // Stock exchange
+            //     tradingsymbol: "IDEA",           // Stock symbol
+            //     transaction_type: "BUY",         // or "SELL"
+            //     order_type: "LIMIT",             // "MARKET" or "LIMIT"
+            //     quantity: 4,                    // Final units (order_units - closed_units)
+            //     product: "CNC",                  // "MIS" (Intraday) or "CNC" (Delivery)
+            //     validity: "DAY",                 // Always "DAY" in your function
+            //     disclosed_quantity: 0,
+            //     user_id: 8261,                  // dummy user id
+            //     trigger_price: 0,
+            //     Price: 7.39             // Only included if LIMIT
+            // };
+
             const response = await zerodhaPlaceOrder(placeOrderObject, order);
             const formatResponse = placeOrderResponseDTO(response, order.order_stock_name, response?.remoteOrderId);
+            const orderResponse = await this.handlePlaceOrderResponse(formatResponse,order)
+            console.log(orderResponse, response, "orderResponse47")
+            if (response?.status == "COMPLETE" ) {
+                const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id)
+                const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
+                await this.orderExecution.executeOrderForRealTrading(order, isInitialBuyExecuted, "", order.order_user_id, order.order_trading_mode ,response?.status )
+            } else {
+                this.saveOrderToRedis(placeOrderObject, orderResponse)
+            }
             console.log("Zerodha Order Response: ", formatResponse);
-            return formatResponse;
+            return formatResponse
+            // return {
+            //     status: true,
+            //     message: 'SUCCESS',
+            //     errorcode: '',
+            //     data: {
+            //         script: 'IDEA',
+            //         orderid: '1965326031514771456',
+            //         uniqueorderid: '3380329165532'
+            //     }
+            // };
         } catch (error) {
             throw error;
         }
@@ -76,7 +114,9 @@ class ZerodhaBroker extends BrokerInterface {
 
     async getOrderDetails(orderDetails) {
         try {
-            const orderId = orderDetails.order_broker_id;
+
+            console.log("orderDetails118", orderDetails)
+            const orderId = orderDetails.broker_order_id;
 
             const orderStatusResponse = await zerodhaIndividualOrderStatus(
                 orderId,
@@ -94,6 +134,7 @@ class ZerodhaBroker extends BrokerInterface {
             const gttOrderObject = zerodhaGttPlaceorderObject(order, options)
             const response = await zerodhaCreateGTTOrder(gttOrderObject, order)
             const formatResponse = gttPlaceOrderResponse(response)
+            this.handlePlaceGTTOrderResponse(formatResponse,order)
             return formatResponse;
 
         } catch (error) {
@@ -106,6 +147,7 @@ class ZerodhaBroker extends BrokerInterface {
             const gttModifyOrderObject = zerodhaGTTModifyOrderObject(order, options)
             const response = await zerodhaModifyGTTOrder(gttModifyOrderObject, order)
             const formatResponse = gttModifyOrderResponse(response)
+            this.handlePlaceGTTOrderResponse(formatResponse,order)
             return formatResponse;
         } catch (error) {
             throw error;
@@ -162,49 +204,59 @@ class ZerodhaBroker extends BrokerInterface {
     }
 
     async getLatestPrice(ticker_id) {
-    try {
-      const stockDetails = await dd_ticker_list.findOne({
-        where: { ticker_id: ticker_id },
-        raw: true,
-      });
-      const req_body = {
-        exchange: stockDetails?.ticker_exchange,
-        tradingsymbol: stockDetails?.ticker_security_code,
-        symboltoken: stockDetails?.ticker_security_code,
-      };
-      return await getZerodhaLTPData(req_body, this.userId);
-    } catch (error) {
-      throw error;
+        try {
+            const stockDetails = await dd_ticker_list.findOne({
+                where: { ticker_id: ticker_id },
+                raw: true,
+            });
+            const req_body = {
+                exchange: stockDetails?.ticker_exchange,
+                tradingsymbol: stockDetails?.ticker_security_code,
+                symboltoken: stockDetails?.ticker_security_code,
+            };
+            return await getZerodhaLTPData(req_body, this.userId);
+        } catch (error) {
+            throw error;
+        }
     }
-  }
 
+
+    async getOrderBook(userId) {
+        try {
+            const response = await this.brokerMethods.getZerodhaOrderBook(userId)
+            const formatResponse = orderBookResponseDTO(response)
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
 
 
     async getMarketData(ticker_id) {
         try {
-          console.log("here is the ticker_id of the marketData", ticker_id);
-          const stockDetails = await dd_ticker_list.findOne({
-            where: { ticker_id: ticker_id },
-            raw: true,
-          });
-          const { ticker_exchange, ticker_security_code } =
-            stockDetails;
-          const req_body = {
-            mode: "FULL",
-            exchangeTokens: [
-                {
-                    exchange: ticker_exchange,
-                    tradingsymbol:ticker_security_code
-                }
-            ]
-          };
-          return await getZerodhaLiveMarketData(req_body, this.userId);
+            console.log("here is the ticker_id of the marketData", ticker_id);
+            const stockDetails = await dd_ticker_list.findOne({
+                where: { ticker_id: ticker_id },
+                raw: true,
+            });
+            const { ticker_exchange, ticker_security_code } =
+                stockDetails;
+            const req_body = {
+                mode: "FULL",
+                exchangeTokens: [
+                    {
+                        exchange: ticker_exchange,
+                        tradingsymbol: ticker_security_code
+                    }
+                ]
+            };
+            return await getZerodhaLiveMarketData(req_body, this.userId);
         } catch (error) {
-          throw error;
+            throw error;
         }
-      }
-    
-    
+    }
+
+
 }
 
 const createZerodhaOrderObject = (orderObject, options = {}) => {
@@ -217,7 +269,7 @@ const createZerodhaOrderObject = (orderObject, options = {}) => {
     const newUnits = orderUnits - closeUnits;
 
     const placeOrderObject = {
-        exchange: orderObject.exchange,
+        exchange: orderObject.order_exchange,
         tradingsymbol: orderObject.order_stock_name,
         transaction_type: orderObject.order_type,
         order_type: orderType,
@@ -293,3 +345,4 @@ const zerodhaGTTCancelOrderObject = (orderToCancel, options = {}) => {
     }
 }
 module.exports = ZerodhaBroker;
+

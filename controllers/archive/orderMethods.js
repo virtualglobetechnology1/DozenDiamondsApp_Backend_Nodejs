@@ -20,9 +20,7 @@ const { createOrUpdatePosition } = require("../position/positionMethods.js");
 const {
   updateCountFieldsInAccountTbl,
 } = require("../account/accountMethods.js");
-const {
-  createOrderExecuteActivity,
-} = require("../activity/activityMethods.js");
+
 const { simulatedBroker } = require("../broker/simulatedBrokerMethods.js");
 const {
   calculateCashGain,
@@ -87,6 +85,7 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel.js");
 const { updateNumberOfTradesCountOfLadder } = require("../order/orderMethods.js");
 const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods.js");
 const TradingService = require("../../broker/tradingService.js");
+const { BrokerInterface } = require("../../broker/broker.js");
 
 const createOrder = async (orderObject, tradingMode) => {
   try {
@@ -149,6 +148,7 @@ const handleLimitOrders = async (
   res
 ) => {
   try {
+     const brokerInterface= new BrokerInterface()
     // console.log("handleLimitOrders", limitOrderSellQty);
     // console.log("limitOrderSellQty", limitOrderSellQty);
     const tradeDetails = await dd_trades.findByPk(tradeId, { raw: true });
@@ -175,7 +175,7 @@ const handleLimitOrders = async (
 
     // console.log("sellOrderObject", sellOrderObject);
     //create order
-    const sellOrderDetails = await createOrder(
+    const sellOrderDetails = await brokerInterface.createOrder(
       sellOrderObject,
       orderDetails.order_trading_mode,
       res
@@ -238,7 +238,8 @@ const handleLimitOrders = async (
       order_stock_name: orderDetails.order_stock_name,
     };
     //create order
-    const buyorderDetails = await createOrder(
+   
+    const buyorderDetails = await brokerInterface.createOrder(
       buyOrderObject,
       orderDetails.order_trading_mode,
       res
@@ -431,6 +432,7 @@ const updateOrderPerformanceParameters = async (
 
 const checkSellOrderForLadder = async (userId, res) => {
   // console.log("IN checkSellOrderForLadder--------------------");
+  const {updateOrderStatusParameters} = require("../order/orderMethods.js")
   let checkSellOrderForLadderExecuted = false;
   try {
     // access ladders using userId
@@ -1065,6 +1067,7 @@ const executeOrderForSimulation = async (
   tradingMode,
   recursion = false
 ) => {
+  const {updateOrderStatusParameters, } = require("../order/orderMethods.js")
   const checkSellOrderForLadderExecuted = await checkSellOrderForLadder(
     userId,
     res
@@ -2253,7 +2256,9 @@ const executeOrderForSimulation = async (
             order_stock_name: orderObject.order_stock_name,
           };
 
-          await createOrder(buyOrderObject, orderObject.order_trading_mode);
+          const brokerInterface= new BrokerInterface()
+
+          await brokerInterface.createOrder(buyOrderObject, orderObject.order_trading_mode);
 
           return { rejectedOrdersList: rejectedOrders };
         } else {

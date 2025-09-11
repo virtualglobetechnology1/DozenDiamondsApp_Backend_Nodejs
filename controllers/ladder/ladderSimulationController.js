@@ -12,7 +12,7 @@ const {
 } = require("../errorhandler/responseHandler.js");
 const {
   fetchAllOpenOrder,
-  executeOrderForSimulation,
+
   fetchAllOpenOrderOfLadder,
   cancelSimulatedOrder,
 } = require("../order/orderMethods.js");
@@ -25,6 +25,7 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel.js");
 
 // const { messaging } = require("firebase-admin");
 const simualteTickerPrice = async (req, res) => {
+  const {executeOrderForSimulation} = require("../order/orderMethods.js")
   const request_time = moment().format("HH:mm:ss");
   try {
     const userId = req.userId;

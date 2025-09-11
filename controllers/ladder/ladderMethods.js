@@ -10,11 +10,8 @@ const {
 } = require("../../models/ladder/ladderModels");
 
 const {
-  createOrder,
-  executeOrderForSimulation,
   fetchAllOpenOrder,
-  fetchAllOpenOrderOfLadder,
-  createRealCashHoldingOrder,
+  fetchAllOpenOrderOfLadder
 } = require("../order/orderMethods");
 const { dd_registrations } = require("../../util/associations");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
@@ -42,7 +39,7 @@ const {
 } = require("../whatsApp/whatsAppApiController");
 const { angelOneFundsAndMarginsMethod } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { dd_broker } = require("../../models/broker/brokerModel");
-const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+
 const { cashHoldingOrder } = require("../order/cashNeededholding");
 const { Sequelize, Op } = require("sequelize");
 const { create_user_activity } = require("../activity/activityMethods");
@@ -54,6 +51,8 @@ const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorp
 const moment = require('moment');
 const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
 const { removeOrderFromRedisOrderBook, addOrderInRedisOrderBook } = require("../order/orderBookRedis");
+const { BrokerInterface } = require("../../broker/broker");
+const { createRealTradingOrder } = require("../orderExecution/orderExecutionMethod");
 
 const updateLadderParameters = async (
   ladId,
@@ -224,6 +223,7 @@ const handleStartTradingMode = async (
   isTradingActivated
 ) => {
   // performance.mark("start");
+  const { executeOrderForSimulation , createRealCashHoldingOrder  } = require("../order/orderMethods")
   try {
     //update
     await dd_registrations.update(
@@ -336,6 +336,7 @@ const handleStartTradingMode = async (
         }
       }
 
+     
       //create order
       let orderDetails = [];
       if (tradingMode == "REAL") {
@@ -344,6 +345,7 @@ const handleStartTradingMode = async (
         await createRealCashHoldingOrder(holdingOrderDetails);
       } else {
         // orderDetails = await createOrder(orderObject, tradingMode, true);
+        const brokerInterface = new BrokerInterface()
         orderDetails = await brokerInterface.createOrder(orderObject, tradingMode, true);
 
 
@@ -694,6 +696,7 @@ const isUserBrokerAccountLogin = async (req, res, next) => {
 
 
 const ordergenerator = async (lad_id, tradingMode) => {
+  const {executeOrderForSimulation } = require("../order/orderMethods")
   try {
     const ladderDetails = await dd_ladders_implementation.findOne({ where: { lad_id: lad_id, lad_trading_mode: tradingMode }, raw: true });
     const currentPrice = await findCurrentPrice(ladderDetails.lad_ticker_id, ladderDetails.lad_user_id, ladderDetails.lad_trading_mode);
@@ -722,7 +725,8 @@ const ordergenerator = async (lad_id, tradingMode) => {
       await createRealTradingOrder(orderObject, options);
     } else {
       // simultion/ Real-time paper
-      let openOrderList = createOrder(orderObject, tradingMode);
+       const brokerInterface = new BrokerInterface()
+        let openOrderList  = await brokerInterface.createOrder(orderObject, tradingMode)
       const initialBuy = false;
       await executeOrderForSimulation(
         openOrderList,

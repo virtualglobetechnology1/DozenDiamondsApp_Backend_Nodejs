@@ -1,6 +1,4 @@
-const { orderQueue, getOrderFromRedis } = require("../checkQueue");
-const { fomoInitialBuyCash } = require("../controllers/fomo/fomoAlgo");
-const { dd_orders } = require("../models/order/orderModel");
+
 
 const initializeFunctionsForRealTradingWhenServerRestart = async () => {
     // const waitingJobs = await orderQueue.getJobs();

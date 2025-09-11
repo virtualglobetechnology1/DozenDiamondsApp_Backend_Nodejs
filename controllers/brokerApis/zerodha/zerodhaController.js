@@ -1,8 +1,10 @@
 
+const Redis = require("ioredis");
 const { errorResponse, successResponse } = require("../../errorhandler/responseHandler");
 const { saveCredsToDB, generateLoginUrl, generateAccessToken, } = require("./zerodhaMethod");
+const { redisOptions } = require("../../../util/redisConfig");
 
-
+const redis = new Redis(redisOptions);
 const zerodhaCustomerLogin = async (req, res) => {
     try {
         const userId = req.params.id
@@ -43,6 +45,14 @@ const getAccessToken = async (req, res) => {
         }
 
         const session = await generateAccessToken(broker_id, request_token)
+        const redisData = {
+            userId : session.user_id,
+            broker: "ZERODHA"
+        };
+
+        const redisKey = `userId:${session.user_id}`;
+
+        await redis.set(redisKey,JSON.stringify(redisData))
 
         return res.status(200).json({
             message: "Login successful",
