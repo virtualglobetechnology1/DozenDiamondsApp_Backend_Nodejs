@@ -2552,9 +2552,9 @@ const updateLadderOrderSize = async (req, res) => {
       "recent_run": ladder.recent_run,
       "lad_initial_order_executed_time": ladder.lad_initial_order_executed_time,
       "total_tax_cost": ladder.total_tax_cost,
-      "estimated_brokerage_cost": ladder.estimated_brokerage_cost,
-      "actual_brokerage_cost": ladder.actual_brokerage_cost,
-      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month,
+      "estimated_brokerage_cost": ladder.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladder.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month || 0.0,
       "future_stock_to_buy": convertToCurrency(fstb),
       "lad_activate_time": currentTime
     }
@@ -2971,9 +2971,9 @@ const updateLadderStepSize = async (req, res) => {
       "recent_run": ladder.recent_run,
       "lad_initial_order_executed_time": ladder.lad_initial_order_executed_time,
       "total_tax_cost": ladder.total_tax_cost,
-      "estimated_brokerage_cost": ladder.estimated_brokerage_cost,
-      "actual_brokerage_cost": ladder.actual_brokerage_cost,
-      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month,
+      "estimated_brokerage_cost": ladder.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladder.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month || 0.0,
       "future_stock_to_buy": convertToCurrency(fstb),
       "lad_activate_time": currentTime
     }
@@ -3301,13 +3301,23 @@ const updateLadderTargetPrice = async (req, res) => {
     const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, { raw: true });
     const tradingMode = ladderDetails.lad_trading_mode;
 
-    const account_details = await dd_user_account_details.findOne({
+    if (ladderDetails.lad_current_status == "MODIFIED") {
+      throw new BadRequestError("Can not place order of modified ladder, your order is already placed")
+
+    }
+    const orderDetails = await dd_orders.findOne({
       where: {
-        account_user_id: id,
-        account_trading_mode: tradingMode,
-        isAccountDetailsDeleted: false,
+        order_user_id: id,
+        order_ladder_id: lad_id,
+        order_follow_up: "MODIFY_TARGET",
+        order_status: "OPEN",
+        isDeletedOrders: false,
       },
     });
+
+    if (orderDetails) {
+      throw new BadRequestError("Order already placed for modify-target of ladder")
+    }
 
     if (stock_to_be_bought == 0) {
       throw new BadRequestError(
@@ -3317,8 +3327,8 @@ const updateLadderTargetPrice = async (req, res) => {
     currentPrice = convertToCurrency(currentPrice);
     const currentTime = new Date();
     const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(lad_target_price, currentPrice, ladderDetails);
-    console.log("calculatedModifiedTargetValues",calculatedModifiedTargetValues);
-    
+    console.log("calculatedModifiedTargetValues", calculatedModifiedTargetValues);
+
     const ca = convertToCurrency(ladderDetails.lad_cash_allocated);
 
     const createLadderObject = {
@@ -3368,9 +3378,9 @@ const updateLadderTargetPrice = async (req, res) => {
       "recent_run": ladderDetails.recent_run,
       "lad_initial_order_executed_time": currentTime,
       "total_tax_cost": ladderDetails.total_tax_cost,
-      "estimated_brokerage_cost": ladderDetails.estimated_brokerage_cost,
-      "actual_brokerage_cost": ladderDetails.actual_brokerage_cost,
-      "estimated_extra_cash_per_month": ladderDetails.estimated_extra_cash_per_month,
+      "estimated_brokerage_cost": ladderDetails.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladderDetails.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladderDetails.estimated_extra_cash_per_month || 0.0,
       "future_stock_to_buy": convertToCurrency(calculatedModifiedTargetValues.newFutureStockToBuy),
       "lad_activate_time": currentTime
     }
@@ -3902,9 +3912,9 @@ const moveFundsToLadder = async (req, res) => {
         "recent_run": toLadderDetails.recent_run,
         "lad_initial_order_executed_time": toLadderDetails.lad_initial_order_executed_time,
         "total_tax_cost": toLadderDetails.total_tax_cost,
-        "estimated_brokerage_cost": toLadderDetails.estimated_brokerage_cost,
-        "actual_brokerage_cost": toLadderDetails.actual_brokerage_cost,
-        "estimated_extra_cash_per_month": toLadderDetails.estimated_extra_cash_per_month,
+        "estimated_brokerage_cost": toLadderDetails.estimated_brokerage_cost || 0.0,
+        "actual_brokerage_cost": toLadderDetails.actual_brokerage_cost || 0.0,
+        "estimated_extra_cash_per_month": toLadderDetails.estimated_extra_cash_per_month || 0.0,
         "future_stock_to_buy": convertToCurrency(fstb),
         "lad_activate_time": currentTime
       }
