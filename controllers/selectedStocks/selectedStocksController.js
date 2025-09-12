@@ -130,7 +130,12 @@ const addStockInSstbl = async (req, res) => {
       [nseTokenSymbolList]
     );
 
-    while (tickerDetails.success == false && count < 2) {
+    console.log("tickerDetails_______________", tickerDetails);
+
+    while (count < 2 && (
+      (tickerDetails.errorCode && ["AG8001", "AB4030"].includes(tickerDetails.errorCode)) ||
+      (tickerDetails.unfetched && tickerDetails.unfetched.some(item => ["AG8001", "AB4030"].includes(item.errorCode)))
+    )) {
       await generateSmartApiToken();
       tickerDetails = await getLtpStockListByTokenSymbols(
         [bseTokenSymbolList],
