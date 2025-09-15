@@ -44,6 +44,7 @@ const path = require("path");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { getLatestStockPrice } = require("../../stock/stockMethods");
 const moment = require("moment");
+const { dd_cron_logger } = require("../../../models/cronLogger/cronLogger");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -2699,7 +2700,8 @@ const handleCancelOrdersByBroker = async (orderObject) => {
 
 const recreateRealTradingOrder = async () => {
     try {
-        console.log("IN recreateRealTradingOrder");
+        const cronObj = { message: "cronSchedulerToPlaceOrder" }
+        const createdCron = await dd_cron_logger.create(cronObj)
 
         const cancelled_order = await fetchAllPreviousOrderCancelledByBroker();
         const sortedOrder = []
