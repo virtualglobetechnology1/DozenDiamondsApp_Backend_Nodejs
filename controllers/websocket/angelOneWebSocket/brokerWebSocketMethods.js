@@ -5,6 +5,7 @@ const { AuthorizationError, InternalServerError, BadRequestError, ForbiddenError
 const { create_user_activity } = require("../../activity/activityMethods");
 const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
+const { generateThreadId } = require("../../calculations/calculations");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
@@ -21,32 +22,35 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
         raw: true
     });
 
-    // const cancelAndClosedOrders = await dd_orders.findAll({
-    //     where: {
-    //         order_status: ["CANCELED", "CLOSED"],
-    //         order_trading_mode: "REAL",
-    //         isDeletedOrders: false,
-    //     },
-    //     raw: true
-    // });
-
-    // const cancelAndClosedOrders_set = new Set(cancelAndClosedOrders.map((order) => order.order_original_id));
-
-    // const recreateOrderList = ordersCancelByBroker.filter(order => !cancelAndClosedOrders_set.has(order.order_original_id))
+    const threadId = generateThreadId();
 
     const filteredOrders = {}
-    ordersCancelByBroker.reduce((acc, order) => {
-        if (!acc[order.order_original_id]) {
-            acc[order.order_original_id] = 1
-            if (filteredOrders[order.order_ticker_id]) {
-                filteredOrders[order.order_ticker_id].push(order);
-            } else {
-                filteredOrders[order.order_ticker_id] = [order];
-            }
+    const processedOriginalIds = new Set();
+    for (const order of ordersCancelByBroker) {
+        if (processedOriginalIds.has(order.order_original_id)) {
+            continue;
         }
-        return acc;
-    }, {});
+        processedOriginalIds.add(order.order_original_id);
 
+        if (!filteredOrders[order.order_ticker_id]) {
+            filteredOrders[order.order_ticker_id] = [];
+        }
+        filteredOrders[order.order_ticker_id].push(order);
+    }
+
+    await create_user_activity(
+        "filteredOrders",
+        null,
+        null,
+        { filteredOrders },
+        "Logging calls",
+        5,
+        null,
+        null,
+        threadId
+    );
+    
+    console.log("filteredOrders", filteredOrders);
     return filteredOrders;
 }
 

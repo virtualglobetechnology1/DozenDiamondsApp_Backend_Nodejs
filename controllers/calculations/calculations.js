@@ -649,6 +649,10 @@ const calculateModifyTargetLadderValues = (mt, p, ladder) => {
   }
 }
 
+const generateThreadId = () => {
+  const threadId = Date.now() + "-" + Math.floor(Math.random() * 1e6);
+  return threadId;
+}
 
 
 module.exports = {
@@ -666,5 +670,6 @@ module.exports = {
   calculateNewCashNeededForCurrentOrder,
   calculateAddCashToLadderValues,
   calculateModifyTargetLadderValues,
-  calculateWithdrawCashFromLadderValues
+  calculateWithdrawCashFromLadderValues,
+  generateThreadId
 };
