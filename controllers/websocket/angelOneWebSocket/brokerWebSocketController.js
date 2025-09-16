@@ -12,7 +12,7 @@ const { realTradingBroker } = require("../../broker/brokerMethods");
 const { scheduleCronJob } = require("../../cronScheduler/cronMethods");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { create_user_activity } = require("../../activity/activityMethods");
-const { calculateCashGain, calculateCashNeededForPreviousOrder, calculateRealizedProfitAndUnsoldStocksCashGain, calculateNewExtraCashGenerated, calculateFutureStockToBuyAndUpdate, calculateNewCashNeededForCurrentOrder } = require("../../calculations/calculations");
+const { calculateCashGain, calculateCashNeededForPreviousOrder, calculateRealizedProfitAndUnsoldStocksCashGain, calculateNewExtraCashGenerated, calculateFutureStockToBuyAndUpdate, calculateNewCashNeededForCurrentOrder, generateThreadId } = require("../../calculations/calculations");
 const { updateOrdersTradeStatusParameters, updateOrderTradesParameters } = require("../../orderTrade/orderUpdateMethods");
 const { updateOrdersTradePerformanceParameters, updateOrdersTradeRelationParameters, createOrderTrades } = require("../../orderTrade/orderTradeMethods");
 const { createTrade, updateTradeRelationParameters, findPreviousTradeId } = require("../../trade/tradeMethods");
@@ -82,11 +82,23 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             },
         });
 
-        ws.on("open", () => {
+        ws.on("open", async () => {
             console.log("Connected to the WebSocket server.");
             ws.clientId = user_id;
             userSockets[user_id] = ws;
             delete userSocketConnecting[user_id];
+            const threadId = generateThreadId();
+            await create_user_activity(
+                `ThreadId generated for ws order status: ${threadId}`,
+                user_id,
+                null,
+                { },
+                "Logging calls",
+                5,
+                null,
+                null,
+                threadId
+            );
 
             // setInterval(() => {
             //     if (ws.readyState === WebSocket.OPEN) {
@@ -405,6 +417,18 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
 
 async function handleCompletedOrder(orderObject, ladderDetails, from, user_id) {
     try {
+        const threadId = generateThreadId();
+        await create_user_activity(
+            `ThreadId generated for executed order status: ${threadId}`,
+            user_id,
+            null,
+            {orderObject},
+            "Logging calls",
+            5,
+            null,
+            null,
+            threadId
+        );
         console.log("from", from, user_id)
         console.log("orderObject__handleCompletedOrder", orderObject)
         if (orderObject && orderObject.order_user_id == user_id) {// order already exist
