@@ -66,6 +66,10 @@ const dd_user_activity = sequelizeInstance.define(
       type: Sequelize.INTEGER,
       allowNull: true,
     },
+    thread_id: {
+      type: DataTypes.STRING(64), // enough for UUID or random hex
+      allowNull: true,
+    },
     createdAt: {
       type: "TIMESTAMP",
       defaultValue: Sequelize.literal("CURRENT_TIMESTAMP"),
