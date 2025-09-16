@@ -73,13 +73,13 @@ const create_user_activity = async (
     });
 
     const recentRun = await dd_recent_run.findOne({
-      where: { user_id: userID, trading_mode: tradingMode?.trading_mode },
+      where: { user_id: userID, trading_mode: tradingMode?.trading_mode || "" },
     });
 
     data.act_message_subtitle = JSON.stringify(jsonData);
     data.act_type = actType;
     data.act_lad_id = ladId;
-    data.activity_trading_mode = tradingMode?.trading_mode;
+    data.activity_trading_mode = tradingMode?.trading_mode || "";
     data.act_title_color = act_title_color || "#4CAF50";
     data.act_level = act_level;
     data.recent_run = recentRun?.dataValues?.recent_run_id;

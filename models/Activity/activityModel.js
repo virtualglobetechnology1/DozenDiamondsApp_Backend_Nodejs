@@ -47,7 +47,7 @@ const dd_user_activity = sequelizeInstance.define(
     },
     activity_trading_mode: {
       type: DataTypes.ENUM("SIMULATION-PAPER", "REALTIME-PAPER", "REAL"),
-      allowNull: false,
+      allowNull: true,
     },
     act_timestamp: {
       type: "TIMESTAMP",
