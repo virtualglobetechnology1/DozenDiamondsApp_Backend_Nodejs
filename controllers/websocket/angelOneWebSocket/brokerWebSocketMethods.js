@@ -23,7 +23,6 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
     });
 
     const threadId = generateThreadId();
-
     const filteredOrders = {}
     const processedOriginalIds = new Set();
     for (const order of ordersCancelByBroker) {
@@ -37,6 +36,7 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
         }
         filteredOrders[order.order_ticker_id].push(order);
     }
+    console.log("IN filtered", filteredOrders);
 
     await create_user_activity(
         "filteredOrders",
@@ -50,7 +50,6 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
         threadId
     );
     
-    console.log("filteredOrders", filteredOrders);
     return filteredOrders;
 }
 
