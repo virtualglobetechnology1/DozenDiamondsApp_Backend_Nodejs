@@ -53,7 +53,8 @@ const create_user_activity = async (
   actType,
   act_level,
   act_title_color,
-  res
+  res,
+  threadId = null
 ) => {
   try {
     let data = {};
@@ -82,6 +83,7 @@ const create_user_activity = async (
     data.act_title_color = act_title_color || "#4CAF50";
     data.act_level = act_level;
     data.recent_run = recentRun?.dataValues?.recent_run_id;
+    data.threadId = threadId;
     
     let userActivityData = await dd_user_activity.create(data);
 
