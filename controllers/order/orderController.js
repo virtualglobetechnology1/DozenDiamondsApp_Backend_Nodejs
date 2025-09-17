@@ -568,6 +568,23 @@ const createPartialOrder = async function (req, res) {
   }
 };
 
+const cancelOrders = async (req, res) => {
+  try {
+    const { orderId } = req.body
+    if(!orderId){
+      throw new BadRequestError("orderId is required to cancel order");
+    }
+    const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
+    if (!orderDetails) {
+      throw new NotFoundError("Order not found");
+    }
+    await dd_orders.update({ order_status: "CANCELED" }, { where: { order_id: orderId } });
+    await successResponse(res, 200, "Order canceled successfully");
+  } catch (error) {
+    console.log("error in cancelOrders", error);
+    return errorResponse(res, error, req.url);
+  }
+};
 const cancelOpenOrder = async (req, res) => {
   try {
     const { orderId } = req.body
@@ -734,5 +751,6 @@ module.exports = {
   getAllCashHoldingOpenOrderForFrontend,
   downloadExecutedOrderCSV,
   downloadAllOrderCSV,
-  cancelOpenOrder
+  cancelOpenOrder,
+  cancelOrders
 };

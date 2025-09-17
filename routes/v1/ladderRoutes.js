@@ -53,6 +53,7 @@ const {
   isUserBrokerAccountLogin,
 } = require("../../controllers/ladder/ladderMethods");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
+const { restoreLadder, reconcileLadder, refreshLadder } = require("../../controllers/ladder/3Rladder");
 // const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 ladderRouter.post(
@@ -181,6 +182,27 @@ ladderRouter.get(
   "/user/:id/ladder/downloadCsv",
   checkCurrentTradingMode,
   downloadLadderCsv
+);
+
+ladderRouter.post(
+  "/user/:id/ladder/restore-ladder",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  restoreLadder
+);
+
+ladderRouter.post(
+  "/user/:id/ladder/reconcile-ladder", 
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  reconcileLadder
+);
+
+ladderRouter.post(
+  "/user/:id/ladder/refresh-ladder", 
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  refreshLadder
 );
 
 ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {

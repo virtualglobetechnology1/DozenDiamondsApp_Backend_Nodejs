@@ -12,6 +12,7 @@ const {
   downloadExecutedOrderCSV,
   downloadAllOrderCSV,
   cancelOpenOrder,
+  cancelOrders,
 } = require("../../controllers/order/orderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const { getGradedOrderList, updateGradedOrder } = require("../../controllers/gradedLogic/gradedLogicController");
@@ -67,6 +68,13 @@ orderRouter.post(
   validateTradingIsEnable,
   checkCurrentTradingMode,
   updateGradedOrder
+);
+
+orderRouter.post(
+  "/user/:id/order/cancelOrders",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  cancelOrders
 );
 // orderRouter.patch("/user/:id/ladder/update", auth, isAuthenticated, validateUpdateLadder, updateLadder)
 // orderRouter.patch("/user/:id/ladder/update-status", auth, isAuthenticated, validateUpdateLadStatus, updateLadderImplementationStatus)
