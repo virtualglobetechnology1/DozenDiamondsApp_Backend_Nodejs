@@ -579,7 +579,7 @@ const getImplementedLadders = async (req, res) => {
     const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
     const ladderDetails = await dd_ladders_implementation.findAll({
-      attributes: { exclude: ["lad_deleted", "createdAt", "updatedAt"] },
+      attributes: { exclude: ["lad_deleted", "updatedAt"] },
       where: {
         lad_user_id: userId,
         lad_deleted: 0,
@@ -592,6 +592,9 @@ const getImplementedLadders = async (req, res) => {
     console.log("ladderDetails", ladderDetails);
 
     for (let ladder of ladderDetails) {
+      const formatted = moment(ladder.createdAt).utc().format("YYYY-MM-DD[T]HH:mm:ss.SSS[Z]");
+      ladder.createdAt = formatted;
+      console.log("here is the ladder date and the time: ", formatted);
       ladder.amount_already_recovered = parseFloat(
         ladder.amount_already_recovered
       );
