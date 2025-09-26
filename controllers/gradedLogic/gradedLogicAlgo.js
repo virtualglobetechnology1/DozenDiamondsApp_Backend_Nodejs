@@ -10,7 +10,7 @@ const { getTypeOfOrder, updateLimitPriceOfSellOrder, updateLimitPriceOfBuyOrder 
 
 const addOrderToGradedLogicQueue = async (order, gradedOptions) => {
   try {
-    console.log("In addOrderToGradedLogicQueue", order);
+    // console.log("In addOrderToGradedLogicQueue", order);
 
     const { limitPrice, minimumLimitPrice, timeInMinutes, currentNumberOfSteps: currentSteps } = gradedOptions;
     const numberOfSteps = convertToUnits(timeInMinutes);
@@ -37,8 +37,8 @@ const gradedLogicToSellOrder = async (orderDetails) => {
   try {
     const { order_id: orderId, limitPrice, minimumLimitPrice, timeInMinutes, currentNumberOfSteps: currentSteps, stepSize } = orderDetails;
     const numberOfSteps = timeInMinutes;
-    console.log('numberOfSteps, currentSteps, limitPrice', numberOfSteps, currentSteps, limitPrice);
-    console.log("orderDetails", orderDetails);
+    // console.log('numberOfSteps, currentSteps, limitPrice', numberOfSteps, currentSteps, limitPrice);
+    // console.log("orderDetails", orderDetails);
 
     let orderObject = await dd_orders.findByPk(orderId, { raw: true });
 
@@ -107,8 +107,8 @@ const gradedLogicTBuyOrder = async (orderDetails) => {
   try {
     const { order_id: orderId, limitPrice, minimumLimitPrice, timeInMinutes, currentNumberOfSteps: currentSteps, stepSize } = orderDetails;
     const numberOfSteps = timeInMinutes;
-    console.log('numberOfSteps, currentSteps, limitPrice', numberOfSteps, currentSteps, limitPrice);
-    console.log("orderDetails", orderDetails);
+    // console.log('numberOfSteps, currentSteps, limitPrice', numberOfSteps, currentSteps, limitPrice);
+    // console.log("orderDetails", orderDetails);
 
     let orderObject = await dd_orders.findByPk(orderId, { raw: true });
 
