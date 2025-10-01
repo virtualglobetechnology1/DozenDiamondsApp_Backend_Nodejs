@@ -526,7 +526,6 @@ gradedLogicQueue.process(async (job) => {
       await gradedLogicTBuyOrder(orderData);
     }
 
-    console.log(`Graded logic processed for order ID: ${jobId}`);
   } catch (error) {
     console.error(`Error processing graded logic queue job ID ${job?.id}:`, error);
   }
