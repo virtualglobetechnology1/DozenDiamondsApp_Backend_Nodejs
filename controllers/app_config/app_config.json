@@ -56,17 +56,17 @@
   },
   "update_message_out_side":{
     "android":{
-      "min_build_number": 71,
+      "min_build_number": 60,
     "message": "A new version of the app is available. Please update to continue using the app.",
     "sub_message": "Update now to enjoy the latest features and improvements."
     },
       "ios":{
-      "min_build_number": 71,
+      "min_build_number": 60,
     "message": "A new version of the app is available. Please update to continue using the app.",
     "sub_message": "Update now to enjoy the latest features and improvements."
     },
       "web":{
-      "min_build_number": 71,
+      "min_build_number": 60,
     "message": "A new version of the app is available. Please update to continue using the app.",
     "sub_message": "Update now to enjoy the latest features and improvements."
     }
