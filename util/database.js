@@ -17,7 +17,7 @@ const sequelizeInstance = new Sequelize(
       idle: 2000,
     },
     timezone: "-05:30",
-    logging: customDataBaseQueryLogger,
+    // logging: customDataBaseQueryLogger,
   }
 );
 
