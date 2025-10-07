@@ -53,11 +53,20 @@ const {
   handleAngelOneErrorStatus,
 } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
 const { messaging } = require("firebase-admin");
+const { TOTP } = require("totp-generator");
+const { error } = require("winston");
 
-const angelOneCustomerLogin = async (req, res) => {
+const angelOneCustomerLogin = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
-    const { client_code, password, totp, api_key } = req.body;
+    const { client_code, password, api_key, qr_key } = req.body;
+
+    if (qr_key == null || qr_key == undefined || qr_key.trim() === "") {
+      error.statusCode = 400;
+      error.message = "Secret key is required";
+      next(error);
+    }
+
     const url = ANGEL_ONE_CUSTOMER_LOGIN_URL;
     const headers = {
       'Content-Type': 'application/json',
@@ -69,8 +78,9 @@ const angelOneCustomerLogin = async (req, res) => {
       'X-MACAddress': 'MAC_ADDRESS',
       'X-PrivateKey': api_key
     };
-
-   
+    const totpGenerater = TOTP.generate(qr_key);
+    const totp = totpGenerater.otp;
+    console.log("here is the totp: ", totp);
     const response = await fetch(url, {
       method: "POST",
       headers: headers,
@@ -97,6 +107,7 @@ const angelOneCustomerLogin = async (req, res) => {
           broker_name: "AngelOne",
           reg_id: userId,
           broker_api_credentials: {
+            qr_key: qr_key,
             client_code: client_code,
             password: password,
             totp: totp,
@@ -107,17 +118,17 @@ const angelOneCustomerLogin = async (req, res) => {
             refreshToken: data?.data?.refreshToken,
             feedToken: data?.data?.feedToken,
           },
-          broker_warning_status:"ACTIVE"
+          broker_warning_status: "ACTIVE"
         });
         const isBrokerIdUpdated = await dd_user_configurations.update(
           { broker_id: brokerDetail.dataValues?.broker_id },
           { where: { reg_id: userId } }
         );
-           await notificationQueue.add(
-                `notification:${userId}`,
-                { delay: 20 * 60 * 60 * 1000  },
+        await notificationQueue.add(
+          `notification:${userId}`,
+          { delay: 20 * 60 * 60 * 1000 },
 
-              );
+        );
       } else {
         const updatedBrokerDetail = await dd_broker.update(
           {
@@ -132,7 +143,7 @@ const angelOneCustomerLogin = async (req, res) => {
               refreshToken: data?.data?.refreshToken,
               feedToken: data?.data?.feedToken,
             },
-              broker_warning_status:"ACTIVE"
+            broker_warning_status: "ACTIVE"
           },
           {
             where: { reg_id: userId, broker_name: "AngelOne" },
@@ -204,12 +215,7 @@ const angelOneCustomerLogin = async (req, res) => {
       throw new BadRequestError(data.message);
     }
   } catch (error) {
-    console.log(error);
-    return errorResponse(
-      res,
-      error,
-      req.url
-    );
+    next(error);
   }
 };
 
