@@ -10,6 +10,7 @@ const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_MODIFY_ORDER_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
+const { TOTP } = require("totp-generator");
 const moment = require("moment");
 const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
 
@@ -391,7 +392,7 @@ const angelOneCreateRuleMethod = async (ruleDetails, orderObject) => {
 
         const responseData = await response.json();
         console.log("response____", responseData);
-      
+
         return responseData;
     } catch (error) {
         throw error;
@@ -1117,7 +1118,29 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (userId) => {
     }
 };
 
-
+const checkAngelOneLoginForUsers = async () => {
+    try {
+        const allBroker = await dd_broker.findAll({ where: { broker_name: "ANGELONE" }, raw: true });
+        for (const broker of allBroker) {
+            try {
+                const qr_key = broker?.broker_api_credentials?.qr_key;
+                if (!qr_key) {
+                    throw new NotFoundError("Missing token or API key for Angel One.");
+                }
+                const totpGenerater = TOTP.generate(qr_key);
+                const totp = totpGenerater.otp;
+                const updatingTOTP = await dd_broker.update({ broker_other_details: { ...broker?.broker_other_details, totp: totp } }, { where: { reg_id: broker.reg_id, broker_name: "ANGELONE" } });
+                console.log("updatingTOTP", updatingTOTP)
+            }
+            catch (err) {
+                console.log("Error in checkAngelOneLoginForUsers inner", err)
+            }
+        }
+    }
+    catch (err) {
+        console.warn("Error in checkAngelOneLoginForUsers outer", err)
+    }
+}
 
 
 module.exports = {
@@ -1144,5 +1167,6 @@ module.exports = {
     getAngelOneLiveMarketData,
     angelOneFundsAndMargins,
     getAngelOneCustomerPortfolioGetAllHoldings,
-    cancelOrderAndOrderTradesDueToSubscription
+    cancelOrderAndOrderTradesDueToSubscription,
+    checkAngelOneLoginForUsers
 }

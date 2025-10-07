@@ -29,13 +29,15 @@ const {
   angelOneCustomerReLogin,
   angelOneModifyRule,
 } = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
+const cleanErrorHandler = require("../../middleware/clean_error_handler");
 
 angelOneRouter.post(
   "/user/:id/angelOneCustomerLogin",
   auth,
   isAuthenticated,
   checkCurrentTradingMode,
-  angelOneCustomerLogin
+  angelOneCustomerLogin,
+  cleanErrorHandler
 );
 
 angelOneRouter.post(
