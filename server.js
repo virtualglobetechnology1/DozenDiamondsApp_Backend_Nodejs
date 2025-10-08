@@ -387,7 +387,6 @@ cron.schedule("* 10 * * *", runSubscriptionExpiryNotification, {
   timezone: "Asia/Kolkata",
 });
 
-
 notificationQueue.process("notification", async (job) => {
   try {
     const jobId = job.id;
