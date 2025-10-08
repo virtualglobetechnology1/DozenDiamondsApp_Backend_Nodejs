@@ -13,6 +13,7 @@ const { Op, Sequelize } = require("sequelize");
 const { TOTP } = require("totp-generator");
 const moment = require("moment");
 const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
+const { angel_one_raw_orderbook } = require("../../../models/AngelOneOrderBook/angelOneRawOrderBook");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     return {
@@ -28,6 +29,73 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
     }
 }
 
+/**
+ * Fetches order book data from the Angel One API for all users,
+ * and bulk inserts the data into the database concurrently.
+ */
+const fillDataInAngelOneRawOrderBookTable = async () => {
+    console.log("fillDataInAngelOneRawOrderBookTable called");
+    let userBrokerData;
+
+    try {
+        userBrokerData = await dd_broker.findAll({ 
+            where: { broker_name: "ANGELONE" }, 
+            raw: true 
+        });
+
+        if (!userBrokerData || userBrokerData.length === 0) {
+            console.log("No ANGELONE broker data found.");
+            return;
+        }
+
+    } catch (dbError) {
+        console.error("Database Error: Failed to fetch user data:", dbError);
+        throw new Error("Initial database query failed."); 
+    }
+
+    const processingPromises = userBrokerData.map(async (singleUserData) => {
+        const { reg_id, broker_other_details, broker_api_credentials } = singleUserData;
+        const token = broker_other_details?.jwtToken;
+        const apiKey = broker_api_credentials?.api_key;
+        const userId = reg_id; 
+
+        if (!token || !apiKey) {
+            console.warn(`Skipping user ${userId}: Missing token or API key.`);
+            return; 
+        }
+
+        try {
+            const url = ANGEL_ONE_ORDER_BOOK_URL;
+            const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: headers
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP Error ${response.status} for user ${userId}: ${response.statusText}`);
+            }
+            
+            const responseData = await response.json();
+            
+            if (responseData?.status === true && Array.isArray(responseData?.data) && responseData.data.length > 0) {
+                
+                const createdRows = await angel_one_raw_orderbook.bulkCreate(responseData.data);
+                console.log(`Successfully inserted ${createdRows.length} records for user ${userId}.`);
+
+            } else {
+                console.log(`No order book data received for user ${userId}. Status: ${responseData?.status}`);
+            }
+        } catch (err) {
+            console.error(`Error processing user ${userId}:`, err.message || err);
+        }
+    });
+
+    await Promise.all(processingPromises);
+
+    console.log("fillDataInAngelOneRawOrderBookTable finished processing all users.");
+};
 const angelOnePlaceOrder = async (placeOrderObject, orderObject) => {
     try {
         console.log("orderObject___", orderObject)
@@ -1168,5 +1236,6 @@ module.exports = {
     angelOneFundsAndMargins,
     getAngelOneCustomerPortfolioGetAllHoldings,
     cancelOrderAndOrderTradesDueToSubscription,
-    checkAngelOneLoginForUsers
+    checkAngelOneLoginForUsers,
+    fillDataInAngelOneRawOrderBookTable
 }
