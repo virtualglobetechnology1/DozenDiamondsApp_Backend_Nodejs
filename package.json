@@ -82,7 +82,8 @@
   },
   "devDependencies": {
     "eslint": "^8.51.0",
-    "nodemon": "^2.0.20"
+    "nodemon": "^2.0.20",
+    "sequelize-cli": "^6.6.3"
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.7",
