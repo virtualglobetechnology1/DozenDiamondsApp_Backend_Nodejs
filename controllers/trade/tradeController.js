@@ -948,13 +948,13 @@ const downloadTradeCsv = async (req, res) => {
       );
     }
 
-    let emailSubject = "User-Open-Order-CSV";
-    let fileName = `${userDetails.reg_username}-Open-Order`;
+    let emailSubject = "User-Trade-CSV";
+    let fileName = `${userDetails.reg_username}-Trade`;
     let selectedTemplate = "analytics";
     let userData = {
       email: userDetails.reg_email,
       name: userDetails.reg_username,
-      message: `A CSV document is attached containing user open order records.
+      message: `A CSV document is attached containing user trade records.
                   Thank you for choosing our services. If you have any questions or require further assistance, please do
                   not hesitate to contact us.`,
     };
