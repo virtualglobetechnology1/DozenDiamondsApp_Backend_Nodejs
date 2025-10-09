@@ -133,6 +133,7 @@ const angelOneCustomerLogin = async (req, res, next) => {
         const updatedBrokerDetail = await dd_broker.update(
           {
             broker_api_credentials: {
+              qr_key: qr_key,
               client_code: client_code,
               password: password,
               totp: totp,
