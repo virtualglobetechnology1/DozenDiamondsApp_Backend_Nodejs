@@ -12,7 +12,8 @@ const {
 
   updateDDPIReferenceStock,
   getDDPIReferenceStock,
-  addDDPIReferenceStock
+  addDDPIReferenceStock,
+  unverifyEmailAndMobileOfAUsers
 
 } = require("../../controllers/admin/adminController");
 const {  verifyAdminToken } = require("../../middleware/authLoginMiddleware");
@@ -38,6 +39,10 @@ adminRouter.post(
   verifyAdminToken,
   addDDPIReferenceStock
 )
+adminRouter.post(
+  "/user/admin/unverifyEmailAndMobileOfAUsers",
+  unverifyEmailAndMobileOfAUsers
+);
 adminRouter.use(
   "/user/admin",
   validateTradingIsEnable,
@@ -49,6 +54,7 @@ adminRouter.post(
   "/backupTblById",
   backupTableById
 );
+
 
 adminRouter.post(
   "/executeRealTradingOrderFromTheCodeStuck",
