@@ -56,19 +56,19 @@
   },
   "update_message_out_side":{
     "android":{
-      "min_build_number": 60,
-    "message": "A new version of the app is available. Please update to continue using the app.",
-    "sub_message": "Update now to enjoy the latest features and improvements."
+      "min_build_number": 70,
+    "message": "Welcome To Kosh App",
+    "sub_message": "Product by Dozen Diamonds"
     },
       "ios":{
-      "min_build_number": 60,
-    "message": "A new version of the app is available. Please update to continue using the app.",
-    "sub_message": "Update now to enjoy the latest features and improvements."
+      "min_build_number": 70,
+    "message": "Welcome To Kosh App",
+    "sub_message": "Product by Dozen Diamonds"
     },
       "web":{
-      "min_build_number": 60,
-    "message": "A new version of the app is available. Please update to continue using the app.",
-    "sub_message": "Update now to enjoy the latest features and improvements."
+      "min_build_number": 70,
+ "message": "Welcome To Kosh App",
+    "sub_message": "Product by Dozen Diamonds"
     }
   },
   "update_message_in_side":{
