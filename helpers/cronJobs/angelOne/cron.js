@@ -1,6 +1,6 @@
 const node_cron = require("node-cron");
 const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
-const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers,fillDataInAngelOneRawOrderBookTable } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers,fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
 
 module.exports = {
   cronSchedulerToGetNewTokenAngelOne: async () => {
@@ -51,6 +51,7 @@ module.exports = {
       node_cron.schedule("30 11,13,16 * * *", async () => {
         console.log("Running scheduled market message task...");
         await fillDataInAngelOneRawOrderBookTable();
+        await fillDataInAngelOneRawTradeBookTable();
       }, {
         timezone: "Asia/Kolkata"
       });
