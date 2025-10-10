@@ -158,7 +158,7 @@ const angelOneCustomerLogin = async (req, res, next) => {
           { where: { reg_id: userId } }
         );
 
-        const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
+        // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
       }
 
       const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL; // define in env/config
