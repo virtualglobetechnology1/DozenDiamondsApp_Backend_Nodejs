@@ -248,13 +248,7 @@ const getUserAccountDetails = async (req, res) => {
       order: [["createdAt", "DESC"]],
     });
 
-    if (tradingMode == "REAL") {
-      const user = { broker: "AngelOne", userId: userId };
-      const traTradingService = new TradingService(user);
-      const fundsAndMarginData = await traTradingService.getFundsAndMargin();
-      accountDetails.account_transaction_cash_left = convertToCurrency(fundsAndMarginData.utilisedpayout) + convertToCurrency(fundsAndMarginData.utiliseddebits);
-    
-    }
+
 
     console.log("ladderDetails", ladderDetails);
     const activeTradesCount = await dd_trades.count({
@@ -326,13 +320,63 @@ const getUserAccountDetails = async (req, res) => {
     }
     accountDetails.currentPrices = currenPriceParameterList;
 
-    const brokerageAndTaxes = await dd_brokerage_and_taxes.findOne({
-      where: { reg_id: userId },
-      order: [['createdAt', 'DESC']],
-      attributes: ['cumulative_charges'],
-    });
+    if (tradingMode === "REAL") {
+      const user = { broker: "AngelOne", userId };
+      const traTradingService = new TradingService(user);
 
-    accountDetails.cumulative_charges = convertToCurrency(brokerageAndTaxes?.cumulative_charges || 0);
+      // Fetch funds and margin
+      const fundsAndMarginData = await traTradingService.getFundsAndMargin();
+      accountDetails.account_transaction_cash_left =
+        convertToCurrency(fundsAndMarginData.utilisedpayout) +
+        convertToCurrency(fundsAndMarginData.utiliseddebits);
+
+      // Latest cumulative brokerage and taxes
+      const brokerageAndTaxes = await dd_brokerage_and_taxes.findOne({
+        where: { reg_id: userId },
+        order: [["createdAt", "DESC"]],
+        attributes: ["cumulative_charges"],
+        raw:true
+      });
+      
+      accountDetails.cumulative_charges =
+        convertToCurrency(brokerageAndTaxes?.cumulative_charges || 0);
+
+      // Current price mapping
+      const currentPriceSet = {};
+      if (Array.isArray(accountDetails.currentPrices)) {
+        for (const priceData of accountDetails.currentPrices) {
+          if (priceData?.us_ticker_id != null) {
+            currentPriceSet[priceData.us_ticker_id] = convertToCurrency(
+              priceData.us_ltp_provided_by_broker || 0
+            );
+          }
+        }
+      }
+
+      // Calculate total stock value
+      let totalStockValue = 0;
+      if (Array.isArray(accountDetails.position_value_required_parameters)) {
+        for (const postnData of accountDetails.position_value_required_parameters) {
+          if (postnData?.postn_ticker_id != null) {
+            const stockValue =
+              convertToUnits(postnData.postn_total_quantity || 0) *
+              convertToCurrency((currentPriceSet[postnData.postn_ticker_id] || 0));
+            console.log("stockValue", stockValue, postnData.postn_total_quantity, (currentPriceSet[postnData.postn_ticker_id] || 0));
+
+            totalStockValue += stockValue;
+          }
+        }
+      }
+
+      // Final total account value
+      accountDetails.total_account_value =
+        totalStockValue +
+        convertToCurrency(accountDetails.account_cash_left_in_ladders || 0) -
+        convertToCurrency(accountDetails.cumulative_charges || 0) -
+        convertToCurrency(accountDetails.account_cash_withdrawn || 0) +
+        convertToCurrency(accountDetails.account_unallocated_cash || 0);
+    }
+
     return successResponse(res, 200, "Success", accountDetails);
   } catch (error) {
     return errorResponse(
