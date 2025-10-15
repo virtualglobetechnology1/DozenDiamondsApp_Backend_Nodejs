@@ -148,6 +148,11 @@ const dd_user_account_details = sequelizeInstance.define(
       allowNull: false,
       defaultValue: 0,
     },
+    account_cash_withdrawn: {
+      type: DataTypes.DECIMAL(13, 2),
+      allowNull: false,
+      defaultValue: "0.00",
+    },
   },
   {
     tableName: "dd_user_account_details",
