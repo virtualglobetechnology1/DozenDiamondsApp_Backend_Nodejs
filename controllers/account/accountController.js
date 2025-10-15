@@ -32,6 +32,7 @@ const { dd_selected_stocks } = require("../../util/associations");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_transactions } = require("../../models/transactions/ddTransactionModel");
 const TradingService = require("../../broker/tradingService");
+const { dd_brokerage_and_taxes } = require("../../models/brokerageAndTaxes/brokerageAndTaxes");
 
 const getAccountDetailsApi = async (req, res) => {
   try {
@@ -324,6 +325,14 @@ const getUserAccountDetails = async (req, res) => {
       currenPriceParameterList = await getLtpStockListByTokenSymbols();
     }
     accountDetails.currentPrices = currenPriceParameterList;
+
+    const brokerageAndTaxes = await dd_brokerage_and_taxes.findOne({
+      where: { reg_id: userId },
+      order: [['createdAt', 'DESC']],
+      attributes: ['cumulative_charges'],
+    });
+
+    accountDetails.cumulative_charges = convertToCurrency(brokerageAndTaxes?.cumulative_charges || 0);
     return successResponse(res, 200, "Success", accountDetails);
   } catch (error) {
     return errorResponse(
