@@ -171,6 +171,12 @@ const angel_one_raw_orderbook = sequelizeInstance.define(
       allowNull: false,
       defaultValue: DataTypes.NOW
     },
+    timezone: {
+      type: DataTypes.STRING(50),
+      allowNull: false, 
+      defaultValue: "UTC", 
+      comment: 'Timezone of the trade',
+    },
   },
   {
     tableName: 'angel_one_raw_orderbook',

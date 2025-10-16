@@ -123,6 +123,7 @@ const {
   scheduleUpdateOfTickerListInDBCron,
 } = require("./controllers/cronScheduler/updateTickerListDB");
 const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
+const { razorpayWebhook } = require("./controllers/subscription/subscription");
 
 app.use(express.json());
 
@@ -133,75 +134,80 @@ function validateWebhookSignature(payload, signature, secret) {
     .digest("hex");
   return expectedSignature === signature;
 }
-
-app.post("/razorpay/webhook", async (req, res) => {
-  try {
-    const secret = "12345678";
-    const signature = req.headers["x-razorpay-signature"];
-    const isValid = await validateWebhookSignature(
-      JSON.stringify(req.body),
-      signature,
-      secret
-    );
-
-    if (!isValid) {
-      console.warn("Invalid webhook signature");
-      return res.status(400).json({ error: "Invalid signature" });
+const rawBodySaver = (req, res, buf) => {
+    if (buf && buf.length) {
+        req.rawBody = buf.toString('utf8');
     }
-    const { event, payload } = req.body;
-    if (event === "payment.captured") {
-      const payment = payload.payment.entity;
-      console.log("Payment captured:", payment);
+}
+app.post('/razorpay/webhook', express.raw({ type: 'application/json', verify: rawBodySaver }), razorpayWebhook);
+// app.post("/razorpay/webhook", async (req, res) => {
+//   try {
+//     const secret = "12345678";
+//     const signature = req.headers["x-razorpay-signature"];
+//     const isValid = await validateWebhookSignature(
+//       JSON.stringify(req.body),
+//       signature,
+//       secret
+//     );
 
-      await dd_razorpay_transactions.update({
-        status: 'paid',
-        payment_id: payment.id,
-        payment_method: payment.method,
-        payment_capture: 1,
-        updated_at: new Date(),
-      }, {
-        where: { razorpay_order_id: payment.order_id }
-      });
+//     if (!isValid) {
+//       console.warn("Invalid webhook signature");
+//       return res.status(400).json({ error: "Invalid signature" });
+//     }
+//     const { event, payload } = req.body;
+//     if (event === "payment.captured") {
+//       const payment = payload.payment.entity;
+//       console.log("Payment captured:", payment);
 
-      await dd_user_configurations.update({
-        user_subscription_verified: "ACTIVE"
-      }, {
-        where: { user_id: payment.notes.user_id }
-      });
+//       await dd_razorpay_transactions.update({
+//         status: 'paid',
+//         payment_id: payment.id,
+//         payment_method: payment.method,
+//         payment_capture: 1,
+//         updated_at: new Date(),
+//       }, {
+//         where: { razorpay_order_id: payment.order_id }
+//       });
+
+//       await dd_user_configurations.update({
+//         user_subscription_verified: "ACTIVE"
+//       }, {
+//         where: { user_id: payment.notes.user_id }
+//       });
 
 
-      await dd_user_configurations.update(
-        {
-          user_subscription_verified: true,
-        },
-        {
-          where: { user_id: payment.notes.user_id },
-        }
-      );
-    } else if (event === "payment.failed") {
-      const payment = payload.payment.entity;
-      await dd_razorpay_transactions.update(
-        {
-          status: "failed",
-          error_code: payment.error_code,
-          error_description: payment.error_description,
-          error_source: payment.error_source,
-          error_step: payment.error_step,
-          error_reason: payment.error_reason,
-          updated_at: new Date(),
-        },
-        {
-          where: { razorpay_order_id: payment.order_id },
-        }
-      );
-    }
+//       await dd_user_configurations.update(
+//         {
+//           user_subscription_verified: true,
+//         },
+//         {
+//           where: { user_id: payment.notes.user_id },
+//         }
+//       );
+//     } else if (event === "payment.failed") {
+//       const payment = payload.payment.entity;
+//       await dd_razorpay_transactions.update(
+//         {
+//           status: "failed",
+//           error_code: payment.error_code,
+//           error_description: payment.error_description,
+//           error_source: payment.error_source,
+//           error_step: payment.error_step,
+//           error_reason: payment.error_reason,
+//           updated_at: new Date(),
+//         },
+//         {
+//           where: { razorpay_order_id: payment.order_id },
+//         }
+//       );
+//     }
 
-    return res.status(200).send("Webhook received");
-  } catch (err) {
-    console.error("❌ Error verifying webhook:", err.message);
-    res.status(500).json({ status: "error", error: err.message });
-  }
-});
+//     return res.status(200).send("Webhook received");
+//   } catch (err) {
+//     console.error("❌ Error verifying webhook:", err.message);
+//     res.status(500).json({ status: "error", error: err.message });
+//   }
+// });
 
 app.use(
   session({
@@ -248,7 +254,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use("/", (req, res, next) => {
-  console.log("logginer");
+  console.log("Request URL:", req.url);
   next();
 });
 app.use("/api/v1", router);
@@ -270,7 +276,6 @@ const limiter = rateLimit({
 });
 
 // app.use(limiter);
-
 app.use(helmet());
 setInterval(() => {
   cronScheduler();
