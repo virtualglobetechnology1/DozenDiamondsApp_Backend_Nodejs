@@ -94,9 +94,18 @@ const fillDataInAngelOneRawOrderBookTable = async () => {
 
             if (responseData?.status === true && Array.isArray(responseData?.data) && responseData.data.length > 0) {
 
-                const createdRows = await angel_one_raw_orderbook.bulkCreate(responseData.data);
-                console.log(`Successfully inserted ${createdRows.length} records for user ${userId}.`);
+                const fillingData = await angel_one_raw_orderbook.bulkCreate(
+                    responseData.data.map(order => {
 
+                        const filltimeUTC = returnUTCtime(order.filltime);
+
+                        return {
+                            ...order,
+                            filltime: filltimeUTC,
+                            reg_id: userId
+                        };
+                    })
+                );
             } else {
                 console.log(`No order book data received for user ${userId}. Status: ${responseData?.status}`);
             }
@@ -1198,7 +1207,18 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (userId) => {
         throw error;
     }
 };
+const returnUTCtime = (dateString) => {
+    const [hours, minutes, seconds] = dateString.split(':').map(Number);
 
+    const now = new Date();
+    now.setHours(hours, minutes, seconds, 0);
+
+    const utcHours = now.getUTCHours().toString().padStart(2, '0');
+    const utcMinutes = now.getUTCMinutes().toString().padStart(2, '0');
+    const utcSeconds = now.getUTCSeconds().toString().padStart(2, '0');
+
+    return `${utcHours}:${utcMinutes}:${utcSeconds}`;
+}
 const fillDataInAngelOneRawTradeBookTable = async () => {
     console.log("fillDataInAngelOneRawTradeBookTable called");
     let userBrokerData;
@@ -1246,7 +1266,19 @@ const fillDataInAngelOneRawTradeBookTable = async () => {
             const responseData = await response.json();
 
             if (responseData?.status === true && Array.isArray(responseData?.data) && responseData.data.length > 0) {
-                const fillingData = await angel_one_raw_trade_book.bulkCreate(responseData.data.map(trade => ({ ...trade, reg_id: userId })));
+                const fillingData = await angel_one_raw_trade_book.bulkCreate(
+                    responseData.data.map(trade => {
+
+                        const filltimeUTC = returnUTCtime(trade.filltime);
+
+                        return {
+                            ...trade,
+                            filltime: filltimeUTC,
+                            reg_id: userId
+                        };
+                    })
+                );
+
             } else {
                 console.log(`No order book data received for user ${userId}. Status: ${responseData?.status}`);
             }
