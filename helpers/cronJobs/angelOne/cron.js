@@ -1,6 +1,6 @@
 const node_cron = require("node-cron");
 const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
-const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers,fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers,fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable, fillDataInAngelOneUserRMSLimit } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { angelOneBrokerageCalculator } = require("../../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
 module.exports = {
@@ -54,6 +54,7 @@ module.exports = {
         await fillDataInAngelOneRawOrderBookTable();
         await fillDataInAngelOneRawTradeBookTable();
         await angelOneBrokerageCalculator(1099);
+        await fillDataInAngelOneUserRMSLimit();
       }, {
         timezone: "Asia/Kolkata"
       });
