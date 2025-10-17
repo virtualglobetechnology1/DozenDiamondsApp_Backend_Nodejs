@@ -1801,9 +1801,9 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
     const activeSimulationTickers = await dd_ladders_implementation.findAll({
       attributes: [
         "lad_ticker_id",
-        "lad_exchange",
-        "lad_ticker",
-        "lad_initial_buy_price",
+        [Sequelize.fn("MAX", Sequelize.col("lad_exchange")), "lad_exchange"],
+        [Sequelize.fn("MAX", Sequelize.col("lad_ticker")), "lad_ticker"],
+        [Sequelize.fn("MAX", Sequelize.col("lad_initial_buy_price")), "lad_initial_buy_price"],
       ],
       where: {
         lad_user_id: userId,
@@ -1815,6 +1815,7 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
       group: ["lad_ticker_id"],
       raw: true,
     });
+
 
     for (const ticker of activeSimulationTickers) {
       ticker.lad_initial_buy_price = convertToCurrency(
