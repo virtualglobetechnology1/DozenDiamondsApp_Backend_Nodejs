@@ -8,7 +8,7 @@ const {
 } = require("smartapi-javascript");
 const { TOTP } = require("totp-generator");
 const TradingService = require('../../broker/tradingService');
-const { convertToUnits } = require('../reuse/conversion');
+const { convertToUnits, convertToCurrency } = require('../reuse/conversion');
 // const { placeSimulateOrder } = require('../../simulated-broker-apis/simulated-broker-operations');
 // const { dd_ticker_list } = require('../../../models/symbolModels/symbolModel');
 // const { angelOneIndividualOrderStatus } = require('../brokerApis/angelOneApis/angelOneMethods');
@@ -72,6 +72,7 @@ const realTradingBroker = async (order) => {
         userId,
         broker_uid,
         units,
+        orderObject,
     } = order;
 
     try {
@@ -97,11 +98,27 @@ const realTradingBroker = async (order) => {
             status = "Rejected";
         }
         executedPrice = orderDetailsRes.averageprice;
+
+        const brokerageParametersObj = {
+            userId: userId,
+            product_type: orderDetailsRes.producttype,
+            transaction_type: orderType,
+            price: orderDetailsRes.averageprice,
+            quantity: orderDetailsRes.filledshares,
+            symbol_name: orderObject.order_stock_name,
+            exchange: orderObject.order_exchange
+
+        }
+        const brokerageAndTaxes = await traTradingService.calculateBrokerageAndTaxes(brokerageParametersObj);
+        const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
+
         return {
             executedUnits,
             executedPrice: executedPrice,
             orderType,
             status,
+            brokerage,
+            otherCharges
         };
     
     } catch (error) {
@@ -110,6 +127,37 @@ const realTradingBroker = async (order) => {
     }
 };
 
+const brokerageAndTaxesCalculator = (brokerageAndTaxes) => {
+    let brokerage = 0;
+    let otherCharges = 0;
+    if (brokerageAndTaxes && brokerageAndTaxes["charges"] && Array.isArray(brokerageAndTaxes["charges"])) {
+        const charges = brokerageAndTaxes["charges"][0];
+        if (Array.isArray(charges["breakup"])) {
+            for (const totalChargesBreakUp of charges["breakup"]) {
+                if (totalChargesBreakUp.name == "Angel One Brokerage") {
+                    brokerage = convertToCurrency((totalChargesBreakUp.amount).toFixed(2))
+                }
+
+                if (totalChargesBreakUp.name == "External Charges") {
+                    if (Array.isArray(totalChargesBreakUp["breakup"])) {
+                        for (const externalCharges of totalChargesBreakUp["breakup"]) {
+                            otherCharges += convertToCurrency((externalCharges.amount).toFixed(2))
+                        }
+                    }
+                }
+                if (totalChargesBreakUp.name == "Taxes") {
+                    if (Array.isArray(totalChargesBreakUp["breakup"])) {
+                        for (const taxes of totalChargesBreakUp["breakup"]) {
+                            otherCharges += convertToCurrency((taxes.amount).toFixed(2))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return { brokerage: brokerage, otherCharges: otherCharges }
+}
 
 module.exports = {
     placeLimitOrder,

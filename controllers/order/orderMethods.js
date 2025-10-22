@@ -1086,7 +1086,7 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
           orderTradeData.ot_trade_units,
           res
         );
-
+        await updateBrokerageAndTaxesInOrder(brokerOrderDetails, sellOrder.order_id, sellOrder);
         await updateNumberOfTradesCountOfLadder(sellOrder.order_ladder_id);
 
         await updateOrderPerformanceParameters(
@@ -1110,7 +1110,8 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
           true,
           sellOrder.order_open_price,
           null,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateLadderRelationParameters(
@@ -1153,7 +1154,8 @@ const checkSellOrderForLadder = async (userId, tradingMode, res) => {
           extraCashGenerated,
           sellOrder,
           totalUnsoldStockCashGain,
-          res
+          res,
+          brokerOrderDetails
         );
 
         const checkTickerPositionExist = await dd_positions.findOne({
@@ -1345,7 +1347,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
         orderTradeData.ot_trade_units,
         res
       );
-
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id,orderObject);
       await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
 
       await updateOrderPerformanceParameters(
@@ -1369,7 +1371,8 @@ const executeDeleteLadderSellOrderForRealTrading = async (
         true,
         orderObject.order_open_price,
         null,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateLadderRelationParameters(
@@ -1412,7 +1415,8 @@ const executeDeleteLadderSellOrderForRealTrading = async (
         extraCashGenerated,
         orderObject,
         totalUnsoldStockCashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       const checkTickerPositionExist = await dd_positions.findOne({
@@ -1606,7 +1610,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             },
             { where: { order_id: orderObject.order_id } }
           );
-
+          await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
           if (orderObject.order_trading_mode == "REALTIME-PAPER") {
             await removeOrderFromRedisOrderBook(order.id);
           }
@@ -1714,8 +1718,8 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
                   lad_cash_left:
                     convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
                   lad_current_quantity: 0,
-                  actual_brokerage_cost: ladder_brokerage.toFixed(2),
-                  total_tax_cost: ladder_tax_details.toFixed(2),
+                  actual_brokerage_cost: convertToCurrency(ladderDetails.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails.brokerage),
+                  total_tax_cost: convertToCurrency(ladderDetails.total_tax_cost) + convertToCurrency(brokerOrderDetails.otherCharges),
                 },
                 { where: { lad_id: ladderDetails.lad_id } }
               );
@@ -1749,7 +1753,8 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
             brokerOrderDetails.executedUnits,
             totalRealizedProfit,
             totalUnsoldStockCashGain,
-            cashGain
+            cashGain,
+            brokerOrderDetails
           );
           await updateAccountPerformanceParameters(
             orderObject,
@@ -1841,6 +1846,7 @@ const executeClosePositionSellOrderForRealTrading = async (
           },
           { where: { order_id: orderObject.order_id } }
         );
+        await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
 
         let type = `SELL Trade Execute`;
         let jsonData = {};
@@ -1925,23 +1931,6 @@ const executeClosePositionSellOrderForRealTrading = async (
         for (const ladderDetails of laders) {
           try {
             const units = Math.abs(ladderDetails.lad_current_quantity);
-            const brokerage = brokerageCalculator.calculationBrokerage(
-              units,
-              convertToCurrency(brokerOrderDetails.executedPrice)
-            );
-            const tax_details = brokerageCalculator.taxCalculation(
-              units,
-              convertToCurrency(brokerOrderDetails.executedPrice),
-              brokerage,
-              false
-            );
-
-            const ladder_brokerage =
-              convertToCurrency(ladderDetails.actual_brokerage_cost) +
-              brokerage;
-            const ladder_tax_details =
-              convertToCurrency(ladderDetails.total_tax_cost) +
-              tax_details.total;
 
             const cashGain = await calculateCashGain(
               -units,
@@ -1956,8 +1945,8 @@ const executeClosePositionSellOrderForRealTrading = async (
                 lad_cash_left:
                   convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
                 lad_current_quantity: 0,
-                actual_brokerage_cost: ladder_brokerage.toFixed(2),
-                total_tax_cost: ladder_tax_details.toFixed(2),
+                actual_brokerage_cost: convertToCurrency(ladderDetails.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails.brokerage),
+                total_tax_cost: convertToCurrency(ladderDetails.total_tax_cost) + convertToCurrency(brokerOrderDetails.otherCharges),
               },
               { where: { lad_id: ladderDetails.lad_id } }
             );
@@ -1992,7 +1981,8 @@ const executeClosePositionSellOrderForRealTrading = async (
           brokerOrderDetails.executedUnits,
           totalRealizedProfit,
           totalUnsoldStockCashGain,
-          cashGain
+          cashGain,
+          brokerOrderDetails
         );
         await updateAccountPerformanceParameters(
           orderObject,
@@ -2365,6 +2355,7 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             orderTradeData.ot_trade_units,
             res
           );
+          await updateBrokerageAndTaxesInOrder(brokerOrderDetails, partialOrderDetails.order_id, partialOrderDetails);
           await updateNumberOfTradesCountOfLadder(
             partialOrderDetails.order_ladder_id
           );
@@ -2393,7 +2384,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             true,
             partialOrderDetails.order_open_price,
             cashNeededForCurrentOrder,
-            res
+            res,
+            brokerOrderDetails
           );
 
           await updateLadderRelationParameters(
@@ -2436,7 +2428,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             extraCashGenerated,
             partialOrderDetails,
             totalUnsoldStockCashGain,
-            res
+            res,
+            brokerOrderDetails
           );
 
           await updateAccountPerformanceParameters(
@@ -2725,7 +2718,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
               true,
               partialOrderDetails.order_open_price,
               cashNeededForCurrentOrder,
-              res
+              res,
+              brokerOrderDetails
             );
 
             await updateLadderRelationParameters(
@@ -2769,7 +2763,8 @@ const checkPartialOrderReachedToTheirExecutedPrice = async (userId, res) => {
             extraCashGenerated,
             partialOrderDetails,
             cashGain,
-            res
+            res,
+            brokerOrderDetails
           );
 
           await updateAccountPerformanceParameters(
@@ -3096,7 +3091,8 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
           true,
           orderObject.order_open_price,
           cashNeededForCurrentOrder,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateLadderRelationParameters(
@@ -3139,7 +3135,8 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
           extraCashGenerated,
           orderObject,
           totalUnsoldStockCashGain,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateAccountPerformanceParameters(
@@ -3326,7 +3323,8 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
           true,
           orderObject.order_open_price,
           cashNeededForCurrentOrder,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateLadderRelationParameters(
@@ -3369,7 +3367,8 @@ const checkRecentTradeUnitWithSellOrderUnits = async (
           extraCashGenerated,
           orderObject,
           totalUnsoldStockCashGain,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateAccountPerformanceParameters(
@@ -3712,6 +3711,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, partialOrderDetails.order_id, partialOrderDetails);
+
       await updateNumberOfTradesCountOfLadder(
         partialOrderDetails.order_ladder_id
       );
@@ -3764,7 +3765,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         true,
         partialOrderDetails.order_open_price,
         cashNeededForCurrentOrder,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateLadderRelationParameters(
@@ -3807,7 +3809,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         extraCashGenerated,
         partialOrderDetails,
         totalUnsoldStockCashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateAccountPerformanceParameters(
@@ -4087,6 +4090,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, partialOrderDetails.order_id, partialOrderDetails);
+
       await updateNumberOfTradesCountOfLadder(
         partialOrderDetails.order_ladder_id
       );
@@ -4139,7 +4144,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
           true,
           partialOrderDetails.order_open_price,
           cashNeededForCurrentOrder,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateLadderRelationParameters(
@@ -4183,7 +4189,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         extraCashGenerated,
         partialOrderDetails,
         cashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateAccountPerformanceParameters(
@@ -4394,6 +4401,8 @@ const handleExecutionOfReplicateTradeOrder = async (
       brokerOrderDetails.executedPrice,
       res
     );
+
+    await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
     await updateOrdersTradePerformanceParameters(
       orderObject.order_id,
       null,
@@ -4419,6 +4428,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       orderTradeData.ot_trade_units,
       res
     );
+    await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
     await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
     await updateOrderPerformanceParameters(
       orderObject.order_id,
@@ -4463,7 +4473,8 @@ const handleExecutionOfReplicateTradeOrder = async (
       extraCashGenerated,
       orderObject,
       cashGain,
-      res
+      res,
+      brokerOrderDetails
     );
 
     await updateAccountPerformanceParameters(
@@ -4673,6 +4684,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
+    await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
     await create_user_activity(
       `Calculate cash gain for replicate order ${order.id} : ${cashGain}.`,
       order.userId,
@@ -4750,6 +4762,7 @@ const handleExecutionOfReplicateTradeOrder = async (
       orderTradeData.ot_trade_units,
       res
     );
+    await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
     await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
     await updateOrderPerformanceParameters(
       orderObject.order_id,
@@ -4775,7 +4788,8 @@ const handleExecutionOfReplicateTradeOrder = async (
       extraCashGenerated,
       orderObject,
       totalUnsoldStockCashGain,
-      res
+      res,
+      brokerOrderDetails
     );
 
     const actualCashForReplicateTrade = Math.abs(
@@ -5014,6 +5028,7 @@ const handleExecutionOfReduceTradeOrder = async (
     res
   );
 
+  await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
   await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
   await updateOrderPerformanceParameters(
     orderObject.order_id,
@@ -5216,7 +5231,8 @@ const handleExecutionOfReduceTradeOrder = async (
       true,
       orderObject.order_open_price,
       cashNeededForCurrentOrder,
-      res
+      res,
+      brokerOrderDetails
     );
 
     await updateLadderRelationParameters(
@@ -5259,7 +5275,8 @@ const handleExecutionOfReduceTradeOrder = async (
       extraCashGenerated,
       orderObject,
       totalUnsoldStockCashGain,
-      res
+      res,
+      brokerOrderDetails
     );
 
     await updateAccountPerformanceParameters(
@@ -5420,6 +5437,7 @@ const handleExecutionOfModifyTargetOrder = async (
         orderTradeData.ot_trade_units,
         res
       );
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
       await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
       await updateOrderPerformanceParameters(
         orderObject.order_id,
@@ -5459,7 +5477,8 @@ const handleExecutionOfModifyTargetOrder = async (
           true,
           orderObject.order_open_price,
           cashNeededForCurrentOrder,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateLadderRelationParameters(
@@ -5503,7 +5522,8 @@ const handleExecutionOfModifyTargetOrder = async (
         extraCashGenerated,
         orderObject,
         cashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateAccountPerformanceParameters(
@@ -5758,6 +5778,7 @@ const handleExecutionOfModifyTargetOrder = async (
         orderTradeData.ot_trade_units,
         res
       );
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
       await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
       await updateOrderPerformanceParameters(
         orderObject.order_id,
@@ -5785,7 +5806,8 @@ const handleExecutionOfModifyTargetOrder = async (
         true,
         orderObject.order_open_price,
         cashNeededForCurrentOrder,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateLadderRelationParameters(
@@ -5828,7 +5850,8 @@ const handleExecutionOfModifyTargetOrder = async (
         extraCashGenerated,
         orderObject,
         totalUnsoldStockCashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateAccountPerformanceParameters(
@@ -6100,6 +6123,7 @@ const executeOrderForFomoBuySellOrder = async (
         orderTradeData.ot_trade_units,
         res
       );
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
       await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
       await updateOrderPerformanceParameters(
         orderObject.order_id,
@@ -6139,7 +6163,8 @@ const executeOrderForFomoBuySellOrder = async (
           true,
           orderObject.order_open_price,
           cashNeededForCurrentOrder,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateLadderRelationParameters(
@@ -6183,7 +6208,8 @@ const executeOrderForFomoBuySellOrder = async (
         extraCashGenerated,
         orderObject,
         cashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateAccountPerformanceParameters(
@@ -6470,6 +6496,7 @@ const executeOrderForFomoBuySellOrder = async (
         orderTradeData.ot_trade_units,
         res
       );
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
       await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
       await updateOrderPerformanceParameters(
         orderObject.order_id,
@@ -6497,7 +6524,8 @@ const executeOrderForFomoBuySellOrder = async (
         true,
         orderObject.order_open_price,
         cashNeededForCurrentOrder,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateLadderRelationParameters(
@@ -6540,7 +6568,8 @@ const executeOrderForFomoBuySellOrder = async (
         extraCashGenerated,
         orderObject,
         totalUnsoldStockCashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateAccountPerformanceParameters(
@@ -7007,6 +7036,7 @@ const executeOrderForSimulation = async (
             res,
             isInitialBuy //true
           );
+          await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
           await updateOrderPerformanceParameters(
             orderObject.order_id,
@@ -7079,7 +7109,8 @@ const executeOrderForSimulation = async (
               true,
               orderObject.order_open_price,
               cashNeededForCurrentOrder,
-              res
+              res,
+              brokerOrderDetails
             );
             await updateLadderRelationParameters(
               createdTradeDetails.data.trade_ladder_id,
@@ -7133,7 +7164,8 @@ const executeOrderForSimulation = async (
             extraCashGenerated,
             orderObject,
             cashGain,
-            res
+            res,
+            brokerOrderDetails
           );
 
           if (checkTickerPositionExist) {
@@ -7439,7 +7471,7 @@ const executeOrderForSimulation = async (
             orderTradeData.ot_trade_units,
             res
           );
-
+          await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
           await updateOrderPerformanceParameters(
             orderObject.order_id,
@@ -7521,7 +7553,8 @@ const executeOrderForSimulation = async (
               true,
               orderObject.order_open_price,
               cashNeededForCurrentOrder,
-              res
+              res,
+              brokerOrderDetails
             );
 
             await updateLadderRelationParameters(
@@ -7567,7 +7600,8 @@ const executeOrderForSimulation = async (
             extraCashGenerated,
             orderObject,
             cashGain,
-            res
+            res,
+            brokerOrderDetails
           );
 
           console.log("positionDetails", positionDetails);
@@ -7923,7 +7957,7 @@ const executeOrderForSimulation = async (
             orderTradeData.ot_trade_units,
             res
           );
-
+          await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
           await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
           await updateOrderPerformanceParameters(
             orderObject.order_id,
@@ -7957,7 +7991,8 @@ const executeOrderForSimulation = async (
             true,
             orderObject.order_open_price,
             cashNeededForCurrentOrder,
-            res
+            res,
+            brokerOrderDetails
           );
           console.log("at line number 3661");
           await updateLadderRelationParameters(
@@ -8004,7 +8039,8 @@ const executeOrderForSimulation = async (
             extraCashGenerated,
             orderObject,
             totalUnsoldStockCashGain,
-            res
+            res,
+            brokerOrderDetails
           );
           console.log("at line number 3704");
           await updateAccountPerformanceParameters(
@@ -8398,6 +8434,7 @@ const executeOrderForSimulation = async (
               orderTradeData.ot_trade_units,
               res
             );
+            await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
             await updateNumberOfTradesCountOfLadder(
               orderObject.order_ladder_id
             );
@@ -8432,7 +8469,8 @@ const executeOrderForSimulation = async (
               true,
               orderObject.order_open_price,
               cashNeededForCurrentOrder,
-              res
+              res,
+              brokerOrderDetails
             );
             await updateLadderRelationParameters(
               orderObject.order_ladder_id,
@@ -8474,7 +8512,8 @@ const executeOrderForSimulation = async (
               extraCashGenerated,
               orderObject,
               totalUnsoldStockCashGain,
-              res
+              res,
+              brokerOrderDetails
             );
 
             await updateAccountPerformanceParameters(

@@ -67,7 +67,8 @@ const createOrUpdatePosition = async (
   extraCashGenerated,
   orderDetails,
   unsoldStockCashGain,
-  res
+  res,
+  brokerOrderDetails
 ) => {
   try {
     //find  closed order
@@ -160,32 +161,10 @@ const createOrUpdatePosition = async (
         res
       );
 
-      const total_tax_cost = await dd_ladders_implementation.sum(
-        "total_tax_cost",
-        {
-          where: {
-            lad_position_id: positionDetails.postn_id,
-            isDeleteLadImp: false,
-          },
-        }
-      );
-
-      const actual_brokerage_cost = await dd_ladders_implementation.sum(
-        "actual_brokerage_cost",
-        {
-          where: {
-            lad_position_id: positionDetails.postn_id,
-            isDeleteLadImp: false,
-          },
-        }
-      );
-
       await dd_positions.update(
         {
-          total_tax_cost: convertToCurrency(total_tax_cost).toFixed(2),
-          actual_brokerage_cost: convertToCurrency(
-            actual_brokerage_cost
-          ).toFixed(2),
+          total_tax_cost: convertToCurrency(convertToCurrency(checkTickerPositionExist.total_tax_cost) + convertToCurrency(brokerOrderDetails.otherCharges)).toFixed(2),
+          actual_brokerage_cost: convertToCurrency(convertToCurrency(checkTickerPositionExist.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails.brokerage)).toFixed(2),
         },
         { where: { postn_id: positionDetails.postn_id } }
       );
@@ -420,7 +399,8 @@ const updatePositionParametersForClosePosition = async (
   executedUnits,
   totalRealizedProfit,
   totalUnsoldStockCashGain,
-  cashGain
+  cashGain,
+  brokerOrderDetails
 ) => {
   const positionDetails = await dd_positions.findOne({
     where: {
@@ -454,23 +434,9 @@ const updatePositionParametersForClosePosition = async (
     convertToUnits(positionDetails.postn_total_quantity)
   );
 
-  const total_tax_cost = await dd_ladders_implementation.sum("total_tax_cost", {
-    where: { lad_position_id: positionDetails.postn_id, isDeleteLadImp: false },
-  });
-  const actual_brokerage_cost = await dd_ladders_implementation.sum(
-    "actual_brokerage_cost",
-    {
-      where: {
-        lad_position_id: positionDetails.postn_id,
-        isDeleteLadImp: false,
-      },
-    }
-  );
+  positionDetails.total_tax_cost = convertToCurrency(positionDetails.total_tax_cost) + convertToCurrency(brokerOrderDetails?.otherCharges);
+  positionDetails.actual_brokerage_cost = convertToCurrency(positionDetails.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails?.brokerage);
 
-  positionDetails.total_tax_cost = convertToCurrency(total_tax_cost).toFixed(2);
-  positionDetails.actual_brokerage_cost = convertToCurrency(
-    actual_brokerage_cost
-  ).toFixed(2);
   if (positionDetails.postn_total_quantity == 0) {
     positionDetails.postn_position_status = "CLOSED";
   }

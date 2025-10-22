@@ -21,7 +21,8 @@ const updateLadderStatusParameters = async (
   ladderInitialBuyExecuted,
   ladderLastTradeOrderPrice,
   ladderCashNeeded,
-  res
+  res,
+  brokerOrderDetails
 ) => {
   try {
     // console.log(ladderId, ladderCashGain, ladderLastTradePrice, ladderCurrentQty, ladderInitialBuyExecuted, ladderLastTradeOrderPrice)
@@ -68,26 +69,8 @@ const updateLadderStatusParameters = async (
     }
     console.log("ladderId", ladderId);
 
-    const total_tax_cost = await dd_orders.sum("total_tax_cost", {
-      where: {
-        order_ladder_id: ladderId,
-        order_status: "CLOSED",
-        isDeletedOrders: false,
-      },
-    });
-
-    const actual_brokerage_cost = await dd_orders.sum("actual_brokerage_cost", {
-      where: {
-        order_ladder_id: ladderId,
-        order_status: "CLOSED",
-        isDeletedOrders: false,
-      },
-    });
-
-    updateData.total_tax_cost = convertToCurrency(total_tax_cost).toFixed(2);
-    updateData.actual_brokerage_cost = convertToCurrency(
-      actual_brokerage_cost
-    ).toFixed(2);
+    updateData.actual_brokerage_cost = convertToCurrency(ladderDetails.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails.brokerage);
+    updateData.total_tax_cost = convertToCurrency(ladderDetails.total_tax_cost) + convertToCurrency(brokerOrderDetails.otherCharges);
 
     console.log("ladder details", updateData);
 
