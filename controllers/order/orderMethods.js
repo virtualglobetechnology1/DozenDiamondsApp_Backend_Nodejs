@@ -9696,5 +9696,6 @@ module.exports = {
   checkSellOrderForPositionReachedToSimulatedPrice,
   handleExecutionOfModifyTargetOrder,
   cancelPartialOrder,
-  executeOrderForFomoBuySellOrder
+  executeOrderForFomoBuySellOrder,
+  updateBrokerageAndTaxesInOrder
 };
