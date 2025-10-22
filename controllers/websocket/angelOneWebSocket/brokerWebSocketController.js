@@ -211,7 +211,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
 
             case "AB01": // Order Open
                 console.log("Order created:", response);
-                await handlePartialFilledOrder(orderObject, ladderDetails, response, user_id);
+                // await handlePartialFilledOrder(orderObject, ladderDetails, response, user_id);
                 // await storeWebSocketResponseInWebSocketOrderStatusFile(response)
                 break;
 
