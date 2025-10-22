@@ -130,6 +130,7 @@ const {
   FOMO_TIME_IN_MINUTES,
 } = require("../../helpers/constants/queueContant.js");
 const { getLatestStockPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods.js");
+const { dd_brokerage_and_taxes } = require("../../models/brokerageAndTaxes/brokerageAndTaxes.js");
 
 
  
@@ -792,6 +793,58 @@ const updateOrderStatusParameters = async (
     console.log("error", error);
     throw error;
     // return errorResponse(res, 500);
+  }
+};
+
+const updateBrokerageAndTaxesInOrder = async (brokerOrderDetails, orderId, orderObject = null) => {
+  const updateData = {};
+  if (
+    brokerOrderDetails.brokerage !== null &&
+    brokerOrderDetails.brokerage !== undefined
+  ) {
+    updateData.actual_brokerage_cost = brokerOrderDetails.brokerage;
+  }
+  if (
+    brokerOrderDetails.otherCharges !== null &&
+    brokerOrderDetails.otherCharges !== undefined
+  ) {
+    updateData.total_tax_cost = brokerOrderDetails.otherCharges;
+  }
+  console.log("brokerage_data", updateData);
+
+  await dd_orders.update(updateData, {
+    where: { order_id: orderId },
+  });
+
+  if (orderObject && orderObject.order_trading_mode == "REAL") {
+    const brokerageAndTaxes = await dd_brokerage_and_taxes.findOne({
+      where: { reg_id: orderObject.order_user_id },
+      order: [["createdAt", "DESC"]],
+      attributes: ["cumulative_charges", "brokerage_charges", "tax_and_other_charges"],
+      raw: true
+    });
+
+    if (brokerageAndTaxes) {
+      const cumulativeCharges = convertToCurrency(brokerageAndTaxes?.cumulative_charges || 0);
+      const newCumulativeCharges = cumulativeCharges + convertToCurrency(brokerageAndTaxes.brokerage_charges) + convertToCurrency(brokerageAndTaxes.tax_and_other_charges)
+      const brokerageAndTaxObj = {
+        brokerage_charges: convertToCurrency(brokerageAndTaxes.brokerage_charges),
+        tax_and_other_charges: convertToCurrency(brokerageAndTaxes.tax_and_other_charges),
+        cumulative_charges: newCumulativeCharges,
+        reg_id: orderObject.order_user_id
+      }
+      await dd_brokerage_and_taxes.create(brokerageAndTaxObj);
+    } else {
+      const newCumulativeCharges = convertToCurrency(brokerageAndTaxes.brokerage_charges) + convertToCurrency(brokerageAndTaxes.tax_and_other_charges)
+      const brokerageAndTaxObj = {
+        brokerage_charges: convertToCurrency(brokerageAndTaxes.brokerage_charges),
+        tax_and_other_charges: convertToCurrency(brokerageAndTaxes.tax_and_other_charges),
+        cumulative_charges: newCumulativeCharges,
+        reg_id: orderObject.order_user_id
+      }
+      await dd_brokerage_and_taxes.create(brokerageAndTaxObj);
+    }
+
   }
 };
 
