@@ -37,6 +37,7 @@ const {
   ANGEL_ONE_RULE_LIST_URL,
   ANGEL_ONE_CANDLE_DATA,
   ANGEL_ONE_RULE_MODIFY_URL,
+  ANGEL_ONE_BROKERAGE_CALCULATION_URL,
 } = require("./angelOneApiConstant");
 const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 const {
@@ -55,6 +56,10 @@ const {
 const { messaging } = require("firebase-admin");
 const { TOTP } = require("totp-generator");
 const { error } = require("winston");
+const { head } = require("../../../routes/v1/positionRoutes");
+const { angel_one_raw_orderbook } = require("../../../models/AngelOneOrderBook/angelOneRawOrderBook");
+const { Op } = require("sequelize");
+const angel_one_brokerage_summary = require("../../../models/AngelOneOrderBook/angelOneBrokerageSummary");
 
 const angelOneCustomerLogin = async (req, res, next) => {
   try {
@@ -133,6 +138,7 @@ const angelOneCustomerLogin = async (req, res, next) => {
         const updatedBrokerDetail = await dd_broker.update(
           {
             broker_api_credentials: {
+              qr_key: qr_key,
               client_code: client_code,
               password: password,
               totp: totp,
@@ -157,7 +163,7 @@ const angelOneCustomerLogin = async (req, res, next) => {
           { where: { reg_id: userId } }
         );
 
-        const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
+        // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
       }
 
       const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL; // define in env/config
@@ -1489,7 +1495,88 @@ const getAngelOnePreviousDayCloseTickerPrice = async (req, res) => {
   }
 };
 
+const angelOneBrokerageCalculator = async (userId) => {
+  try {
+    const accessToken = await dd_broker.findOne({
+      where: { reg_id: userId, broker_name: "ANGELONE" },
+      raw: true,
+    });
+
+    const token = accessToken?.broker_other_details?.jwtToken;
+    const apiKey = accessToken?.broker_api_credentials?.api_key;
+    const headers = ANGEL_ONE_HEADER(token, apiKey);
+    const url = ANGEL_ONE_BROKERAGE_CALCULATION_URL;
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD").toString();
+
+    const orderbook = await angel_one_raw_orderbook.findAll({
+      where: { createdAt: { [Op.gte]: today } },
+      raw: true
+    });
+
+    for (let order of orderbook) {
+
+      const product_type = order.producttype === "CNC" ? "DELIVERY" : order.producttype;
+      const transaction_type = order.transactiontype === "BUY" ? "BUY" : "SELL";
+      const quantity = parseInt(order.quantity);
+      const price = parseFloat(order.price);
+      const exchange = order.exchange;
+      const symbol_name = order.tradingsymbol?.replace(/-EQ$/, '') || '';
+      const tokenVal = order.symboltoken;
+
+      const requestBody = {
+        orders: [
+          {
+            product_type,
+            transaction_type,
+            quantity,
+            price,
+            exchange,
+            symbol_name,
+            token: tokenVal
+          }
+        ]
+      };
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(requestBody)
+      });
+
+      const result = await response.json();
+
+      if (!result || !result.data || !result.data.summary || !result.data.charges) {
+        console.warn(`Invalid response for ${symbol_name}:`, result);
+        continue;
+      }
+      const { summary, charges } = result.data;
+
+      const create = await angel_one_brokerage_summary.create({
+        reg_id: userId,
+        order_id: order.orderid || null,
+        symbol_name,
+        token: tokenVal,
+        exchange,
+        transaction_type,
+        product_type,
+        quantity,
+        price,
+        trade_value: summary.trade_value,
+        total_charges: summary.total_charges,
+        net_value: summary.trade_value - summary.total_charges,
+        charges_breakup: charges,
+        order_json_data: result.data,
+      });
+      console.log("Brokerage calculated and saved for order:", create);
+    }
+
+  } catch (error) {
+    console.error("Error in angelOneBrokerageCalculator:", error);
+  }
+};
+
 module.exports = {
+  angelOneBrokerageCalculator,
   angelOneCustomerLogin,
   angelOneCustomerPortfolioGetHoldings,
   getAngelOneCustomerPortfolioGetAllHoldings,

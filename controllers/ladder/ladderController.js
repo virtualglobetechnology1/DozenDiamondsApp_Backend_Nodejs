@@ -1800,12 +1800,10 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
 
     const activeSimulationTickers = await dd_ladders_implementation.findAll({
       attributes: [
-        [
-          Sequelize.fn("DISTINCT", Sequelize.col("lad_ticker_id")),
-          "lad_ticker_id",
-        ],
-        "lad_ticker",
-        "lad_initial_buy_price",
+        "lad_ticker_id",
+        [Sequelize.fn("MAX", Sequelize.col("lad_exchange")), "lad_exchange"],
+        [Sequelize.fn("MAX", Sequelize.col("lad_ticker")), "lad_ticker"],
+        [Sequelize.fn("MAX", Sequelize.col("lad_initial_buy_price")), "lad_initial_buy_price"],
       ],
       where: {
         lad_user_id: userId,
@@ -1814,8 +1812,10 @@ const fetchAllActiveSimulationTickers = async (req, res) => {
         lad_trading_mode: tradingMode,
         isDeleteLadImp: false,
       },
+      group: ["lad_ticker_id"],
       raw: true,
     });
+
 
     for (const ticker of activeSimulationTickers) {
       ticker.lad_initial_buy_price = convertToCurrency(
@@ -4807,7 +4807,7 @@ const resetLadder = async (req, res) => {
 
       const newUnallocatedCash =
         convertToCurrency(sellOrderObject.order_open_price) *
-          convertToUnits(ladderDetails.lad_current_quantity) +
+        convertToUnits(ladderDetails.lad_current_quantity) +
         convertToCurrency(ladderDetails.lad_cash_needed);
       const userAccountDetails = await dd_user_account_details.findOne({
         attributes: ["account_unallocated_cash"],

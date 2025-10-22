@@ -1328,7 +1328,7 @@ const handleAppleAuthenication = async (req, res) => {
       const t = await sequelizeInstance.transaction()
 
       try {
-        if (payload.email.endsWith("@privaterelay.appleid.com")) {
+        if (applepayload.email.endsWith("@privaterelay.appleid.com")) {
           user = await dd_registrations.create({
             reg_username: "",
             reg_email: applepayload.email,

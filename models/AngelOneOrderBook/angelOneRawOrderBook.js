@@ -162,28 +162,20 @@ const angel_one_raw_orderbook = sequelizeInstance.define(
       type: DataTypes.STRING,
       allowNull: true
     },
-    order_json_data: {
-      type: DataTypes.JSON,
-      allowNull: true
-    },
     // Optional: if you want to track creator type
-    order_creator: {
-      type: DataTypes.ENUM("USER", "KOSH"),
-      allowNull: true
-    },
+    
     // Optional foreign key if you want to link to registrations
-    reg_id: {
-      type: DataTypes.INTEGER,
-      allowNull: true,
-      references: {
-        model: "dd_registrations",
-        key: "reg_id",
-      },
-    },
+    
     createdAt: {
       type: DataTypes.DATE,
       allowNull: false,
       defaultValue: DataTypes.NOW
+    },
+    timezone: {
+      type: DataTypes.STRING(50),
+      allowNull: false, 
+      defaultValue: "UTC", 
+      comment: 'Timezone of the trade',
     },
   },
   {
@@ -197,6 +189,6 @@ const angel_one_raw_orderbook = sequelizeInstance.define(
 
 // Optional: if linking with registrations
 const { dd_registrations } = require("../user/registrationModel");
-angel_one_raw_orderbook.belongsTo(dd_registrations, { foreignKey: "reg_id" });
+// angel_one_raw_orderbook.belongsTo(dd_registrations, { foreignKey: "reg_id" });
 
 module.exports = { angel_one_raw_orderbook };
