@@ -1566,6 +1566,32 @@ const getDDPIReferenceStock = async (req, res) => {
     return errorResponse(res, err, req.url);
   }
 }
+
+const unverifyEmailAndMobileOfAUsers = async (req, res) => {
+  try{
+    const reg_email = req.body.reg_email;
+    console.log("userId is here", reg_email);
+    if (!reg_email) {
+      return errorResponse(res, new BadRequestError("Reg email is required"), req.url);
+    }
+
+    const user = await dd_registrations.findOne({where: { reg_email }, raw: true });
+
+    console.log("user is here", user);
+    if (!user) {
+      return errorResponse(res, new NotFoundError("User not found"), req.url);
+    }
+
+    user.reg_sms_verify = 0;
+    user.reg_email_verify = 0;
+    await user.save();
+
+    return successResponse(res, 200, "User email and mobile verification removed", { userId });
+  }catch(err){
+    return errorResponse(res, err, req.url);
+  }
+}
+
 module.exports = {
   addDDPIReferenceStock,
   getDDPIReferenceStock,
@@ -1576,5 +1602,6 @@ module.exports = {
   createAnotherLadderForWronglyCreatedInitialOrder,
   deleteLadderByLadId,
   getUserActivityByLadIdAndDate,
-  executeRealTradingOrderFromTheCodeStuck
+  executeRealTradingOrderFromTheCodeStuck,
+  unverifyEmailAndMobileOfAUsers
 };
