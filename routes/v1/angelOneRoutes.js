@@ -28,6 +28,7 @@ const {
   getAngelOnePreviousDayCloseTickerPrice,
   angelOneCustomerReLogin,
   angelOneModifyRule,
+  angelOneBrokerageCalculatorController,
 } = require("../../controllers/brokerApis/angelOneApis/angelOneApiController");
 const cleanErrorHandler = require("../../middleware/clean_error_handler");
 
@@ -162,6 +163,14 @@ angelOneRouter.post(
   isAuthenticated,
   checkCurrentTradingMode,
   getAngelOneIndividualOrderStatus
+);
+
+angelOneRouter.post(
+  "/user/:id/angelOneBrokerageCalculator",
+  // auth,
+  // isAuthenticated,
+  // checkCurrentTradingMode,
+  angelOneBrokerageCalculatorController
 );
 
 angelOneRouter.post(
