@@ -1280,7 +1280,8 @@ const executeOrderForSimulation = async (
             true,
             orderObject.order_open_price,
             cashNeededForCurrentOrder,
-            res
+            res,
+            brokerOrderDetails
           );
           await updateLadderRelationParameters(
             createdTradeDetails.data.trade_ladder_id,

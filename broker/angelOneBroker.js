@@ -12,6 +12,7 @@ const {
   angelOneModifyOrder,
   angelOneModifyGTTOrder,
   angelOneOrderBookMethod,
+  angelOneBrokerageCalculatorMethod,
 } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { handlePlaceOrderResponse, handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
@@ -210,6 +211,25 @@ class AngelOneBroker extends BrokerInterface {
     try {
       const api_order_book_details = await angelOneOrderBookMethod(this.userId);
       return api_order_book_details;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async calculateBrokerageAndTaxes(brokerageParameters) {
+    try {
+      const object = {
+        userId: this.userId,
+        product_type: brokerageParameters.product_type,
+        transaction_type: brokerageParameters.orderType,
+        price: brokerageParameters.executionPrice,
+        quantity: brokerageParameters.executedUnits,
+        tokenName: brokerageParameters.tokenName,
+        exchange: brokerageParameters.exchange
+
+      }
+      const brokerageAndTaxes = await angelOneBrokerageCalculatorMethod(object);
+      return brokerageAndTaxes;
     } catch (error) {
       throw error;
     }

@@ -8,7 +8,8 @@ const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { BadRequestError, errorResponse, InternalServerError, NotFoundError, AuthorizationError } = require("../../errorhandler/responseHandler");
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
-const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_MODIFY_ORDER_URL, ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_TRADE_BOOK_URL } = require("./angelOneApiConstant");
+
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_MODIFY_ORDER_URL, ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_TRADE_BOOK_URL, ANGEL_ONE_BROKERAGE_CALCULATOR } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
 const { TOTP } = require("totp-generator");
 const moment = require("moment");
@@ -1423,6 +1424,75 @@ const checkAngelOneLoginForUsers = async () => {
 }
 
 
+const angelOneBrokerageCalculatorMethod = async (object) => {
+    try {
+        const { userId, product_type, transaction_type, price, quantity, symbol_name, exchange } = object;
+        const accessToken = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "ANGELONE" },
+            raw: true,
+        });
+        const token = accessToken?.broker_other_details?.jwtToken;
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const stockDetails = await dd_ticker_list.findOne({
+            where: { ticker_exchange: exchange, ticker: symbol_name },
+            raw: true,
+        });
+
+        if (stockDetails == null) {
+            throw new NotFoundError("Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+        const tokenSymbolList = {
+            NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+            BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+        };
+
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(
+            tokenSymbolList,
+            userId
+        );
+
+        const url = ANGEL_ONE_BROKERAGE_CALCULATOR;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+        console.log("Symbol token --", data1?.fetched[0]?.symbolToken);
+
+        const requestBody = {
+            "orders": [
+                {
+                    "product_type": product_type,
+                    "transaction_type": transaction_type,
+                    "quantity": quantity,
+                    "price": price,
+                    "exchange": exchange,
+                    "symbol_name": data1?.fetched[0]?.tradingSymbol,
+                    "token": data1?.fetched[0]?.symbolToken
+                }
+            ]
+        }
+
+        const response = await fetch(url, {
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity,
+        });
+        if (!response.ok) {
+            throw new Error(`Error: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        if (responseData?.status == true) {
+            return responseData.data;
+        } else {
+            handleAngelOneErrorStatus(responseData);
+        }
+    } catch (error) {
+        console.log("error IN angelOneBrokerageCalculator", error);
+        throw error;
+    }
+};
+
 module.exports = {
     fillDataInAngelOneUserRMSLimit,
     fillDataInAngelOneRawTradeBookTable,
@@ -1451,5 +1521,6 @@ module.exports = {
     getAngelOneCustomerPortfolioGetAllHoldings,
     cancelOrderAndOrderTradesDueToSubscription,
     checkAngelOneLoginForUsers,
-    fillDataInAngelOneRawOrderBookTable
+    fillDataInAngelOneRawOrderBookTable,
+    angelOneBrokerageCalculatorMethod
 }
