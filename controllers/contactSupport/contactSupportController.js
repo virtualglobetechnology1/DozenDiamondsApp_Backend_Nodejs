@@ -55,12 +55,12 @@ const sendEmailToSupport = async (req, res) => {
 
     const selectedTemplate = "contactSupportTemplate";
 
-    // await nodemailer.sendEmailToContact(
-    //   data,
-    //   userDetails.reg_email,
-    //   emailSubject,
-    //   selectedTemplate
-    // );
+    await nodemailer.sendEmailToContact(
+      data,
+      userDetails.reg_email,
+      emailSubject,
+      selectedTemplate
+    );
 
     return successResponse(res, 200, "Support request submitted successfully.");
   } catch (error) {

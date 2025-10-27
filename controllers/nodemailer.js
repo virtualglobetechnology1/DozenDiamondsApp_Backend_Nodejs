@@ -302,7 +302,7 @@ module.exports.sendEmailToContact = async (
   ];
   const mailOptions = {
     from: `social.media@dozendiamonds.com`, // sender address
-    to: ["contact@dozendiamonds.com"], // list of receivers
+    to: ["support@dozendiamonds.com"], // list of receivers
     subject: emailSubject, // Subject line
     // attachments :[ {path: `${fileName}${i}.csv`}],
     attachments: attachment,

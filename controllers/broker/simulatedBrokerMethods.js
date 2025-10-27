@@ -1,6 +1,7 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { convertToCurrency } = require("../reuse/conversion");
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
+const { getBrokerageAndTaxes } = require("../smartAPIs/smartApiFunctions");
 const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
 
 const simulatedBroker = async (order) => {
@@ -15,12 +16,12 @@ const simulatedBroker = async (order) => {
   } = order;
 
   let selectedPrice = null;
+  const stockDetails = await dd_stock.findOne({ attributes: ["ticker_name", "ticker_exchange"], where: { ticker_id: tickerId }, raw: true });
+  const tickerDetails = { tickerId: tickerId, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
   if (tradingMode === "SIMULATION-PAPER") {
     selectedPrice = await getUserSimulatedPrice(tickerId, userId);
   }
   else if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-    const stockDetails = await dd_stock.findOne({ attributes: ["ticker_name", "ticker_exchange"], where: { ticker_id: tickerId }, raw: true });
-    const tickerDetails = { tickerId: tickerId, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
     selectedPrice = await getLatestStockPrice(tickerDetails);
   }
   else {
@@ -51,7 +52,7 @@ const simulatedBroker = async (order) => {
 
   // Simulate the execution details if the order is executed
   let executedUnits = 0;
-  let executedPrice = selectedPrice;
+  let executedPrice = convertToCurrency(selectedPrice);
   let status = "Pending"; // Default to 'Pending' if not executed
 
   if (isExecuted) {
@@ -61,18 +62,72 @@ const simulatedBroker = async (order) => {
     } else {
       status = "Partially Executed";
     }
-    executedPrice = selectedPrice;
+    executedPrice = convertToCurrency(selectedPrice);
   } else {
     status = "Rejected"; // Order is rejected if the conditions don't match
   }
+
+  const brokerageParametersObj = {
+    product_type: "DELIVERY",
+    transaction_type: orderType,
+    price: executedPrice,
+    quantity: orderType === "BUY" ? convertToUnits(executedUnits) : -convertToUnits(executedUnits),
+    symbol_name: stockDetails.ticker_name,
+    exchange: stockDetails.ticker_exchange
+  }
+
+  console.log("brokerageParametersObj", brokerageParametersObj);
+  const brokerageAndTaxes = await getBrokerageAndTaxes(brokerageParametersObj);
+  const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
 
   return {
     executedUnits,
     executedPrice: executedPrice,
     orderType,
     status,
+    brokerage,
+    otherCharges
   };
 };
+
+const brokerageAndTaxesCalculator = (brokerageAndTaxes) => {
+  let brokerage = 0;
+  let otherCharges = 0;
+  if (brokerageAndTaxes && brokerageAndTaxes["charges"] && Array.isArray(brokerageAndTaxes["charges"])) {
+    const charges = brokerageAndTaxes["charges"][0];
+    if (Array.isArray(charges["breakup"])) {
+      for (const totalChargesBreakUp of charges["breakup"]) {
+        if (totalChargesBreakUp.name == "Angel One Brokerage") {
+          console.log("totalChargesBreakUp", totalChargesBreakUp);
+
+          brokerage = convertToCurrency((totalChargesBreakUp.amount).toFixed(2))
+        }
+
+        if (totalChargesBreakUp.name == "External Charges") {
+          if (Array.isArray(totalChargesBreakUp["breakup"])) {
+            for (const externalCharges of totalChargesBreakUp["breakup"]) {
+              console.log("externalCharges", externalCharges);
+
+              otherCharges += convertToCurrency((externalCharges.amount).toFixed(2))
+            }
+          }
+        }
+        if (totalChargesBreakUp.name == "Taxes") {
+          if (Array.isArray(totalChargesBreakUp["breakup"])) {
+            for (const taxes of totalChargesBreakUp["breakup"]) {
+              otherCharges += convertToCurrency((taxes.amount).toFixed(2))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  console.log("brokerageAndTaxes", brokerageAndTaxes);
+  console.log("brokerageAndTaxes", JSON.stringify(brokerageAndTaxes));
+
+  return { brokerage: brokerage, otherCharges: otherCharges }
+}
 
 const order = {
   units: 50, // Number of units requested

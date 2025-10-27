@@ -149,6 +149,14 @@ class TradingService {
     }
   }
 
+  async calculateBrokerageAndTaxes(brokerageParameters) {
+    try {
+      return this.broker.calculateBrokerageAndTaxes(brokerageParameters);
+    } catch (error) {
+      throw error;
+    }
+  }
+
 }
 
 module.exports = TradingService;

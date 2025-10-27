@@ -948,6 +948,106 @@ const angelOneOrderBook = async (req, res) => {
     });
   }
 };
+const angelOneBrokerageCalculatorController = async (req, res) => {
+  try {
+    const { userId, product_type, transaction_type, price, quantity, symbol_name, exchange } = req.body;
+    const accessToken = await dd_broker.findOne({
+      where: { reg_id: userId, broker_name: "ANGELONE" },
+      raw: true,
+    });
+    const token = accessToken?.broker_other_details?.jwtToken;
+    const apiKey = accessToken?.broker_api_credentials?.api_key;
+    const stockDetails = await dd_ticker_list.findOne({
+      where: { ticker_exchange: exchange, ticker: symbol_name },
+      raw: true,
+    });
+
+    if (stockDetails == null) {
+      throw new NotFoundError("Stock not found.");
+    }
+
+    const { ticker_security_code: securityCode } = stockDetails;
+    const tokenSymbolList = {
+      NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+      BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+    };
+
+    const data1 = await getLtpStockListByTokenSymbolsAngelOne(
+      tokenSymbolList,
+      userId
+    );
+
+    const url = ANGEL_ONE_BROKERAGE_CALCULATOR;
+    const headers = ANGEL_ONE_HEADER(token, apiKey);
+    console.log("Symbol token --", data1?.fetched[0]?.symbolToken);
+
+    const requestBody = {
+      "orders": [
+        {
+          "product_type": product_type,
+          "transaction_type": transaction_type,
+          "quantity": quantity,
+          "price": price,
+          "exchange": exchange,
+          "symbol_name": data1?.fetched[0]?.tradingSymbol,
+          "token": data1?.fetched[0]?.symbolToken
+        }
+      ]
+    }
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(requestBody),
+      maxBodyLength: Infinity,
+    });
+    if (!response.ok) {
+      throw new Error(`Error: ${response.statusText}`);
+    }
+
+    const responseData = await response.json();
+
+    let brokerage = 0;
+    let otherCharges = 0;
+    if (responseData.data && responseData.data["charges"] && Array.isArray(responseData.data["charges"])) {
+      const charges = responseData.data["charges"][0];
+      if (Array.isArray(charges["breakup"])) {
+        for (const totalChargesBreakUp of charges["breakup"]) {
+          if (totalChargesBreakUp.name == "Angel One Brokerage") {
+            brokerage = convertToCurrency((totalChargesBreakUp.amount).toFixed(2))
+          }
+
+          if (totalChargesBreakUp.name == "External Charges") {
+            if (Array.isArray(totalChargesBreakUp["breakup"])) {
+              for (const externalCharges of totalChargesBreakUp["breakup"]) {
+                otherCharges += convertToCurrency((externalCharges.amount).toFixed(2))
+              }
+            }
+          }
+          if (totalChargesBreakUp.name == "Taxes") {
+            if (Array.isArray(totalChargesBreakUp["breakup"])) {
+              for (const taxes of totalChargesBreakUp["breakup"]) {
+                otherCharges += convertToCurrency((taxes.amount).toFixed(2))
+              }
+            }
+          }
+        }
+      }
+    }
+
+    console.log("brokerage", "otherCharges", brokerage, otherCharges);
+
+
+    if (responseData?.message == "SUCCESS") {
+      return res.status(200).send(responseData.data);
+    } else {
+      return errorResponse(res, 400, responseData?.message, responseData?.status);
+    }
+  } catch (error) {
+    console.log("error IN angelOneBrokerageCalculator", error);
+    return errorResponse(res, error);
+  }
+};
 
 const getAngelOneTradeBook = async (req, res) => {
   try {
@@ -1576,7 +1676,7 @@ const angelOneBrokerageCalculator = async (userId) => {
 };
 
 module.exports = {
-  angelOneBrokerageCalculator,
+  angelOneBrokerageCalculatorController,
   angelOneCustomerLogin,
   angelOneCustomerPortfolioGetHoldings,
   getAngelOneCustomerPortfolioGetAllHoldings,

@@ -362,8 +362,9 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
             { where: { trade_id: currentTradeId } }
           );
 
+          const newTradeExecutionPrice = (-convertToCurrency(tradeDetails.trade_cash_gain) / convertToUnits(tradeDetails.trade_total_units));
           totalUnsoldStockCashGain +=
-            convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle;
+            convertToCurrency(newTradeExecutionPrice) * qtyToSettle;
 
           remainingQtyToSettle -= qtyToSettle;
         }
@@ -468,9 +469,9 @@ const calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition = async (
               },
               { where: { trade_id: tradeDetails.trade_id } }
             );
-
+            const newTradeExecutionPrice = (-convertToCurrency(tradeDetails.trade_cash_gain) / convertToUnits(tradeDetails.trade_total_units));
             totalUnsoldStockCashGain +=
-              convertToCurrency(tradeDetails.trade_execution_price) *
+              convertToCurrency(newTradeExecutionPrice) *
               qtyToSettle;
             await dd_ladders_implementation.update(
               {

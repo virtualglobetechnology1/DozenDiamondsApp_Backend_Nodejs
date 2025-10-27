@@ -21,6 +21,7 @@ const {
   updateCumulativeExtraCashGenerated,
   createRealCashHoldingOrder,
   executeOrderForFomoBuySellOrder,
+  updateBrokerageAndTaxesInOrder,
 } = require("./orderMethods.js");
 const ladder = require("../../validation/ladder.js");
 const { Op } = require("sequelize");
@@ -1028,6 +1029,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         res
       );
 
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
       await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
       await updateOrderPerformanceParameters(
         orderObject.order_id,
@@ -1055,7 +1057,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         res
       );
 
-      const cashNeededForPreviousOrder =convertToCurrency(ladderDetails.lad_cash_needed);
+      const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
       await create_user_activity(
         `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}.`,
@@ -1078,7 +1080,8 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
           true,
           orderObject.order_open_price,
           cashNeededForCurrentOrder,
-          res
+          res,
+          brokerOrderDetails
         );
 
         await updateLadderRelationParameters(
@@ -1122,7 +1125,8 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         extraCashGenerated,
         orderObject,
         cashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateAccountPerformanceParameters(
@@ -1430,6 +1434,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         orderTradeData.ot_trade_units,
         res
       );
+      await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
 
       await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
       await updateOrderPerformanceParameters(
@@ -1480,7 +1485,8 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         true,
         orderObject.order_open_price,
         cashNeededForCurrentOrder,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateLadderRelationParameters(
@@ -1523,7 +1529,8 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         extraCashGenerated,
         orderObject,
         totalUnsoldStockCashGain,
-        res
+        res,
+        brokerOrderDetails
       );
 
       await updateAccountPerformanceParameters(
