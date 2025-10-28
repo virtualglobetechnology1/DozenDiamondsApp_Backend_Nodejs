@@ -99,26 +99,38 @@ const realTradingBroker = async (order) => {
         }
         executedPrice = orderDetailsRes.averageprice;
 
-        const brokerageParametersObj = {
-            userId: userId,
-            product_type: orderDetailsRes.producttype,
-            transaction_type: orderType,
-            price: orderDetailsRes.averageprice,
-            quantity: orderDetailsRes.filledshares,
-            symbol_name: orderObject.order_stock_name,
-            exchange: orderObject.order_exchange
-
+        const tradeBook = await traTradingService.getTradeBook();
+        let orderTradeList = [];
+        if (Array.isArray(tradeBook?.data)) {
+            orderTradeList = getOrderTradeByOrderId(tradeBook?.data, orderDetailsRes.orderid);
         }
-        const brokerageAndTaxes = await traTradingService.calculateBrokerageAndTaxes(brokerageParametersObj);
-        const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
+
+        let totalBrokerage = 0;
+        let totalOtherCharges = 0;
+        for (const orderTrade of orderTradeList) {
+            const brokerageParametersObj = {
+                userId: userId,
+                product_type: orderTrade.producttype,
+                transaction_type: orderType,
+                price: orderTrade.fillprice,
+                quantity: orderTrade.fillsize,
+                symbol_name: orderObject.order_stock_name,
+                exchange: orderObject.order_exchange
+            }
+
+            const brokerageAndTaxes = await traTradingService.calculateBrokerageAndTaxes(brokerageParametersObj);
+            const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
+            totalBrokerage += convertToCurrency(brokerage);
+            totalOtherCharges += convertToCurrency(otherCharges);
+        }
 
         return {
             executedUnits,
             executedPrice: executedPrice,
             orderType,
             status,
-            brokerage,
-            otherCharges
+            brokerage: totalBrokerage,
+            otherCharges: totalOtherCharges
         };
     
     } catch (error) {
@@ -157,6 +169,17 @@ const brokerageAndTaxesCalculator = (brokerageAndTaxes) => {
     }
 
     return { brokerage: brokerage, otherCharges: otherCharges }
+}
+
+
+const getOrderTradeByOrderId = (tradeBookData, orderId) => {
+    const orderTradeList = [];
+    for (const trade of tradeBookData) {
+        if (trade.orderid == orderId) {
+            orderTradeList.push(trade);
+        }
+    }
+    return orderTradeList;
 }
 
 module.exports = {
