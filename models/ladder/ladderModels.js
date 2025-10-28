@@ -140,7 +140,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: false,
     },
     lad_cash_needed: {
-      type: DataTypes.DECIMAL(13, 2), //request //I updated
+      type: DataTypes.DECIMAL(13, 4), //request //I updated
       allowNull: false,
     },
     lad_initial_buy_price: {
@@ -316,7 +316,7 @@ const dd_ladders_implementation = sequelizeInstance.define(
       defaultValue: 0.0,
     },
     future_stock_to_buy: {
-      type: DataTypes.DECIMAL(13, 2),
+      type: DataTypes.DECIMAL(13, 6),
       allowNull: true,
       defaultValue: 0,
     },
