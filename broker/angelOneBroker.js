@@ -233,7 +233,7 @@ class AngelOneBroker extends BrokerInterface {
         transaction_type: brokerageParameters.orderType,
         price: brokerageParameters.executionPrice,
         quantity: brokerageParameters.executedUnits,
-        tokenName: brokerageParameters.tokenName,
+        symbol_name: brokerageParameters.symbol_name,
         exchange: brokerageParameters.exchange
 
       }
