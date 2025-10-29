@@ -133,6 +133,29 @@ const updateAccountCalculatedValuesParameters = async (orderDetails, unsoldStock
           );
     }
 }
+
+const updateAccountUnallocatedAndLadderCashAllocated = async (orderObject, cashGain, cashNeeded, ladder) => {
+  try {
+    const accountDetails = await dd_user_account_details.findOne({ where: { account_user_id: orderObject.order_user_id, account_trading_mode: orderObject.order_trading_mode, isAccountDetailsDeleted: false }, raw: true });
+    if (accountDetails != null) {
+      const updateData = {};
+      const newLadderCashAllocated = convertToCurrency((convertToCurrency(ladder.lad_cash_assigned) + convertToCurrency(cashGain) - convertToCurrency(cashNeeded)).toFixed(4));
+      const oldLadderCashAllocated = convertToCurrency(ladder.lad_cash_allocated);
+
+      const diffOldAndNewCashAllocated = oldLadderCashAllocated - newLadderCashAllocated;
+      updateData.account_unallocated_cash = convertToCurrency((convertToCurrency(accountDetails.account_unallocated_cash) - diffOldAndNewCashAllocated).toFixed(4));
+      updateData.account_cash_for_new_ladders = convertToCurrency((convertToCurrency(accountDetails.account_unallocated_cash) - diffOldAndNewCashAllocated).toFixed(4));
+      const isAccountCalculatedParametersUpdated = await dd_user_account_details.update(updateData, { where: { account_id: accountDetails.account_id } })
+    } else {
+      // Account details not found
+      console.log("Account details not found");
+    }
+  } catch (error) {
+    console.log(error);
+    throw error
+  }
+}
+
 const updateAccountStatusParameters = async (userId, tradingMode) => {
   try {
     const accountDetails = await dd_user_account_details.findOne({
@@ -333,4 +356,5 @@ module.exports = {
   updateAccountStatusParameters,
   addLadderCashNeededInAccountUnallocatedCash,
   accountWithDrawCashUpdate,
+  updateAccountUnallocatedAndLadderCashAllocated
 };

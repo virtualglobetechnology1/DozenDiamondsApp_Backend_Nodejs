@@ -7,7 +7,7 @@ const {
   NotFoundError,
   InternalServerError,
 } = require("../../errorhandler/responseHandler");
-const { convertToUnits } = require("../../reuse/conversion");
+const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const fetch = require("node-fetch");
 const {
   getLtpStockListByTokenSymbolsAngelOne,
@@ -38,6 +38,7 @@ const {
   ANGEL_ONE_CANDLE_DATA,
   ANGEL_ONE_RULE_MODIFY_URL,
   ANGEL_ONE_BROKERAGE_CALCULATION_URL,
+  ANGEL_ONE_BROKERAGE_CALCULATOR
 } = require("./angelOneApiConstant");
 const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 const {
@@ -1700,5 +1701,6 @@ module.exports = {
   handleAngelOneOrderStatusWS,
   getAngelOnePreviousDayCloseTickerPrice,
   angelOneCustomerReLogin,
-  angelOneModifyRule
+  angelOneModifyRule,
+  angelOneBrokerageCalculator
 };
