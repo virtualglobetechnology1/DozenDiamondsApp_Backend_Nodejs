@@ -121,15 +121,17 @@ const realTradingBroker = async (order) => {
                 exchange: orderObject.order_exchange
             }
 
-            const brokerageAndTaxes = await traTradingService.calculateBrokerageAndTaxes(brokerageParametersObj);
-            const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
-            totalBrokerage += convertToCurrency(brokerage);
-            totalOtherCharges += convertToCurrency(otherCharges);
+            // const brokerageAndTaxes = await traTradingService.calculateBrokerageAndTaxes(brokerageParametersObj);
+            // const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
+            // totalBrokerage += convertToCurrency(brokerage);
+            // totalOtherCharges += convertToCurrency(otherCharges);
         }
 
         const cashGain = calculateParametersFromOrderTradeList(orderTradeList, calculateCashGainUsingTrade);
         const closedUnits = calculateParametersFromOrderTradeList(orderTradeList, calculateTotalExecutedUnitsUsingTrade);
         const closedPrice = calculateExecutionPrice(cashGain, closedUnits, orderType);
+
+        console.log("cashGain, closedUnits, closedPrice, orderTradeList", cashGain, closedUnits, closedPrice, orderTradeList);
 
         return {
             executedUnits : closedUnits,
@@ -287,10 +289,13 @@ const calculateParametersFromOrderTradeList = (orderTradeList, logic) => {
 }
 
 const calculateCashGainUsingTrade = (orderTrade) => {
-    const tradeExecutionPrice = convertToCurrency(orderTrade.fillprice);
-    const sign = orderTrade.transactiontype === "BUY" ? -1 : 1;
+    const tradeExecutionPrice = convertToCurrency((orderTrade.fillprice).toFixed(2));
     const tradeExecutedUnits = convertToUnits(orderTrade.fillsize);
-    return sign * tradeExecutionPrice * tradeExecutedUnits;
+    const sign = orderTrade.transactiontype === "BUY" ? -1 : 1;
+
+    const tradeValue = sign * tradeExecutionPrice * tradeExecutedUnits;
+    return convertToCurrency(tradeValue.toFixed(2)); // ✅ 6994.80
+
 }
 
 const calculateTotalExecutedUnitsUsingTrade = (orderTrade) => {
@@ -299,7 +304,7 @@ const calculateTotalExecutedUnitsUsingTrade = (orderTrade) => {
 }
 
 const calculateExecutionPrice = (cashGain, closedUnits, type) => {
-    const sign = type == "BUY" ? -1 : 1;
+    const sign = type == "BUY" ? 1 : -1;
     return convertToCurrency((sign * cashGain / closedUnits).toFixed(5));
 }
 

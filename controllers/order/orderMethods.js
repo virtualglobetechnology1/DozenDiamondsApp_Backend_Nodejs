@@ -827,19 +827,19 @@ const updateBrokerageAndTaxesInOrder = async (brokerOrderDetails, orderId, order
 
     if (brokerageAndTaxes) {
       const cumulativeCharges = convertToCurrency(brokerageAndTaxes?.cumulative_charges || 0);
-      const newCumulativeCharges = cumulativeCharges + convertToCurrency(brokerageAndTaxes.brokerage_charges) + convertToCurrency(brokerageAndTaxes.tax_and_other_charges)
+      const newCumulativeCharges = cumulativeCharges + convertToCurrency(brokerOrderDetails.brokerage) + convertToCurrency(brokerOrderDetails.otherCharges)
       const brokerageAndTaxObj = {
-        brokerage_charges: convertToCurrency(brokerageAndTaxes.brokerage_charges),
-        tax_and_other_charges: convertToCurrency(brokerageAndTaxes.tax_and_other_charges),
+        brokerage_charges: convertToCurrency(brokerOrderDetails.brokerage),
+        tax_and_other_charges: convertToCurrency(brokerOrderDetails.otherCharges),
         cumulative_charges: newCumulativeCharges,
         reg_id: orderObject.order_user_id
       }
       await dd_brokerage_and_taxes.create(brokerageAndTaxObj);
     } else {
-      const newCumulativeCharges = convertToCurrency(brokerageAndTaxes.brokerage_charges) + convertToCurrency(brokerageAndTaxes.tax_and_other_charges)
+      const newCumulativeCharges = convertToCurrency(brokerOrderDetails.brokerage) + convertToCurrency(brokerOrderDetails.otherCharges)
       const brokerageAndTaxObj = {
-        brokerage_charges: convertToCurrency(brokerageAndTaxes.brokerage_charges),
-        tax_and_other_charges: convertToCurrency(brokerageAndTaxes.tax_and_other_charges),
+        brokerage_charges: convertToCurrency(brokerOrderDetails.brokerage),
+        tax_and_other_charges: convertToCurrency(brokerOrderDetails.otherCharges),
         cumulative_charges: newCumulativeCharges,
         reg_id: orderObject.order_user_id
       }
@@ -5222,8 +5222,7 @@ const handleExecutionOfReduceTradeOrder = async (
       res
     );
 
-    const cashNeededForPreviousOrder =
-      await calculateCashNeededForPreviousOrder(ladderDetails);
+    const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
     const differenceInPrevAndCurrentcashNeededOfALadder =
       cashNeededForCurrentOrder - cashNeededForPreviousOrder;
 
@@ -7544,8 +7543,7 @@ const executeOrderForSimulation = async (
             orderObject.order_ladder_id
           );
 
-          const cashNeededForPreviousOrder =
-            await calculateCashNeededForPreviousOrder(ladderDetails);
+          const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
           await create_user_activity(
             `Calculate cash needed for previous order ${cashNeededForPreviousOrder}.`,
@@ -7993,8 +7991,7 @@ const executeOrderForSimulation = async (
             res
           );
 
-          const cashNeededForPreviousOrder =
-            await calculateCashNeededForPreviousOrder(ladderDetails);
+          const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
           const differenceInPrevAndCurrentcashNeededOfALadder =
             cashNeededForCurrentOrder - cashNeededForPreviousOrder;
           console.log("at line number 3650");
@@ -8472,8 +8469,7 @@ const executeOrderForSimulation = async (
               res
             );
 
-            const cashNeededForPreviousOrder =
-              await calculateCashNeededForPreviousOrder(ladderDetails);
+            const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
             const differenceInPrevAndCurrentcashNeededOfALadder =
               cashNeededForCurrentOrder - cashNeededForPreviousOrder;
             await updateLadderStatusParameters(
