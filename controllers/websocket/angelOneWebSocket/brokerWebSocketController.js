@@ -19,7 +19,7 @@ const { createTrade, updateTradeRelationParameters, findPreviousTradeId } = requ
 const { updateLadderStatusParameters, updateLadderRelationParameters, updateLadderPerformanceParameters, updateLadderCalculatedParameters } = require("../../ladder/ladderUpdateMethods");
 const { createOrUpdatePosition } = require("../../position/positionMethods");
 const { updateOrderRelationParameters } = require("../../order/orderUpdateMethods");
-const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters } = require("../../account/accountUpdateMethods");
+const { updateAccountPerformanceParameters, updateAccountCalculatedValuesParameters, updateAccountUnallocatedAndLadderCashAllocated } = require("../../account/accountUpdateMethods");
 const { fetchDefaultBuySellQtyOfLadder, fetchLadderStepSize } = require("../../reuse/reuseable2Methods");
 const { checkWithPrice } = require("../../order/orderGenerationMethods");
 const { handleLimitOrdersValidations } = require("../../order/orderValidationMethods");
@@ -903,6 +903,8 @@ const executeOrderForRealTrading = async (
                     cashGain,
                     differenceInPrevAndCurrentcashNeededOfALadder
                 );
+
+                await updateAccountUnallocatedAndLadderCashAllocated(orderObject, cashGain, cashNeededForCurrentOrder, ladderDetails);
 
                 await updateCumulativeExtraCashGenerated(
                     orderObject.order_ladder_id,

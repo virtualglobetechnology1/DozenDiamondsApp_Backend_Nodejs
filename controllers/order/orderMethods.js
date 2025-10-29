@@ -57,6 +57,7 @@ const {
   updateAccountPerformanceParameters,
   updateAccountCalculatedValuesParameters,
   accountWithDrawCashUpdate,
+  updateAccountUnallocatedAndLadderCashAllocated,
 } = require("../account/accountUpdateMethods.js");
 const {
   updateOrdersTradePerformanceParameters,
@@ -7243,6 +7244,8 @@ const executeOrderForSimulation = async (
             cashGain,
             differenceInPrevAndCurrentcashNeededOfALadder
           );
+
+          await updateAccountUnallocatedAndLadderCashAllocated(orderObject, cashGain, cashNeededForCurrentOrder, ladderDetails);
 
           await updateCumulativeExtraCashGenerated(
             orderObject.order_ladder_id,
