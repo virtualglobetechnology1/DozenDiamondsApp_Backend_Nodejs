@@ -46,7 +46,7 @@ const dd_brokerage_and_taxes = sequelizeInstance.define(
     },
     {
         tableName: "dd_brokerage_and_taxes",
-        timestamps: true,
+        timestamps: false,
         charset: "utf8mb4",
         collate: "utf8mb4_0900_ai_ci",
     }
