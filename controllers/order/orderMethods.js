@@ -1277,10 +1277,7 @@ const executeDeleteLadderSellOrderForRealTrading = async (
         res
       );
 
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -1867,10 +1864,7 @@ const executeClosePositionSellOrderForRealTrading = async (
           res
         );
 
-        const cashGain = await calculateCashGain(
-          brokerOrderDetails.executedUnits,
-          brokerOrderDetails.executedPrice
-        );
+        const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
         await create_user_activity(
           `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
           order.userId,
@@ -3596,10 +3590,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -3981,10 +3972,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -4373,10 +4361,15 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
-    const cashGain = await calculateCashGain(
-      brokerOrderDetails.executedUnits,
-      brokerOrderDetails.executedPrice
-    );
+    let cashGain = 0;
+    if (orderObject.order_trading_mode == "REAL") {
+      cashGain = convertToCurrency(brokerOrderDetails.cashGain);
+    } else {
+      cashGain = await calculateCashGain(
+        brokerOrderDetails.executedUnits,
+        brokerOrderDetails.executedPrice
+      );
+    }
 
     await create_user_activity(
       `Calculate cash gain for replicate order ${order.id} : ${cashGain}.`,
@@ -4670,10 +4663,15 @@ const handleExecutionOfReplicateTradeOrder = async (
       res
     );
 
-    const cashGain = await calculateCashGain(
-      brokerOrderDetails.executedUnits,
-      brokerOrderDetails.executedPrice
-    );
+    let cashGain = 0;
+    if (orderObject.order_trading_mode == "REAL") {
+      cashGain = convertToCurrency(brokerOrderDetails.cashGain);
+    } else {
+      cashGain = await calculateCashGain(
+        brokerOrderDetails.executedUnits,
+        brokerOrderDetails.executedPrice
+      );
+    }
 
     await updateOrderStatusParameters(
       orderObject.order_id,
@@ -4908,10 +4906,15 @@ const handleExecutionOfReduceTradeOrder = async (
   );
   type = `buyOrderClosed`;
 
-  const cashGain = await calculateCashGain(
-    brokerOrderDetails.executedUnits,
-    brokerOrderDetails.executedPrice
-  );
+  let cashGain = 0;
+  if (orderObject.order_trading_mode == "REAL") {
+    cashGain = convertToCurrency(brokerOrderDetails.cashGain);
+  } else {
+    cashGain = await calculateCashGain(
+      brokerOrderDetails.executedUnits,
+      brokerOrderDetails.executedPrice
+    );
+  }
 
   await create_user_activity(
     `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -5340,11 +5343,15 @@ const handleExecutionOfModifyTargetOrder = async (
         null,
         res
       );
-
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      let cashGain = 0;
+      if (orderObject.order_trading_mode == "REAL") {
+        cashGain = convertToCurrency(brokerOrderDetails.cashGain);
+      } else {
+        cashGain = await calculateCashGain(
+          brokerOrderDetails.executedUnits,
+          brokerOrderDetails.executedPrice
+        );
+      }
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -5677,10 +5684,15 @@ const handleExecutionOfModifyTargetOrder = async (
 
       ladderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true })
 
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      let cashGain = 0;
+      if (orderObject.order_trading_mode == "REAL") {
+        cashGain = convertToCurrency(brokerOrderDetails.cashGain);
+      } else {
+        cashGain = await calculateCashGain(
+          brokerOrderDetails.executedUnits,
+          brokerOrderDetails.executedPrice
+        );
+      }
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,

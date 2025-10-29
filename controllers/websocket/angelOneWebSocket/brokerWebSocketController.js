@@ -669,10 +669,7 @@ const executeOrderForRealTrading = async (
                     { where: { lad_id: ladderDetails.lad_id } }
                 );
 
-                const cashGain = await calculateCashGain(
-                    brokerOrderDetails.executedUnits,
-                    brokerOrderDetails.executedPrice
-                );
+                const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
                 await create_user_activity(
                     `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -794,7 +791,7 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const cashNeededForPreviousOrder = ladderDetails.lad_cash_needed;
+                const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
                 await create_user_activity(
                     `Calculate cash needed for previous order ${cashNeededForPreviousOrder}.`,
@@ -1041,10 +1038,7 @@ const executeOrderForRealTrading = async (
 
                 type = `sellOrderClosed`;
 
-                const cashGain = await calculateCashGain(
-                    brokerOrderDetails.executedUnits,
-                    brokerOrderDetails.executedPrice
-                );
+                const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
                 await create_user_activity(
                     `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -1529,10 +1523,7 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
-                const cashGain = await calculateCashGain(
-                    brokerOrderDetails.executedUnits,
-                    brokerOrderDetails.executedPrice
-                );
+                const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
                 await create_user_activity(
                     `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -2030,10 +2021,7 @@ const executeOrderForRealTrading = async (
                         res
                     );
 
-                    const cashGain = await calculateCashGain(
-                        brokerOrderDetails.executedUnits,
-                        brokerOrderDetails.executedPrice
-                    );
+                    const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
                     await create_user_activity(
                         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,

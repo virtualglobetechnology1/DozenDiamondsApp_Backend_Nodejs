@@ -936,10 +936,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       );
       type = `sellOrderClosed`;
 
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -1322,10 +1319,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       );
       type = `buyOrderClosed`;
 
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
