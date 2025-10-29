@@ -32,11 +32,11 @@ const simulatedBroker = async (order) => {
   let isExecuted = false;
   if (selectedPrice > 0 && selectedPrice != null) {
     if (orderType === "BUY" && productType == "LIMIT") {
-      if (selectedPrice <= convertToCurrency(price).toFixed(2)) {
+      if (selectedPrice <= convertToCurrency(price).toFixed(5)) {
         isExecuted = true; // Order can be executed
       }
     } else if (orderType === "SELL" && productType == "LIMIT") {
-      if (selectedPrice >= convertToCurrency(price).toFixed(2)) {
+      if (selectedPrice >= convertToCurrency(price).toFixed(5)) {
         isExecuted = true; // Order can be executed
       }
     }
