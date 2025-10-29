@@ -60,8 +60,8 @@ const calculateNewCashNeededForCurrentOrder = async (
   const i = convertToCurrency(ladderDetails.lad_initial_buy_quantity);
   const stockOwn = convertToUnits(executedUnits) + convertToUnits(ladderDetails.lad_current_quantity);
 
-  const app = (p01 - (stockOwn - i) * s / d) / 2;
-  const cashNeededForCurrentOrder = app * convertToCurrency(stockToBuyInFuture);
+  const app = convertToCurrency(((p01 - (stockOwn - i) * s / d) / 2).toFixed(6));
+  const cashNeededForCurrentOrder = convertToCurrency((app * convertToCurrency(stockToBuyInFuture)).toFixed(4));
 
   await dd_orders.update(
     { order_lad_cash_needed: cashNeededForCurrentOrder },
