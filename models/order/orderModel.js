@@ -212,7 +212,7 @@ const dd_orders = sequelizeInstance.define(
       defaultValue: 0.0,
     },
     order_lad_cash_needed: {
-      type: Sequelize.DECIMAL(15, 2),
+      type: Sequelize.DECIMAL(15, 4),
       allowNull: false,
       defaultValue: 0.0,
     },

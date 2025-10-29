@@ -33,6 +33,11 @@ const dd_brokerage_and_taxes = sequelizeInstance.define(
             allowNull: true,
             defaultValue: 0.0,
         },
+        orderId: {
+            type: DataTypes.INTEGER,
+            allowNull: true,
+            defaultValue: null,
+        },
         createdAt: {
             type: DataTypes.DATE,
             allowNull: false,
