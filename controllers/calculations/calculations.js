@@ -257,8 +257,7 @@ const calculateFutureStockToBuyAndUpdate = async (
       raw: true,
     });
     const previousFutureStockToBuy = convertToCurrency(ladder.future_stock_to_buy);
-    const currentFutureStockToBuy =
-      previousFutureStockToBuy - convertToUnits(order_units);
+    const currentFutureStockToBuy = convertToCurrency((previousFutureStockToBuy - convertToUnits(order_units)).toFixed(6));
     await dd_ladders_implementation.update(
       { future_stock_to_buy: currentFutureStockToBuy },
       { where: { lad_id: ladderId } }
@@ -266,7 +265,7 @@ const calculateFutureStockToBuyAndUpdate = async (
     return currentFutureStockToBuy;
   } else {
     const nb = convertToCurrency(price) / convertToCurrency(step_size)
-    const currentFutureStockToBuy = (nb * convertToUnits(order_size))
+    const currentFutureStockToBuy = convertToCurrency((nb * convertToUnits(order_size)).toFixed(6))
 
     await dd_ladders_implementation.update(
       { future_stock_to_buy: currentFutureStockToBuy },
