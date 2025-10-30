@@ -37,12 +37,12 @@ const dd_registrations = sequelizeInstance.define(
       allowNull: true,
       defaultValue: null,
     },
-    country_of_legal_residence: {
-      type: DataTypes.STRING(245),
-    },
-    state_of_legal_residence: {
-      type: DataTypes.STRING(245),
-    },
+    // country_of_legal_residence: {
+    //   type: DataTypes.STRING(245),
+    // },
+    // state_of_legal_residence: {
+    //   type: DataTypes.STRING(245),
+    // },
     city: {
       type: DataTypes.STRING(245),
     },
