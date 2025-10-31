@@ -304,8 +304,7 @@ const calculateTotalExecutedUnitsUsingTrade = (orderTrade) => {
 }
 
 const calculateExecutionPrice = (cashGain, closedUnits, type) => {
-    const sign = type == "BUY" ? 1 : -1;
-    return convertToCurrency((sign * cashGain / closedUnits).toFixed(5));
+    return convertToCurrency((- cashGain / closedUnits).toFixed(5));
 }
 
 module.exports = {
