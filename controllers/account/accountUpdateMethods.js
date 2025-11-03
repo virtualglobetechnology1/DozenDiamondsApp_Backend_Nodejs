@@ -102,36 +102,44 @@ const updateAccountPerformanceParameters = async (
   }
 };
 
-const updateAccountCalculatedValuesParameters = async (orderDetails, unsoldStockCashGain, differenceInPrevAndCurrentcashNeededOfALadder) => {
-    try {
-        const accountDetails = await dd_user_account_details.findOne({ where: { account_user_id: orderDetails.order_user_id, account_trading_mode: orderDetails.order_trading_mode, isAccountDetailsDeleted: false }, raw: true });
-        if (accountDetails != null) {
-            const updateData = {};
+const updateAccountCalculatedValuesParameters = async (orderDetails, unsoldStockCashGain, differenceInPrevAndCurrentcashNeededOfALadder, accountUpdateObj) => {
+  try {
+    const accountDetails = await dd_user_account_details.findOne({ where: { account_user_id: orderDetails.order_user_id, account_trading_mode: orderDetails.order_trading_mode, isAccountDetailsDeleted: false }, raw: true });
+    if (accountDetails != null) {
+      const updateData = {};
 
-            if (unsoldStockCashGain !== null && unsoldStockCashGain !== undefined) {
-                updateData.account_unsold_stocks_cash_gain = convertToCurrency(accountDetails.account_unsold_stocks_cash_gain) + unsoldStockCashGain;
-            }
-            if (differenceInPrevAndCurrentcashNeededOfALadder !== null && differenceInPrevAndCurrentcashNeededOfALadder !== undefined) {
-                updateData.account_cash_needed_for_active_ladders = convertToCurrency(accountDetails.account_cash_needed_for_active_ladders) + differenceInPrevAndCurrentcashNeededOfALadder;
-            }
-            const isAccountCalculatedParametersUpdated = await dd_user_account_details.update(updateData, { where: { account_user_id: orderDetails.order_user_id, account_trading_mode: orderDetails.order_trading_mode, isAccountDetailsDeleted: false }, raw: true })
-            console.log("isAccountCalculatedParametersUpdated", isAccountCalculatedParametersUpdated, updateData, convertToCurrency(accountDetails.account_unsold_stocks_cash_gain), unsoldStockCashGain, accountDetails)
-        } else {
-            // Account details not found
-            console.log("Account details not found");
-        }
-    } catch (error) {
-        console.log(error);
-        return errorResponse(
-            res,
-            new InternalServerError(
-              error.message,
-              500,
-              "An unexpected error occurred while updating Account Calcuated Values Parameter."
-            ),
-            req.url
-          );
+      if (unsoldStockCashGain !== null && unsoldStockCashGain !== undefined) {
+        updateData.account_unsold_stocks_cash_gain = convertToCurrency(accountDetails.account_unsold_stocks_cash_gain) + unsoldStockCashGain;
+      }
+      if (differenceInPrevAndCurrentcashNeededOfALadder !== null && differenceInPrevAndCurrentcashNeededOfALadder !== undefined) {
+        updateData.account_cash_needed_for_active_ladders = convertToCurrency(accountDetails.account_cash_needed_for_active_ladders) + differenceInPrevAndCurrentcashNeededOfALadder;
+      }
+
+      if (accountUpdateObj && accountUpdateObj?.oldLadderCashLeft && accountUpdateObj?.cashGain && accountUpdateObj?.ladderAllocatedCash && accountUpdateObj?.ladderOldCashGain) {
+        const ladderCumulativeCashGain = convertToCurrency(accountUpdateObj?.ladderOldCashGain) + convertToCurrency(accountUpdateObj?.cashGain);
+        const newLadderCashLeft = convertToCurrency(accountUpdateObj.ladderAllocatedCash) + convertToCurrency(ladderCumulativeCashGain);
+        const diffBetweenNewAndOldLadderCashLeft = newLadderCashLeft - ladderCumulativeCashGain;
+        updateData.account_cash_left_in_ladders = convertToCurrency(accountDetails.account_cash_left_in_ladders || 0) + diffBetweenNewAndOldLadderCashLeft;
+      }
+
+      const isAccountCalculatedParametersUpdated = await dd_user_account_details.update(updateData, { where: { account_user_id: orderDetails.order_user_id, account_trading_mode: orderDetails.order_trading_mode, isAccountDetailsDeleted: false }, raw: true })
+      console.log("isAccountCalculatedParametersUpdated", isAccountCalculatedParametersUpdated, updateData, convertToCurrency(accountDetails.account_unsold_stocks_cash_gain), unsoldStockCashGain, accountDetails)
+    } else {
+      // Account details not found
+      console.log("Account details not found");
     }
+  } catch (error) {
+    console.log(error);
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while updating Account Calcuated Values Parameter."
+      ),
+      req.url
+    );
+  }
 }
 
 const updateAccountUnallocatedAndLadderCashAllocated = async (orderObject, cashGain, cashNeeded, ladder) => {

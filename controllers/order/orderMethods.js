@@ -1714,7 +1714,7 @@ const checkSellOrderForPositionReachedToSimulatedPrice = async (
                 {
                   lad_cash_gain: newCashGain,
                   lad_cash_left:
-                    convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
+                    convertToCurrency(ladderDetails.lad_cash_allocated) + newCashGain,
                   lad_current_quantity: 0,
                   actual_brokerage_cost: convertToCurrency(ladderDetails.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails.brokerage),
                   total_tax_cost: convertToCurrency(ladderDetails.total_tax_cost) + convertToCurrency(brokerOrderDetails.otherCharges),
@@ -1938,7 +1938,7 @@ const executeClosePositionSellOrderForRealTrading = async (
               {
                 lad_cash_gain: newCashGain,
                 lad_cash_left:
-                  convertToCurrency(ladderDetails.lad_cash_left) + cashGain,
+                  convertToCurrency(ladderDetails.lad_cash_allocated) + newCashGain,
                 lad_current_quantity: 0,
                 actual_brokerage_cost: convertToCurrency(ladderDetails.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails.brokerage),
                 total_tax_cost: convertToCurrency(ladderDetails.total_tax_cost) + convertToCurrency(brokerOrderDetails.otherCharges),
