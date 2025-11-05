@@ -8893,6 +8893,7 @@ const fetchAllOpenOrderOfByLadId = async (
           order_status: "OPEN",
           order_ladder_id: ladderId,
           order_type: "SELL",
+          isDeletedOrders: false
         },
         raw: true,
       });
@@ -8928,6 +8929,7 @@ const fetchAllOpenOrderOfByLadId = async (
           order_status: "OPEN",
           order_ladder_id: ladderId,
           order_type: "BUY",
+          isDeletedOrders: false
         },
         raw: true,
       });
