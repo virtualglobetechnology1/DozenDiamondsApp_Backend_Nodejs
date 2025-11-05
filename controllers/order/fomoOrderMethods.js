@@ -1131,11 +1131,17 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         0,
         extraCashGenerated
       );
-
+      const accountUpdateObj = {
+        oldLadderCashLeft: ladderDetails.lad_cash_left,
+        cashGain: cashGain,
+        ladderAllocatedCash: ladderDetails.lad_cash_allocated,
+        ladderOldCashGain: ladderDetails.lad_cash_gain,
+      }
       await updateAccountCalculatedValuesParameters(
         orderObject,
         cashGain,
-        differenceInPrevAndCurrentcashNeededOfALadder
+        differenceInPrevAndCurrentcashNeededOfALadder,
+        accountUpdateObj
       );
       if (createdTradeDetails.status == true) {
         await updateTradeRelationParameters(
@@ -1531,11 +1537,17 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         totalRealizedProfit,
         extraCashGenerated
       );
-
+      const accountUpdateObj = {
+        oldLadderCashLeft: ladderDetails.lad_cash_left,
+        cashGain: cashGain,
+        ladderAllocatedCash: ladderDetails.lad_cash_allocated,
+        ladderOldCashGain: ladderDetails.lad_cash_gain,
+      }
       await updateAccountCalculatedValuesParameters(
         orderObject,
         totalUnsoldStockCashGain,
-        differenceInPrevAndCurrentcashNeededOfALadder
+        differenceInPrevAndCurrentcashNeededOfALadder,
+        accountUpdateObj
       );
 
       await updateTradeRelationParameters(
