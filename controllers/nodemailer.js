@@ -279,7 +279,7 @@ module.exports.nodemailerToSendBulkEmail = async (
 };
 module.exports.sendEmailToContact = async (
   data,
-  email,
+  usersEmail,
   emailSubject,
   selectedTemplate
 ) => {
@@ -309,7 +309,7 @@ module.exports.sendEmailToContact = async (
   }
 
   const mailOptions = {
-    from: `social.media@dozendiamonds.com`,
+    from: usersEmail,
     to: ["support@dozendiamonds.com"],
     subject: emailSubject,
     template: selectedTemplate,
