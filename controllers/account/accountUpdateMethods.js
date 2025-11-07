@@ -116,9 +116,9 @@ const updateAccountCalculatedValuesParameters = async (orderDetails, unsoldStock
       }
 
       if (accountUpdateObj && accountUpdateObj?.oldLadderCashLeft && accountUpdateObj?.cashGain && accountUpdateObj?.ladderAllocatedCash && accountUpdateObj?.ladderOldCashGain) {
-        const ladderCumulativeCashGain = convertToCurrency(accountUpdateObj?.ladderOldCashGain) + convertToCurrency(accountUpdateObj?.cashGain);
+        const ladderCumulativeCashGain = convertToCurrency(accountUpdateObj?.ladderOldCashGain || 0) + convertToCurrency(accountUpdateObj?.cashGain);
         const newLadderCashLeft = convertToCurrency(accountUpdateObj.ladderAllocatedCash) + convertToCurrency(ladderCumulativeCashGain);
-        const diffBetweenNewAndOldLadderCashLeft = newLadderCashLeft - ladderCumulativeCashGain;
+        const diffBetweenNewAndOldLadderCashLeft = newLadderCashLeft - convertToCurrency(accountUpdateObj?.oldLadderCashLeft || 0);
         updateData.account_cash_left_in_ladders = convertToCurrency(accountDetails.account_cash_left_in_ladders || 0) + diffBetweenNewAndOldLadderCashLeft;
       }
 
