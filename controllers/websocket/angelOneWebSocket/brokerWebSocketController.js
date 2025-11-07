@@ -914,7 +914,6 @@ const executeOrderForRealTrading = async (
                     accountUpdateObj
                 );
 
-                await updateAccountUnallocatedAndLadderCashAllocated(orderObject, cashGain, cashNeededForCurrentOrder, ladderDetails);
 
                 await updateCumulativeExtraCashGenerated(
                     orderObject.order_ladder_id,
