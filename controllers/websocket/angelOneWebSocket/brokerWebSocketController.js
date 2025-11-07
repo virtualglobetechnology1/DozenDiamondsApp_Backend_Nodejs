@@ -714,6 +714,8 @@ const executeOrderForRealTrading = async (
                     res
                 );
 
+                await updateAccountUnallocatedAndLadderCashAllocated(orderObject, cashGain, cashNeededForCurrentOrder, ladderDetails);
+
                 const extraCashGenerated = 0;
 
                 await create_user_activity(
@@ -912,7 +914,6 @@ const executeOrderForRealTrading = async (
                     accountUpdateObj
                 );
 
-                await updateAccountUnallocatedAndLadderCashAllocated(orderObject, cashGain, cashNeededForCurrentOrder, ladderDetails);
 
                 await updateCumulativeExtraCashGenerated(
                     orderObject.order_ladder_id,
