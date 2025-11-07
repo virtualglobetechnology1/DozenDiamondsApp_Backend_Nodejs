@@ -40,8 +40,6 @@ const getProfitVsPriceOrders = async (req, res) => {
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
     const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
