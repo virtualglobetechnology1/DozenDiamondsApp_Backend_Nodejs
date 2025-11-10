@@ -56,17 +56,17 @@
   },
   "update_message_out_side":{
     "android":{
-      "min_build_number": 80,
+      "min_build_number": 90,
     "message": "Welcome To Kosh App #user_name#",
     "sub_message": "Product by Dozen Diamonds"
     },
       "ios":{
-      "min_build_number": 80,
+      "min_build_number": 90,
     "message": "Welcome To Kosh App #user_name#",
     "sub_message": "Product by Dozen Diamonds"
     },
       "web":{
-      "min_build_number": 80,
+      "min_build_number": 90,
  "message": "Welcome To Kosh App #user_name#",
     "sub_message": "Product by Dozen Diamonds"
     }
