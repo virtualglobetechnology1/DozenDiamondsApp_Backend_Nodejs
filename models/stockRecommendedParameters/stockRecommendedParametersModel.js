@@ -78,9 +78,13 @@ const dd_stock_recommended_parameter = sequelizeInstance.define(
       type: DataTypes.FLOAT,
       allowNull: false,
     },
+    extra_cash_per_year: {
+      type: DataTypes.STRING(45),
+      allowNull: true,
+    },
   },
   {
-    tableName: "dd_stock_recommended_parameter", // Optional: Define the table name explicitly
+    tableName: "dd_stock_recommended_parameter_copy_copy", // Optional: Define the table name explicitly
     charset: "utf8mb4",
     collate: "utf8mb4_0900_ai_ci",
     timestamps: false, // Disable Sequelize's default timestamps (createdAt, updatedAt)
