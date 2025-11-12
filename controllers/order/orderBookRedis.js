@@ -5,7 +5,7 @@ const { redisOptions } = require("../../util/redisConfig.js");
 const { Redis } = require("ioredis");
 const redis = new Redis(redisOptions);
 
-const orderBook = "orderBook";
+const orderBook = "orderbook";
 
 const addOrderInRedisOrderBook = async (
   stockName,
