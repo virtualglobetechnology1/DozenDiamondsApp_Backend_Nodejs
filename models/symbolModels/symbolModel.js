@@ -79,6 +79,14 @@ const dd_ticker_list = sequelizeInstance.define('dd_ticker_list', {
         allowNull: true,
         defaultValue: 1,
     },
+    ticker_last_seen: {
+        type: DataTypes.DATE,
+        allowNull: true,
+    },
+    ticker_status_changed_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+    }
 }, {
     tableName: 'dd_new_ticker_list',
     // tableName: 'dd_ticker_lists',
