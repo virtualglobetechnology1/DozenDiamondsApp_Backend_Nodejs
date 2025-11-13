@@ -4,7 +4,8 @@ const moment = require("moment-timezone");
 const { HOLIDAYS_2025 } = require("../../controllers/brokerApis/angelOneApis/angelOneApiConstant");
 const { logger } = require("../../util/logger");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
-
+const { sequelizeInstance } = require("../../util/database");
+const { Op } = require("sequelize");
 
 const getPreviousTradeISTDate = () => {
     let date = moment.tz("Asia/Kolkata").subtract(1, "day");
@@ -110,26 +111,55 @@ const updateBSETickerData = async () => {
             return;
         }
 
-        await dd_ticker_list.bulkCreate(rows, {
-            updateOnDuplicate: [
-                "ticker_isin_no",
-                "ticker_security_name",
-                "ticker_issuer_name",
-                "ticker_country",
-                "ticker_group",
-                "ticker_status",
-                "ticker_instrument",
-                "ticker_security_code",
-                "ticker_face_value",
-                "updatedAt"
-            ],
-        });
+        const runTime = new Date()
 
-        logger.info(`BSE ${tradeDate}: inserted/updated ${rows.length} tickers`);
+        const rowsParsed = rows.map(r => ({ ...r, ticker_last_seen: runTime, updatedAt: runTime }));
+
+        await sequelizeInstance.transaction(async (t) => {
+            await dd_ticker_list.bulkCreate(rowsParsed, {
+                updateOnDuplicate: [
+                    "ticker_isin_no",
+                    "ticker_security_name",
+                    "ticker_issuer_name",
+                    "ticker_country",
+                    "ticker_group",
+                    "ticker_status",
+                    "ticker_instrument",
+                    "ticker_security_code",
+                    "ticker_face_value",
+                    "ticker_last_seen",
+                    "updatedAt"
+                ],
+                transaction: t,
+            });
+
+            logger.info(`BSE ${tradeDate}: inserted/updated ${rows.length} tickers`);
+
+            // Mark tickers seen today as active
+            await dd_ticker_list.update(
+                { ticker_status: "ACTIVE", updatedAt: new Date() },
+                { where: { ticker_exchange: "BSE", ticker_last_seen: runTime }, transaction: t }
+            )
+
+            //Mark ticker not seen today as inactive
+            await dd_ticker_list.update(
+                { ticker_status: "INACTIVE", ticker_status_changed_at: new Date(), updatedAt: new Date() },
+                {
+                    where: {
+                        ticker_exchange: "BSE",
+                        [Op.or]: [
+                            { ticker_last_seen: { [Op.lt]: runTime } },
+                            { ticker_last_seen: null }
+                        ]
+                    },
+                    transaction: t
+                }
+            )
+            logger.info(`BSE ${tradeDate}: synced ticker statuses (ACTIVE for present; INACTIVE for absent)`);
+        })
     } catch (error) {
         logger.error(`BSE ${tradeDate}: failed to process bhavcopy - ${error.message}`);
     }
 };
 
 module.exports = { updateBSETickerData, getPreviousTradeISTDate };
-

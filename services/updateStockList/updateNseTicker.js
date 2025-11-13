@@ -4,7 +4,8 @@ const unzipper = require("unzipper");
 const { logger } = require("../../util/logger");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 const { getPreviousTradeISTDate } = require("./updateBSETicker");
-
+const { sequelizeInstance } = require("../../util/database");
+const { Op } = require("sequelize");
 
 //config to remove unwanted keywords 
 const ALLOWED_SERIES = new Set(["EQ", "BE", "SM", "ST", "BL", "BZ"])
@@ -106,23 +107,50 @@ const updateNSETickerData = async () => {
             return
         }
 
-        await dd_ticker_list.bulkCreate(result, {
-            updateOnDuplicate: [
-                "ticker_isin_no",
-                "ticker_security_name",
-                "ticker_issuer_name",
-                "ticker_country",
-                "ticker_group",
-                "ticker_status",
-                "ticker_instrument",
-                "ticker_security_code",
-                "ticker_face_value",
-                "updatedAt"
-            ]
+        const runTime = new Date()
+        const resultParsed = result.map(r => ({ ...r, ticker_last_seen: runTime, updatedAt: runTime }))
+
+        await sequelizeInstance.transaction(async (t) => {
+            await dd_ticker_list.bulkCreate(resultParsed, {
+                updateOnDuplicate: [
+                    "ticker_isin_no",
+                    "ticker_security_name",
+                    "ticker_issuer_name",
+                    "ticker_country",
+                    "ticker_group",
+                    "ticker_status",
+                    "ticker_instrument",
+                    "ticker_security_code",
+                    "ticker_face_value",
+                    "ticker_last_seen",
+                    "updatedAt"
+                ],
+                transaction: t
+            })
+
+            logger.info(`NSE for trade date ${tradeDate}: insereted/updated ${result.length} tickers`)
+
+            await dd_ticker_list.update(
+                { ticker_status: "ACTIVE", updatedAt: new Date() },
+                { where: { ticker_exchange: "NSE", ticker_last_seen: runTime }, transaction: t }
+            )
+
+            //Mark ticker not seen today as inactive
+            await dd_ticker_list.update(
+                { ticker_status: "INACTIVE", ticker_status_changed_at: new Date(), updatedAt: new Date() },
+                {
+                    where: {
+                        ticker_exchange: "NSE",
+                        [Op.or]: [
+                            { ticker_last_seen: { [Op.lt]: runTime } },
+                            { ticker_last_seen: null }
+                        ]
+                    },
+                    transaction: t
+                }
+            )
+            logger.info(`NSE ${tradeDate}: synced ticker statuses (ACTIVE for present; INACTIVE for absent)`);
         })
-
-        logger.info(`NSE for trade date ${tradeDate}: insereted/updated ${result.length} tickers`)
-
     } catch (error) {
         logger.error(`NSE ${tradeDate}: failed to update ticker data - ${error.message}`)
         throw error
