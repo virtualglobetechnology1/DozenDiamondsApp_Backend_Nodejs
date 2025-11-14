@@ -15,6 +15,12 @@ const {
   ordergenerator,
   checkLadderLimitForUser,
   handleCancelOrderWhenActivateLadder,
+  cancelAllTheOrder,
+  createNewLadderForRecreateLadder,
+  createNewInitialOrderObject,
+  createOrderTradeObjectForInitialBuyOrder,
+  findLastExecutedOrderOfLadder,
+  createBuySellOrderForLadder,
 } = require("./ladderMethods");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -149,6 +155,7 @@ const {
 } = require("../../models/transactions/ddRazorpayModel");
 const { addOrderToGradedLogicQueue } = require("../gradedLogic/gradedLogicAlgo");
 const { getLatestStockPrice, getUserSimulatedPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
+const { createNewTrades, deleteDeactivateAndChangeStatusOfLadderToModified, updateRecentTradeIdInLadder } = require("../splitOrder/spiltOrder");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -4894,6 +4901,64 @@ const resetLadder = async (req, res) => {
   }
 };
 
+const recreateLadder = async (req, res) => {
+  try {
+    const { userId, tradingMode } = req.body;
+    if (!userId || !tradingMode) {
+      throw new BadRequestError("userId or tradingMode is missing.");
+    }
+
+    const ladderList = await dd_ladders_implementation.findAll(
+      {
+        where: {
+          lad_status: "ACTIVE",
+          lad_user_id: userId,
+          isDeleteLadImp: false,
+          lad_current_status: "CURRENT",
+          lad_trading_mode: tradingMode
+        },
+        raw: true
+      },
+    );
+
+    for (const ladderDetails of ladderList) {
+      await cancelAllTheOrder(ladderDetails);
+      await deleteDeactivateAndChangeStatusOfLadderToModified(ladderDetails);
+      const newLadder = await createNewLadderForRecreateLadder(ladderDetails);
+      const { newTrades, recentTradeId } = await createNewTrades(ladderDetails, newLadder, 1);
+      await dd_trades.update({ isDeleteTrade: true }, { where: { trade_ladder_id: ladderDetails.lad_id } });
+      await updateRecentTradeIdInLadder(recentTradeId, newLadder);
+      await dd_orders.update({ order_ladder_id: newLadder.lad_id }, { where: { order_ladder_id: ladderDetails.lad_id } });
+      if (ladderDetails.lad_current_quantity == 0 && ladderDetails.lad_initial_buy_executed == false) {
+        let orderDetails = [];
+        const orderObject = createNewInitialOrderObject(newLadder);
+        orderDetails = await createOrder(orderObject, tradingMode, true);
+        const orderTradeObject = createOrderTradeObjectForInitialBuyOrder(newLadder);
+        if (orderDetails.createOrderList.length > 0) {
+          orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
+          await createOrderTrades(orderTradeObject, tradingMode, "");
+        }
+      } else {
+        const lastExecutedOrder = await findLastExecutedOrderOfLadder(newLadder);
+        await createBuySellOrderForLadder(newLadder, lastExecutedOrder)
+      }
+    }
+
+    return successResponse(res, 200, "ladder successfully recreate.");
+  } catch (err) {
+    console.log(err);
+
+    return errorResponse(
+      res,
+      500,
+      "Internal server error",
+      err,
+      req.originalUrl
+    );
+    // throw err;
+  }
+};
+
 module.exports = {
   getImplementedLaddersPostMethod,
   getIndividualLadderDetails,
@@ -4919,4 +4984,5 @@ module.exports = {
   makeCashEmpty,
   putCashEmptyLadder,
   resetLadder,
+  recreateLadder
 };
