@@ -107,6 +107,7 @@ const spiltOrderCheckForEachPosition = async (userId, ladderList, position) => {
                         const newLadder = await createNewLadder(modifiedLadderValues, ladderDetails, splitRatioQty);
                         newLadderList.push(newLadder);
                         const { newTrades, recentTradeId } = await createNewTrades(ladderDetails, newLadder, splitRatioQty);
+                        await dd_trades.update({ isDeleteTrade: true }, { where: { trade_ladder_id: ladderDetails.lad_id } });
                         await updateRecentTradeIdInLadder(recentTradeId, newLadder);
 
                         diffOldAndNewExtraCash += convertToCurrency(ladderDetails.lad_extra_cash_generated) - convertToCurrency(newLadder.lad_extra_cash_generated);
