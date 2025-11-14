@@ -35,7 +35,8 @@ const {
   getIndividualLadderDetails,
   resetLadder,
   getImplementedLaddersPostMethod,
-  recreateLadder,
+  recreateLadderForAllUser,
+  recreateLadderForIndividualUser,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -234,5 +235,6 @@ ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
 ladderRouter.post("/user/:id/get-ladder-details", getIndividualLadderDetails);
 
 ladderRouter.post("/user/:id/ladder/reset-ladder", resetLadder);
-ladderRouter.post("/user/:id/ladder/recreate-ladder", recreateLadder);
+ladderRouter.post("/user/:id/ladder/recreate-ladder", recreateLadderForIndividualUser);
+ladderRouter.post("/user/:id/ladder/recreate-all-user-ladder", recreateLadderForAllUser);
 module.exports = ladderRouter;
