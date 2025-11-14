@@ -129,16 +129,17 @@ const transformedLadderData = async (ladderDetails) => {
 
     // Use for...of loop to handle async operations correctly
     for (const ladder of ladderDetails) {
-      if (transformedData[ladder.lad_ticker]) {
-        transformedData[ladder.lad_ticker].ladder_data.push(ladder);
+      if (transformedData[ladder.lad_ticker_id]) {
+        transformedData[ladder.lad_ticker_id].ladder_data.push(ladder);
       } else {
         let currentPrice = await findCurrentPrice(
           ladder.lad_ticker_id,
           ladder.lad_user_id,
           ladder.lad_trading_mode
         );
-        transformedData[ladder.lad_ticker] = {
+        transformedData[ladder.lad_ticker_id] = {
           stock_name: ladder.lad_ticker,
+          stock_exchange: ladder.lad_exchange,
           current_price: currentPrice,
           ladder_data: [ladder],
         };
