@@ -363,7 +363,7 @@ const createNewTrades = async (ladderDetails, newLadder, splitRatioQty) => {
             raw: true,
         })
 
-        const recentTradeId = null;
+        let recentTradeId = null;
 
         for (const trade of tradeList) {
             trade.trade_ladder_id = newLadder.lad_id;
