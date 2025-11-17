@@ -1045,13 +1045,19 @@ const recreateLadder = async (userId, tradingMode) => {
         }
       } else {
         const lastExecutedOrder = await findLastExecutedOrderOfLadder(newLadder);
+        console.log("lastExecutedOrder", lastExecutedOrder);
+        if (!lastExecutedOrder) {
+          console.log("ladderDetails.lad_current_quantity",ladderDetails.lad_current_quantity);
+          console.log("ladderDetails.lad_initial_buy_executed",ladderDetails.lad_initial_buy_executed);
+        }
+        // console.log("lastExecutedOrderUsingOlfLadder",lastExecutedOrderUsingOlfLadder);
         await createBuySellOrderForLadder(newLadder, lastExecutedOrder)
       }
     }
     console.log("Ladder successfully recreated for user:", userId);
   } catch (err) {
     console.log(err);
-    throw err;
+    // throw err;
   }
 };
 
