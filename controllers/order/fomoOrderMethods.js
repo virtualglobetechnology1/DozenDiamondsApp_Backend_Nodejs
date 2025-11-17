@@ -442,7 +442,7 @@ const executePartialSellOrder = async (
           );
           await setWithdrawCashValue(withdrawCashKey, cashWithdrawn, convertToCurrency(calculatedWithdrawCashValues.cashToBeReturned));
 
-          const orderObject = await dd_orders.findAll({
+          const orderObject = await dd_orders.findOne({
             where: {
               order_user_id: user_id,
               order_status: "OPEN",
