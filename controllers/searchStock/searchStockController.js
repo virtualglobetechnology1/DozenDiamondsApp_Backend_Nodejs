@@ -496,7 +496,10 @@ const searchTickerOrWatchList = async (req, res) => {
     if (country) {
       whereConditions.ticker_country = country;
     }
-
+    whereConditions[Op.and] = whereConditions[Op.and] || []
+    whereConditions[Op.and].push(
+      Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('ticker_status')), 'active')
+    );
     const queryOptions = {
       attributes: {
         exclude: [
