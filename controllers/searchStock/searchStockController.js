@@ -485,11 +485,17 @@ const searchTickerOrWatchList = async (req, res) => {
       orConditions.push(likeLower('ticker', charSubseq));
     }
 
+   
     const whereConditions = { [Op.or]: orConditions };
     if (isWatchlistRoute) whereConditions.ticker_instrument = { [Op.ne]: 'AMXIDX' };
     if (sector && sector !== " ") whereConditions.ticker_sector_name = sector;
     if (country) whereConditions.ticker_country = country;
 
+     whereConditions[Op.and] = whereConditions[Op.and] || []
+    whereConditions[Op.and].push(
+      Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('ticker_status')), 'active')
+    );
+    
     const escapeForSql = (s) => (s || "").replace(/'/g, "''");
     const escSearch = escapeForSql(searchTerm);
 
