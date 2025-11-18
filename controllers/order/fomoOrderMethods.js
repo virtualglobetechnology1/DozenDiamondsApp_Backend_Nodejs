@@ -442,7 +442,7 @@ const executePartialSellOrder = async (
           );
           await setWithdrawCashValue(withdrawCashKey, cashWithdrawn, convertToCurrency(calculatedWithdrawCashValues.cashToBeReturned));
 
-          const orderObject = await dd_orders.findAll({
+          const orderObject = await dd_orders.findOne({
             where: {
               order_user_id: user_id,
               order_status: "OPEN",
@@ -936,10 +936,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       );
       type = `sellOrderClosed`;
 
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -1134,11 +1131,17 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         0,
         extraCashGenerated
       );
-
+      const accountUpdateObj = {
+        oldLadderCashLeft: ladderDetails.lad_cash_left,
+        cashGain: cashGain,
+        ladderAllocatedCash: ladderDetails.lad_cash_allocated,
+        ladderOldCashGain: ladderDetails.lad_cash_gain,
+      }
       await updateAccountCalculatedValuesParameters(
         orderObject,
         cashGain,
-        differenceInPrevAndCurrentcashNeededOfALadder
+        differenceInPrevAndCurrentcashNeededOfALadder,
+        accountUpdateObj
       );
       if (createdTradeDetails.status == true) {
         await updateTradeRelationParameters(
@@ -1322,10 +1325,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       );
       type = `buyOrderClosed`;
 
-      const cashGain = await calculateCashGain(
-        brokerOrderDetails.executedUnits,
-        brokerOrderDetails.executedPrice
-      );
+      const cashGain = convertToCurrency(brokerOrderDetails.cashGain);
 
       await create_user_activity(
         `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
@@ -1461,8 +1461,7 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         res
       );
 
-      const cashNeededForPreviousOrder =
-        await calculateCashNeededForPreviousOrder(ladderDetails);
+      const cashNeededForPreviousOrder = convertToCurrency(ladderDetails.lad_cash_needed);
 
       await create_user_activity(
         `Calculate cash needed for previous order : ${cashNeededForPreviousOrder}.`,
@@ -1538,11 +1537,17 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         totalRealizedProfit,
         extraCashGenerated
       );
-
+      const accountUpdateObj = {
+        oldLadderCashLeft: ladderDetails.lad_cash_left,
+        cashGain: cashGain,
+        ladderAllocatedCash: ladderDetails.lad_cash_allocated,
+        ladderOldCashGain: ladderDetails.lad_cash_gain,
+      }
       await updateAccountCalculatedValuesParameters(
         orderObject,
         totalUnsoldStockCashGain,
-        differenceInPrevAndCurrentcashNeededOfALadder
+        differenceInPrevAndCurrentcashNeededOfALadder,
+        accountUpdateObj
       );
 
       await updateTradeRelationParameters(

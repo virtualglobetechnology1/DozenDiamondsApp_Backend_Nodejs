@@ -371,7 +371,8 @@ const getUserAccountDetails = async (req, res) => {
       // Final total account value
       accountDetails.total_account_value =
         totalStockValue +
-        convertToCurrency(accountDetails.account_cash_left_in_ladders || 0) -
+        convertToCurrency(accountDetails.account_cash_needed_for_active_ladders || 0) +
+        convertToCurrency(accountDetails.account_extra_cash_generated || 0) -
         convertToCurrency(accountDetails.cumulative_charges || 0) -
         convertToCurrency(accountDetails.account_cash_withdrawn || 0) +
         convertToCurrency(accountDetails.account_unallocated_cash || 0);

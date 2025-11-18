@@ -64,7 +64,7 @@ const dd_user_account_details = sequelizeInstance.define(
       defaultValue: "1000000.00",
     },
     account_unallocated_cash: {
-      type: DataTypes.DECIMAL(13, 2),
+      type: DataTypes.DECIMAL(13, 4),
       allowNull: false,
       defaultValue: 0,
     },
@@ -89,7 +89,7 @@ const dd_user_account_details = sequelizeInstance.define(
       defaultValue: 0,
     },
     account_cash_for_new_ladders: {
-      type: DataTypes.DECIMAL(13, 2),
+      type: DataTypes.DECIMAL(13, 4),
       allowNull: false,
       defaultValue: 0,
     },
