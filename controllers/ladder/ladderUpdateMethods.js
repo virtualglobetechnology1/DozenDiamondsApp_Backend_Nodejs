@@ -36,7 +36,7 @@ const updateLadderStatusParameters = async (
         convertToCurrency(ladderDetails.lad_cash_gain) +
         convertToCurrency(ladderCashGain);
       updateData.lad_cash_gain = newLadderCashGain;
-      updateData.lad_cash_left = convertToCurrency(ladderDetails.lad_cash_left) + convertToCurrency(ladderCashGain);
+      updateData.lad_cash_left = convertToCurrency(ladderDetails.lad_cash_allocated || 0) + convertToCurrency(newLadderCashGain);
     }
     if (ladderLastTradePrice !== null && ladderLastTradePrice !== undefined) {
       const numberOfStepsBelow = await calculateLadderNumberOfStepsBelow(

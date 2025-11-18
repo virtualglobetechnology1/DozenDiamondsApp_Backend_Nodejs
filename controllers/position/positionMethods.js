@@ -163,8 +163,8 @@ const createOrUpdatePosition = async (
 
       await dd_positions.update(
         {
-          total_tax_cost: convertToCurrency(convertToCurrency(checkTickerPositionExist.total_tax_cost) + convertToCurrency(brokerOrderDetails.otherCharges)).toFixed(2),
-          actual_brokerage_cost: convertToCurrency(convertToCurrency(checkTickerPositionExist.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails.brokerage)).toFixed(2),
+          total_tax_cost: convertToCurrency(convertToCurrency(brokerOrderDetails.otherCharges).toFixed(2)),
+          actual_brokerage_cost: convertToCurrency(convertToCurrency(brokerOrderDetails.brokerage).toFixed(2)),
         },
         { where: { postn_id: positionDetails.postn_id } }
       );

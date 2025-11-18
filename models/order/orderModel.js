@@ -59,7 +59,7 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
     },
     order_open_price: {
-      type: DataTypes.DECIMAL(13, 2),
+      type: DataTypes.DECIMAL(13, 5),
       allowNull: false,
     },
     order_trading_mode: {
@@ -79,7 +79,7 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
     },
     order_execution_price: {
-      type: DataTypes.DECIMAL(13, 2),
+      type: DataTypes.DECIMAL(13, 5),
       allowNull: true,
     },
     order_extra_cash_generated: {
@@ -212,7 +212,7 @@ const dd_orders = sequelizeInstance.define(
       defaultValue: 0.0,
     },
     order_lad_cash_needed: {
-      type: Sequelize.DECIMAL(15, 2),
+      type: Sequelize.DECIMAL(15, 4),
       allowNull: false,
       defaultValue: 0.0,
     },

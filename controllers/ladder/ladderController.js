@@ -15,6 +15,7 @@ const {
   ordergenerator,
   checkLadderLimitForUser,
   handleCancelOrderWhenActivateLadder,
+  recreateLadder,
 } = require("./ladderMethods");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const {
@@ -4894,6 +4895,47 @@ const resetLadder = async (req, res) => {
   }
 };
 
+const recreateLadderForIndividualUser = async (req, res) => {
+  try {
+    const { userId, tradingMode } = req.body;
+    await recreateLadder(userId, tradingMode);
+    return successResponse(res, 200, "ladder successfully recreate.");
+  } catch (err) {
+    console.log(err);
+    return errorResponse(
+      res,
+      500,
+      "Internal server error",
+      err,
+      req.originalUrl
+    );
+    // throw err;
+  }
+};
+
+const recreateLadderForAllUser = async (req, res) => {
+  try {
+    const { tradingMode } = req.body;
+    const userAccountList = await dd_user_account_details.findAll(
+      {
+        attributes: ["account_user_id"],
+        where: { account_trading_mode: tradingMode, isAccountDetailsDeleted: false },
+        raw: true
+      }
+    );
+
+    for (const userAccount of userAccountList) {
+      const userId = userAccount.account_user_id;
+      await recreateLadder(userId, tradingMode);
+    }
+
+    return successResponse(res, 200, "ladder successfully recreate.");
+  } catch (error) {
+    console.log(error);
+    return errorResponse(res, 500, error.message);
+  }
+};
+
 module.exports = {
   getImplementedLaddersPostMethod,
   getIndividualLadderDetails,
@@ -4919,4 +4961,6 @@ module.exports = {
   makeCashEmpty,
   putCashEmptyLadder,
   resetLadder,
+  recreateLadderForIndividualUser,
+  recreateLadderForAllUser
 };

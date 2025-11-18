@@ -3,6 +3,7 @@ const {
   errorResponse,
   successResponse,
   InternalServerError,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const querystring = require("querystring");
 const { fn, col, Op, Sequelize } = require("sequelize");
@@ -430,76 +431,68 @@ const searchStockAndIndices = async (req, res) => {
 
 const searchTickerOrWatchList = async (req, res) => {
   try {
-    const {
-      sector = '',
-      pageNumber = 0,
-    } = req.query
-    let country = req.query.country;
-    let data = {};
-    let input = querystring.unescape(req.query.ticker);
-    console.log("input", input);
-    let ingSpChar = input.replace(/[^a-zA-Z0-9 ]/g, "");
-    let ingMltiplSpace = ingSpChar.replace(/[^\S+]+/g, " ");
-    ingMltiplSpace = ingMltiplSpace.trim();
-    let ingSpace = ingSpChar.replace(/[^\S+]+/g, "");
-    let onlyChar = ingSpace.replace(/[^a-zA-Z]/g, "");
-    let onlyNum = ingSpace.replace(/[^0-9]/g, "");
-    console.log("num--.", onlyNum.length);
+    const { sector = " ", pageNumber = 0 } = req.query;
+    const country = req.query.country;
+    const data = {};
+    const rawInput = querystring.unescape(req.query.ticker || "");
+
+    const normalized = rawInput.replace(/[^a-zA-Z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!normalized) throw new BadRequestError("Ticker query is empty");
+
+    const tokens = normalized.split(" ").filter(Boolean);
+
+    const onlyNum = normalized.replace(/[^0-9]/g, "");
+    let numInWords = null;
     if (onlyNum.length > 0) {
-      let numInWords = numberToWords.toWords(onlyNum);
-      numInWords = numInWords.replace(/[^a-zA-Z0-9 ]/g, "");
+      numInWords = numberToWords
+        .toWords(onlyNum)
+        .replace(/[^a-zA-Z0-9 ]/g, "")
+        .toLowerCase();
       data.numInWords = numInWords;
-      let concateNumChar = (onlyChar + " " + numInWords).trim();
-      data.concateNumChar = concateNumChar;
+      data.concatNumChar = (normalized.replace(/[^a-zA-Z]/g, "") + " " + numInWords).trim();
     }
 
-    data.ingSpChar = ingSpChar;
-    data.onlyChar = onlyChar;
+    data.ingSpChar = normalized;
     data.onlyNum = onlyNum;
-    data.ingMltiplSpace = ingMltiplSpace;
-    data.ingSpace = ingSpace;
-    console.log("here is the number462", data);
+    data.ingMltiplSpace = normalized;
+    data.ingSpace = normalized;
 
     const pageLimit = 50;
     const isWatchlistRoute = req.originalUrl.includes('/watchlist-ticker/search');
 
-    const whereConditions = {
-      [Op.or]: [
-        {
-          ticker: {
-            [Op.or]: {
-              [Op.startsWith]: `${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}%`,
-              [Op.like]: `%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}%`,
-            },
-            [Op.endsWith]: `%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}`,
-          },
-        },
-        {
-          ticker_issuer_name: {
-            [Op.or]: {
-              [Op.startsWith]: `${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}%`,
-              [Op.like]: `%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}%`,
-            },
-            [Op.endsWith]: `%${data.numInWords || data.onlyChar || data.onlyNum || data.ingSpace}`,
-          },
-        },
-      ],
-    };
+    const likeLower = (col, term) =>
+      Sequelize.where(Sequelize.fn('LOWER', Sequelize.col(col)), { [Op.like]: `%${term}%` });
 
-    if (isWatchlistRoute) {
-      whereConditions.ticker_instrument = { [Op.ne]: 'AMXIDX' };
+    const searchTerm = normalized.toLowerCase();
+    const tokenizedPattern = tokens.length > 0 ? tokens.join('%').toLowerCase() : null;
+
+    const orConditions = [];
+    orConditions.push(likeLower('ticker', searchTerm));
+    orConditions.push(likeLower('ticker_issuer_name', searchTerm));
+    if (tokenizedPattern) orConditions.push(likeLower('ticker_issuer_name', tokenizedPattern));
+    tokens.forEach(token => {
+      const t = token.toLowerCase();
+      orConditions.push(likeLower('ticker', t));
+      orConditions.push(likeLower('ticker_issuer_name', t));
+    });
+    if (numInWords) {
+      orConditions.push(likeLower('ticker', numInWords));
+      orConditions.push(likeLower('ticker_issuer_name', numInWords));
     }
-    if (sector) {
-      whereConditions.ticker_sector_name = sector;
+    if (searchTerm.length >= 2 && searchTerm.length <= 20) {
+      const charSubseq = searchTerm.split('').join('%');
+      orConditions.push(likeLower('ticker_issuer_name', charSubseq));
+      orConditions.push(likeLower('ticker', charSubseq));
     }
 
-    if (country) {
-      whereConditions.ticker_country = country;
-    }
-    whereConditions[Op.and] = whereConditions[Op.and] || []
-    whereConditions[Op.and].push(
-      Sequelize.where(Sequelize.fn('LOWER', Sequelize.col('ticker_status')), 'active')
-    );
+    const whereConditions = { [Op.or]: orConditions };
+    if (isWatchlistRoute) whereConditions.ticker_instrument = { [Op.ne]: 'AMXIDX' };
+    if (sector && sector !== " ") whereConditions.ticker_sector_name = sector;
+    if (country) whereConditions.ticker_country = country;
+
+    const escapeForSql = (s) => (s || "").replace(/'/g, "''");
+    const escSearch = escapeForSql(searchTerm);
+
     const queryOptions = {
       attributes: {
         exclude: [
@@ -516,25 +509,25 @@ const searchTickerOrWatchList = async (req, res) => {
           'ticker_igroup_name',
           'ltp_angle_one_present',
           'market_available_quantity',
-        ],
+        ]
       },
       where: whereConditions,
       order: [
         [
           Sequelize.literal(`
             CASE
-              WHEN ticker = '${data.ingSpace}' THEN 0
-              WHEN ticker_issuer_name = '${data.ingSpace}' THEN 1
-              WHEN ticker LIKE '${data.ingSpace}%' THEN 2
-              WHEN ticker_issuer_name LIKE '${data.ingSpace}%' THEN 3
-              WHEN ticker LIKE '%${data.ingSpace}%' THEN 4
-              WHEN ticker_issuer_name LIKE '%${data.ingSpace}%' THEN 5
+              WHEN LOWER(ticker) = '${escSearch}' THEN 0
+              WHEN LOWER(ticker_issuer_name) = '${escSearch}' THEN 1
+              WHEN LOWER(ticker) LIKE '${escSearch}%' THEN 2
+              WHEN LOWER(ticker_issuer_name) LIKE '${escSearch}%' THEN 3
+              WHEN LOWER(ticker) LIKE '%${escSearch}%' THEN 4
+              WHEN LOWER(ticker_issuer_name) LIKE '%${escSearch}%' THEN 5
               ELSE 6
             END
           `),
-          'ASC',
-        ],
-      ],
+          'ASC'
+        ]
+      ]
     };
 
     if (!isWatchlistRoute) {
@@ -544,7 +537,60 @@ const searchTickerOrWatchList = async (req, res) => {
 
     const result = await dd_ticker_list.findAll(queryOptions);
 
-    return successResponse(res, 200, 'Success', result);
+    if (!result || result.length === 0) {
+      throw new BadRequestError("Ticker not found");
+    }
+
+    const scoreRow = (row, s) => {
+      const ticker = (row.ticker || "").toLowerCase();
+      const issuer = (row.ticker_issuer_name || "").toLowerCase();
+      if (ticker === s) return 0;
+      if (issuer === s) return 1;
+      if (ticker.startsWith(s)) return 2;
+      if (issuer.startsWith(s)) return 3;
+      if (ticker.includes(s)) return 4;
+      if (issuer.includes(s)) return 5;
+      return 6;
+    };
+
+    const searchLower = searchTerm.toLowerCase();
+
+    const grouped = new Map();
+
+    for (const row of result) {
+      const key = (row.ticker || "").toUpperCase();
+      const sc = scoreRow(row, searchLower);
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, { bestScore: sc, variants: [row] });
+      } else {
+
+        if (sc < existing.bestScore) existing.bestScore = sc;
+        existing.variants.push(row);
+      }
+    }
+
+    const tickerOrder = Array.from(grouped.entries())
+      .map(([ticker, { bestScore, variants }]) => {
+        const latestUpdated = variants.reduce((m, r) => {
+          const t = new Date(r.updatedAt || 0).getTime();
+          return t > m ? t : m;
+        }, 0);
+        return { ticker, bestScore, latestUpdated };
+      })
+      .sort((a, b) => {
+        if (a.bestScore !== b.bestScore) return a.bestScore - b.bestScore;
+        return b.latestUpdated - a.latestUpdated;
+      });
+
+    const finalList = [];
+    for (const entry of tickerOrder) {
+      const variants = grouped.get(entry.ticker).variants
+        .slice()
+        .sort((x, y) => new Date(y.updatedAt || 0) - new Date(x.updatedAt || 0));
+      finalList.push(...variants);
+    }
+    return successResponse(res, 200, 'Success', finalList);
   } catch (error) {
     console.error('Search error:', error);
     return errorResponse(

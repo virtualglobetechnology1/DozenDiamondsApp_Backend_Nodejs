@@ -1493,6 +1493,35 @@ const angelOneBrokerageCalculatorMethod = async (object) => {
     }
 };
 
+
+const angelOneTradeBookMethod = async (userId) => {
+    try {
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "ANGELONE" }, raw: true });
+        const token = accessToken?.broker_other_details?.jwtToken
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_TRADE_BOOK_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: headers,
+        });
+
+        if (!response.ok) {
+            return false;
+        }
+
+        const responseData = await response.json();
+        if (responseData?.status == true) {
+            return responseData;
+        } else {
+            handleAngelOneErrorStatus(responseData);
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
 module.exports = {
     fillDataInAngelOneUserRMSLimit,
     fillDataInAngelOneRawTradeBookTable,
@@ -1522,5 +1551,6 @@ module.exports = {
     cancelOrderAndOrderTradesDueToSubscription,
     checkAngelOneLoginForUsers,
     fillDataInAngelOneRawOrderBookTable,
-    angelOneBrokerageCalculatorMethod
+    angelOneBrokerageCalculatorMethod,
+    angelOneTradeBookMethod
 }

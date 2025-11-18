@@ -46,6 +46,8 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_run } = require("../../models/run/runModel");
 const { getLatestStockPrice } = require("../stock/stockMethods");
+const { removeOrderFromRedisOrderBook } = require("../order/orderBookRedis");
+const { create_user_activity } = require("../activity/activityMethods");
 
 const decrementWatchlistCount = async (tickerId, userId, tradingMode) => {
   console.log("Ticker ID and User ID:", tickerId, userId);
@@ -442,6 +444,37 @@ const resetUserAccountData = async (req, res) => {
         transaction,
       }
     );
+
+    // get all orders from radis of that user of realtime
+    const orderList = await dd_orders.findAll({
+      where: {
+        order_status: "OPEN",
+        order_user_id: userId,
+        isDeletedOrders: false,
+        order_trading_mode: tradingMode
+      }
+    });
+
+    // iterate over all the orders
+    for (const order of orderList) {
+      if (tradingMode == "REALTIME-PAPER") {
+        try {
+          await removeOrderFromRedisOrderBook(order.order_id);
+        } catch (error) {
+          const userId = convertToUnits(req.params.id);
+          await create_user_activity(
+            "Error in removing order from order book",
+            userId,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null,
+            res
+          );
+        }
+      }
+    }
 
     const updateUserStock = await dd_user_stock.update(
       { isDeleteUserStock: true },
