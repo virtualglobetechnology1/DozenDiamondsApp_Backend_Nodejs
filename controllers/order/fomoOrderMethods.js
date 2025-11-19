@@ -527,12 +527,6 @@ const executePartialBuyOrder = async (
           order_status: "OPEN",
           order_ladder_id: lad_id,
           order_trading_mode: ladderDetails.lad_trading_mode,
-          [Op.or]: [
-            { order_follow_up: "PARTIAL_NO_FOLLOW_UP" },
-            { order_follow_up: "Buy&Sell" },
-            { order_follow_up: "ADD_CASH" },
-            { order_follow_up: "Cash_holding_order" },
-          ],
           isDeletedOrders: false,
         },
         raw: true,
