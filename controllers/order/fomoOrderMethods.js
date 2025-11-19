@@ -398,6 +398,7 @@ const executePartialSellOrder = async (
           sellOrderDetails = await createOrder(
             sellOrderObject,
             newLadderDetails.lad_trading_mode,
+            newLadderDetails.lad_trading_mode == "SIMULATION-PAPER" ? false : true
           );
           await createSellOrderTradeRelation(
             sellOrderDetails,
@@ -754,6 +755,7 @@ const executePartialBuyOrder = async (
           buyOrderDetails = await createOrder(
             buyOrderObject,
             newLadderDetails.lad_trading_mode,
+            newLadderDetails.lad_trading_mode == "SIMULATION-PAPER" ? false : true
           );
           await createBuyOrderTradeRelation(
             buyOrderDetails,
