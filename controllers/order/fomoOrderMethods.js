@@ -140,14 +140,14 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
 
 const executePartialSellOrder = async (
   cashWithdrawn,
-  currentPrice,
-  stocks_to_be_sold,
-  new_initial_buy_quantity,
-  new_order_size,
-  new_step_size,
-  new_cash_needed,
   lad_id,
   lad_user_id,
+  currentPrice,
+  new_initial_buy_quantity,
+  stocks_to_be_sold,
+  new_cash_needed,
+  new_step_size,
+  new_order_size,
   time,
   res
 ) => {
