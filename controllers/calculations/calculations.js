@@ -526,8 +526,9 @@ const calculateAmountAlreadyRecovered = (
   return parseFloat(amountAlreadyRecovered.toFixed(2));
 };
 
-const calculateAddCashToLadderValues = (ca, p, ladder) => {
+const calculateAddCashToLadderValues = (ca, p, ladder, executionPrice) => {
   p = convertToCurrency(p);
+  executionPrice = executionPrice ? convertToCurrency(executionPrice) : p;
   const t = convertToCurrency(ladder.lad_target_price);
   const s = convertToCurrency(ladder.lad_step_size);
   const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
@@ -539,7 +540,7 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
   const r1 = r + newX / (t - p);
   const D = Math.floor(s * r1);
   const newR1 = D / s;
-  const cashToBeReturned = ca - x * p - (p * p * (newR1 - r) / 2);
+  const cashToBeReturned = ca - x * executionPrice - (p * p * (newR1 - r) / 2);
   const extraCashGeneratedPerTrade = D * s / 2;
   const i1 = q + newX;
   const Q1 = q + newX;
@@ -565,7 +566,9 @@ const calculateAddCashToLadderValues = (ca, p, ladder) => {
     newNumberOfStepsAbove: na,
   }
 }
-const calculateWithdrawCashFromLadderValues = (ca, p, ladder) => {
+const calculateWithdrawCashFromLadderValues = (ca, p, ladder, executionPrice) => {
+  p = convertToCurrency(p);
+  executionPrice = executionPrice ? convertToCurrency(executionPrice) : p;
   const t = convertToCurrency(ladder.lad_target_price);
   const s = convertToCurrency(ladder.lad_step_size);
   const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
@@ -578,7 +581,7 @@ const calculateWithdrawCashFromLadderValues = (ca, p, ladder) => {
   const r1 = r + newX / (t - p);
   const D = Math.floor(s * r1);
   const newR1 = D / s;
-  const cashToBeReturned = ca - x * p - (p * p * (newR1 - r) / 2);
+  const cashToBeReturned = ca - x * executionPrice - (p * p * (newR1 - r) / 2);
   const extraCashGeneratedPerTrade = D * s / 2;
   const i1 = q + newX;
   const Q1 = q + newX;
