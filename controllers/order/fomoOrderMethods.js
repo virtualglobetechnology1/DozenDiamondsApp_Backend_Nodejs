@@ -638,15 +638,6 @@ const executePartialBuyOrder = async (
 
         const newLadderDetails = await dd_ladders_implementation.create(createLadderObject);
 
-        const prevCn = convertToCurrency(ladderDetails.lad_cash_needed);
-        const differenceInPrevAndCurrentCashNeededOfALadder = convertToCurrency(calculatedAddCashValues.newCashNeeded) - prevCn;
-
-        const updateData = {
-          account_cash_needed_for_active_ladders: differenceInPrevAndCurrentCashNeededOfALadder,
-        };
-
-        await dd_user_account_details.increment(updateData, { where: { account_user_id: ladderDetails.lad_user_id, account_trading_mode: ladderDetails.lad_trading_mode, isAccountDetailsDeleted: false }, raw: true })
-
         // modify old lad_current_status modified and inactive that ladder 
         await dd_ladders_implementation.update(
           {
