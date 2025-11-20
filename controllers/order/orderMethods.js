@@ -6060,11 +6060,6 @@ const executeOrderForFomoBuySellOrder = async (
       await deleteAddCashValue(addCashKey);
 
       const calculatedAddCashValues = calculateAddCashToLadderValues(convertToCurrency(value.cashAdded), orderObject.order_open_price, oldLadderDetails, convertToCurrency(brokerOrderDetails.executedPrice));
-
-      console.log("calculatedAddCashValues",calculatedAddCashValues);
-      
-      console.log(convertToCurrency(calculatedAddCashValues.cashToBeReturned));
-      
       const actualCashAdded = convertToCurrency(value.cashAdded) - convertToCurrency(calculatedAddCashValues.cashToBeReturned);
       
       calculatedAddCashValues.newCashAllocated = actualCashAdded + convertToCurrency(oldLadderDetails.lad_cash_allocated)
