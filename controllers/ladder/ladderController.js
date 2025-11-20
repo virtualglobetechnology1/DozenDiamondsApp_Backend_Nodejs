@@ -372,9 +372,11 @@ const implementTheLadder = async (req, res, next) => {
     req.lad_id = ladderImplementationDetails.dataValues.lad_id;
 
     await transaction.commit();
-    await realtimeStockQueue.add({ ticker_id: lad_ticker_id }, {
-      removeOnComplete: true,
-    });
+    if (tradingMode == "REALTIME-PAPER" || tradingMode == "REAL") {
+      await realtimeStockQueue.add({ ticker_id: lad_ticker_id }, {
+        removeOnComplete: true,
+      });
+    }
     next();
   } catch (error) {
     console.log("here is the error: ", error);
