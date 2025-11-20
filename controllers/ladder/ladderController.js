@@ -373,9 +373,15 @@ const implementTheLadder = async (req, res, next) => {
 
     await transaction.commit();
     if (tradingMode == "REALTIME-PAPER" || tradingMode == "REAL") {
-      await realtimeStockQueue.add({ ticker_id: lad_ticker_id }, {
-        removeOnComplete: true,
-      });
+      await realtimeStockQueue.add(
+        {
+          ticker_id: lad_ticker_id,
+          ticker_name: ticker,
+          ticker_exchange: stockExchange,
+          ticker_price: lad_initial_buy_price
+        },
+        { removeOnComplete: true }
+      );
     }
     next();
   } catch (error) {
