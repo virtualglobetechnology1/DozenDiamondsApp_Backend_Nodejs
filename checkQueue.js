@@ -443,5 +443,6 @@ module.exports = {
   deleteAddCashValue,
   setWithdrawCashValue,
   getWithdrawCashValue,
-  deleteWithdrawCashValue
+  deleteWithdrawCashValue,
+  realtimeStockQueue
 };
