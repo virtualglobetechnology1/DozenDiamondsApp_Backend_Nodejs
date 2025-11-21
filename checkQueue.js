@@ -16,6 +16,7 @@ const { dd_orders } = require("./models/order/orderModel");
 const TradingService = require("./broker/tradingService");
 const { cancelOrderAndOrderTradesDueToSubscription } = require("./controllers/brokerApis/angelOneApis/angelOneMethods");
 const { NotFoundError } = require("./controllers/errorhandler/responseHandler");
+const { REDIS_STOCK_QUEUE_NAME } = require("./helpers/constants/queueContant");
 
 const redis = new Redis(redisOptions);
 
@@ -32,6 +33,8 @@ const userQueueName = `${process.env.REDIS_userid_QUEUE_NAME}`;
 const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
 
 const gradedLogicQueueName = `${process.env.REDIS_GRADED_LOGIC_QUEUE_NAME}`;
+
+const stockQueueName = `${REDIS_STOCK_QUEUE_NAME}`;
 
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
@@ -58,6 +61,10 @@ const webinarOtpQueue = new Queue(webinarOtpQueueName, {
 });
 
 const gradedLogicQueue = new Queue(gradedLogicQueueName, {
+  redis: redisOptions,
+});
+
+const realtimeStockQueue = new Queue(stockQueueName, {
   redis: redisOptions,
 });
 
@@ -436,5 +443,6 @@ module.exports = {
   deleteAddCashValue,
   setWithdrawCashValue,
   getWithdrawCashValue,
-  deleteWithdrawCashValue
+  deleteWithdrawCashValue,
+  realtimeStockQueue
 };

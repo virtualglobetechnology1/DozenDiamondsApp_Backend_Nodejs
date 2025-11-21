@@ -150,6 +150,7 @@ const {
 } = require("../../models/transactions/ddRazorpayModel");
 const { addOrderToGradedLogicQueue } = require("../gradedLogic/gradedLogicAlgo");
 const { getLatestStockPrice, getUserSimulatedPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
+const { realtimeStockQueue } = require("../../checkQueue");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -371,6 +372,17 @@ const implementTheLadder = async (req, res, next) => {
     req.lad_id = ladderImplementationDetails.dataValues.lad_id;
 
     await transaction.commit();
+    if (tradingMode == "REALTIME-PAPER" || tradingMode == "REAL") {
+      await realtimeStockQueue.add(
+        {
+          ticker_id: lad_ticker_id,
+          ticker_name: ticker,
+          ticker_exchange: stockExchange,
+          ticker_price: lad_initial_buy_price
+        },
+        { removeOnComplete: true }
+      );
+    }
     next();
   } catch (error) {
     console.log("here is the error: ", error);
