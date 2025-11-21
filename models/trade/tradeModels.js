@@ -140,10 +140,19 @@ const dd_trades = sequelizeInstance.define(
       allowNull: true,
       defaultValue: 0.0,
     },
+    createdAt: {
+          type: DataTypes.DATE,
+          allowNull: DataTypes.NOW,
+        },
+    updatedAt: {
+          type: DataTypes.DATE,
+          allowNull: DataTypes.NOW,
+        },
   },
   {
     tableName: "dd_trades",
     charset: "utf8mb4",
+    timestamps: true,
     collate: "utf8mb4_0900_ai_ci",
   }
 );
