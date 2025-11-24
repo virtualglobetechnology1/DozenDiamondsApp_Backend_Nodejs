@@ -1046,7 +1046,7 @@ const updateLadderParametersForFomoModifyTarget = async (
         order_stock_name: newLadderDetails.lad_ticker,
         order_ladder_id: newLadderDetails.lad_id,
         order_follow_up: "MODIFY_TARGET",
-        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id || null ,
+        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id || null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
@@ -1229,17 +1229,23 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       brokerOrderDetails.status == "Executed" &&
       brokerOrderDetails.orderType == "BUY"
     ) {
-      const ladderDetails = await dd_ladders_implementation.findByPk(
-        orderObject.order_ladder_id,
-        { raw: true }
-      );
+      const oldLadderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true });
       const addCashKey = `addCash-${orderObject.order_ladder_id}`;
       const value = await getAddCashValue(addCashKey);
       await deleteAddCashValue(addCashKey);
-      const actualCashAdded = convertToCurrency(value.cashAdded) - convertToCurrency(value.cashToBeReturned);
+
+      const calculatedAddCashValues = calculateAddCashToLadderValues(convertToCurrency(value.cashAdded), orderObject.order_open_price, oldLadderDetails, convertToCurrency(brokerOrderDetails.executedPrice));
+      const actualCashAdded = convertToCurrency(value.cashAdded) - convertToCurrency(calculatedAddCashValues.cashToBeReturned);
+
+      calculatedAddCashValues.newCashAllocated = actualCashAdded + convertToCurrency(oldLadderDetails.lad_cash_allocated)
+      calculatedAddCashValues.k = convertToCurrency(calculatedAddCashValues.newTargetPrice) / convertToCurrency(calculatedAddCashValues.newInitialBuyPrice);
+      calculatedAddCashValues.na = convertToCurrency(calculatedAddCashValues.newNumberOfStepsAbove);
+      calculatedAddCashValues.nb = convertToCurrency(orderObject.order_open_price) / convertToCurrency(oldLadderDetails.lad_step_size);
+
+      const ladderDetails = await updateLadderDetailsForAddCashOrWithdrawCash(calculatedAddCashValues, oldLadderDetails);
 
       await create_user_activity(
-        `Calculate cash added foe ladder: ${actualCashAdded}.`,
+        `Calculate cash added for ladder: actualCashAdded: ${actualCashAdded} & cash assigned: ${value.cashAdded}.`,
         order.userId,
         orderObject.order_ladder_id,
         {},
@@ -1605,14 +1611,24 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       brokerOrderDetails.status == "Executed" &&
       brokerOrderDetails.orderType == "SELL"
     ) {
-      const ladderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true });
+      const oldLadderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true });
       const withdrawCashKey = `withdrawCash-${orderObject.order_ladder_id}`;
       const value = await getWithdrawCashValue(withdrawCashKey);
       await deleteWithdrawCashValue(withdrawCashKey);
-      const actualCashWithDrawn = convertToCurrency(value.cashWithdraw) - convertToCurrency(value.cashToBeReturned);
+
+      const calculatedWithdrawCashValues = calculateWithdrawCashFromLadderValues(convertToCurrency(value.cashWithdraw), orderObject.order_open_price, oldLadderDetails, brokerOrderDetails.executedPrice);
+
+      const actualCashWithDrawn = convertToCurrency(value.cashWithdraw) - convertToCurrency(calculatedWithdrawCashValues.cashToBeReturned);
+
+      calculatedWithdrawCashValues.newCashAllocated = actualCashWithDrawn + convertToCurrency(oldLadderDetails.lad_cash_allocated)
+      calculatedWithdrawCashValues.k = convertToCurrency(calculatedWithdrawCashValues.newTargetPrice) / convertToCurrency(calculatedWithdrawCashValues.newInitialBuyPrice);
+      calculatedWithdrawCashValues.na = convertToCurrency(calculatedWithdrawCashValues.newNumberOfStepsAbove);
+      calculatedWithdrawCashValues.nb = convertToCurrency(orderObject.order_open_price) / convertToCurrency(oldLadderDetails.lad_step_size);
+
+      const ladderDetails = await updateLadderDetailsForAddCashOrWithdrawCash(calculatedWithdrawCashValues, oldLadderDetails);
 
       await create_user_activity(
-        `Calculate cash withdrawn for ladder: ${orderObject.order_ladder_id}: ${actualCashWithDrawn}.`,
+        `Calculate cash withdrawn for ladder: ${orderObject.order_ladder_id}: actualCashWithDrawn :${actualCashWithDrawn}`,
         order.userId,
         orderObject.order_ladder_id,
         {},
@@ -1991,6 +2007,23 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
     // throw new Error("Fomo order Error: ", error);
   }
 };
+
+const updateLadderDetailsForAddCashOrWithdrawCash = async (calculatedAddCashValues, ladderDetails) => {
+  const updateObj = {
+    lad_cash_allocated: convertToCurrency(calculatedAddCashValues.newCashAllocated),
+    lad_initial_buy_quantity: convertToUnits(calculatedAddCashValues.newInitialBuyQuantity),
+    lad_default_buy_sell_quantity: convertToUnits(calculatedAddCashValues.newOrderSize),
+    lad_target_price: convertToCurrency(calculatedAddCashValues.newTargetPrice),
+    lad_num_of_steps_above: calculatedAddCashValues.na,
+    lad_num_of_steps_below: calculatedAddCashValues.nb,
+    lad_cash_needed: convertToCurrency(calculatedAddCashValues.newCashNeeded),
+    lad_initial_buy_price: convertToCurrency(calculatedAddCashValues.newInitialBuyPrice),
+    target_price_multiplier: calculatedAddCashValues.k,
+  }
+  await dd_ladders_implementation.update(updateObj, { where: { lad_id: ladderDetails.lad_id } });
+  const newLadderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true });
+  return newLadderDetails;
+}
 module.exports = {
   executePartialBuyOrder,
   executePartialSellOrder,
