@@ -5382,7 +5382,14 @@ const handleExecutionOfModifyTargetOrder = async (
         raw: true,
       });
 
-      ladderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true })
+      const oldLadderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true })
+      const modifyTargetKey = `modifyTarget-${oldLadderDetails.lad_id}`;
+
+      const value = await getModifyTargetValue(modifyTargetKey);
+      await deleteModifyTargetValue(modifyTargetKey);
+      const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(convertToCurrency(value.modifyTargetPrice), orderObject.order_open_price, oldLadderDetails);
+      ladderDetails = await updateLadderDetailsForModifyTarget(calculatedModifiedTargetValues, oldLadderDetails);
+
       await create_user_activity(
         `${orderDetails.order_stock_name} BUY Order Executed.`,
         order.userId,
@@ -5727,6 +5734,14 @@ const handleExecutionOfModifyTargetOrder = async (
       const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
         raw: true,
       });
+
+      const oldLadderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true })
+      const modifyTargetKey = `modifyTarget-${oldLadderDetails.lad_id}`;
+      const value = await getModifyTargetValue(modifyTargetKey);
+      await deleteModifyTargetValue(modifyTargetKey);
+      const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(convertToCurrency(value.modifyTargetPrice), orderObject.order_open_price, oldLadderDetails);
+      ladderDetails = await updateLadderDetailsForModifyTarget(calculatedModifiedTargetValues, oldLadderDetails);
+
       await create_user_activity(
         `${orderDetails.order_stock_name} Sell Order Executed.`,
         order.userId,
