@@ -38,13 +38,14 @@ const {
   calculateNewCashNeededForCurrentOrder,
   calculateAddCashToLadderValues,
   calculateWithdrawCashFromLadderValues,
+  calculateModifyTargetLadderValues,
 } = require("../calculations/calculations");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 
 const dotenv = require("dotenv");
 dotenv.config();
 
-const { orderQueue, getAddCashValue, deleteAddCashValue, getWithdrawCashValue, deleteWithdrawCashValue } = require("../../checkQueue.js");
+const { orderQueue, getAddCashValue, deleteAddCashValue, getWithdrawCashValue, deleteWithdrawCashValue, getModifyTargetValue, deleteModifyTargetValue } = require("../../checkQueue.js");
 
 const {
   updateLadderStatusParameters,
