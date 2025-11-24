@@ -26,7 +26,7 @@
   "trade_enable_bottom_nav_bar": true,
   "analytics_enable_bottom_nav_bar": true,
   "logo": {
-    "kosh_url": "https://images.ctfassets.net/yadj1kx9rmg0/wtrHxeu3zEoEce2MokCSi/cf6f68efdcf625fdc060607df0f3baef/quwowooybuqbl6ntboz3.jpg",
+    "kosh_url": "https://dozendiamonds.com/app/favicon.webp",
     "dd_url": "https://dozendiamonds.com/app/favicon.webp"
   },
   "subscription_enable": true,
@@ -54,8 +54,42 @@
     "build_date": "2024-12-30T12:00:00Z",
     "build_number": 1001
   },
+  "update_message_out_side":{
+    "android":{
+      "min_build_number": 90,
+    "message": "Welcome To Kosh App #user_name#",
+    "sub_message": "Product by Dozen Diamonds"
+    },
+      "ios":{
+      "min_build_number": 90,
+    "message": "Welcome To Kosh App #user_name#",
+    "sub_message": "Product by Dozen Diamonds"
+    },
+      "web":{
+      "min_build_number": 90,
+ "message": "Welcome To Kosh App #user_name#",
+    "sub_message": "Product by Dozen Diamonds"
+    }
+  },
+  "update_message_in_side":{
+    "android":{
+      "min_build_number": 60,
+    "message": "A new version of the app is available. Please update to continue using the app.",
+    "sub_message": "Update now to enjoy the latest features and improvements."
+    },
+      "ios":{
+      "min_build_number": 60,
+    "message": "A new version of the app is available. Please update to continue using the app.",
+    "sub_message": "Update now to enjoy the latest features and improvements."
+    },
+      "web":{
+      "min_build_number": 60,
+    "message": "A new version of the app is available. Please update to continue using the app.",
+    "sub_message": "Update now to enjoy the latest features and improvements."
+    }
+  },
   "android_force_update": false,
-  "android_build_number": 42,
+  "android_build_number": 60,
   "android_update_url": "https://play.google.com/store/apps/details?id=com.dozen_diamonds.kosh&hl=en_IN",
   "ios_force_update": false,
   "ios_build_number": 46,

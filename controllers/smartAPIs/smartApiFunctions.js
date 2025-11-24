@@ -8,7 +8,7 @@ const {
 const { TOTP } = require("totp-generator");
 
 let smart_api = new SmartAPI({
-  api_key: process.env.API_KEY,
+  api_key: process.env.API_KEY || "1CDXunND",
 });
 const moment = require("moment");
 
@@ -19,8 +19,10 @@ const {
   ANGEL_ONE_COOKIE,
   ANGEL_ONE_CANDLE_DATA,
   HOLIDAYS_2025,
+  ANGEL_ONE_BROKERAGE_CALCULATOR,
 } = require("../brokerApis/angelOneApis/angelOneApiConstant");
 const { BadRequestError } = require("../errorhandler/responseHandler");
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 //DLoIJVNO //xPBSOnJE
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
@@ -28,8 +30,7 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
     "X-PrivateKey": `${apiKey}`,
-    Accept: "application/json",
-    Cookie: ANGEL_ONE_COOKIE.STRING,
+    "Accept": "application/json",
     "X-UserType": "USER",
     "X-SourceID": "WEB",
     "X-ClientLocalIP": "CLIENT_LOCAL_IP",
@@ -71,7 +72,7 @@ module.exports = {
 
       console.log("body", body);
       const headers = {
-        "X-PrivateKey": "1eJAppsH",
+        "X-PrivateKey": process.env.API_KEY,
         Authorization: `Bearer ${jwtToken}`,
         "Content-Type": "application/json",
       };
@@ -80,12 +81,78 @@ module.exports = {
         body: JSON.stringify(body),
         headers: headers,
       });
-
+      console.log("here is the response: ");
       let responseData = await response.json();
 
       if (responseData.success == false) {
         return responseData;
       } else {
+        return responseData.data;
+      }
+    } catch (err) {
+      throw err;
+    }
+  },
+
+  getBrokerageAndTaxes: async (
+    object
+  ) => {
+    try {
+      const { product_type, transaction_type, price, quantity, symbol_name, exchange } = object;
+      
+      let jwtToken = process.env.JWT_TOKEN;
+      jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
+
+      const fetch = require("node-fetch");
+
+      const url = ANGEL_ONE_BROKERAGE_CALCULATOR;
+
+      const stockDetails = await dd_ticker_list.findOne({
+        where: { ticker_exchange: exchange, ticker: symbol_name },
+        raw: true,
+      });
+
+      console.log("stockDetails_________________",stockDetails);
+      
+
+      let bseSecurityCode = null;
+      let nseSecurityCode = null;
+      if (stockDetails.ticker_exchange == "NSE") {
+        nseSecurityCode = [stockDetails.ticker_security_code];
+      } else if (stockDetails.ticker_exchange == "BSE") {
+        bseSecurityCode = [stockDetails.ticker_security_code];
+      }
+      const tickerDetails = await module.exports.getLtpStockListByTokenSymbols(
+        bseSecurityCode,
+        nseSecurityCode
+      );
+      const headers = ANGEL_ONE_HEADER(jwtToken, process.env.API_KEY);
+      const requestBody = {
+        "orders": [
+          {
+            "product_type": product_type,
+            "transaction_type": transaction_type,
+            "quantity": quantity,
+            "price": price,
+            "exchange": exchange,
+            "symbol_name": tickerDetails?.fetched[0]?.tradingSymbol,
+            "token": tickerDetails?.fetched[0]?.symbolToken
+          }
+        ]
+      }
+  
+      const response = await fetch(url, {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify(requestBody),
+        maxBodyLength: Infinity,
+      });
+      if (!response.ok) {
+        throw new Error(`Error: ${response.statusText}`);
+      }
+
+      const responseData = await response.json();
+      if (responseData?.status == true) {
         return responseData.data;
       }
     } catch (err) {

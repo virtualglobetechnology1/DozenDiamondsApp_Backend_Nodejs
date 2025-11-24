@@ -279,7 +279,7 @@ module.exports.nodemailerToSendBulkEmail = async (
 };
 module.exports.sendEmailToContact = async (
   data,
-  email,
+  usersEmail,
   emailSubject,
   selectedTemplate
 ) => {
@@ -293,28 +293,35 @@ module.exports.sendEmailToContact = async (
     },
   });
 
-  let attachment = [
+  // Always attach the company logo for inline embedding via cid
+  let attachments = [
     {
       filename: "appBarLogo.jpg",
       path: global.__basedir + "/assets/appBarLogo.jpg",
-      cid: "appBarLogo@1234",
+      cid: "appBarLogo@1234", // same cid value to be used inside the email html template
     },
   ];
+
+  // If user sent an image attachment, add it too
+  if (data.attachments && data.attachments.length > 0) {
+    // Append user's attachments (buffer, filename, contentType)
+    attachments = attachments.concat(data.attachments);
+  }
+
   const mailOptions = {
-    from: `social.media@dozendiamonds.com`, // sender address
-    to: ["contact@dozendiamonds.com"], // list of receivers
-    subject: emailSubject, // Subject line
-    // attachments :[ {path: `${fileName}${i}.csv`}],
-    attachments: attachment,
-    // html: `<p>${emailSubject}</p>`// plain text body
+    from: usersEmail,
+    to: ["support@dozendiamonds.com"],
+    subject: emailSubject,
     template: selectedTemplate,
     context: data,
+    attachments: attachments,
   };
+
   transporter.use("compile", hbs(handlebarOptions));
 
   transporter.sendMail(mailOptions, function (err, info) {
-    if (err) console.log(err);
-    else console.log(info);
+    if (err) console.log("Email send error:", err);
+    else console.log("Email sent:", info);
   });
 };
 

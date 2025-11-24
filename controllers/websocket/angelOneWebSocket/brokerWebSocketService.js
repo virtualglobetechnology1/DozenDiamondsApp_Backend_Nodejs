@@ -2,7 +2,7 @@ const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
-const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder } = require('./brokerWebSocketMethods');
+const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder, adjustOrderPrice } = require('./brokerWebSocketMethods');
 const { convertToCurrency, convertToUnits } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
 const { dd_stock_price_range } = require('../../../models/stock/stockPriceRangeModel');
@@ -41,32 +41,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             duplicateOrderList.push(orderObject);
         } else {
             console.log("Going in angelOneWebsocketOrderStatus");
-            const isGreaterThan250 = orderObject.order_open_price >= 250;
-            if (isGreaterThan250) {
-                const orderIsBuy = orderObject.order_type == "BUY";
-                const difference = orderIsBuy
-                    ? (convertToCurrency(orderObject.order_open_price) % 0.05).toFixed(2)
-                    : (
-                        0.05 -
-                        (convertToCurrency(orderObject.order_open_price) % 0.05)
-                    ).toFixed(2);
-
-                if (convertToCurrency(difference) != 0.05) {
-                    if (orderIsBuy) {
-                        const newPrice = (
-                            convertToCurrency(orderObject.order_open_price) -
-                            convertToCurrency(difference)
-                        ).toFixed(2);
-                        orderObject.order_open_price = newPrice;
-                    } else {
-                        const newPrice = (
-                            convertToCurrency(orderObject.order_open_price) +
-                            convertToCurrency(difference)
-                        ).toFixed(2);
-                        orderObject.order_open_price = newPrice;
-                    }
-                }
-            }
+            adjustOrderPrice(orderObject);
+           
 
             await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
 
@@ -638,7 +614,6 @@ const reduceOrderExtremeOrderNotExecuted = async (orderObject) => {
             4,
             null,
         );
-        await create_user_activity()
         // throw error;
     }
 
@@ -662,11 +637,23 @@ const cancelRealOrder = async (orderToCancel) => {
             if (orderStatusResponse.status == "rejected") {
                 await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
             } else {
-                const cancelOrderResponse = await traTradingService.cancelOrder(
-                    orderToCancel
-                );
-                if (cancelOrderResponse.status == true) {
-                    await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                const brokerOrderId = orderStatusResponse.orderid;
+                if (brokerOrderId == orderToCancel.broker_order_id) {
+                    const cancelOrderResponse = await traTradingService.cancelOrder(
+                        orderToCancel
+                    );
+                    if (cancelOrderResponse.status == true) {
+                        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                    }
+                } else {
+                    orderToCancel.broker_order_id = brokerOrderId;
+                    const cancelOrderResponse = await traTradingService.cancelOrder(
+                        orderToCancel
+                    );
+                    console.log(cancelOrderResponse, "cancelOrderResponse8142")
+                    if (cancelOrderResponse.status == true) {
+                        await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
+                    }
                 }
             }
         } else {
@@ -676,7 +663,7 @@ const cancelRealOrder = async (orderToCancel) => {
             }
         }
     } catch (error) {
-        throw error;
+        console.error("Here is the error from the cancelRealOrder in brokerWebSocketService: ", error);
     }
 };
 

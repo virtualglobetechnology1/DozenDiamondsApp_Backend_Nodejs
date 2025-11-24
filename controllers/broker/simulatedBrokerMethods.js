@@ -1,6 +1,8 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { convertToCurrency } = require("../reuse/conversion");
+const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
+const { getBrokerageAndTaxes } = require("../smartAPIs/smartApiFunctions");
+const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
 
 const simulatedBroker = async (order) => {
   const {
@@ -13,46 +15,28 @@ const simulatedBroker = async (order) => {
     tradingMode,
   } = order;
 
-  // Determine if the order should be executed based on the order type
-
-  const priceData = await dd_user_stock.findOne({
-    attributes: ["us_simulated_price"],
-    where: { us_ticker_id: tickerId, user_id: userId, isDeleteUserStock: false},
-    raw: true,
-  });
-
-  const ltpPriceData = await dd_stock.findOne({
-    attributes: ["ticker_price"],
-    where: { ticker_id: tickerId },
-    raw: true,
-  });
-
   let selectedPrice = null;
-
-  console.log("tradingMode__", tradingMode);
-
-  // Determine which price to use based on the trading mode
+  const stockDetails = await dd_stock.findOne({ attributes: ["ticker_name", "ticker_exchange"], where: { ticker_id: tickerId }, raw: true });
+  const tickerDetails = { tickerId: tickerId, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
   if (tradingMode === "SIMULATION-PAPER") {
-    selectedPrice = priceData
-      ? convertToCurrency(priceData.us_simulated_price)
-      : null;
-  } else if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
-    selectedPrice = ltpPriceData
-      ? convertToCurrency(ltpPriceData.ticker_price)
-      : null;
-  } else {
+    selectedPrice = await getUserSimulatedPrice(tickerId, userId);
+  }
+  else if (tradingMode === "REALTIME-PAPER" || tradingMode === "REAL") {
+    selectedPrice = await getLatestStockPrice(tickerDetails);
+  }
+  else {
     throw new Error("Invalid trading mode specified");
   }
 
   console.log("Selected Price:", selectedPrice, "price :", price);
   let isExecuted = false;
-  if (selectedPrice > 0 && selectedPrice != null) {
+  if (convertToCurrency(selectedPrice) > 0 && convertToCurrency(selectedPrice) != null) {
     if (orderType === "BUY" && productType == "LIMIT") {
-      if (selectedPrice <= convertToCurrency(price).toFixed(2)) {
+      if (convertToCurrency(selectedPrice) <= convertToCurrency(price).toFixed(5)) {
         isExecuted = true; // Order can be executed
       }
     } else if (orderType === "SELL" && productType == "LIMIT") {
-      if (selectedPrice >= convertToCurrency(price).toFixed(2)) {
+      if (convertToCurrency(selectedPrice) >= convertToCurrency(price).toFixed(5)) {
         isExecuted = true; // Order can be executed
       }
     }
@@ -68,7 +52,7 @@ const simulatedBroker = async (order) => {
 
   // Simulate the execution details if the order is executed
   let executedUnits = 0;
-  let executedPrice = selectedPrice;
+  let executedPrice = convertToCurrency(selectedPrice);
   let status = "Pending"; // Default to 'Pending' if not executed
 
   if (isExecuted) {
@@ -78,18 +62,72 @@ const simulatedBroker = async (order) => {
     } else {
       status = "Partially Executed";
     }
-    executedPrice = selectedPrice;
+    executedPrice = convertToCurrency(selectedPrice);
   } else {
     status = "Rejected"; // Order is rejected if the conditions don't match
   }
+
+  const brokerageParametersObj = {
+    product_type: "DELIVERY",
+    transaction_type: orderType,
+    price: executedPrice,
+    quantity: orderType === "BUY" ? convertToUnits(executedUnits) : -convertToUnits(executedUnits),
+    symbol_name: stockDetails.ticker_name,
+    exchange: stockDetails.ticker_exchange
+  }
+
+  console.log("brokerageParametersObj", brokerageParametersObj);
+  const brokerageAndTaxes = await getBrokerageAndTaxes(brokerageParametersObj);
+  const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
 
   return {
     executedUnits,
     executedPrice: executedPrice,
     orderType,
     status,
+    brokerage,
+    otherCharges
   };
 };
+
+const brokerageAndTaxesCalculator = (brokerageAndTaxes) => {
+  let brokerage = 0;
+  let otherCharges = 0;
+  if (brokerageAndTaxes && brokerageAndTaxes["charges"] && Array.isArray(brokerageAndTaxes["charges"])) {
+    const charges = brokerageAndTaxes["charges"][0];
+    if (Array.isArray(charges["breakup"])) {
+      for (const totalChargesBreakUp of charges["breakup"]) {
+        if (totalChargesBreakUp.name == "Angel One Brokerage") {
+          console.log("totalChargesBreakUp", totalChargesBreakUp);
+
+          brokerage = convertToCurrency((totalChargesBreakUp.amount).toFixed(2))
+        }
+
+        if (totalChargesBreakUp.name == "External Charges") {
+          if (Array.isArray(totalChargesBreakUp["breakup"])) {
+            for (const externalCharges of totalChargesBreakUp["breakup"]) {
+              console.log("externalCharges", externalCharges);
+
+              otherCharges += convertToCurrency((externalCharges.amount).toFixed(2))
+            }
+          }
+        }
+        if (totalChargesBreakUp.name == "Taxes") {
+          if (Array.isArray(totalChargesBreakUp["breakup"])) {
+            for (const taxes of totalChargesBreakUp["breakup"]) {
+              otherCharges += convertToCurrency((taxes.amount).toFixed(2))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  console.log("brokerageAndTaxes", brokerageAndTaxes);
+  console.log("brokerageAndTaxes", JSON.stringify(brokerageAndTaxes));
+
+  return { brokerage: brokerage, otherCharges: otherCharges }
+}
 
 const order = {
   units: 50, // Number of units requested

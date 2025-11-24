@@ -35,8 +35,8 @@ const transporter = nodemailer.createTransport({
   port: process.env.SMTP_PORT,
   secure: true,
   auth: {
-    user: "dozendiamonds", // ✅ This is your SMTP username
-    pass: "qWQLPi5upfZfoQd4", // ✅ This is your SMTP password
+    user: process.env.AWS_SES_ACCESS_KEY_ID, // ✅ This is your SMTP username
+    pass: process.env.AWS_SES_SECRET_ACCESS_KEY, // ✅ This is your SMTP password
   },
 });
 
@@ -59,6 +59,7 @@ const emailService = (emailId, template, subject, context, attachments) => {
       cid: "appBarLogo@1234",
     },
   ];
+console.log("Here is the path of the logo:", localAttachments[0].path);
   if (
     attachments !== undefined &&
     attachments !== null &&
@@ -77,7 +78,7 @@ const emailService = (emailId, template, subject, context, attachments) => {
     subject: subject,
     template: template,
     context: context,
-    // attachments: localAttachments,
+    attachments: localAttachments,
   });
     console.log("✅ Email sent:", info.messageId);
 } catch (error) {

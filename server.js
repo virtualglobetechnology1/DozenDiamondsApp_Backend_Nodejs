@@ -79,9 +79,11 @@ const {
   handleSubscriptionExpiryNotification,
   webinarOtpQueue,
   getOtpFromRedis,
+  gradedLogicQueue,
+  getGradedOrderFromRedis,
 } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
-const { fomoInitialBuyCash } = require("./controllers/fomo/fomoAlgo");
+const { fomoInitialBuyCash, fomoAddCashOrWithdrawCash } = require("./controllers/fomo/fomoAlgo");
 const { cronJobs } = require("./helpers/cronJobs/cronJobs");
 
 const {
@@ -120,6 +122,8 @@ const {
 const {
   scheduleUpdateOfTickerListInDBCron,
 } = require("./controllers/cronScheduler/updateTickerListDB");
+const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
+const { razorpayWebhook } = require("./controllers/subscription/subscription");
 
 app.use(express.json());
 
@@ -130,75 +134,80 @@ function validateWebhookSignature(payload, signature, secret) {
     .digest("hex");
   return expectedSignature === signature;
 }
-
-app.post("/razorpay/webhook", async (req, res) => {
-  try {
-    const secret = "12345678";
-    const signature = req.headers["x-razorpay-signature"];
-    const isValid = await validateWebhookSignature(
-      JSON.stringify(req.body),
-      signature,
-      secret
-    );
-
-    if (!isValid) {
-      console.warn("Invalid webhook signature");
-      return res.status(400).json({ error: "Invalid signature" });
+const rawBodySaver = (req, res, buf) => {
+    if (buf && buf.length) {
+        req.rawBody = buf.toString('utf8');
     }
-    const { event, payload } = req.body;
-    if (event === "payment.captured") {
-      const payment = payload.payment.entity;
-      console.log("Payment captured:", payment);
+}
+app.post('/razorpay/webhook', express.raw({ type: 'application/json', verify: rawBodySaver }), razorpayWebhook);
+// app.post("/razorpay/webhook", async (req, res) => {
+//   try {
+//     const secret = "12345678";
+//     const signature = req.headers["x-razorpay-signature"];
+//     const isValid = await validateWebhookSignature(
+//       JSON.stringify(req.body),
+//       signature,
+//       secret
+//     );
 
-      await dd_razorpay_transactions.update({
-        status: 'paid',
-        payment_id: payment.id,
-        payment_method: payment.method,
-        payment_capture: 1,
-        updated_at: new Date(),
-      }, {
-        where: { razorpay_order_id: payment.order_id }
-      });
+//     if (!isValid) {
+//       console.warn("Invalid webhook signature");
+//       return res.status(400).json({ error: "Invalid signature" });
+//     }
+//     const { event, payload } = req.body;
+//     if (event === "payment.captured") {
+//       const payment = payload.payment.entity;
+//       console.log("Payment captured:", payment);
 
-      await dd_user_configurations.update({
-        user_subscription_verified: "ACTIVE"
-      }, {
-        where: { user_id: payment.notes.user_id }
-      });
+//       await dd_razorpay_transactions.update({
+//         status: 'paid',
+//         payment_id: payment.id,
+//         payment_method: payment.method,
+//         payment_capture: 1,
+//         updated_at: new Date(),
+//       }, {
+//         where: { razorpay_order_id: payment.order_id }
+//       });
+
+//       await dd_user_configurations.update({
+//         user_subscription_verified: "ACTIVE"
+//       }, {
+//         where: { user_id: payment.notes.user_id }
+//       });
 
 
-      await dd_user_configurations.update(
-        {
-          user_subscription_verified: true,
-        },
-        {
-          where: { user_id: payment.notes.user_id },
-        }
-      );
-    } else if (event === "payment.failed") {
-      const payment = payload.payment.entity;
-      await dd_razorpay_transactions.update(
-        {
-          status: "failed",
-          error_code: payment.error_code,
-          error_description: payment.error_description,
-          error_source: payment.error_source,
-          error_step: payment.error_step,
-          error_reason: payment.error_reason,
-          updated_at: new Date(),
-        },
-        {
-          where: { razorpay_order_id: payment.order_id },
-        }
-      );
-    }
+//       await dd_user_configurations.update(
+//         {
+//           user_subscription_verified: true,
+//         },
+//         {
+//           where: { user_id: payment.notes.user_id },
+//         }
+//       );
+//     } else if (event === "payment.failed") {
+//       const payment = payload.payment.entity;
+//       await dd_razorpay_transactions.update(
+//         {
+//           status: "failed",
+//           error_code: payment.error_code,
+//           error_description: payment.error_description,
+//           error_source: payment.error_source,
+//           error_step: payment.error_step,
+//           error_reason: payment.error_reason,
+//           updated_at: new Date(),
+//         },
+//         {
+//           where: { razorpay_order_id: payment.order_id },
+//         }
+//       );
+//     }
 
-    return res.status(200).send("Webhook received");
-  } catch (err) {
-    console.error("❌ Error verifying webhook:", err.message);
-    res.status(500).json({ status: "error", error: err.message });
-  }
-});
+//     return res.status(200).send("Webhook received");
+//   } catch (err) {
+//     console.error("❌ Error verifying webhook:", err.message);
+//     res.status(500).json({ status: "error", error: err.message });
+//   }
+// });
 
 app.use(
   session({
@@ -214,7 +223,7 @@ app.use(
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
   })
 );
-
+// pushing new code
 // useTreblle(app, {
 //   apiKey: "3GZzhcNlFbmgvx2WdRPI3FnjM2PNo7OciciK2slUsCqDLsrGzd2O4OzBls1bXA6B",
 //   projectId: "5TZjlsg64jMTJX3",
@@ -245,7 +254,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use("/", (req, res, next) => {
-  console.log("logginer");
+  console.log("Request URL:", req.url);
   next();
 });
 app.use("/api/v1", router);
@@ -267,7 +276,6 @@ const limiter = rateLimit({
 });
 
 // app.use(limiter);
-
 app.use(helmet());
 setInterval(() => {
   cronScheduler();
@@ -384,7 +392,6 @@ cron.schedule("* 10 * * *", runSubscriptionExpiryNotification, {
   timezone: "Asia/Kolkata",
 });
 
-
 notificationQueue.process("notification", async (job) => {
   try {
     const jobId = job.id;
@@ -484,7 +491,11 @@ orderQueue.process(async (job) => {
       return; // resolves -> job removed from queue
     }
     // Order is not executed — take action
-    await fomoInitialBuyCash(orderDetail); // might requeue internally
+    if (orderDetail.order_follow_up == "ADD_CASH" || orderDetail.order_follow_up == "WITHDRAW_CASH") {
+      await fomoAddCashOrWithdrawCash(orderDetail); // might requeue internally
+    } else {
+      await fomoInitialBuyCash(orderDetail); // might requeue internally
+    }
     return;
   } catch (error) {
     console.error("Error in orderQueue process:", error);
@@ -503,6 +514,28 @@ webinarOtpQueue.process(async (job) => {
     return;
   } catch (error) {
     console.error("Error in webinarOtpQueue :", error);
+  }
+});
+
+gradedLogicQueue.process(async (job) => {
+  try {
+    const jobId = job.id;
+    const orderData = await getGradedOrderFromRedis(jobId);
+
+    if (!orderData) {
+      console.warn(`Graded logic order data not found for job ID: ${jobId}`);
+      return;
+    }
+
+    orderData.currentNumberOfSteps = (parseInt(orderData.currentNumberOfSteps) || 0) + 1;
+    if (orderData.order_type == "SELL") {
+      await gradedLogicToSellOrder(orderData);
+    } else {
+      await gradedLogicTBuyOrder(orderData);
+    }
+
+  } catch (error) {
+    console.error(`Error processing graded logic queue job ID ${job?.id}:`, error);
   }
 });
 

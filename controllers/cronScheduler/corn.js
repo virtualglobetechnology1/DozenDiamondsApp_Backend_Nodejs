@@ -6,39 +6,54 @@ const { errorLogger } = require("../logs/errorLogger");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const { ANGEL_ONE_CUSTOMER_LOGIN_URL } = require("../brokerApis/angelOneApis/angelOneApiConstant");
 let smart_api = new SmartAPI({
-  api_key: "1eJAppsH",
+  api_key: process.env.API_KEY || "1CDXunND",
 });
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const generateSmartApiToken = async () => {
   try {
-    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+    let sessionData = null;
+    let i = 0;
 
-    let sessionData = await smart_api.generateSession(
-      "AAAA921645",
-      "0786",
-      `${token.otp}`
-    );
+    while (i < 3 && (!sessionData || !sessionData.data)) {
+      // Always regenerate OTP on each attempt
+      const token = TOTP.generate(process.env.TOTP_SECRET);
 
-    while (!sessionData.data) {
       sessionData = await smart_api
-        .generateSession("AAAA921645", "0786", `${token.otp}`)
+        .generateSession(
+          process.env.CLIENT_CODE,
+          process.env.CLIENT_SECRET,
+          token.otp.toString()
+        )
+        
         .catch((err) => {
-          console.error("Session generation error:", err);
+          console.error("Session generation error:", err.message);
           return null;
         });
+
+        console.log("sessionData__________",sessionData);
+        
+      if (sessionData && sessionData.data) break; // ✅ success, exit loop
+
+      i++;
+      if (i < 3) {
+        console.log(`Retrying login... attempt ${i + 1} in 1.2s`);
+        await sleep(1200); // ✅ wait >1 sec (rate-limit safe)
+      }
     }
-    if (sessionData.data) {
+
+    if (sessionData && sessionData.data) {
       const jwtToken = sessionData.data.jwtToken;
-
       fs.writeFileSync("smart-api-token.txt", jwtToken);
-
       return jwtToken;
     }
+
+    throw new Error("Failed to generate session after 3 attempts.");
   } catch (err) {
     const date = new Date().toISOString();
-    console.error("Error in the generateSmartApiToken ", err);
+    console.error("Error in generateSmartApiToken:", err.message);
     errorLogger.error(
-      `Error: ${err.message} TIME ${date} at generateSmartApiToken function in the cronScheduler`
+      `Error: ${err.message} TIME ${date} at generateSmartApiToken function in cronScheduler`
     );
   }
 };

@@ -129,7 +129,7 @@ const updateOrderTradesParameters = async (
 
       remainingQtyToSettle -= qtyToSettle;
 
-      let cashGain = await calculateCashGain(orderTrade, orderExecutionPrice);
+      let cashGain = await calculateCashGain(orderClosedUnits, orderExecutionPrice);
 
       await dd_orders_trades.update(
         {

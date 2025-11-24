@@ -1,12 +1,10 @@
 const {
-  calculateAmountAlreadyRecovered,
   calculateTimeToRecover,
 } = require("./controllers/calculations/calculations");
 const { dd_ladders_implementation } = require("./models/ladder/ladderModels");
 const fs = require("fs");
 const path = require("path");
-const { dd_user_stock } = require("./models/stock/userStocksModel");
-const { dd_stock } = require("./models/stock/stockModel");
+const { getUserSimulatedPrice, getLatestStockPrice } = require("./controllers/stock/stockMethods");
 
 const changeDetailsInLadder = async () => {
   try {
@@ -54,24 +52,10 @@ const changeTimeToRecoverInLadder = async () => {
       ) {
         let stockPrice;
         if (ladder.lad_trading_mode == "SIMULATION-PAPER") {
-          const price = await dd_user_stock.findOne({
-            attributes: ["us_simulated_price"],
-            where: {
-              user_id: ladder.lad_user_id,
-              us_ticker_id: ladder.lad_ticker_id,
-            },
-          });
-          stockPrice = price.us_simulated_price;
-          console.log("in the simulation paper mode");
+          stockPrice = await getUserSimulatedPrice(ladder.lad_ticker_id, ladder.lad_user_id);
         } else {
-          const price = await dd_stock.findOne({
-            attributes: ["ticker_price"],
-            where: {
-              ticker_id: ladder.lad_ticker_id,
-            },
-          });
-          stockPrice = price.ticker_price;
-          console.log("in the else mode");
+          const tickerDetails = { tickerId: ladder.lad_ticker_id, ticker: ladder.lad_ticker, exchange: ladder.lad_exchange };
+          stockPrice = await getLatestStockPrice(tickerDetails);
         }
 
         const currentLadValue =

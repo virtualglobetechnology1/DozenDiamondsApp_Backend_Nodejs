@@ -19,7 +19,7 @@ const {
   handleRealTimePaper,
 } = require("../ladder/ladderPracticeMarketMethods");
 let smart_api = new SmartAPI({
-  api_key: "1eJAppsH",
+  api_key: process.env.API_KEY || "1CDXunND",
 });
 const webSocket = require("ws");
 const { dd_stock } = require("../../models/stock/stockModel");
@@ -330,9 +330,9 @@ const handleWebsocket = async (userId, tradingStatus) => {
   try {
     console.log("userId", userId, tradingStatus);
 
-    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+    const token = TOTP.generate(process.env.TOTP_SECRET);
     let sessionData = await smart_api
-      .generateSession("AAAA921645", "0786", `${token.otp}`)
+      .generateSession(process.env.CLIENT_CODE, process.env.CLIENT_SECRET, `${token.otp}`)
       .catch((err) => {
         console.error("Session generation error:", err);
         return null;
@@ -340,7 +340,7 @@ const handleWebsocket = async (userId, tradingStatus) => {
     console.log("sessionData", sessionData);
     while (!sessionData.data) {
       sessionData = await smart_api
-        .generateSession("AAAA921645", "0786", `${token.otp}`)
+        .generateSession(process.env.CLIENT_CODE, process.env.CLIENT_SECRET, `${token.otp}`)
         .catch((err) => {
           console.error("Session generation error:", err);
           return null;
@@ -363,10 +363,10 @@ const handleWebsocket = async (userId, tradingStatus) => {
 
 const handleAngelSocket = async () => {
   try {
-    const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
+    const token = TOTP.generate(process.env.TOTP_SECRET);
 
     const sessionData = await smart_api
-      .generateSession("AAAA921645", "0786", `${token.otp}`)
+      .generateSession(process.env.CLIENT_CODE, process.env.CLIENT_SECRET, `${token.otp}`)
       .catch((err) => {
         console.error("Session generation error:", err);
         return null;

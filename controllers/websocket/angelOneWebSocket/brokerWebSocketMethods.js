@@ -3,8 +3,9 @@ const { dd_ladders_implementation } = require("../../../models/ladder/ladderMode
 const { dd_orders } = require("../../../models/order/orderModel");
 const { AuthorizationError, InternalServerError, BadRequestError, ForbiddenError, NotFoundError } = require("../../errorhandler/responseHandler");
 const { create_user_activity } = require("../../activity/activityMethods");
-const { convertToUnits } = require("../../reuse/conversion");
+const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
+const { generateThreadId } = require("../../calculations/calculations");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
@@ -21,32 +22,34 @@ const fetchAllPreviousOrderCancelledByBroker = async () => {
         raw: true
     });
 
-    // const cancelAndClosedOrders = await dd_orders.findAll({
-    //     where: {
-    //         order_status: ["CANCELED", "CLOSED"],
-    //         order_trading_mode: "REAL",
-    //         isDeletedOrders: false,
-    //     },
-    //     raw: true
-    // });
-
-    // const cancelAndClosedOrders_set = new Set(cancelAndClosedOrders.map((order) => order.order_original_id));
-
-    // const recreateOrderList = ordersCancelByBroker.filter(order => !cancelAndClosedOrders_set.has(order.order_original_id))
-
+    const threadId = generateThreadId();
     const filteredOrders = {}
-    ordersCancelByBroker.reduce((acc, order) => {
-        if (!acc[order.order_original_id]) {
-            acc[order.order_original_id] = 1
-            if (filteredOrders[order.order_ticker_id]) {
-                filteredOrders[order.order_ticker_id].push(order);
-            } else {
-                filteredOrders[order.order_ticker_id] = [order];
-            }
+    const processedOriginalIds = new Set();
+    for (const order of ordersCancelByBroker) {
+        if (processedOriginalIds.has(order.order_original_id)) {
+            continue;
         }
-        return acc;
-    }, {});
+        processedOriginalIds.add(order.order_original_id);
 
+        if (!filteredOrders[order.order_ticker_id]) {
+            filteredOrders[order.order_ticker_id] = [];
+        }
+        filteredOrders[order.order_ticker_id].push(order);
+    }
+    console.log("IN filtered", filteredOrders);
+
+    await create_user_activity(
+        "filteredOrders",
+        null,
+        null,
+        { filteredOrders },
+        "Logging calls",
+        5,
+        null,
+        null,
+        threadId
+    );
+    
     return filteredOrders;
 }
 
@@ -374,6 +377,81 @@ const fetchGttOpenOrderListByTickerIds = async (tickerIds) => {
     return gttOpenOrderList;
 }
 
+function adjustOrderPrice(orderObject) {
+  const orderPrice = convertToCurrency(orderObject.order_open_price);
+  const orderIsBuy = orderObject.order_type === "BUY";
+  let tickSize = 0;
+
+  if (orderObject.order_exchange === "NSE") {
+    if (orderPrice < 250) tickSize = 0.01;
+    else if (orderPrice < 1000) tickSize = 0.05;
+    else if (orderPrice < 5000) tickSize = 0.10;
+    else if (orderPrice < 10000) tickSize = 0.50;
+    else if (orderPrice < 20000) tickSize = 1.00;
+    else tickSize = 5.00;
+  } else if (orderObject.order_exchange === "BSE") {
+    tickSize = orderPrice < 100 ? 0.01 : 0.05;
+  }
+
+  if (tickSize > 0) {
+    let remainder = (orderPrice % tickSize).toFixed(2);
+    remainder = convertToCurrency(remainder);
+
+    if (orderIsBuy && remainder != tickSize) {
+      orderObject.order_open_price = (orderPrice - remainder).toFixed(2);
+    } else if (!orderIsBuy && remainder != 0) {
+      orderObject.order_open_price = (orderPrice + (tickSize - remainder)).toFixed(2);
+    }
+  }
+
+  return orderObject;
+}
+
+const handlePlaceOrderResponse = async (responseData, orderObject) => {
+    if (responseData?.message == "SUCCESS" && orderObject) {
+        orderObject.broker_order_id = responseData.data.orderid;
+        orderObject.broker_uid = responseData.data.uniqueorderid;
+        if (orderObject.order_status == "CANCELLED_BY_LADDER") {
+            const updateOrderObject = {
+                broker_order_id: orderObject.broker_order_id,
+                broker_uid: orderObject.broker_uid,
+                order_status: "OPEN"
+            }
+            await dd_orders.update(updateOrderObject, { where: { order_id: orderObject.order_id } });
+        } else {
+            const order = await dd_orders.create(orderObject);
+            if (!orderObject.order_original_id) {
+                await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
+            }
+            return responseData;
+        }
+    }
+    return responseData;
+}
+const handlePlaceGTTOrderResponse = async (responseData, orderObject) => {
+    if (responseData?.status == true) {
+        if (orderObject) {
+            orderObject.broker_gtt_id = responseData.data.id;
+            if (orderObject.order_status == "CANCELLED_BY_LADDER") {
+                const updateGttOrderObject = {
+                    broker_gtt_id: orderObject.broker_gtt_id,
+                    order_status: "OPEN",
+                }
+                await dd_orders.update(updateGttOrderObject, { where: { order_id: orderObject.order_id } });
+            } else {
+                const order = await dd_orders.create(orderObject);
+                if (!orderObject.order_original_id) {
+                    await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
+                }
+                return responseData;
+            }
+        }
+        return responseData;
+    } else {
+        await handleAngelOneErrorStatus(responseData);
+    }
+    return responseData;
+}
 
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
@@ -391,5 +469,8 @@ module.exports = {
     fetchOrderDetailsByBrokerGttOrderId,
     userSockets,
     userSocketConnecting,
-    handleAngelOneErrorStatus
+    handleAngelOneErrorStatus,
+    adjustOrderPrice,
+    handlePlaceOrderResponse,
+    handlePlaceGTTOrderResponse
 }

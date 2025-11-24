@@ -16,6 +16,7 @@ const {
   handleGoogleAuthentication,
   registerWebUser,
   loginWebUser,
+  handleAppleAuthenication,
 } = require("../../controllers/user/loginController");
 
 const {
@@ -32,6 +33,7 @@ const {
 const {
   generateToken,
   generateWebToken,
+  refreshAccessToken
 } = require("../../auth/jwtJweEncryption");
 
 const {
@@ -65,6 +67,8 @@ const emailLimiter = rateLimit({
 
 userRoute.post("/generateToken", generateToken);
 
+userRoute.post("/refresh-token", refreshAccessToken);
+
 userRoute.post("/generateWebToken", generateWebToken);
 
 userRoute.post("/register", logInLimiter, auth, registerUser);
@@ -76,6 +80,8 @@ userRoute.post("/login", logInLimiter, auth, userLogin);
 userRoute.post("/web-login", logInLimiter, verifyWebToken, loginWebUser);
 
 userRoute.post("/auth/google", auth, handleGoogleAuthentication);
+
+userRoute.post("/auth/apple" , auth , handleAppleAuthenication );
 
 userRoute.post("/generateMpin", auth, generateMpin);
 
@@ -110,8 +116,9 @@ userRoute.post("/resendotp", emailLimiter, auth, forgetPassword);
 
 userRoute.post("/:id/phoneverify", auth ,smsVerify)
 
-userRoute.get("/:id/Sendsms" , auth,smsV)
+userRoute.post("/:id/Sendsms" , auth,smsV)
 
+userRoute.post("/auth/apple" , auth , handleAppleAuthenication );
 
 userRoute.get("/jwt-test", generateToken);
 

@@ -12,7 +12,11 @@ const emailNotification = require("./models/user/emailNotificationModel");
 const { dd_ladders_implementation } = require("./models/ladder/ladderModels");
 const { sendSMS } = require("./controllers/sms/smsService");
 const { dd_user_subscribed_plans } = require("./models/UserSubscribedPlans/dd_user_subscribed_plans");
+const { dd_orders } = require("./models/order/orderModel");
+const TradingService = require("./broker/tradingService");
 const { cancelOrderAndOrderTradesDueToSubscription } = require("./controllers/brokerApis/angelOneApis/angelOneMethods");
+const { NotFoundError } = require("./controllers/errorhandler/responseHandler");
+const { REDIS_STOCK_QUEUE_NAME } = require("./helpers/constants/queueContant");
 
 const redis = new Redis(redisOptions);
 
@@ -27,6 +31,10 @@ const subscriptionExpiryQueue = `${process.env.REDIS_SUBSCRIPTION_QUEUE}`;
 const userQueueName = `${process.env.REDIS_userid_QUEUE_NAME}`;
 
 const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
+
+const gradedLogicQueueName = `${process.env.REDIS_GRADED_LOGIC_QUEUE_NAME}`;
+
+const stockQueueName = `${REDIS_STOCK_QUEUE_NAME}`;
 
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
@@ -52,6 +60,14 @@ const webinarOtpQueue = new Queue(webinarOtpQueueName, {
   redis: redisOptions,
 });
 
+const gradedLogicQueue = new Queue(gradedLogicQueueName, {
+  redis: redisOptions,
+});
+
+const realtimeStockQueue = new Queue(stockQueueName, {
+  redis: redisOptions,
+});
+
 /**
  * Retrieves order data from Redis using the orderId.
  * @returns {Promise<Object|null>} - Returns order data if found, otherwise null.
@@ -74,6 +90,29 @@ const getOrderFromRedis = async (orderId) => {
     throw error;
   }
 };
+const getGradedOrderFromRedis = async (orderId) => {
+  try {
+    const redisKey = `bull:${process.env.REDIS_GRADED_LOGIC_QUEUE_NAME}:${orderId}`;
+    const orderData = await redis.hgetall(redisKey);
+
+    if (!orderData || Object.keys(orderData).length === 0) {
+      console.warn(`Order ${orderId} not found in Redis under key ${redisKey}.`);
+      throw new NotFoundError("orderData not found in Redis");
+    }
+
+    if (!orderData.data) {
+      console.warn(`'data' field missing in Redis hash for order ${orderId}.`);
+      throw new NotFoundError("Missing 'data' field in Redis hash");
+    }
+
+    const data = JSON.parse(orderData.data);
+    return data;
+  } catch (error) {
+    console.error(`Error retrieving order from Redis: ${error.message}`);
+    throw error;
+  }
+};
+
 const getOtpFromRedis = async (otpId) => {
   try {
     const otpData = await redis.hgetall(
@@ -157,13 +196,76 @@ const getNotificationFromRedis = async (userId) => {
   }
 };
 
+const CancelRealOrderDueToSubscription = async (userId) => {
+  try {
+    console.log("CancelRealOrderDueToSubscription called for userId:", userId);
+    
+    const ordersToCancel = await dd_orders.findAll({
+      where: {
+        order_user_id: userId,
+        order_status: "OPEN",
+        order_trading_mode: "REAL",
+        isDeletedOrders: false,
+      },
+      raw: true,
+    });
+
+    if (ordersToCancel.length === 0) {
+      console.log("No open orders found for user:", userId);
+    }
+
+    for (const order of ordersToCancel) {
+      try {
+        const user = {
+          broker: "AngelOne",
+          userId: order.order_user_id,
+        };
+
+        const traTradingService = new TradingService(user);
+
+         if (order.broker_gtt_id) {
+          const cancelGttOrderResponse = await traTradingService.cancelGttOrder(order);
+          if (cancelGttOrderResponse?.status === true) {
+            await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
+            console.log(`GTT order ${order.order_id} cancelled.`);
+          }
+        } else {
+          if (order.broker_uid) {
+            const orderStatusResponse = await traTradingService.getOrderDetails(order);
+            if (orderStatusResponse?.status === "rejected") {
+              await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
+              console.log(`Order ${order.order_id} rejected and removed.`);
+            } else {
+              const cancelOrderResponse = await traTradingService.cancelOrder(order);
+              if (cancelOrderResponse?.status === true) {
+                await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
+                console.log(`Order ${order.order_id} successfully cancelled.`);
+              }
+            }
+          } else {
+            await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
+            console.log(`Order ${order.order_id} cancelled without broker_uid.`);
+          }
+        }
+      } catch (innerErr) {
+        console.error(`Failed to cancel order ${order.order_id}:`, innerErr.message);
+      }
+    }
+
+  } catch (error) {
+    console.error("Error in cancelRealOrdersDueToSubscription: ", error);
+    throw error;
+  }
+}
 
 const handleSubscriptionExpiryNotification = async (reg_id) => {
   try {
     console.log(`Processing subscription expiry for user: ${reg_id}`);
 
     await dd_user_configurations.update(
-      { user_subscription_verified: "EXPIRED" , trading_mode:"REAL"   },
+      { user_subscription_verified: "EXPIRED" 
+        // trading_mode:"REAL"
+         },
       { where: { reg_id } }
     );
 
@@ -174,7 +276,7 @@ const handleSubscriptionExpiryNotification = async (reg_id) => {
 
     const user = await dd_registrations.findOne({
       where: { reg_id },
-      attributes: ["reg_email", "reg_username", "reg_mobile"],
+      attributes: ["reg_email", "reg_id","reg_username", "reg_mobile"],
     });
 
     if (!user) {
@@ -198,44 +300,48 @@ const handleSubscriptionExpiryNotification = async (reg_id) => {
     const expiryDate = expiryMoment.format("DD-MM-YYYY");
     const expiryTime = expiryMoment.format("hh:mm A");
 
-    const messageText = `Hi ${user.reg_username}, your subscription expired on ${expiryDate} at ${expiryTime}. Please renew it to continue enjoying our services without interruption. - Dozen Diamonds.`;
-    const smsResponse = await sendSMS("+91-8956757529", messageText);
-    const paramsObj = new URLSearchParams(smsResponse);
-    const smsGuid = paramsObj.get('guid');
+    // const messageText = `Hi ${user.reg_username}, your subscription expired on ${expiryDate} at ${expiryTime}. Please renew it to continue enjoying our services without interruption. - Dozen Diamonds.`;
+    // const smsResponse = await sendSMS(user.reg_mobile, messageText);
+    // const paramsObj = new URLSearchParams(smsResponse);
+    // const smsGuid = paramsObj.get('guid');
 
-    await dd_sms_notification.create({
-      reg_id,
-      reg_mobile: user.reg_mobile,
-      message_template: messageText,
-      sms_guid: smsGuid,
-    });
+    // await dd_sms_notification.create({
+    //   reg_id,
+    //   reg_mobile: user.reg_mobile,
+    //   message_template: messageText,
+    //   sms_guid: smsGuid,
+    // });
 
-    const data = {
-      user: user.reg_username,
-      email: user.reg_email,
-      expiry_date: expiryDate,
-      subscription_expiry_date: expiryDate,
-    };
+    // const data = {
+    //   user: user.reg_username,
+    //   email: user.reg_email,
+    //   expiry_date: expiryDate,
+    //   subscription_expiry_date: expiryDate,
+    // };
 
-    const emailSubject = "Subscription Expiry Notification";
-    const selectedTemplate = "subscription_expiry_notification";
+    // const emailSubject = "Subscription Expiry Notification";
+    // const selectedTemplate = "subscription_expiry_notification";
 
-    const isEmailSent = await sendEmailToSubscribedUser(data, user.reg_email, emailSubject, selectedTemplate);
+    // const isEmailSent = await sendEmailToSubscribedUser(data, user.reg_email, emailSubject, selectedTemplate);
 
-    await emailNotification.create({
-      reg_id,
-      recipient_email: user.reg_email,
-      subject: emailSubject,
-      template_name: selectedTemplate,
-    });
+    // await emailNotification.create({
+    //   reg_id,
+    //   recipient_email: user.reg_email,
+    //   subject: emailSubject,
+    //   template_name: selectedTemplate,
+    // });
 
-    console.log("✅ Notification sent to user:", isEmailSent);
-    await dd_ladders_implementation.update(
+    // console.log("✅ Notification sent to user:", isEmailSent);
+    const updateLadder =  await dd_ladders_implementation.update(
       { lad_status: "INACTIVE" },
-      { where: { lad_user_id: reg_id, lad_deleted: 0, isDeleteLadImp: 0 } }
+      { where: { lad_user_id: user?.reg_id, lad_deleted: 0, isDeleteLadImp: 0 ,
+          // lad_trading_mode:"REAL" 
+        } }
     )
+    console.log("Ladder updated:", updateLadder);
 
-   await cancelOrderAndOrderTradesDueToSubscription(reg_id);
+    await CancelRealOrderDueToSubscription(user?.reg_id );
+   
 
   } catch (error) {
     console.error(`❌ Error processing subscription expiry for user ${reg_id}:`, error);
@@ -243,18 +349,100 @@ const handleSubscriptionExpiryNotification = async (reg_id) => {
   }
 };
 
+const getAllGradedOrders = async () => {
+  try {
+    const jobs = await gradedLogicQueue.getJobs([
+      'waiting',
+      'active',
+      'delayed',
+      'completed',
+    ]);
+
+    if (!jobs || jobs.length === 0) {
+      return [];
+    }
+
+    const orders = jobs.map((job) => ({
+      jobId: job.id,
+      status: job.finishedOn
+        ? 'completed'
+        : job.processedOn
+          ? 'active'
+          : 'waiting',
+      data: job.data
+    }));
+
+    return orders;
+  } catch (error) {
+    console.error("Error fetching graded orders:", error);
+    throw error;
+  }
+};
+
+const setAddCashValue = async (addCashKey, cashAdded, cashToBeReturned) => {
+  const data = JSON.stringify({
+    cashAdded,
+    cashToBeReturned
+  });
+  await redis.hset('ADD_CASH', addCashKey, data);
+  console.log(`Set ${addCashKey} : ${cashAdded}`);
+};
+
+const getAddCashValue = async (addCashKey) => {
+  const value = await redis.hget('ADD_CASH', addCashKey);
+  const parsedValue = JSON.parse(value);
+  console.log(`Get ${addCashKey} : ${parsedValue}`);
+  return parsedValue;
+};
+
+const deleteAddCashValue = async (addCashKey) => {
+  await redis.hdel('ADD_CASH', addCashKey);
+  console.log(`Deleted ${addCashKey} from ADD_CASH`);
+};
+
+const setWithdrawCashValue = async (withdrawCashKey, cashWithdraw, cashToBeReturned) => {
+  const data = JSON.stringify({
+    cashWithdraw,
+    cashToBeReturned
+  });
+  await redis.hset('WITHDRAW_CASH', withdrawCashKey, data);
+  console.log(`Set ${withdrawCashKey} : ${cashWithdraw}`);
+};
+
+const getWithdrawCashValue = async (withdrawCashKey) => {
+  const value = await redis.hget('WITHDRAW_CASH', withdrawCashKey);
+  const parsedValue = JSON.parse(value);
+  console.log(`Get ${withdrawCashKey} : ${parsedValue}`);
+  return parsedValue;
+};
+
+const deleteWithdrawCashValue = async (withdrawCashKey) => {
+  await redis.hdel('WITHDRAW_CASH', withdrawCashKey);
+  console.log(`Deleted ${withdrawCashKey} from WITHDRAW_CASH`);
+};
+
 
 module.exports = {
   orderQueue,
+  gradedLogicQueue,
   subscribeQueue,
   notificationQueue,
   subscribeExpiryQueue,
   userQueue,
   webinarOtpQueue,
   getOrderFromRedis,
+  getGradedOrderFromRedis,
   getOtpFromRedis,
   getExpirySubscribeUsersFromRedis,
   getNotificationFromRedis,
   getTickerFromRedis,
-  handleSubscriptionExpiryNotification
+  handleSubscriptionExpiryNotification,
+  getAllGradedOrders,
+  setAddCashValue,
+  getAddCashValue,
+  deleteAddCashValue,
+  setWithdrawCashValue,
+  getWithdrawCashValue,
+  deleteWithdrawCashValue,
+  realtimeStockQueue
 };

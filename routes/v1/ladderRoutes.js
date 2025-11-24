@@ -35,6 +35,8 @@ const {
   getIndividualLadderDetails,
   resetLadder,
   getImplementedLaddersPostMethod,
+  recreateLadderForAllUser,
+  recreateLadderForIndividualUser,
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -53,6 +55,7 @@ const {
   isUserBrokerAccountLogin,
 } = require("../../controllers/ladder/ladderMethods");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware");
+const { restoreLadder, reconcileLadder, refreshLadder } = require("../../controllers/ladder/3Rladder");
 // const { modifyLadder } = require("../../controllers/ladder/ladderMethods");
 
 ladderRouter.post(
@@ -104,20 +107,20 @@ ladderRouter.patch(
   updateLadder
 );
 ladderRouter.patch(
-  "/user/:id/ladder-implementation/update-status",
-  validateTradingIsEnable,
-  validateUpdateLadStatus,
-  checkCurrentTradingMode,
-  isUserBrokerAccountLogin,
-  updateLadderImplementationStatus
-);
-ladderRouter.patch(
   "/user/:id/ladder-implementation/update-status/all-ladders",
   validateTradingIsEnable,
   validateUpdateAllLadderStatus,
   checkCurrentTradingMode,
   isUserBrokerAccountLogin,
   updateLadderImplementationAllLadderStatus
+);
+ladderRouter.patch(
+  "/user/:id/ladder-implementation/update-status",
+  validateTradingIsEnable,
+  validateUpdateLadStatus,
+  checkCurrentTradingMode,
+  isUserBrokerAccountLogin,
+  updateLadderImplementationStatus
 );
 ladderRouter.delete(
   "/user/:id/ladder/delete",
@@ -183,6 +186,27 @@ ladderRouter.get(
   downloadLadderCsv
 );
 
+ladderRouter.post(
+  "/user/:id/ladder/restore-ladder",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  restoreLadder
+);
+
+ladderRouter.post(
+  "/user/:id/ladder/reconcile-ladder", 
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  reconcileLadder
+);
+
+ladderRouter.post(
+  "/user/:id/ladder/refresh-ladder", 
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  refreshLadder
+);
+
 ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
   try {
     const tickerList = await dd_ticker_with_ladder.findAll({
@@ -211,4 +235,6 @@ ladderRouter.get("/ticker-with-ladder/fetch", async (req, res) => {
 ladderRouter.post("/user/:id/get-ladder-details", getIndividualLadderDetails);
 
 ladderRouter.post("/user/:id/ladder/reset-ladder", resetLadder);
+ladderRouter.post("/user/:id/ladder/recreate-ladder", recreateLadderForIndividualUser);
+ladderRouter.post("/user/:id/ladder/recreate-all-user-ladder", recreateLadderForAllUser);
 module.exports = ladderRouter;

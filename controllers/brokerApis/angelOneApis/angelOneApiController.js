@@ -7,7 +7,7 @@ const {
   NotFoundError,
   InternalServerError,
 } = require("../../errorhandler/responseHandler");
-const { convertToUnits } = require("../../reuse/conversion");
+const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const fetch = require("node-fetch");
 const {
   getLtpStockListByTokenSymbolsAngelOne,
@@ -37,6 +37,8 @@ const {
   ANGEL_ONE_RULE_LIST_URL,
   ANGEL_ONE_CANDLE_DATA,
   ANGEL_ONE_RULE_MODIFY_URL,
+  ANGEL_ONE_BROKERAGE_CALCULATION_URL,
+  ANGEL_ONE_BROKERAGE_CALCULATOR
 } = require("./angelOneApiConstant");
 const { ANGEL_ONE_HEADER } = require("./angelOneMethods");
 const {
@@ -52,34 +54,54 @@ const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
 const {
   handleAngelOneErrorStatus,
 } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
+const { messaging } = require("firebase-admin");
+const { TOTP } = require("totp-generator");
+const { error } = require("winston");
+const { head } = require("../../../routes/v1/positionRoutes");
+const { angel_one_raw_orderbook } = require("../../../models/AngelOneOrderBook/angelOneRawOrderBook");
+const { Op } = require("sequelize");
+const angel_one_brokerage_summary = require("../../../models/AngelOneOrderBook/angelOneBrokerageSummary");
 
-const angelOneCustomerLogin = async (req, res) => {
+const angelOneCustomerLogin = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.params.id);
-    const { client_code, password, totp, api_key } = req.body;
+    const { client_code, password, api_key, qr_key } = req.body;
+
+    if (qr_key == null || qr_key == undefined || qr_key.trim() === "") {
+      error.statusCode = 400;
+      error.message = "Secret key is required";
+      next(error);
+    }
+
     const url = ANGEL_ONE_CUSTOMER_LOGIN_URL;
     const headers = {
-      Accept: "*/*",
-      "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: ANGEL_ONE_COOKIE.STRING,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-UserType': 'USER',
+      'X-SourceID': 'WEB',
+      'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+      'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+      'X-MACAddress': 'MAC_ADDRESS',
+      'X-PrivateKey': api_key
     };
-
-    const requestBody = new URLSearchParams();
-    requestBody.append("client_code", client_code);
-    requestBody.append("password", password);
-    requestBody.append("totp", totp);
-
-    // const data = await fetchFromAPI("POST",url, headers, );
+    const totpGenerater = TOTP.generate(qr_key);
+    const totp = totpGenerater.otp;
+    console.log("here is the totp: ", totp);
     const response = await fetch(url, {
       method: "POST",
       headers: headers,
-      body: requestBody,
+      body: JSON.stringify({
+        "clientcode": `${client_code}`,
+        "password": `${password}`,
+        "totp": `${totp}`,
+        "state": "STATE_VARIABLE"
+      }),
       maxBodyLength: Infinity,
     });
 
     const data = await response.json();
-
-    if (data?.status == "302") {
+    console.log(data, "Data")
+    if (data?.status) {
       const { jwtToken, refreshToken, feedToken } = data?.data;
       const isBrokerIdPresent = await dd_broker.findOne({
         where: { reg_id: userId, broker_name: "AngelOne" },
@@ -91,6 +113,7 @@ const angelOneCustomerLogin = async (req, res) => {
           broker_name: "AngelOne",
           reg_id: userId,
           broker_api_credentials: {
+            qr_key: qr_key,
             client_code: client_code,
             password: password,
             totp: totp,
@@ -101,20 +124,22 @@ const angelOneCustomerLogin = async (req, res) => {
             refreshToken: data?.data?.refreshToken,
             feedToken: data?.data?.feedToken,
           },
+          broker_warning_status: "ACTIVE"
         });
         const isBrokerIdUpdated = await dd_user_configurations.update(
           { broker_id: brokerDetail.dataValues?.broker_id },
           { where: { reg_id: userId } }
         );
-        //    await notificationQueue.add(
-        //         `notification:${userId}`,
-        //         { delay: 20 * 60 * 60 * 1000  },
+        await notificationQueue.add(
+          `notification:${userId}`,
+          { delay: 20 * 60 * 60 * 1000 },
 
-        //       );
+        );
       } else {
         const updatedBrokerDetail = await dd_broker.update(
           {
             broker_api_credentials: {
+              qr_key: qr_key,
               client_code: client_code,
               password: password,
               totp: totp,
@@ -125,6 +150,7 @@ const angelOneCustomerLogin = async (req, res) => {
               refreshToken: data?.data?.refreshToken,
               feedToken: data?.data?.feedToken,
             },
+            broker_warning_status: "ACTIVE"
           },
           {
             where: { reg_id: userId, broker_name: "AngelOne" },
@@ -132,6 +158,11 @@ const angelOneCustomerLogin = async (req, res) => {
         );
         // my-notification-queue
         // console.log("NotificationQueue",notificationQueue)
+
+        const isBrokerIdUpdated = await dd_user_configurations.update(
+          { broker_id: isBrokerIdPresent?.broker_id },
+          { where: { reg_id: userId } }
+        );
 
         // const job = await notificationQueue.add({ userId }, { delay: 20 * 60 * 60 * 1000 });
       }
@@ -175,7 +206,7 @@ const angelOneCustomerLogin = async (req, res) => {
         if (!accountExists) {
           await dd_user_account_details.create({
             account_user_id: userId,
-            account_funds_in_play: FundsData?.data?.net,
+            account_funds_in_play: unallocatedCash,
             account_cash_left: unallocatedCash,
             account_cash_deposit: unallocatedCash,
             account_unallocated_cash: unallocatedCash,
@@ -185,19 +216,13 @@ const angelOneCustomerLogin = async (req, res) => {
           });
         }
       }
-
+      await angelOneWebsocketOrderStatus(userId);
       return successResponse(res, 200, "Success", { broker_name: "AngelOne" });
     } else {
-      throw new BadRequestError(data?.data);
-      // return errorResponse(res, 400, data?.data, data?.status?.data)
+      throw new BadRequestError(data.message);
     }
   } catch (error) {
-    console.log(error);
-    return errorResponse(
-      res,
-      error,
-      req.url
-    );
+    next(error);
   }
 };
 
@@ -206,39 +231,60 @@ const angelOneCustomerReLogin = async (req, res) => {
     const userId = convertToUnits(req.params.id);
     const { totp } = req.body;
     const url = ANGEL_ONE_CUSTOMER_LOGIN_URL;
-    const headers = {
-      Accept: "*/*",
-      "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: ANGEL_ONE_COOKIE.STRING,
-    };
-    const isBrokerIdPresent = await dd_broker.findOne({
-      attributes: ["broker_api_credentials"],
+    let isBrokerIdPresent = await dd_broker.findOne({
+      attributes: ["broker_api_credentials", "broker_other_details"],
       where: { reg_id: userId, broker_name: "AngelOne" },
       raw: true,
     });
-    const requestBody = new URLSearchParams();
-    requestBody.append(
-      "client_code",
-      isBrokerIdPresent?.broker_api_credentials?.client_code
-    );
-    requestBody.append(
-      "password",
-      isBrokerIdPresent?.broker_api_credentials?.password
-    );
-    requestBody.append("totp", totp);
 
-    // const data = await fetchFromAPI("POST",url, headers, );
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-UserType': 'USER',
+      'X-SourceID': 'WEB',
+      'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
+      'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
+      'X-MACAddress': 'MAC_ADDRESS',
+      'X-PrivateKey': isBrokerIdPresent?.broker_api_credentials?.api_key
+    };
+
     const response = await fetch(url, {
       method: "POST",
       headers: headers,
-      body: requestBody,
+      body: JSON.stringify({
+        "clientcode": `${isBrokerIdPresent?.broker_api_credentials?.client_code}`,
+        "password": `${isBrokerIdPresent?.broker_api_credentials?.password}`,
+        "totp": `${totp}`,
+        "state": "STATE_VARIABLE"
+      }),
       maxBodyLength: Infinity,
     });
 
     const data = await response.json();
-    // console.log("data", data);
 
-    if (data?.status == "302") {
+    if (data?.status === false) {
+      const desc = {
+        status: false,
+        message: data.message,
+        errorcode: data.errorcode,
+        data: null
+      };
+
+      return res.status(400).json({
+        status: false,
+        message: data.message,
+        error: {
+          description: desc,
+          suggestion: data.suggestion || "Please try again later or contact support."
+        }
+      });
+    }
+
+
+
+
+    if (data?.status == true) {
       const updatedBrokerDetail = await dd_broker.update(
         {
           broker_other_details: {
@@ -253,11 +299,74 @@ const angelOneCustomerReLogin = async (req, res) => {
         }
       );
 
+      const fundsUrl = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
+      const authHeaders = ANGEL_ONE_HEADER(isBrokerIdPresent?.broker_other_details?.jwtToken, isBrokerIdPresent?.broker_api_credentials?.api_key);
+      const fundResponse = await fetch(fundsUrl, {
+        method: "GET",
+        headers: authHeaders,
+      });
+
+      if (!fundResponse.ok) {
+        const errorText = await fundResponse.text();
+        throw new Error(`Fund API Error ${fundResponse.status}: ${errorText}`);
+      }
+
+      const FundsData = await fundResponse.json();
+      const unallocatedCash = FundsData?.data?.availablecash;
+      const netCash = FundsData?.data?.net;
+
+      if (unallocatedCash !== undefined) {
+
+        const accountExists = await dd_user_account_details.findOne({
+          where: {
+            account_user_id: userId,
+            account_trading_mode: "REAL",
+            isAccountDetailsDeleted: 0,
+          },
+          raw: true,
+        });
+
+        if (accountExists) {
+
+          await dd_user_account_details.update(
+            {
+              account_funds_in_play: unallocatedCash,
+              account_cash_left: unallocatedCash,
+              account_cash_deposit: unallocatedCash,
+              account_unallocated_cash: unallocatedCash,
+              account_cash_for_new_ladders: unallocatedCash,
+            },
+            {
+              where: {
+                account_user_id: userId,
+                account_trading_mode: "REAL",
+                isAccountDetailsDeleted: 0,
+              },
+            }
+          );
+        } else {
+          // Get recent run
+          const recent_run = await dd_recent_run.findOne({
+            where: { user_id: userId, trading_mode: "REAL" },
+            raw: true,
+          });
+
+          // Create new account
+          await dd_user_account_details.create({
+            account_user_id: userId,
+            account_funds_in_play: unallocatedCash,
+            account_cash_left: unallocatedCash,
+            account_cash_deposit: unallocatedCash,
+            account_unallocated_cash: unallocatedCash,
+            account_cash_for_new_ladders: unallocatedCash,
+            account_trading_mode: "REAL",
+            recent_run: recent_run?.recent_run_id,
+          });
+        }
+      }
       return successResponse(res, 200, "Success", {
         message: "You have successfully re-logged in to AngelOne",
       });
-    } else {
-      return errorResponse(res, 400, data?.data, data?.status?.data);
     }
   } catch (err) {
     console.log(err);
@@ -473,6 +582,7 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (req, res) => {
     });
     const token = accessToken?.broker_other_details?.jwtToken;
     const apiKey = accessToken?.broker_api_credentials?.api_key;
+
     const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL;
     const headers = ANGEL_ONE_HEADER(token, apiKey);
     const response = await fetch(url, {
@@ -837,6 +947,106 @@ const angelOneOrderBook = async (req, res) => {
       suggestion:
         "Please try again later or contact support if the issue persists.",
     });
+  }
+};
+const angelOneBrokerageCalculatorController = async (req, res) => {
+  try {
+    const { userId, product_type, transaction_type, price, quantity, symbol_name, exchange } = req.body;
+    const accessToken = await dd_broker.findOne({
+      where: { reg_id: userId, broker_name: "ANGELONE" },
+      raw: true,
+    });
+    const token = accessToken?.broker_other_details?.jwtToken;
+    const apiKey = accessToken?.broker_api_credentials?.api_key;
+    const stockDetails = await dd_ticker_list.findOne({
+      where: { ticker_exchange: exchange, ticker: symbol_name },
+      raw: true,
+    });
+
+    if (stockDetails == null) {
+      throw new NotFoundError("Stock not found.");
+    }
+
+    const { ticker_security_code: securityCode } = stockDetails;
+    const tokenSymbolList = {
+      NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+      BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+    };
+
+    const data1 = await getLtpStockListByTokenSymbolsAngelOne(
+      tokenSymbolList,
+      userId
+    );
+
+    const url = ANGEL_ONE_BROKERAGE_CALCULATOR;
+    const headers = ANGEL_ONE_HEADER(token, apiKey);
+    console.log("Symbol token --", data1?.fetched[0]?.symbolToken);
+
+    const requestBody = {
+      "orders": [
+        {
+          "product_type": product_type,
+          "transaction_type": transaction_type,
+          "quantity": quantity,
+          "price": price,
+          "exchange": exchange,
+          "symbol_name": data1?.fetched[0]?.tradingSymbol,
+          "token": data1?.fetched[0]?.symbolToken
+        }
+      ]
+    }
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(requestBody),
+      maxBodyLength: Infinity,
+    });
+    if (!response.ok) {
+      throw new Error(`Error: ${response.statusText}`);
+    }
+
+    const responseData = await response.json();
+
+    let brokerage = 0;
+    let otherCharges = 0;
+    if (responseData.data && responseData.data["charges"] && Array.isArray(responseData.data["charges"])) {
+      const charges = responseData.data["charges"][0];
+      if (Array.isArray(charges["breakup"])) {
+        for (const totalChargesBreakUp of charges["breakup"]) {
+          if (totalChargesBreakUp.name == "Angel One Brokerage") {
+            brokerage = convertToCurrency((totalChargesBreakUp.amount).toFixed(2))
+          }
+
+          if (totalChargesBreakUp.name == "External Charges") {
+            if (Array.isArray(totalChargesBreakUp["breakup"])) {
+              for (const externalCharges of totalChargesBreakUp["breakup"]) {
+                otherCharges += convertToCurrency((externalCharges.amount).toFixed(2))
+              }
+            }
+          }
+          if (totalChargesBreakUp.name == "Taxes") {
+            if (Array.isArray(totalChargesBreakUp["breakup"])) {
+              for (const taxes of totalChargesBreakUp["breakup"]) {
+                otherCharges += convertToCurrency((taxes.amount).toFixed(2))
+              }
+            }
+          }
+        }
+      }
+    }
+
+    console.log("brokerage", "otherCharges", brokerage, otherCharges);
+
+
+    if (responseData?.message == "SUCCESS") {
+      return res.status(200).send(responseData.data);
+    } else {
+      return errorResponse(res, 400, responseData?.message, responseData?.status);
+    }
+  } catch (error) {
+    console.log("error IN angelOneBrokerageCalculator", error);
+    return errorResponse(res, error);
   }
 };
 
@@ -1386,7 +1596,88 @@ const getAngelOnePreviousDayCloseTickerPrice = async (req, res) => {
   }
 };
 
+const angelOneBrokerageCalculator = async (userId) => {
+  try {
+    const accessToken = await dd_broker.findOne({
+      where: { reg_id: userId, broker_name: "ANGELONE" },
+      raw: true,
+    });
+
+    const token = accessToken?.broker_other_details?.jwtToken;
+    const apiKey = accessToken?.broker_api_credentials?.api_key;
+    const headers = ANGEL_ONE_HEADER(token, apiKey);
+    const url = ANGEL_ONE_BROKERAGE_CALCULATION_URL;
+    const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD").toString();
+
+    const orderbook = await angel_one_raw_orderbook.findAll({
+      where: { createdAt: { [Op.gte]: today } },
+      raw: true
+    });
+
+    for (let order of orderbook) {
+
+      const product_type = order.producttype === "CNC" ? "DELIVERY" : order.producttype;
+      const transaction_type = order.transactiontype === "BUY" ? "BUY" : "SELL";
+      const quantity = parseInt(order.quantity);
+      const price = parseFloat(order.price);
+      const exchange = order.exchange;
+      const symbol_name = order.tradingsymbol?.replace(/-EQ$/, '') || '';
+      const tokenVal = order.symboltoken;
+
+      const requestBody = {
+        orders: [
+          {
+            product_type,
+            transaction_type,
+            quantity,
+            price,
+            exchange,
+            symbol_name,
+            token: tokenVal
+          }
+        ]
+      };
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(requestBody)
+      });
+
+      const result = await response.json();
+
+      if (!result || !result.data || !result.data.summary || !result.data.charges) {
+        console.warn(`Invalid response for ${symbol_name}:`, result);
+        continue;
+      }
+      const { summary, charges } = result.data;
+
+      const create = await angel_one_brokerage_summary.create({
+        reg_id: userId,
+        order_id: order.orderid || null,
+        symbol_name,
+        token: tokenVal,
+        exchange,
+        transaction_type,
+        product_type,
+        quantity,
+        price,
+        trade_value: summary.trade_value,
+        total_charges: summary.total_charges,
+        net_value: summary.trade_value - summary.total_charges,
+        charges_breakup: charges,
+        order_json_data: result.data,
+      });
+      console.log("Brokerage calculated and saved for order:", create);
+    }
+
+  } catch (error) {
+    console.error("Error in angelOneBrokerageCalculator:", error);
+  }
+};
+
 module.exports = {
+  angelOneBrokerageCalculatorController,
   angelOneCustomerLogin,
   angelOneCustomerPortfolioGetHoldings,
   getAngelOneCustomerPortfolioGetAllHoldings,
@@ -1410,5 +1701,6 @@ module.exports = {
   handleAngelOneOrderStatusWS,
   getAngelOnePreviousDayCloseTickerPrice,
   angelOneCustomerReLogin,
-  angelOneModifyRule
+  angelOneModifyRule,
+  angelOneBrokerageCalculator
 };

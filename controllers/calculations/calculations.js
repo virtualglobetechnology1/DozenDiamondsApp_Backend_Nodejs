@@ -53,41 +53,26 @@ const calculateNewCashNeededForCurrentOrder = async (
   executedUnits,
   lad_id
 ) => {
-  if (isInitialBuy == true) {
-    const averagePurchasePrice =
-      convertToCurrency(orderDetails.order_open_price) / 2;
-    const cashNeededForCurrentOrder =
-      averagePurchasePrice * convertToUnits(stockToBuyInFuture);
-    return cashNeededForCurrentOrder;
-  } else {
-    let ladderId = orderDetails.order_ladder_id;
-    if (!orderDetails.order_ladder_id) {
-      ladderId = lad_id;
-    }
-    const ladder = await dd_ladders_implementation.findByPk(ladderId, {
-      attributes: [
-        "lad_step_size",
-        "lad_default_buy_sell_quantity",
-        "lad_current_quantity",
-        "lad_initial_buy_price",
-        "lad_initial_buy_quantity",
-      ],
-      raw: true,
-    });
-    const currentStockOwn =
-      convertToUnits(ladder.lad_current_quantity) +
-      convertToUnits(executedUnits);
-    const averagePurchasePrice =
-      (convertToCurrency(ladder.lad_initial_buy_price) -
-        ((currentStockOwn - convertToUnits(ladder.lad_initial_buy_quantity)) *
-          convertToCurrency(ladder.lad_step_size)) /
-          convertToUnits(ladder.lad_default_buy_sell_quantity)) /
-      2;
-    const cashNeededForCurrentOrder =
-      averagePurchasePrice * convertToUnits(stockToBuyInFuture);
+  const ladderDetails = await dd_ladders_implementation.findByPk(orderDetails.order_ladder_id, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity","lad_initial_buy_price", "lad_initial_buy_quantity","lad_current_quantity"], raw: true });
+  const s = convertToCurrency(ladderDetails.lad_step_size);
+  const d = convertToUnits(ladderDetails.lad_default_buy_sell_quantity);
+  const p01 = convertToCurrency(ladderDetails.lad_initial_buy_price);
+  const i = convertToCurrency(ladderDetails.lad_initial_buy_quantity);
+  const stockOwn = convertToUnits(executedUnits) + convertToUnits(ladderDetails.lad_current_quantity);
 
-    return cashNeededForCurrentOrder;
-  }
+  const app = convertToCurrency(((p01 - (stockOwn - i) * s / d) / 2).toFixed(6));
+  const cashNeededForCurrentOrder = convertToCurrency((app * convertToCurrency(stockToBuyInFuture)).toFixed(4));
+
+  await dd_orders.update(
+    { order_lad_cash_needed: cashNeededForCurrentOrder },
+    {
+      where: {
+        order_id: orderDetails.order_id
+      }
+    }
+  )
+
+  return cashNeededForCurrentOrder;
 };
 const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
   let cashNeededOfPreviousOrder =
@@ -100,7 +85,7 @@ const oldCalculateCashNeededForPreviousOrder = async (ladderDetails) => {
 };
 
 const calculateCashNeededForPreviousOrder = async (ladderDetails) => {
-  let numberOfStepsBelow = Math.floor(
+  let numberOfStepsBelow = (
     convertToCurrency(ladderDetails.lad_last_trade_order_price) /
       convertToCurrency(ladderDetails.lad_step_size)
   );
@@ -271,19 +256,16 @@ const calculateFutureStockToBuyAndUpdate = async (
       attributes: ["future_stock_to_buy"],
       raw: true,
     });
-    const previousFutureStockToBuy = convertToUnits(ladder.future_stock_to_buy);
-    const currentFutureStockToBuy =
-      previousFutureStockToBuy - convertToUnits(order_units);
+    const previousFutureStockToBuy = convertToCurrency(ladder.future_stock_to_buy);
+    const currentFutureStockToBuy = convertToCurrency((previousFutureStockToBuy - convertToUnits(order_units)).toFixed(6));
     await dd_ladders_implementation.update(
       { future_stock_to_buy: currentFutureStockToBuy },
       { where: { lad_id: ladderId } }
     );
     return currentFutureStockToBuy;
   } else {
-    const currentFutureStockToBuy = Math.floor(
-      (convertToCurrency(price) / convertToCurrency(step_size)) *
-        convertToUnits(order_size)
-    );
+    const nb = convertToCurrency(price) / convertToCurrency(step_size)
+    const currentFutureStockToBuy = convertToCurrency((nb * convertToUnits(order_size)).toFixed(6))
 
     await dd_ladders_implementation.update(
       { future_stock_to_buy: currentFutureStockToBuy },
@@ -379,8 +361,9 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
             { where: { trade_id: currentTradeId } }
           );
 
+          const newTradeExecutionPrice = (-convertToCurrency(tradeDetails.trade_cash_gain) / convertToUnits(tradeDetails.trade_total_units));
           totalUnsoldStockCashGain +=
-            convertToCurrency(tradeDetails.trade_execution_price) * qtyToSettle;
+            convertToCurrency(newTradeExecutionPrice) * qtyToSettle;
 
           remainingQtyToSettle -= qtyToSettle;
         }
@@ -485,9 +468,9 @@ const calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition = async (
               },
               { where: { trade_id: tradeDetails.trade_id } }
             );
-
+            const newTradeExecutionPrice = (-convertToCurrency(tradeDetails.trade_cash_gain) / convertToUnits(tradeDetails.trade_total_units));
             totalUnsoldStockCashGain +=
-              convertToCurrency(tradeDetails.trade_execution_price) *
+              convertToCurrency(newTradeExecutionPrice) *
               qtyToSettle;
             await dd_ladders_implementation.update(
               {
@@ -543,6 +526,140 @@ const calculateAmountAlreadyRecovered = (
   return parseFloat(amountAlreadyRecovered.toFixed(2));
 };
 
+const calculateAddCashToLadderValues = (ca, p, ladder, executionPrice) => {
+  p = convertToCurrency(p);
+  executionPrice = executionPrice ? convertToCurrency(executionPrice) : p;
+  const t = convertToCurrency(ladder.lad_target_price);
+  const s = convertToCurrency(ladder.lad_step_size);
+  const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
+  const q = convertToUnits(ladder.lad_current_quantity);
+  const i = convertToUnits(ladder.lad_initial_buy_quantity);
+  const x = (ca / p) * (2 * t - 2 * p) / (2 * t - p);
+  const newX = Math.floor(x);
+  const r = d / s;
+  const r1 = r + newX / (t - p);
+  const D = Math.floor(s * r1);
+  const newR1 = D / s;
+  const cashToBeReturned = ca - x * executionPrice - (p * p * (newR1 - r) / 2);
+  const extraCashGeneratedPerTrade = D * s / 2;
+  const i1 = q + newX;
+  const Q1 = q + newX;
+  const t1 = t;
+  const P01 = p;
+  const fstb = D * p / s;
+  const cn = fstb * p / 2;
+  const na = (t1 - p) / s;
+  const nb = p / s;
+
+  return {
+    newX: newX,
+    newOrderSize: D,
+    cashToBeReturned: cashToBeReturned,
+    extraCashGeneratedPerTrade: extraCashGeneratedPerTrade,
+    newCashNeeded: cn,
+    newInitialBuyQuantity: i1,
+    newCurrentQuantity: Q1,
+    newTargetPrice: t1,
+    newInitialBuyPrice: P01,
+    newFutureStockToBuy: fstb,
+    newNumberOfStepsBelow: nb,
+    newNumberOfStepsAbove: na,
+  }
+}
+const calculateWithdrawCashFromLadderValues = (ca, p, ladder, executionPrice) => {
+  p = convertToCurrency(p);
+  executionPrice = executionPrice ? convertToCurrency(executionPrice) : p;
+  const t = convertToCurrency(ladder.lad_target_price);
+  const s = convertToCurrency(ladder.lad_step_size);
+  const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
+  const q = convertToUnits(ladder.lad_current_quantity);
+  const i = convertToUnits(ladder.lad_initial_buy_quantity);
+  p = convertToCurrency(p);
+  const x = (ca / p) * (2 * t - 2 * p) / (2 * t - p);
+  const newX = Math.floor(x);
+  const r = d / s;
+  const r1 = r + newX / (t - p);
+  const D = Math.floor(s * r1);
+  const newR1 = D / s;
+  const cashToBeReturned = ca - x * executionPrice - (p * p * (newR1 - r) / 2);
+  const extraCashGeneratedPerTrade = D * s / 2;
+  const i1 = q + newX;
+  const Q1 = q + newX;
+  const t1 = t;
+  const P01 = p;
+  const fstb = D * p / s;
+  const cn = fstb * p / 2;
+  const na = p / s;
+  const nb = p / s;
+
+  return {
+    newX: newX,
+    newOrderSize: D,
+    cashToBeReturned: cashToBeReturned,
+    extraCashGeneratedPerTrade: extraCashGeneratedPerTrade,
+    newCashNeeded: cn,
+    newInitialBuyQuantity: i1,
+    newCurrentQuantity: Q1,
+    newTargetPrice: t1,
+    newInitialBuyPrice: P01,
+    newFutureStockToBuy: fstb,
+    newNumberOfStepsBelow: nb,
+    newNumberOfStepsAbove: na,
+  }
+}
+
+const calculateModifyTargetLadderValues = (mt, p, ladder) => {
+  mt = convertToCurrency(mt);
+  p = convertToCurrency(p);
+  const q = convertToUnits(ladder.lad_current_quantity);
+  const t = convertToCurrency(ladder.lad_target_price);
+  const s = convertToCurrency(ladder.lad_step_size);
+  const r1 = q / (t - p);
+
+  let d = 0;
+  let x = 0;
+
+  if (convertToCurrency(mt) > convertToCurrency(t)) {
+    x = Math.floor(r1 * ((mt - p) * (t - p / 2) / (mt - p / 2) - (t - p)));
+    d = Math.ceil((q + x) / (mt - p) * s);
+  } else {
+    x = Math.ceil(r1 * ((mt - p) * (t - p / 2) / (mt - p / 2) - (t - p)))
+    d = Math.floor((q + x) / (mt - p) * s);
+  }
+
+  const na = (mt - p) / s;
+  const newS = s;
+  const newNb = p / newS;
+  const qNew = q + x;
+  const app = p / 2;
+  const fstb = newNb * d;
+  const cn = app * fstb;
+  const i = q + x;
+  const P01 = p;
+  const k = mt / P01;
+
+  return {
+    newX: x,
+    newOrderSize: d,
+    newStepSize: newS,
+    newCashNeeded: cn,
+    newInitialBuyQuantity: i,
+    newCurrentQuantity: qNew,
+    newTargetPrice: mt,
+    newInitialBuyPrice: P01,
+    newFutureStockToBuy: fstb,
+    newNumberOfStepsAbove: newNb,
+    newNumberOfStepsBelow: na,
+    k: k
+  }
+}
+
+const generateThreadId = () => {
+  const threadId = Date.now() + "-" + Math.floor(Math.random() * 1e6);
+  return threadId;
+}
+
+
 module.exports = {
   calculateCashGain,
   calculateLadderNumberOfStepsBelow,
@@ -556,4 +673,8 @@ module.exports = {
   calculateRealizedProfitAndUnsoldStocksCashGainForClosePosition,
   calculateFutureStockToBuyAndUpdate,
   calculateNewCashNeededForCurrentOrder,
+  calculateAddCashToLadderValues,
+  calculateModifyTargetLadderValues,
+  calculateWithdrawCashFromLadderValues,
+  generateThreadId
 };

@@ -27,6 +27,8 @@ const TradingService = require("../../broker/tradingService");
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
+const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
+const { dd_stock } = require("../../models/stock/stockModel");
 
 const addFomoCash = async function (req, res) {
   try {
@@ -44,8 +46,12 @@ const addFomoCash = async function (req, res) {
 
     const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, {
       raw: true,
-      attributes: ["lad_ticker_id", "lad_trading_mode"],
+      attributes: ["lad_ticker_id", "lad_trading_mode", "lad_current_status"],
     });
+
+    if (ladderDetails.lad_current_status == "MODIFIED") {
+      throw new BadRequestError("Can not place order of modified ladder, your order is already placed")
+    }
     const account_details = await dd_user_account_details.findOne({
       where: {
         account_user_id: lad_user_id,
@@ -54,22 +60,48 @@ const addFomoCash = async function (req, res) {
       },
     });
 
+    const orderDetails = await dd_orders.findOne({
+      where: {
+        order_user_id: lad_user_id,
+        order_ladder_id: lad_id,
+        order_follow_up: "ADD_CASH",
+        order_status: "OPEN",
+        isDeletedOrders: false,
+      },
+    });
+
+    if (orderDetails) {
+      throw new BadRequestError("Buy order already placed for add-cash to ladder")
+    }
+
+    console.log("account_details", account_details);
+
     let currentPrice = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: lad_user_id };
       const traTradingService = new TradingService(user);
-      // await checkIsBrokerHasEnoughCash(new_cash_added, lad_user_id);
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
-      currentPrice = ltp_data.ltp;
+      currentPrice = convertToCurrency(ltp_data.ltp);
       if (new_cash_added > account_details.account_unallocated_cash) {
         throw new BadRequestError(
           "Cash Added should be smaller than Unallocated cash"
         );
       }
-    } else {
-      currentPrice = await findTickerPriceByLadIdFromDB(lad_user_id, lad_id);
+    }
+    else if (ladderDetails.lad_trading_mode == "SIMULATION-PAPER") {
+      currentPrice = await getUserSimulatedPrice(ladderDetails.lad_ticker_id, lad_user_id);
+      if (new_cash_added > account_details.account_unallocated_cash) {
+        throw new BadRequestError(
+          "Cash Added should be smaller than Unallocated cash"
+        );
+      }
+    }
+    else if (ladderDetails.lad_trading_mode == "REALTIME-PAPER") {
+      const stockDetails = await dd_stock.findOne({ attributes: ["ticker_id", "ticker_name", "ticker_exchange"], where: { ticker_id: ladderDetails.lad_ticker_id }, raw: true });
+      const tickerDetails = { tickerId: ladderDetails.lad_ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+      currentPrice = await getLatestStockPrice(tickerDetails);
       if (new_cash_added > account_details.account_unallocated_cash) {
         throw new BadRequestError(
           "Cash Added should be smaller than Unallocated cash"
@@ -128,8 +160,26 @@ const withdrawFomoCash = async function (req, res) {
 
     const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, {
       raw: true,
-      attributes: ["lad_ticker_id", "lad_trading_mode"],
+      attributes: ["lad_ticker_id", "lad_trading_mode", "lad_current_status"],
     });
+
+    if (ladderDetails.lad_current_status == "MODIFIED") {
+      throw new BadRequestError("Can not place order of modified ladder, your order is already placed")
+    }
+
+    const orderDetails = await dd_orders.findOne({
+      where: {
+        order_user_id: lad_user_id,
+        order_ladder_id: lad_id,
+        order_follow_up: "WITHDRAW_CASH",
+        order_status: "OPEN",
+        isDeletedOrders: false,
+      },
+    });
+
+    if (orderDetails) {
+      throw new BadRequestError("Sell order already placed for withdraw-cash to ladder")
+    }
 
     let currentPrice = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
@@ -138,21 +188,27 @@ const withdrawFomoCash = async function (req, res) {
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
-      currentPrice = ltp_data.ltp;
-    } else {
-      currentPrice = await findTickerPriceByLadIdFromDB(lad_user_id, lad_id);
+      currentPrice = convertToCurrency(ltp_data.ltp);
+    }
+    else if (ladderDetails.lad_trading_mode == "SIMULATION-PAPER") {
+      currentPrice = await getUserSimulatedPrice(ladderDetails.lad_ticker_id, lad_user_id);
+    }
+    else if (ladderDetails.lad_trading_mode == "REALTIME-PAPER") {
+      const stockDetails = await dd_stock.findOne({ attributes: ["ticker_id", "ticker_name", "ticker_exchange"], where: { ticker_id: ladderDetails.lad_ticker_id }, raw: true });
+      const tickerDetails = { tickerId: ladderDetails.lad_ticker_id, ticker: stockDetails.ticker_name, exchange: stockDetails.ticker_exchange }
+      currentPrice = await getLatestStockPrice(tickerDetails);
     }
 
     await executePartialSellOrder(
       new_cash_withdraw,
-      currentPrice,
-      stocks_to_be_sold,
-      new_initial_buy_quantity,
-      new_order_size,
-      new_step_size,
-      new_cash_needed,
       lad_id,
       lad_user_id,
+      currentPrice,
+      new_initial_buy_quantity,
+      stocks_to_be_sold,
+      new_cash_needed,
+      new_step_size,
+      new_order_size,
       time * 60,
       res
     );

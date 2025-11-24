@@ -45,22 +45,33 @@ const sendEmailToSupport = async (req, res) => {
       updated_at: new Date(),
     });
 
-    // Send email (optional)
+    // Prepare email data
     const data = {
       emailContext: emailMessage,
       email: userDetails.reg_email,
       username: userDetails.reg_username,
       emailSubject: emailSubject,
+      attachments: [], // initialize attachments as empty array
     };
+
+    // If image exists, add it as attachment with CID for inline display
+    if (imageBuffer && imageMime) {
+      data.attachments.push({
+        filename: "bug_image", // you can also add extension like .png if you want
+        content: imageBuffer,
+        contentType: imageMime,
+        cid: "userImage@1234", // matches the cid in your email template
+      });
+    }
 
     const selectedTemplate = "contactSupportTemplate";
 
-    // await nodemailer.sendEmailToContact(
-    //   data,
-    //   userDetails.reg_email,
-    //   emailSubject,
-    //   selectedTemplate
-    // );
+    await nodemailer.sendEmailToContact(
+      data,
+      userDetails.reg_email,
+      emailSubject,
+      selectedTemplate
+    );
 
     return successResponse(res, 200, "Support request submitted successfully.");
   } catch (error) {
@@ -76,6 +87,7 @@ const sendEmailToSupport = async (req, res) => {
     );
   }
 };
+
 
 const viewImageOfContactSupport = async (req, res) => {
   try {

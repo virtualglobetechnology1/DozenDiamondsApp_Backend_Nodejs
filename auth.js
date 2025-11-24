@@ -5,7 +5,7 @@ const {
   UnauthorizedError,
 } = require("./controllers/errorhandler/responseHandler");
 const config = process.env;
-const verifyToken = (req, res, next) => {
+const   verifyToken = (req, res, next) => {
   const token = req.body.token || req.query.token || req.headers.authorization;
 
   if (!token) {
@@ -21,17 +21,17 @@ const verifyToken = (req, res, next) => {
     );
   }
   try {
-    const decoded = jwt.verify(token, config.JWT_SECRET_KEY);
+  const decoded = jwt.verify(token, config.JWT_SECRET_KEY);
+  if(req.params.id != null){
+    req.user = req.params.id ;
+  }else{
     req.user = decoded;
+  }
+  console.log("here is the req.url", req.user,req.params.id);
   } catch (err) {
     return errorResponse(
       res,
-      new UnauthorizedError(
-        "Invalid Token",
-        401,
-        "The token provided is invalid or has expired.",
-        "Please provide a valid token with your request. Contact support if you continue to experience issues."
-      ),
+      err,
       req.url
     );
   }

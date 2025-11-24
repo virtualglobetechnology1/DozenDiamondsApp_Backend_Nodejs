@@ -1,6 +1,5 @@
 const {
   errorResponse,
-  successResponse,
   InternalServerError,
 } = require("../errorhandler/responseHandler");
 const {
@@ -13,8 +12,7 @@ const {
   calculateLadderNumberOfStepsBelow,
 } = require("../calculations/calculations");
 const { dd_orders } = require("../../models/order/orderModel");
-const { dd_user_stock } = require("../../models/stock/userStocksModel");
-const { dd_stock } = require("../../models/stock/stockModel");
+const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 const updateLadderStatusParameters = async (
   ladderId,
   ladderCashGain,
@@ -23,7 +21,8 @@ const updateLadderStatusParameters = async (
   ladderInitialBuyExecuted,
   ladderLastTradeOrderPrice,
   ladderCashNeeded,
-  res
+  res,
+  brokerOrderDetails
 ) => {
   try {
     // console.log(ladderId, ladderCashGain, ladderLastTradePrice, ladderCurrentQty, ladderInitialBuyExecuted, ladderLastTradeOrderPrice)
@@ -37,7 +36,7 @@ const updateLadderStatusParameters = async (
         convertToCurrency(ladderDetails.lad_cash_gain) +
         convertToCurrency(ladderCashGain);
       updateData.lad_cash_gain = newLadderCashGain;
-      updateData.lad_cash_left = convertToCurrency(ladderDetails.lad_cash_left) + convertToCurrency(ladderCashGain);
+      updateData.lad_cash_left = convertToCurrency(ladderDetails.lad_cash_allocated || 0) + convertToCurrency(newLadderCashGain);
     }
     if (ladderLastTradePrice !== null && ladderLastTradePrice !== undefined) {
       const numberOfStepsBelow = await calculateLadderNumberOfStepsBelow(
@@ -70,26 +69,8 @@ const updateLadderStatusParameters = async (
     }
     console.log("ladderId", ladderId);
 
-    const total_tax_cost = await dd_orders.sum("total_tax_cost", {
-      where: {
-        order_ladder_id: ladderId,
-        order_status: "CLOSED",
-        isDeletedOrders: false,
-      },
-    });
-
-    const actual_brokerage_cost = await dd_orders.sum("actual_brokerage_cost", {
-      where: {
-        order_ladder_id: ladderId,
-        order_status: "CLOSED",
-        isDeletedOrders: false,
-      },
-    });
-
-    updateData.total_tax_cost = convertToCurrency(total_tax_cost).toFixed(2);
-    updateData.actual_brokerage_cost = convertToCurrency(
-      actual_brokerage_cost
-    ).toFixed(2);
+    updateData.actual_brokerage_cost = convertToCurrency(ladderDetails.actual_brokerage_cost) + convertToCurrency(brokerOrderDetails.brokerage);
+    updateData.total_tax_cost = convertToCurrency(ladderDetails.total_tax_cost) + convertToCurrency(brokerOrderDetails.otherCharges);
 
     console.log("ladder details", updateData);
 
@@ -253,25 +234,9 @@ const updateLadderTimeToRecoverInMonth = async (lad_id) => {
       throw new Error("Ladder details not found");
     }
 
-    let currentStockPrice;
-    if (ladderDetails?.lad_trading_mode == "SIMULATION-PAPER") {
-      const userStock = await dd_user_stock.findOne({
-        where: {
-          us_ticker_id: ladderDetails?.lad_ticker_id,
-          user_id: ladderDetails?.lad_user_id,
-        },
-        attributes: ["us_simulated_price"],
-        raw: true,
-      });
-      currentStockPrice = convertToCurrency(userStock?.us_simulated_price);
-    } else {
-      const userStock = await dd_stock.findOne({
-        where: { ticker_id: ladderDetails?.lad_ticker_id },
-        attributes: ["ticker_price"],
-        raw: true,
-      });
-      currentStockPrice = convertToCurrency(userStock?.ticker_price);
-    }
+    const tickerData = { tickerId: ladderDetails.lad_ticker_id }
+    const currentStockPrice = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, ladderDetails.lad_user_id);
+   
     console.log("currentStockPrice", currentStockPrice);
     const estimated_extra_cash_per_month =
       calculateUpdatedEstimatedCashPerMonth(

@@ -8,7 +8,10 @@ const {
 } = require("smartapi-javascript");
 const { TOTP } = require("totp-generator");
 const TradingService = require('../../broker/tradingService');
-const { convertToUnits } = require('../reuse/conversion');
+const { convertToUnits, convertToCurrency } = require('../reuse/conversion');
+const { dd_positions } = require('../../models/position/positionModels');
+const { dd_broker } = require('../../models/broker/brokerModel');
+const { dd_brokerage_and_taxes } = require('../../models/brokerageAndTaxes/brokerageAndTaxes');
 // const { placeSimulateOrder } = require('../../simulated-broker-apis/simulated-broker-operations');
 // const { dd_ticker_list } = require('../../../models/symbolModels/symbolModel');
 // const { angelOneIndividualOrderStatus } = require('../brokerApis/angelOneApis/angelOneMethods');
@@ -66,36 +69,13 @@ const placeLimitOrder = async (transactiontype, tradingsymbol, symboltoken, exch
     }
 }
 
-
-// const handleSimulatedBrokerOrders = async (userId, orderDetails) => {
-//     try {
-//         console.log("orderDetails", orderDetails)
-//         const symbol = await dd_ticker_list.findByPk(orderDetails.order_ticker_id, { raw: true })
-//         const tradingsymbol = symbol.ticker
-//         const symboltoken = orderDetails.order_stock_name
-//         const transactiontype = orderDetails.order_type
-//         const exchange = orderDetails.order_exchange
-//         const ordertype = 'LIMIT'
-//         const producttype = 'INTRADAY'
-//         const price = orderDetails.order_open_price
-//         const quantity = orderDetails.order_units
-
-//         const result = await placeSimulateOrder(userId, tradingsymbol, symboltoken, transactiontype, exchange, ordertype, producttype, price, quantity)
-
-//         return result
-//     }
-//     catch (error) {
-//         return { status: false, error: error }
-//     }
-// }
-
 const realTradingBroker = async (order) => {
     const {
         orderType,
         userId,
         broker_uid,
-        order_status,
         units,
+        orderObject,
     } = order;
 
     try {
@@ -109,36 +89,226 @@ const realTradingBroker = async (order) => {
         let executedPrice = null;
         let status = "Pending";
         const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
-        if (order_status == "PARTIALLY_CLOSED") {
-            status = "Partially Executed";
-            executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
-        } else if (orderDetailsRes.status == "complete" || orderDetailsRes.orderstatus == "complete") {
+        if (orderDetailsRes?.status == "complete" || orderDetailsRes?.orderstatus == "complete") {
             status = "Executed";
-            if (Math.abs(units) == convertToUnits(orderDetailsRes.filledshares)) {
-                executedUnits = orderType == "BUY" ? convertToUnits(orderDetailsRes.filledshares) : -convertToUnits(orderDetailsRes.filledshares);
-            }
-            else if (Math.abs(units) < convertToUnits(orderDetailsRes.filledshares)) {
-                const filledUnits = Math.abs(units);
-                executedUnits = orderType == "BUY" ? convertToUnits(filledUnits) : -convertToUnits(filledUnits);
-            }
+            const orderUnits = convertToUnits(units);
+            const totalOfFilledAndUnfilledShares = convertToUnits(orderDetailsRes.filledshares) + convertToUnits(orderDetailsRes.unfilledshares);
+            const alreadyFilledShares = Math.abs(orderUnits) - totalOfFilledAndUnfilledShares;
+            const closeUnits = alreadyFilledShares + convertToUnits(orderDetailsRes.filledshares);
+            const filledUnits = Math.abs(convertToUnits(closeUnits));
+            executedUnits = orderType == "BUY" ? convertToUnits(filledUnits) : -convertToUnits(filledUnits);
         } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }
         executedPrice = orderDetailsRes.averageprice;
+
+        const tradeBook = await traTradingService.getTradeBook();
+        let orderTradeList = [];
+        if (Array.isArray(tradeBook?.data)) {
+            orderTradeList = getOrderTradeByOrderId(tradeBook?.data, orderDetailsRes.orderid);
+        }
+
+        let totalBrokerage = 0;
+        let totalOtherCharges = 0;
+        for (const orderTrade of orderTradeList) {
+            const brokerageParametersObj = {
+                userId: userId,
+                product_type: orderTrade.producttype,
+                transaction_type: orderType,
+                price: orderTrade.fillprice,
+                quantity: orderTrade.fillsize,
+                symbol_name: orderObject.order_stock_name,
+                exchange: orderObject.order_exchange
+            }
+
+            // const brokerageAndTaxes = await traTradingService.calculateBrokerageAndTaxes(brokerageParametersObj);
+            // const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
+            // totalBrokerage += convertToCurrency(brokerage);
+            // totalOtherCharges += convertToCurrency(otherCharges);
+        }
+
+        const cashGain = calculateParametersFromOrderTradeList(orderTradeList, calculateCashGainUsingTrade);
+        const closedUnits = calculateParametersFromOrderTradeList(orderTradeList, calculateTotalExecutedUnitsUsingTrade);
+        const closedPrice = calculateExecutionPrice(cashGain, closedUnits, orderType);
+
+        console.log("cashGain, closedUnits, closedPrice, orderTradeList", cashGain, closedUnits, closedPrice, orderTradeList);
+
         return {
-            executedUnits,
-            executedPrice: executedPrice,
+            executedUnits : closedUnits,
+            executedPrice: closedPrice,
             orderType,
             status,
+            brokerage: totalBrokerage,
+            otherCharges: totalOtherCharges,
+            cashGain: cashGain
         };
+
     } catch (error) {
         console.error("Error in realTradingBroker:", error);
         throw error;
     }
 };
 
+const brokerageAndTaxesCalculator = (brokerageAndTaxes) => {
+    let brokerage = 0;
+    let otherCharges = 0;
+    if (brokerageAndTaxes && brokerageAndTaxes["charges"] && Array.isArray(brokerageAndTaxes["charges"])) {
+        const charges = brokerageAndTaxes["charges"][0];
+        if (Array.isArray(charges["breakup"])) {
+            for (const totalChargesBreakUp of charges["breakup"]) {
+                if (totalChargesBreakUp.name == "Angel One Brokerage") {
+                    brokerage = convertToCurrency((totalChargesBreakUp.amount).toFixed(2))
+                }
+
+                if (totalChargesBreakUp.name == "External Charges") {
+                    if (Array.isArray(totalChargesBreakUp["breakup"])) {
+                        for (const externalCharges of totalChargesBreakUp["breakup"]) {
+                            otherCharges += convertToCurrency((externalCharges.amount).toFixed(2))
+                        }
+                    }
+                }
+                if (totalChargesBreakUp.name == "Taxes") {
+                    if (Array.isArray(totalChargesBreakUp["breakup"])) {
+                        for (const taxes of totalChargesBreakUp["breakup"]) {
+                            otherCharges += convertToCurrency((taxes.amount).toFixed(2))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return { brokerage: brokerage, otherCharges: otherCharges }
+}
+
+
+const getOrderTradeByOrderId = (tradeBookData, orderId) => {
+    const orderTradeList = [];
+    for (const trade of tradeBookData) {
+        if (trade.orderid == orderId) {
+            orderTradeList.push(trade);
+        }
+    }
+    return orderTradeList;
+}
+
+const getOrderTradeBySameStockAndExchange = (tradeBookData, stockDetails) => {
+    const { ticker, exchange } = stockDetails;
+    const tickerName = ticker.split("-")[0];
+
+    const orderTradeList = [];
+    for (const trade of tradeBookData) {
+        if (trade.tradingsymbol == tickerName && trade.exchange == exchange) {
+            orderTradeList.push(trade);
+        }
+    }
+    return orderTradeList;
+}
+
+const calculateDPChargesForUser = async () => {
+    try {
+        const positionList = await dd_positions.findAll({ where: { postn_position_status: "OPEN", postn_trading_mode: "REAL", isDeletedPosition: false }, raw: true })
+
+        for (const position of positionList) {
+            const userId = position.postn_user_id;
+            try {
+                const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
+                const user = { broker: brokerDetails.broker_name, userId: userId };
+                const tradingService = new TradingService(user);
+
+                const ticker = position.postn_ticker_id;
+                const exchange = position.postn_exchange;
+
+                const tradeBook = await tradingService.getTradeBook();
+                let orderTradeList = [];
+                if (Array.isArray(tradeBook?.data)) {
+                    const obj = { ticker: ticker, exchange: exchange };
+                    orderTradeList = getOrderTradeBySameStockAndExchange(tradeBook?.data, obj);
+                }
+                let flag = false;
+                if (orderTradeList.length > 0) {
+                    flag = isTheirAnyDeliveryTradeHappened(orderTradeList)
+                }
+
+                if (flag == true) {
+                    await addUserDPCharges(userId);
+                }
+
+            } catch (error) {
+                await create_user_activity(
+                    "Error from calculateDPChargesForUser function",
+                    userId,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null,
+                    ""
+                );
+
+            }
+        }
+
+    } catch (error) {
+
+    }
+}
+
+const isTheirAnyDeliveryTradeHappened = (orderTradeList) => {
+    let flag = false;
+    for (const orderTrade of orderTradeList) {
+        if (orderTrade.producttype == 'DELIVERY') {
+            return true;
+        }
+    }
+    return flag;
+}
+
+const addUserDPCharges = async (userId) => {
+    const brokerageAndTaxes = await dd_brokerage_and_taxes.findOne({
+        where: { reg_id: userId },
+        order: [['createdAt', 'DESC']],
+        attributes: ['cumulative_charges']
+    });
+
+    const brokerAndTaxObj = {
+        reg_id: userId,
+        cumulative_charges: convertToCurrency(brokerageAndTaxes.cumulative_charges) + 23.60,
+        tax_and_other_charges: 23.60
+    }
+
+    await dd_brokerage_and_taxes.create(brokerAndTaxObj);
+}
+
+const calculateParametersFromOrderTradeList = (orderTradeList, logic) => {
+    let totalValue = 0;
+    for (const orderTrade of orderTradeList) {
+        totalValue += logic(orderTrade);
+    }
+    return totalValue;
+}
+
+const calculateCashGainUsingTrade = (orderTrade) => {
+    const tradeExecutionPrice = convertToCurrency((orderTrade.fillprice).toFixed(2));
+    const tradeExecutedUnits = convertToUnits(orderTrade.fillsize);
+    const sign = orderTrade.transactiontype === "BUY" ? -1 : 1;
+
+    const tradeValue = sign * tradeExecutionPrice * tradeExecutedUnits;
+    return convertToCurrency(tradeValue.toFixed(2)); // ✅ 6994.80
+
+}
+
+const calculateTotalExecutedUnitsUsingTrade = (orderTrade) => {
+    const sign = orderTrade.transactiontype === "BUY" ? 1 : -1;
+    return sign * convertToUnits(orderTrade.fillsize);
+}
+
+const calculateExecutionPrice = (cashGain, closedUnits, type) => {
+    return convertToCurrency((- cashGain / closedUnits).toFixed(5));
+}
 
 module.exports = {
     placeLimitOrder,
-    realTradingBroker
+    realTradingBroker,
+    calculateDPChargesForUser
 }

@@ -112,7 +112,7 @@ const processNotificationJob = async (job) => {
 
             if (difference) {
                 await dd_broker.update(
-                    { broker_warning_status: "Expired" },
+                    { broker_warning_status: "INACTIVE" },
                     { where: { reg_id: userId, broker_name: "AngelOne" } }
                 );
 

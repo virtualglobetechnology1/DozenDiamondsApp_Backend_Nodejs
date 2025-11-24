@@ -1,4 +1,3 @@
-// const BrokerInterface = require("./BrokerInterface");
 const {
   angelOnePlaceOrder,
   angelOneIndividualOrderStatus,
@@ -12,11 +11,13 @@ const {
   getAngelOneCustomerPortfolioGetAllHoldings,
   angelOneModifyOrder,
   angelOneModifyGTTOrder,
+  angelOneOrderBookMethod,
+  angelOneBrokerageCalculatorMethod,
+  angelOneTradeBookMethod,
 } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { convertToUnits } = require("../controllers/reuse/conversion");
+const { handlePlaceOrderResponse, handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
-// const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
-// const { angelOneWebsocketOrderStatus } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { BrokerInterface } = require("./broker");
 
 class AngelOneBroker extends BrokerInterface {
@@ -25,12 +26,17 @@ class AngelOneBroker extends BrokerInterface {
     this.userId = userId;
     this.brokerWebSocketController = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
     this.brokerWebSocketService = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketService");
+    this.brokerMethods = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
   }
 
   async webSocketOrderStatus(userId, options) {
     return await this.brokerWebSocketController.angelOneWebsocketOrderStatus(
       userId
     );
+  }
+
+  async verifyOrderBookofUser(userId){
+      return await this.brokerMethods.verifyOrderBookOfUser(userId);
   }
 
   async restartWebSocket2POINT0(jwtToken, feedToken) {
@@ -63,7 +69,9 @@ class AngelOneBroker extends BrokerInterface {
     // Call Angel One API
     try {
       const placeOrderObject = createPlaceOrderObject(order, options);
-      return await angelOnePlaceOrder(placeOrderObject, order);
+      const responseData = await angelOnePlaceOrder(placeOrderObject, order);
+      await handlePlaceOrderResponse(responseData, order);
+      return responseData;
     } catch (error) {
       throw error;
     }
@@ -82,7 +90,9 @@ class AngelOneBroker extends BrokerInterface {
   async placeGttOrder(order, options) {
     try {
       const gttOrderObject = createGttOrderObject(order, options);
-      return await angelOneCreateRuleMethod(gttOrderObject, order);
+      const responseData = await angelOneCreateRuleMethod(gttOrderObject, order);
+      await handlePlaceGTTOrderResponse(responseData, order);
+      return responseData;
     } catch (error) {
       throw error;
     }
@@ -138,6 +148,7 @@ class AngelOneBroker extends BrokerInterface {
 
   async getGttOrderDetails(orderDetails) {
     try {
+      console.log("orderDetails",orderDetails)
       const gtt_order_id = orderDetails.broker_gtt_id;
       const rule_details_res = await angelOneListRuleMethod(
         this.userId,
@@ -192,6 +203,42 @@ class AngelOneBroker extends BrokerInterface {
         },
       };
       return await getAngelOneLiveMarketData(req_body, this.userId);
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getOrderBook() {
+    try {
+      const api_order_book_details = await angelOneOrderBookMethod(this.userId);
+      return api_order_book_details;
+    } catch (error) {
+      throw error;
+    }
+  }
+  async getTradeBook() {
+    try {
+      const api_trade_book_details = await angelOneTradeBookMethod(this.userId);
+      return api_trade_book_details;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async calculateBrokerageAndTaxes(brokerageParameters) {
+    try {
+      const object = {
+        userId: this.userId,
+        product_type: brokerageParameters.product_type,
+        transaction_type: brokerageParameters.orderType,
+        price: brokerageParameters.executionPrice,
+        quantity: brokerageParameters.executedUnits,
+        symbol_name: brokerageParameters.symbol_name,
+        exchange: brokerageParameters.exchange
+
+      }
+      const brokerageAndTaxes = await angelOneBrokerageCalculatorMethod(object);
+      return brokerageAndTaxes;
     } catch (error) {
       throw error;
     }
