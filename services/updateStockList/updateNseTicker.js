@@ -47,7 +47,7 @@ function mapNseRow(row) {
         ticker_group: series,
         ticker_status: 'ACTIVE',
         ticker_instrument: 'EQUITY',
-        ticker_face_value: row.PrvsClsgPric ? Number(row.PrvsClsgPric) : 0
+        ticker_face_value: row.ClsPric ? Number(row.ClsPric) : 0
     }
 
 }

@@ -1988,7 +1988,6 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
       );
     }
 
-    let cumulative_cash_gain = 0;
     let cumulative_units = 0;
 
     const responseData = filteredOrders.map((order, index) => {
@@ -2000,13 +1999,7 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
       const price = convertToCurrency(order.order_open_price);
       console.log("here is the price for download ", price);
 
-      cumulative_cash_gain += parseFloat(orderCashGain);
       cumulative_units += orderUnits;
-      console.log(
-        "here is the price for cumulative_cash_gain ",
-        cumulative_cash_gain
-      );
-      console.log("here is the price for cumulative_units ", cumulative_units);
       return {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
@@ -2014,10 +2007,7 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
         execution_price: convertToCurrency(order.order_execution_price),
         Units: orderUnits,
         type: order.order_type,
-        "cash gain": orderCashGain,
-        cumulative_cash_gain: cumulative_cash_gain,
         cumulative_units: cumulative_units,
-        profit: cumulative_cash_gain + price * cumulative_units,
       };
     });
 
@@ -2027,17 +2017,16 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
         stock_name: stock_name,
         Units: cumulativeClosedUnits,
         type: "Cumulative",
-        "cash gain": cumulativeCashGain,
       });
     }
     const finalResult = responseData;
-    const csv_name = "No. of Stock Vs Price";
+    const csv_name = "Number of Stock Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return successResponse(
       res,
       200,
-      "The No. of stock vs price CSV file has been generated and sent to your email.",
+      "The Number of stock vs Price CSV file has been generated and sent to your email.",
       {
         success: {
           description: "Graph data fetched successfully",
@@ -2051,7 +2040,7 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
       new InternalServerError(
         error.message,
         500,
-        "An unexpected error occurred while profit vs price CSV file graph data."
+        "An unexpected error occurred while Number of Stock vs Price CSV file graph data."
       ),
       req.url
     );
