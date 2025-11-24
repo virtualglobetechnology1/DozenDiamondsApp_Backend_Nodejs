@@ -39,7 +39,7 @@ const dd_ticker_list = sequelizeInstance.define('dd_ticker_list', {
         allowNull: false,
     },
     ticker_face_value: {
-        type: DataTypes.INTEGER,
+        type: DataTypes.DECIMAL(10, 2),
         allowNull: false,
     },
     ticker_isin_no: {
