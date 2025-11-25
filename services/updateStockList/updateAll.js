@@ -6,7 +6,7 @@ const node_cron = require("node-cron");
 const cronToUpdateStockList = async () => {
     try {
         node_cron.schedule(
-            "30 8 * * *", async () => {
+            "30 18 * * *", async () => {
                 await updateNSETickerData();
                 await updateBSETickerData();
                 await syncStockNames();
