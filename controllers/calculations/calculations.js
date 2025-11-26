@@ -614,17 +614,18 @@ const calculateModifyTargetLadderValues = (mt, p, ladder) => {
   const q = convertToUnits(ladder.lad_current_quantity);
   const t = convertToCurrency(ladder.lad_target_price);
   const s = convertToCurrency(ladder.lad_step_size);
-  const r1 = q / (t - p);
+  const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
+  const r1 = d / s;
 
-  let d = 0;
+  let D = 0;
   let x = 0;
 
   if (convertToCurrency(mt) > convertToCurrency(t)) {
     x = Math.floor(r1 * ((mt - p) * (t - p / 2) / (mt - p / 2) - (t - p)));
-    d = Math.ceil((q + x) / (mt - p) * s);
+    D = Math.ceil((q + x) / (mt - p) * s);
   } else {
     x = Math.ceil(r1 * ((mt - p) * (t - p / 2) / (mt - p / 2) - (t - p)))
-    d = Math.floor((q + x) / (mt - p) * s);
+    D = Math.floor((q + x) / (mt - p) * s);
   }
 
   const na = (mt - p) / s;
@@ -632,7 +633,7 @@ const calculateModifyTargetLadderValues = (mt, p, ladder) => {
   const newNb = p / newS;
   const qNew = q + x;
   const app = p / 2;
-  const fstb = newNb * d;
+  const fstb = newNb * D;
   const cn = app * fstb;
   const i = q + x;
   const P01 = p;
@@ -640,7 +641,7 @@ const calculateModifyTargetLadderValues = (mt, p, ladder) => {
 
   return {
     newX: x,
-    newOrderSize: d,
+    newOrderSize: D,
     newStepSize: newS,
     newCashNeeded: cn,
     newInitialBuyQuantity: i,

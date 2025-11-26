@@ -83,7 +83,7 @@ const {
   getGradedOrderFromRedis,
 } = require("./checkQueue");
 const { dd_orders } = require("./models/order/orderModel");
-const { fomoInitialBuyCash, fomoAddCashOrWithdrawCash } = require("./controllers/fomo/fomoAlgo");
+const { fomoInitialBuyCash, fomoAddCashOrWithdrawCash, fomoModifyTarget } = require("./controllers/fomo/fomoAlgo");
 const { cronJobs } = require("./helpers/cronJobs/cronJobs");
 
 const {
@@ -493,7 +493,10 @@ orderQueue.process(async (job) => {
     // Order is not executed — take action
     if (orderDetail.order_follow_up == "ADD_CASH" || orderDetail.order_follow_up == "WITHDRAW_CASH") {
       await fomoAddCashOrWithdrawCash(orderDetail); // might requeue internally
-    } else {
+    } else if (orderDetail.order_follow_up == "MODIFY_TARGET") {
+      await fomoModifyTarget(orderDetail); // might requeue internally
+    }
+    else {
       await fomoInitialBuyCash(orderDetail); // might requeue internally
     }
     return;
