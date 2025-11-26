@@ -9862,6 +9862,22 @@ const updateLadderDetailsForAddCashOrWithdrawCash = async (calculatedAddCashValu
   return newLadderDetails;
 }
 
+const updateLadderDetailsForModifyTarget = async (calculatedModifiedTargetValues, ladderDetails) => {
+  const updateObj = {
+    lad_initial_buy_quantity: convertToUnits(calculatedModifiedTargetValues.newInitialBuyQuantity),
+    lad_default_buy_sell_quantity: convertToUnits(calculatedModifiedTargetValues.newOrderSize),
+    lad_target_price: convertToCurrency(calculatedModifiedTargetValues.newTargetPrice),
+    lad_num_of_steps_above: convertToCurrency(calculatedModifiedTargetValues.newNumberOfStepsAbove),
+    lad_num_of_steps_below: convertToCurrency(calculatedModifiedTargetValues.newNumberOfStepsBelow),
+    lad_step_size: convertToCurrency(calculatedModifiedTargetValues.newStepSize),
+    lad_cash_needed: convertToCurrency(calculatedModifiedTargetValues.newCashNeeded),
+    target_price_multiplier: convertToCurrency(calculatedModifiedTargetValues.k),
+  }
+  await dd_ladders_implementation.update(updateObj, { where: { lad_id: ladderDetails.lad_id } });
+  const newLadderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true });
+  return newLadderDetails;
+}
+
 
 module.exports = {
   multipleOfTick,
