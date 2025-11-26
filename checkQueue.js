@@ -395,9 +395,27 @@ const getAddCashValue = async (addCashKey) => {
   return parsedValue;
 };
 
+const setModifyTargetValue = async (modifyTargetKey, modifyTargetPrice) => {
+  const data = JSON.stringify({ modifyTargetPrice });
+  await redis.hset('MODIFY_TARGET', modifyTargetKey, data);
+  console.log(`Set ${modifyTargetKey} : ${modifyTargetPrice}`);
+};
+
+
+const getModifyTargetValue = async (modifyTargetKey) => {
+  const value = await redis.hget('MODIFY_TARGET', modifyTargetKey);
+  const parsedValue = JSON.parse(value);
+  console.log(`Get ${modifyTargetKey} : ${parsedValue}`);
+  return parsedValue;
+};
+
 const deleteAddCashValue = async (addCashKey) => {
   await redis.hdel('ADD_CASH', addCashKey);
   console.log(`Deleted ${addCashKey} from ADD_CASH`);
+};
+const deleteModifyTargetValue = async (modifyTargetKey) => {
+  await redis.hdel('MODIFY_TARGET', modifyTargetKey);
+  console.log(`Deleted ${modifyTargetKey} from MODIFY_TARGET`);
 };
 
 const setWithdrawCashValue = async (withdrawCashKey, cashWithdraw, cashToBeReturned) => {
@@ -444,5 +462,8 @@ module.exports = {
   setWithdrawCashValue,
   getWithdrawCashValue,
   deleteWithdrawCashValue,
-  realtimeStockQueue
+  realtimeStockQueue,
+  setModifyTargetValue,
+  getModifyTargetValue,
+  deleteModifyTargetValue
 };

@@ -38,13 +38,14 @@ const {
   calculateNewCashNeededForCurrentOrder,
   calculateAddCashToLadderValues,
   calculateWithdrawCashFromLadderValues,
+  calculateModifyTargetLadderValues,
 } = require("../calculations/calculations");
 const { checkWithPricesDummy } = require("../dummy/checkWithPricesDummy");
 
 const dotenv = require("dotenv");
 dotenv.config();
 
-const { orderQueue, getAddCashValue, deleteAddCashValue, getWithdrawCashValue, deleteWithdrawCashValue } = require("../../checkQueue.js");
+const { orderQueue, getAddCashValue, deleteAddCashValue, getWithdrawCashValue, deleteWithdrawCashValue, getModifyTargetValue, deleteModifyTargetValue } = require("../../checkQueue.js");
 
 const {
   updateLadderStatusParameters,
@@ -5382,7 +5383,14 @@ const handleExecutionOfModifyTargetOrder = async (
         raw: true,
       });
 
-      ladderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true })
+      const oldLadderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true })
+      const modifyTargetKey = `modifyTarget-${oldLadderDetails.lad_id}`;
+
+      const value = await getModifyTargetValue(modifyTargetKey);
+      await deleteModifyTargetValue(modifyTargetKey);
+      const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(convertToCurrency(value.modifyTargetPrice), orderObject.order_open_price, oldLadderDetails);
+      ladderDetails = await updateLadderDetailsForModifyTarget(calculatedModifiedTargetValues, oldLadderDetails);
+
       await create_user_activity(
         `${orderDetails.order_stock_name} BUY Order Executed.`,
         order.userId,
@@ -5727,6 +5735,14 @@ const handleExecutionOfModifyTargetOrder = async (
       const orderDetails = await dd_orders.findByPk(orderObject.order_id, {
         raw: true,
       });
+
+      const oldLadderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true })
+      const modifyTargetKey = `modifyTarget-${oldLadderDetails.lad_id}`;
+      const value = await getModifyTargetValue(modifyTargetKey);
+      await deleteModifyTargetValue(modifyTargetKey);
+      const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(convertToCurrency(value.modifyTargetPrice), orderObject.order_open_price, oldLadderDetails);
+      ladderDetails = await updateLadderDetailsForModifyTarget(calculatedModifiedTargetValues, oldLadderDetails);
+
       await create_user_activity(
         `${orderDetails.order_stock_name} Sell Order Executed.`,
         order.userId,
@@ -9840,6 +9856,22 @@ const updateLadderDetailsForAddCashOrWithdrawCash = async (calculatedAddCashValu
     lad_cash_needed: convertToCurrency(calculatedAddCashValues.newCashNeeded),
     lad_initial_buy_price: convertToCurrency(calculatedAddCashValues.newInitialBuyPrice),
     target_price_multiplier: calculatedAddCashValues.k,
+  }
+  await dd_ladders_implementation.update(updateObj, { where: { lad_id: ladderDetails.lad_id } });
+  const newLadderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true });
+  return newLadderDetails;
+}
+
+const updateLadderDetailsForModifyTarget = async (calculatedModifiedTargetValues, ladderDetails) => {
+  const updateObj = {
+    lad_initial_buy_quantity: convertToUnits(calculatedModifiedTargetValues.newInitialBuyQuantity),
+    lad_default_buy_sell_quantity: convertToUnits(calculatedModifiedTargetValues.newOrderSize),
+    lad_target_price: convertToCurrency(calculatedModifiedTargetValues.newTargetPrice),
+    lad_num_of_steps_above: convertToCurrency(calculatedModifiedTargetValues.newNumberOfStepsAbove),
+    lad_num_of_steps_below: convertToCurrency(calculatedModifiedTargetValues.newNumberOfStepsBelow),
+    lad_step_size: convertToCurrency(calculatedModifiedTargetValues.newStepSize),
+    lad_cash_needed: convertToCurrency(calculatedModifiedTargetValues.newCashNeeded),
+    target_price_multiplier: convertToCurrency(calculatedModifiedTargetValues.k),
   }
   await dd_ladders_implementation.update(updateObj, { where: { lad_id: ladderDetails.lad_id } });
   const newLadderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true });

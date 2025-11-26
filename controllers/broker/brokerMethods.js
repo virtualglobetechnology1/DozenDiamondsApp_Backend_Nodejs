@@ -12,6 +12,7 @@ const { convertToUnits, convertToCurrency } = require('../reuse/conversion');
 const { dd_positions } = require('../../models/position/positionModels');
 const { dd_broker } = require('../../models/broker/brokerModel');
 const { dd_brokerage_and_taxes } = require('../../models/brokerageAndTaxes/brokerageAndTaxes');
+const { create_user_activity } = require('../activity/activityMethods');
 // const { placeSimulateOrder } = require('../../simulated-broker-apis/simulated-broker-operations');
 // const { dd_ticker_list } = require('../../../models/symbolModels/symbolModel');
 // const { angelOneIndividualOrderStatus } = require('../brokerApis/angelOneApis/angelOneMethods');
