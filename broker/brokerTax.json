@@ -22,5 +22,34 @@
           "GST": 18,
           "Stamp_Duty":0.015
 
+    }, 
+
+    
+    "Zerodha": {
+        "Transaction_Charges": {
+            "NSE": 0.00325,
+            "BSE": 0.00325
+        },
+        "ST": 0.1,
+        "IPFT": 0.0001,
+        "GST": 18,
+        "Stamp_Duty": 0.015,
+        "SEBI_Chargers": 0.00001,
+        "Clearing_Charges": 0
+    },
+
+        "Shoonya": {
+        "Transaction_Charges": {
+            "NSE": 0,
+            "BSE": 0
+        },
+        "ST": 0.1,
+        "IPFT": 0.0001,
+        "GST": 18,
+        "Stamp_Duty": 0.015,
+        "SEBI_Chargers": 0.00001,
+        "Clearing_Charges": 0
     }
+
 }
+

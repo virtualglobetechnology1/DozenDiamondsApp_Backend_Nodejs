@@ -491,6 +491,8 @@ const sendOrderExecutionNotification = async (orderObject, userId) => {
   }
 };
 
+//central ...
+
 
 const executeOrderForRealTrading = async (
     orderObject,
@@ -523,7 +525,7 @@ const executeOrderForRealTrading = async (
             orderObject.order_ladder_id, { raw: true }
         );
 
-        let brokerOrderDetails = await realTradingBroker(order);
+        let brokerOrderDetails = await realTradingBroker(order); //change here 
 
         console.log("brokerOrderDetails", brokerOrderDetails);
 
