@@ -406,6 +406,8 @@ function adjustOrderPrice(orderObject) {
 
   return orderObject;
 }
+// reason :-  ladder ko  deactive ladder ,  again activbe , crate all oall  order
+
 
 const handlePlaceOrderResponse = async (responseData, orderObject) => {
     if (responseData?.message == "SUCCESS" && orderObject) {

@@ -2,6 +2,7 @@
 const express = require("express");
 const positionRoutes = require("./positionRoutes");
 const selectedStockRouter = require("./selectedStocksRouter");
+
 const ladderRouter = require("./ladderRoutes");
 const temporaryRouter = require("./temporaryRoutes");
 const orderRouter = require("./orderRoutes");
@@ -23,6 +24,8 @@ const dhanHqRouter = require("./dhanHqRoutes.js");
 const iciciBreezeRouter = require("./iciciRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
 const sharkhanRouter = require("./sharkhanRoutes.js");
+const shoonyaRouter = require("./shoonyaRoutes.js")
+const profitMartRouter=require("./profitmartRoutes.js")
 const analyticsRoutes = require("./analyticsRoutes.js");
 const websocketRouter = require("./websocketRoutes.js");
 const smcRouter = require("./smcRoutes.js");
@@ -63,6 +66,8 @@ router.use("/", healthRouter);
 //broker apis
 // <<<<<<< chaitanya
 router.use("/", angelOneRouter);
+router.use("/", shoonyaRouter);
+router.use("/", profitMartRouter);
 router.use("/", upstocksRouter);
 router.use("/", iiflRouter);
 router.use("/", kotakNeoRouter);
