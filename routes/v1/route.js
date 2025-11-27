@@ -50,6 +50,7 @@ const { verifyUserToken } = require("../../middleware/authLoginMiddleware.js");
 const contactSupportRouter = require("./contactSupportRoutes.js");
 const { getRazorpayPlans, initiateRazorpayOrder, verifyRazorpayPayment } = require("../../controllers/subscription/subscription.js");
 const subscriptionRoutes = require("./subscriptionRoutes.js");
+const { reminderRouter } = require("./reminderRoutes.js");
 
 const router = express.Router();
 router.use("/", historicalDataRoutes);
@@ -112,6 +113,7 @@ router.use("/", searchRouter);
 router.use("/", adminRouter);
 // contains verification token
 router.use("/user", verifyUserToken, isAuthenticated);
+router.use("/", reminderRouter)
 router.use("/", contactSupportRouter);
 router.use("/", userSettingRouter);
 router.use("/", accountRouter);

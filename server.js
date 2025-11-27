@@ -124,6 +124,7 @@ const {
 } = require("./controllers/cronScheduler/updateTickerListDB");
 const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
 const { razorpayWebhook } = require("./controllers/subscription/subscription");
+const { startEnqueuer } = require("./services/reminder/reminderEnqueuer");
 
 app.use(express.json());
 
@@ -135,9 +136,9 @@ function validateWebhookSignature(payload, signature, secret) {
   return expectedSignature === signature;
 }
 const rawBodySaver = (req, res, buf) => {
-    if (buf && buf.length) {
-        req.rawBody = buf.toString('utf8');
-    }
+  if (buf && buf.length) {
+    req.rawBody = buf.toString('utf8');
+  }
 }
 app.post('/razorpay/webhook', express.raw({ type: 'application/json', verify: rawBodySaver }), razorpayWebhook);
 // app.post("/razorpay/webhook", async (req, res) => {
@@ -392,6 +393,8 @@ cron.schedule("* 10 * * *", runSubscriptionExpiryNotification, {
   timezone: "Asia/Kolkata",
 });
 
+startEnqueuer()
+
 notificationQueue.process("notification", async (job) => {
   try {
     const jobId = job.id;
@@ -404,8 +407,8 @@ notificationQueue.process("notification", async (job) => {
 
 subscribeExpiryQueue.process("expire-subscribe", async (job) => {
   const { reg_id } = job.data;
-   await handleSubscriptionExpiryNotification(reg_id);
-  
+  await handleSubscriptionExpiryNotification(reg_id);
+
 });
 
 subscribeQueue.process(async (job) => {
