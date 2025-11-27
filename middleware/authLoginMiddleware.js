@@ -39,7 +39,7 @@ const verifyUserToken = async (req, res, next) => {
       where: {
         reg_id: userId,
       },
-    });
+    });   
     if (!user) {
       return res.status(403).json({
         status: false,

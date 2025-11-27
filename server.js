@@ -91,6 +91,27 @@ const {
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { awsHealth } = require("./controllers/health/healthController");
 
+
+
+
+
+
+async function startShoonyaWebSocket(userId) {
+  try {
+    // 1. Get broker instance from factory
+    const broker = BrokerFactory.getBrokerInstance("SHOONYA", userId);
+
+    // 2. Call the WebSocket method defined in ShoonyaBroker
+    await broker.webSocketOrderStatus(userId);
+
+    console.log(`✅ Shoonya WebSocket started successfully for user: ${userId}`);
+  } catch (error) {
+    console.error(`❌ Failed to start Shoonya WebSocket for user ${userId}:`, error);
+  }
+}
+
+
+
 const port = process.env.PORT || 3000;
 
 const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
@@ -123,6 +144,8 @@ const {
   scheduleUpdateOfTickerListInDBCron,
 } = require("./controllers/cronScheduler/updateTickerListDB");
 const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
+const { shoonyaWebsocketOrderStatus } = require("./controllers/websocket/shoonyaWebsocket/brokerWebSocketController");
+const BrokerFactory = require("./broker/brokerFactory");
 
 app.use(express.json());
 
@@ -539,7 +562,7 @@ app.set("view engine", "ejs");
 app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
-
+//shoonyaWebsocketOrderStatus(8260)
 cronJobs();
 // initializeFunctionsForRealTradingWhenServerRestart();
 initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
@@ -567,7 +590,7 @@ server.on("upgrade", (request, socket, head) => {
 });
 // scheduleUpdateOfTickerListInDBCron();
 refreshSmartApiToken();
-
+// setTimeout(() => startShoonyaWebSocket("8260"), 5000);
 server.listen(port, "0.0.0.0", function () {
   console.log(`Node app is running on ${port}`);
 });
