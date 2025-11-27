@@ -22,6 +22,7 @@ const {
   dd_registrations,
   dd_user_configurations,
 } = require("../../util/associations");
+const { dd_selected_stocks } = require("../../models/stock/selectedStocksModel");
 const {
   getLadderCreationTickers,
 } = require("../selectedStocks/selectedStockMethods");
@@ -2313,6 +2314,34 @@ const mergeLadders = async (req, res) => {
       res
     );
     return errorResponse(res, error, req.url);
+  }
+};
+
+const reorderSelectedStocks = async (req, res) => {
+  const userId = convertToUnits(req.userId);
+  const tradingMode = req.current_trading_mode;
+  const { reordered_stocks_ids } = req.body;
+
+  if (!Array.isArray(reordered_stocks_ids) || reordered_stocks_ids.length === 0) {
+    return res.status(400).json({ error: "orderedIds must be a non-empty array" });
+  }
+
+  try {
+    await sequelizeInstance.transaction(async (t) => {
+      await Promise.all(
+        reordered_stocks_ids.map((ss_ticker_id, index) =>
+          dd_selected_stocks.update(
+            { sort_order: index + 1 },
+            { where: { ss_ticker_id ,ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false , trading_mode:tradingMode }, transaction: t }
+          )
+        )
+      );
+    });
+
+    return res.json({ message: "Selected stocks reordered successfully" });
+  } catch (error) {
+    console.error("Error reordering stocks:", error);
+    return res.status(500).json({ error: "Failed to reorder selected stocks" });
   }
 };
 
@@ -4973,5 +5002,6 @@ module.exports = {
   putCashEmptyLadder,
   resetLadder,
   recreateLadderForIndividualUser,
-  recreateLadderForAllUser
+  recreateLadderForAllUser,
+  reorderSelectedStocks
 };
