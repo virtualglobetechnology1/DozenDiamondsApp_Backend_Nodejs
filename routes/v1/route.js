@@ -22,7 +22,6 @@ const iiflRouter = require("./iiflRoutes.js");
 const kotakNeoRouter = require("./kotakNeoRoutes.js");
 const dhanHqRouter = require("./dhanHqRoutes.js");
 const iciciBreezeRouter = require("./iciciRoutes.js");
-const subscriptionRouter = require("./subscriptionRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
 const sharkhanRouter = require("./sharkhanRoutes.js");
 const shoonyaRouter = require("./shoonyaRoutes.js")
@@ -52,6 +51,9 @@ const profileRouter = require("./profileRoutes.js");
 const { isAuthenticated } = require("../../controllers/authentication.js");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware.js");
 const contactSupportRouter = require("./contactSupportRoutes.js");
+const { getRazorpayPlans, initiateRazorpayOrder, verifyRazorpayPayment } = require("../../controllers/subscription/subscription.js");
+const subscriptionRoutes = require("./subscriptionRoutes.js");
+const { reminderRouter } = require("./reminderRoutes.js");
 
 const router = express.Router();
 router.use("/", historicalDataRoutes);
@@ -116,6 +118,7 @@ router.use("/", searchRouter);
 router.use("/", adminRouter);
 // contains verification token
 router.use("/user", verifyUserToken, isAuthenticated);
+router.use("/", reminderRouter)
 router.use("/", contactSupportRouter);
 router.use("/", userSettingRouter);
 router.use("/", accountRouter);
@@ -125,8 +128,13 @@ router.use("/", ladderRouter);
 router.use("/", selectedStockRouter);
 router.use("/", userStockInUsedRouter);
 router.use("/", watchListRouter);
-router.use("/", subscriptionRouter);
+router.use("/", subscriptionRoutes);
+router.get("/user/subscription/plans", getRazorpayPlans);
+router.post("/user/subscription/create-order", initiateRazorpayOrder);
+router.post("/user/subscription/verify-payment", verifyRazorpayPayment);
 
+
+// https://dqwh49qv-3000.inc1.devtunnels.ms/api/v1/user/subscription/plans
 router.use("/", latestPriceRouter);
 
 router.use("/", orderRouter);

@@ -16,6 +16,7 @@ const { dd_orders } = require("./models/order/orderModel");
 const TradingService = require("./broker/tradingService");
 const { cancelOrderAndOrderTradesDueToSubscription } = require("./controllers/brokerApis/angelOneApis/angelOneMethods");
 const { NotFoundError } = require("./controllers/errorhandler/responseHandler");
+const { REDIS_STOCK_QUEUE_NAME } = require("./helpers/constants/queueContant");
 
 const redis = new Redis(redisOptions);
 
@@ -32,6 +33,14 @@ const userQueueName = `${process.env.REDIS_userid_QUEUE_NAME}`;
 const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
 
 const gradedLogicQueueName = `${process.env.REDIS_GRADED_LOGIC_QUEUE_NAME}`;
+
+const reminderQueueName = `${process.env.REDIS_REMINDER_QUEUE_NAME}`;
+
+const stockQueueName = `${REDIS_STOCK_QUEUE_NAME}`;
+
+const reminderQueue = new Queue(reminderQueueName, {
+  redis: redisOptions,
+})
 
 const orderQueue = new Queue(queueName, {
   redis: redisOptions,
@@ -58,6 +67,10 @@ const webinarOtpQueue = new Queue(webinarOtpQueueName, {
 });
 
 const gradedLogicQueue = new Queue(gradedLogicQueueName, {
+  redis: redisOptions,
+});
+
+const realtimeStockQueue = new Queue(stockQueueName, {
   redis: redisOptions,
 });
 
@@ -192,7 +205,7 @@ const getNotificationFromRedis = async (userId) => {
 const CancelRealOrderDueToSubscription = async (userId) => {
   try {
     console.log("CancelRealOrderDueToSubscription called for userId:", userId);
-    
+
     const ordersToCancel = await dd_orders.findAll({
       where: {
         order_user_id: userId,
@@ -216,7 +229,7 @@ const CancelRealOrderDueToSubscription = async (userId) => {
 
         const traTradingService = new TradingService(user);
 
-         if (order.broker_gtt_id) {
+        if (order.broker_gtt_id) {
           const cancelGttOrderResponse = await traTradingService.cancelGttOrder(order);
           if (cancelGttOrderResponse?.status === true) {
             await cancelOrderAndOrderTradesDueToSubscription(order.order_id);
@@ -256,20 +269,21 @@ const handleSubscriptionExpiryNotification = async (reg_id) => {
     console.log(`Processing subscription expiry for user: ${reg_id}`);
 
     await dd_user_configurations.update(
-      { user_subscription_verified: "EXPIRED" 
+      {
+        user_subscription_verified: "EXPIRED"
         // trading_mode:"REAL"
-         },
+      },
       { where: { reg_id } }
     );
 
     await dd_user_subscribed_plans.update(
-      {status: "EXPIRED" },
+      { status: "EXPIRED" },
       { where: { reg_id } }
     )
 
     const user = await dd_registrations.findOne({
       where: { reg_id },
-      attributes: ["reg_email", "reg_id","reg_username", "reg_mobile"],
+      attributes: ["reg_email", "reg_id", "reg_username", "reg_mobile"],
     });
 
     if (!user) {
@@ -325,16 +339,19 @@ const handleSubscriptionExpiryNotification = async (reg_id) => {
     // });
 
     // console.log("✅ Notification sent to user:", isEmailSent);
-    const updateLadder =  await dd_ladders_implementation.update(
+    const updateLadder = await dd_ladders_implementation.update(
       { lad_status: "INACTIVE" },
-      { where: { lad_user_id: user?.reg_id, lad_deleted: 0, isDeleteLadImp: 0 ,
+      {
+        where: {
+          lad_user_id: user?.reg_id, lad_deleted: 0, isDeleteLadImp: 0,
           // lad_trading_mode:"REAL" 
-        } }
+        }
+      }
     )
     console.log("Ladder updated:", updateLadder);
 
-    await CancelRealOrderDueToSubscription(user?.reg_id );
-   
+    await CancelRealOrderDueToSubscription(user?.reg_id);
+
 
   } catch (error) {
     console.error(`❌ Error processing subscription expiry for user ${reg_id}:`, error);
@@ -388,9 +405,27 @@ const getAddCashValue = async (addCashKey) => {
   return parsedValue;
 };
 
+const setModifyTargetValue = async (modifyTargetKey, modifyTargetPrice) => {
+  const data = JSON.stringify({ modifyTargetPrice });
+  await redis.hset('MODIFY_TARGET', modifyTargetKey, data);
+  console.log(`Set ${modifyTargetKey} : ${modifyTargetPrice}`);
+};
+
+
+const getModifyTargetValue = async (modifyTargetKey) => {
+  const value = await redis.hget('MODIFY_TARGET', modifyTargetKey);
+  const parsedValue = JSON.parse(value);
+  console.log(`Get ${modifyTargetKey} : ${parsedValue}`);
+  return parsedValue;
+};
+
 const deleteAddCashValue = async (addCashKey) => {
   await redis.hdel('ADD_CASH', addCashKey);
   console.log(`Deleted ${addCashKey} from ADD_CASH`);
+};
+const deleteModifyTargetValue = async (modifyTargetKey) => {
+  await redis.hdel('MODIFY_TARGET', modifyTargetKey);
+  console.log(`Deleted ${modifyTargetKey} from MODIFY_TARGET`);
 };
 
 const setWithdrawCashValue = async (withdrawCashKey, cashWithdraw, cashToBeReturned) => {
@@ -416,6 +451,7 @@ const deleteWithdrawCashValue = async (withdrawCashKey) => {
 
 
 module.exports = {
+  redis,
   orderQueue,
   gradedLogicQueue,
   subscribeQueue,
@@ -423,6 +459,7 @@ module.exports = {
   subscribeExpiryQueue,
   userQueue,
   webinarOtpQueue,
+  reminderQueue,
   getOrderFromRedis,
   getGradedOrderFromRedis,
   getOtpFromRedis,
@@ -436,5 +473,9 @@ module.exports = {
   deleteAddCashValue,
   setWithdrawCashValue,
   getWithdrawCashValue,
-  deleteWithdrawCashValue
+  deleteWithdrawCashValue,
+  realtimeStockQueue,
+  setModifyTargetValue,
+  getModifyTargetValue,
+  deleteModifyTargetValue
 };

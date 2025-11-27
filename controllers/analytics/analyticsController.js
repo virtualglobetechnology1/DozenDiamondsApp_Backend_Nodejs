@@ -40,8 +40,6 @@ const getProfitVsPriceOrders = async (req, res) => {
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
     const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -134,9 +132,7 @@ const getExtraCashVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -235,9 +231,7 @@ const getAverageCostVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -347,9 +341,7 @@ const getAverageCostVsNumberOfStocks = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -453,9 +445,7 @@ const getPriceVsValue = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -553,9 +543,7 @@ const getPriceVsLaddersValue = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -702,9 +690,7 @@ const getDifferentialSellingPriceVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -808,9 +794,7 @@ const getUnsettledClosedBuys = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -964,9 +948,7 @@ const getSettledClosedBuys = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -1127,9 +1109,7 @@ const getUnsettledRecentBuys = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -1288,9 +1268,7 @@ const getSettledRecentBuys = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -1458,9 +1436,7 @@ const getAllTrade = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -1559,9 +1535,7 @@ const getAlphaVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     let orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -1670,9 +1644,7 @@ const getAlphaGainVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     let orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -1857,9 +1829,7 @@ const downloadProfitVsPriceCsv = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -1982,9 +1952,7 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -2020,7 +1988,6 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
       );
     }
 
-    let cumulative_cash_gain = 0;
     let cumulative_units = 0;
 
     const responseData = filteredOrders.map((order, index) => {
@@ -2032,13 +1999,7 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
       const price = convertToCurrency(order.order_open_price);
       console.log("here is the price for download ", price);
 
-      cumulative_cash_gain += parseFloat(orderCashGain);
       cumulative_units += orderUnits;
-      console.log(
-        "here is the price for cumulative_cash_gain ",
-        cumulative_cash_gain
-      );
-      console.log("here is the price for cumulative_units ", cumulative_units);
       return {
         trade_number: index + 1,
         stock_name: order.order_stock_name,
@@ -2046,10 +2007,7 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
         execution_price: convertToCurrency(order.order_execution_price),
         Units: orderUnits,
         type: order.order_type,
-        "cash gain": orderCashGain,
-        cumulative_cash_gain: cumulative_cash_gain,
         cumulative_units: cumulative_units,
-        profit: cumulative_cash_gain + price * cumulative_units,
       };
     });
 
@@ -2059,17 +2017,16 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
         stock_name: stock_name,
         Units: cumulativeClosedUnits,
         type: "Cumulative",
-        "cash gain": cumulativeCashGain,
       });
     }
     const finalResult = responseData;
-    const csv_name = "No. of Stock Vs Price";
+    const csv_name = "Number of Stock Vs Price";
     await customCsvFunction(finalResult, user_id, csv_name, res);
 
     return successResponse(
       res,
       200,
-      "The No. of stock vs price CSV file has been generated and sent to your email.",
+      "The Number of stock vs Price CSV file has been generated and sent to your email.",
       {
         success: {
           description: "Graph data fetched successfully",
@@ -2083,7 +2040,7 @@ const downloadNoOfStockVsPriceCsv = async (req, res) => {
       new InternalServerError(
         error.message,
         500,
-        "An unexpected error occurred while profit vs price CSV file graph data."
+        "An unexpected error occurred while Number of Stock vs Price CSV file graph data."
       ),
       req.url
     );
@@ -2107,9 +2064,7 @@ const downloadExtraCashVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -2203,9 +2158,7 @@ const downloadAverageCostVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -2322,9 +2275,7 @@ const downloadAverageCostVsNumberOfStocks = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -2434,9 +2385,7 @@ const downloadPriceVsValue = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const previousOrders = await getPreviousOrderByStartDate(
       start,
@@ -2538,9 +2487,7 @@ const downloadNumberOfStocksVsValue = async (req, res) => {
     const end = new Date(endDate);
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
@@ -2636,9 +2583,7 @@ const downloadPriceVsLaddersValue = async (req, res) => {
     const end = new Date(endDate);
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
     const previousOrders = await getPreviousOrderByStartDate(
       start,
       stock_name,
@@ -2780,9 +2725,7 @@ const downloadDifferentialSellingPriceVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -2891,9 +2834,7 @@ const downloadUnsettledClosedBuys = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -3030,9 +2971,7 @@ const downloadSettledClosedBuys = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -3166,10 +3105,7 @@ const downloadUnsettledRecentBuys = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
-
+    const currentDate = moment(moment().format());
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
       start,
@@ -3329,9 +3265,7 @@ const downloadSettledRecentBuys = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -3476,9 +3410,7 @@ const downloadAllTrade = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     const orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -3567,9 +3499,7 @@ const downloadPriceVsAlpha = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     let orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,
@@ -3687,9 +3617,7 @@ const downloadAlphaGainVsPrice = async (req, res) => {
 
     const momentEndDate = moment(endDate, "YYYY-MM-DD").format("YYYY-MM-DD");
     const today = moment(new Date(), "YYYY-MM-DD").format("YYYY-MM-DD");
-    const currentDate = moment(moment().format())
-      .subtract(5, "hour")
-      .subtract(30, "minute");
+    const currentDate = moment(moment().format());
 
     let orderDetails = await getFilteredOrderFromStartDateToEndDate(
       today,

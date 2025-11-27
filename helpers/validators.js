@@ -3,8 +3,8 @@ const { dd_registrations } = require('../util/associations');
 const { isEmptyOrSpaces } = require("./generalHelper");
 const phoneUtil =
     require("google-libphonenumber").PhoneNumberUtil.getInstance();
-const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const emailRxforlst2Char = /\@[^.]{2,}\./;
+const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]{2,}\.[a-zA-Z]{2,}$/;
+
 const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[A-Z])(?=.*[!@#$%^&*()\-_=+{};:,<.>]).{8,}$/;
 const passRegexLwChar = /^(?=.*[a-z])/;
 const passRegexUpChar = /^(?=.*[A-Z])/;
@@ -39,7 +39,7 @@ const validatePassword = (password) => {
 };
 
 const validateEmail = (emailId) => {
-    if (!emailRegex.test(emailId) || !emailRxforlst2Char.test(emailId)) {
+    if (!emailRegex.test(emailId)) {
         return { message: "Invalid email format." };
     }
     return null;

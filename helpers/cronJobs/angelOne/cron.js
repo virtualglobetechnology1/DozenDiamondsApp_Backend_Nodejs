@@ -1,8 +1,22 @@
 const node_cron = require("node-cron");
 const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
-const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers,fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable, fillDataInAngelOneUserRMSLimit } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { angelOneBrokerageCalculator } = require("../../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
 module.exports = {
+  cronSchedulerToGetNewTokenAngelOne: async () => {
+    try {
+      console.log("In cronSchedulerToGetNewTokenAngelOne scheduler");
+      node_cron.schedule("30 8 * * *", async () => {
+        console.log("Running daily angel one login of users");
+        await checkAngelOneLoginForUsers();
+      }, {
+        timezone: "Asia/Kolkata",
+      });
+    } catch (err) {
+      console.log("err in cronSchedulerToGetNewTokenAngelOne", err);
+    }
+  },
   cronSchedulerToPlaceOrder: async () => {
     try {
       console.log("In cronSchedulerToPlaceOrder scheduler");
@@ -31,6 +45,23 @@ module.exports = {
     }
   },
 
+  cronSchedulerToGetAngelOneRawOrderBook: async () => {
+    try {
+      console.log("In cronSchedulerToGetAngelOneRawOrderBook scheduler");
+
+      node_cron.schedule("30 11,13,16 * * *", async () => {
+        console.log("Running scheduled market message task...");
+        await fillDataInAngelOneRawOrderBookTable();
+        await fillDataInAngelOneRawTradeBookTable();
+        await angelOneBrokerageCalculator(1099);
+        await fillDataInAngelOneUserRMSLimit();
+      }, {
+        timezone: "Asia/Kolkata"
+      });
+    } catch (err) {
+      console.log("err in cronSchedulerToPlaceOrder", err);
+    }
+  },
   cronSchedulerRunsEvery15Minutes: async () => {
     try {
       node_cron.schedule(

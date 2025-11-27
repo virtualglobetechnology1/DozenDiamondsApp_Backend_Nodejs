@@ -1,5 +1,5 @@
 const TradingService = require("../../broker/tradingService");
-const { orderQueue } = require("../../checkQueue");
+const { orderQueue, getAddCashValue, deleteAddCashValue, getWithdrawCashValue, deleteWithdrawCashValue, getModifyTargetValue } = require("../../checkQueue");
 const { FOMO_TIME_IN_MINUTES } = require("../../helpers/constants/queueContant");
 const {
   dd_ladders_implementation,
@@ -9,6 +9,7 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { sequelizeInstance } = require("../../util/database");
 const { calculateCashNeededForCurrentOrder } = require("../calculations/calculations");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
+const { executePartialBuyOrder, executePartialSellOrder, updateLadderParametersForFomoModifyTarget } = require("../order/fomoOrderMethods");
 const {
   createOrder,
   fetchAllOpenOrder,
@@ -329,4 +330,265 @@ const fomoInitialBuyCashAlgo = async (
   }
 };
 
-module.exports = { fomoInitialBuyCash };
+const fomoAddCashOrWithdrawCash = async (order) => {
+  try {
+
+    let currentPrice;
+    if (order.order_trading_mode == "SIMULATION-PAPER") {
+      currentPrice = await getUserSimulatedPrice(order.order_ticker_id, order.order_user_id);
+    } else {
+      const tickerDetails = { tickerId: order.order_ticker_id, ticker: order.order_stock_name, exchange: order.order_exchange }
+      currentPrice = await getLatestStockPrice(tickerDetails);
+    }
+
+    if (!currentPrice) {
+      throw new Error(
+        "❌ Current price not found for the given ticker and exchange."
+      );
+    }
+
+    let price = null;
+    if (order.order_trading_mode === "SIMULATION-PAPER") {
+      price = currentPrice;
+    }
+    else if (order.order_trading_mode === "REALTIME-PAPER") {
+      price = currentPrice;
+    }
+    else if (order.order_trading_mode === "REAL") {
+      try {
+        const user = { broker: "AngelOne", userId: order.order_user_id }
+        const tradingService = new TradingService(user);
+        const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
+        price = ltp_data.ltp;
+      } catch (error) {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+        console.log("error while fetching latest_price from angelOne latest price", error);
+      }
+    }
+
+    if (order.order_follow_up == "ADD_CASH") {
+      const differenceBetweenOrderPriceAndCurrentPrice =
+        convertToCurrency(price) - convertToCurrency(order.order_open_price);
+
+      if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
+        const ladderParameters = await dd_ladders_implementation.findOne({
+          attributes: ["lad_id", "lad_initial_buy_executed", "lad_step_size", "lad_target_price", "lad_cash_allocated"],
+          where: { lad_id: order.order_ladder_id },
+          raw: true,
+        });
+        const { lad_step_size } = ladderParameters;
+
+        const stepMultipler = Math.ceil(
+          differenceBetweenOrderPriceAndCurrentPrice / lad_step_size
+        );
+
+        if (stepMultipler > 0) {
+          const newInitialBuyPrice = convertToCurrency(order.order_open_price) + lad_step_size * stepMultipler;
+          const addCashKey = `addCash-${order.order_ladder_id}`;
+          const value = await getAddCashValue(addCashKey);
+          await deleteAddCashValue(addCashKey);
+
+          await executePartialBuyOrder(
+            convertToCurrency(value.cashAdded),
+            ladderParameters.lad_id,
+            order.order_user_id,
+            convertToCurrency(newInitialBuyPrice),
+          );
+        }
+        else {
+          await orderQueue.add(order, {
+            delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+            removeOnComplete: true,
+          });
+        }
+      }
+      else {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+      }
+    } else if (order.order_follow_up == "WITHDRAW_CASH") {
+      const differenceBetweenOrderPriceAndCurrentPrice =
+        convertToCurrency(order.order_open_price) - convertToCurrency(price);
+      console.log("differenceBetweenOrderPriceAndCurrentPrice", differenceBetweenOrderPriceAndCurrentPrice);
+
+      if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
+        const ladderParameters = await dd_ladders_implementation.findOne({
+          attributes: ["lad_id", "lad_initial_buy_executed", "lad_step_size", "lad_target_price", "lad_cash_allocated"],
+          where: { lad_id: order.order_ladder_id },
+          raw: true,
+        });
+        const { lad_step_size } = ladderParameters;
+
+        const stepMultipler = Math.ceil(
+          differenceBetweenOrderPriceAndCurrentPrice / lad_step_size
+        );
+
+        if (stepMultipler > 0) {
+          const newInitialBuyPrice = convertToCurrency(order.order_open_price) - lad_step_size * stepMultipler;
+          console.log("newInitialBuyPrice", newInitialBuyPrice);
+
+          const withdrawCashKey = `withdrawCash-${order.order_ladder_id}`;
+          const value = await getWithdrawCashValue(withdrawCashKey);
+          console.log("value", value.cashWithdraw);
+
+          await deleteWithdrawCashValue(withdrawCashKey);
+
+          await executePartialSellOrder(
+            convertToCurrency(value.cashWithdraw),
+            ladderParameters.lad_id,
+            order.order_user_id,
+            convertToCurrency(newInitialBuyPrice),
+          );
+        }
+        else {
+          await orderQueue.add(order, {
+            delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+            removeOnComplete: true,
+          });
+        }
+      }
+      else {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+      }
+    }
+
+  } catch (error) {
+    throw error;
+  }
+};
+
+const fomoModifyTarget = async (order) => {
+  try {
+    let currentPrice;
+    if (order.order_trading_mode == "SIMULATION-PAPER") {
+      currentPrice = await getUserSimulatedPrice(order.order_ticker_id, order.order_user_id);
+    } else {
+      const tickerDetails = { tickerId: order.order_ticker_id, ticker: order.order_stock_name, exchange: order.order_exchange }
+      currentPrice = await getLatestStockPrice(tickerDetails);
+    }
+
+    if (!currentPrice) {
+      throw new Error(
+        "❌ Current price not found for the given ticker and exchange."
+      );
+    }
+
+    let price = null;
+    if (order.order_trading_mode === "SIMULATION-PAPER") {
+      price = currentPrice;
+    }
+    else if (order.order_trading_mode === "REALTIME-PAPER") {
+      price = currentPrice;
+    }
+    else if (order.order_trading_mode === "REAL") {
+      try {
+        const user = { broker: "AngelOne", userId: order.order_user_id }
+        const tradingService = new TradingService(user);
+        const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
+        price = ltp_data.ltp;
+      } catch (error) {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+        console.log("error while fetching latest_price from angelOne latest price", error);
+      }
+    }
+
+    if (order.order_follow_up == "MODIFY_TARGET" && order.order_type == "BUY") {
+      const differenceBetweenOrderPriceAndCurrentPrice =
+        convertToCurrency(price) - convertToCurrency(order.order_open_price);
+
+      if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
+        const ladderParameters = await dd_ladders_implementation.findOne({
+          attributes: ["lad_id", "lad_initial_buy_executed", "lad_step_size", "lad_target_price", "lad_cash_allocated"],
+          where: { lad_id: order.order_ladder_id },
+          raw: true,
+        });
+        const { lad_step_size } = ladderParameters;
+
+        const stepMultipler = Math.ceil(
+          differenceBetweenOrderPriceAndCurrentPrice / lad_step_size
+        );
+
+        if (stepMultipler > 0) {
+          const newInitialBuyPrice = convertToCurrency(order.order_open_price) + lad_step_size * stepMultipler;
+          const modifyTargetKey = `modifyTarget-${ladderParameters.lad_id}`;
+          const value = await getModifyTargetValue(modifyTargetKey);
+
+          await updateLadderParametersForFomoModifyTarget(
+            ladderParameters.lad_id,
+            convertToCurrency(value.modifyTargetPrice),
+            convertToCurrency(newInitialBuyPrice),
+          );
+        }
+        else {
+          await orderQueue.add(order, {
+            delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+            removeOnComplete: true,
+          });
+        }
+      }
+      else {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+      }
+    } else if (order.order_follow_up == "MODIFY_TARGET" && order.order_type == "SELL") {
+      const differenceBetweenOrderPriceAndCurrentPrice =
+        convertToCurrency(order.order_open_price) - convertToCurrency(price);
+      console.log("differenceBetweenOrderPriceAndCurrentPrice", differenceBetweenOrderPriceAndCurrentPrice);
+
+      if (differenceBetweenOrderPriceAndCurrentPrice > 0) {
+        const ladderParameters = await dd_ladders_implementation.findOne({
+          attributes: ["lad_id", "lad_initial_buy_executed", "lad_step_size", "lad_target_price", "lad_cash_allocated"],
+          where: { lad_id: order.order_ladder_id },
+          raw: true,
+        });
+        const { lad_step_size } = ladderParameters;
+
+        const stepMultipler = Math.ceil(
+          differenceBetweenOrderPriceAndCurrentPrice / lad_step_size
+        );
+
+        if (stepMultipler > 0) {
+          const newInitialBuyPrice = convertToCurrency(order.order_open_price) - lad_step_size * stepMultipler;
+          const modifyTargetKey = `modifyTarget-${ladderParameters.lad_id}`;
+          const value = await getModifyTargetValue(modifyTargetKey);
+
+          await updateLadderParametersForFomoModifyTarget(
+            ladderParameters.lad_id,
+            convertToCurrency(value.modifyTargetPrice),
+            convertToCurrency(newInitialBuyPrice),
+          );
+        }
+        else {
+          await orderQueue.add(order, {
+            delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+            removeOnComplete: true,
+          });
+        }
+      }
+      else {
+        await orderQueue.add(order, {
+          delay: 1000 * 60 * FOMO_TIME_IN_MINUTES,
+          removeOnComplete: true,
+        });
+      }
+    }
+
+  } catch (error) {
+    throw error;
+  }
+};
+
+module.exports = { fomoInitialBuyCash, fomoAddCashOrWithdrawCash, fomoModifyTarget };

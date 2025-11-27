@@ -34,7 +34,7 @@ const { Sequelize, Op } = require("sequelize");
 const TradingService = require("../../broker/tradingService");
 const { getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 
-const { formatDate } = require("../../util/date.js");
+const { formatDateToISOString } = require("../../util/date.js");
 
 /**
  * Fetch all unsettled trades for the logged-in user.
@@ -112,8 +112,8 @@ const fetchAllUnsettledTradesPostMethod = async (req, res) => {
           order_follow_up: orders[0]?.order_follow_up ?? null,
           active_orders_count: orders.length,
           current_price: `${price}`, // Fixed this line
-          createdAt: formatDate(row.createdAt),
-          updatedAt: formatDate(row.updatedAt),
+          createdAt: formatDateToISOString(row.createdAt),
+          updatedAt: formatDateToISOString(row.updatedAt),
         };
       })
     );
@@ -948,13 +948,13 @@ const downloadTradeCsv = async (req, res) => {
       );
     }
 
-    let emailSubject = "User-Open-Order-CSV";
-    let fileName = `${userDetails.reg_username}-Open-Order`;
+    let emailSubject = "User-Trade-CSV";
+    let fileName = `${userDetails.reg_username}-Trade`;
     let selectedTemplate = "analytics";
     let userData = {
       email: userDetails.reg_email,
       name: userDetails.reg_username,
-      message: `A CSV document is attached containing user open order records.
+      message: `A CSV document is attached containing user trade records.
                   Thank you for choosing our services. If you have any questions or require further assistance, please do
                   not hesitate to contact us.`,
     };

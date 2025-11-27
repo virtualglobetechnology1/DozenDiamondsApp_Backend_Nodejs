@@ -149,6 +149,22 @@ class TradingService {
     }
   }
 
+  async getTradeBook() {
+    try {
+      return this.broker.getTradeBook();
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async calculateBrokerageAndTaxes(brokerageParameters) {
+    try {
+      return this.broker.calculateBrokerageAndTaxes(brokerageParameters);
+    } catch (error) {
+      throw error;
+    }
+  }
+
 }
 
 module.exports = TradingService;

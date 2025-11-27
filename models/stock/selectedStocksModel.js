@@ -81,6 +81,11 @@ const dd_selected_stocks = sequelizeInstance.define('dd_selected_stocks', {
     recent_run: {
         type: DataTypes.INTEGER,
         defaultValue: 0
+    },
+    sort_order:{
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0
     }
 }, {
     tableName: 'dd_selected_stocks',

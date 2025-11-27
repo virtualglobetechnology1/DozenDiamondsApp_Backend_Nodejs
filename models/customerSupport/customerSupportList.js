@@ -25,6 +25,11 @@ const CustomerSupportList = sequelizeInstance.define(
       type: Sequelize.STRING,
       allowNull: true,
     },
+    ticket_id: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+
     created_at: {
       type: DataTypes.DATE,
       allowNull: false,

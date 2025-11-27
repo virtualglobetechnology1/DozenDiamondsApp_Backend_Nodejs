@@ -22,6 +22,7 @@ tradeRouter.post("/user/:id/trade/replicate", replicateTradeController);
 tradeRouter.post("/user/:id/trade/reduce", reduceTradeController);
 tradeRouter.get("/user/:id/trade/downloadCsv", downloadTradeCsv);
 
+
 tradeRouter.post(
   "/user/:id/unsettled-trades/fetch-all",
   validateTradingIsEnable,

@@ -545,7 +545,8 @@ const closePosition = async (req, res) => {
           true,
           sellOrderObject.order_open_price,
           cashNeededForCurrentOrder,
-          res
+          res,
+          brokerOrderDetails
         );
         console.log("at line number 3661");
         await updateLadderRelationParameters(
@@ -588,7 +589,8 @@ const closePosition = async (req, res) => {
           extraCashGenerated,
           sellOrderObject,
           totalUnsoldStockCashGain,
-          res
+          res,
+          brokerOrderDetails
         );
         console.log("at line number 3704");
         await updateAccountPerformanceParameters(

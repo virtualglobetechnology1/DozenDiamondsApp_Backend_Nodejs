@@ -16,7 +16,7 @@ const sequelizeInstance = new Sequelize(
       acquire: 60000,
       idle: 2000,
     },
-    timezone: "-05:30",
+    timezone: "+00:00",
     logging: false,
   }
 );

@@ -27,7 +27,7 @@ const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { generateSmartApiToken } = require("../cronScheduler/corn");
 const addStockInSstbl = async (req, res) => {
   try {
-    let count = 1;
+   let count = 1;
     const requestData = req.body;
     const userId = Number(req.userId);
     const tickerId = requestData.tickerId;
@@ -77,6 +77,16 @@ const addStockInSstbl = async (req, res) => {
           "Check the stock you already selected or not. or contact support for assistance.",
       });
     }
+const maxOrder = await dd_selected_stocks.max("sort_order", {
+  where: {
+    ss_reg_id: userId,
+    trading_mode: tradingMode.trading_mode,
+    isDeletedSelectedStocks: 0,
+    ss_removed: 0
+  }
+});
+// If null, start at 1
+const nextOrder = (maxOrder || 0) + 1;
 
     if (stockDetails.ticker_country == "USA") {
       await dd_selected_stocks.create({
@@ -90,6 +100,7 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
         recent_run: recentRun?.recent_run_id,
         trading_mode: tradingMode.trading_mode,
+        sort_order: nextOrder 
       });
 
       return successResponse(res, 201, "Stock added successfully.");
@@ -110,6 +121,7 @@ const addStockInSstbl = async (req, res) => {
         ss_ltp_provided_by_broker: await generateRandomPrice(1000, 6000),
         recent_run: recentRun?.recent_run_id,
         trading_mode: tradingMode.trading_mode,
+        sort_order: nextOrder 
       });
 
       return successResponse(
@@ -159,6 +171,7 @@ const addStockInSstbl = async (req, res) => {
       ss_ltp_provided_by_broker: ltpPrice,
       recent_run: recentRun?.recent_run_id,
       trading_mode: tradingMode.trading_mode,
+      sort_order: nextOrder 
     });
 
     return successResponse(

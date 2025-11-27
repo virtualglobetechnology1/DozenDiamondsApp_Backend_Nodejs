@@ -224,7 +224,7 @@ const registerUser = async (req, res) => {
   try {
     performance.mark("start");
 
-    const { firstName, lastName, password, emailId, mobileNo, fcm_token } =
+    const { firstName, lastName, password, emailId, mobileNo, fcm_token, countryOfLegalResidence, stateOfLegalResidence } =
       req.body;
 
     const fieldErrors = validateFields(req);
@@ -338,6 +338,8 @@ const registerUser = async (req, res) => {
         reg_email: emailId,
         reg_password: "",
         reg_mobile: mobileNo,
+        // country_of_legal_residence: countryOfLegalResidence,
+        // state_of_legal_residence: stateOfLegalResidence,
       },
       { transaction }
     );
@@ -1328,7 +1330,7 @@ const handleAppleAuthenication = async (req, res) => {
       const t = await sequelizeInstance.transaction()
 
       try {
-        if (payload.email.endsWith("@privaterelay.appleid.com")) {
+        if (applepayload.email.endsWith("@privaterelay.appleid.com")) {
           user = await dd_registrations.create({
             reg_username: "",
             reg_email: applepayload.email,
@@ -1503,7 +1505,7 @@ const adminLogin = async (req, res) => {
         "reg_id",
         "reg_username",
         "reg_password",
-       "reg_user_role",
+        "reg_user_role",
         "reg_email",
         "reg_account_status",
         "broker_admin",
@@ -1525,9 +1527,9 @@ const adminLogin = async (req, res) => {
         req.url
       );
     }
-    console.log("here is the user role: ",user ,"\n here is the reg_user_role: ",user.reg_user_role);
-    if(user.reg_user_role == "USER"){
-       await transaction.rollback(); // Rollback if user not found
+    console.log("here is the user role: ", user, "\n here is the reg_user_role: ", user.reg_user_role);
+    if (user.reg_user_role == "USER") {
+      await transaction.rollback(); // Rollback if user not found
       return errorResponse(
         res,
         new ForbiddenError(
@@ -1581,11 +1583,11 @@ const adminLogin = async (req, res) => {
         );
       }
     }
-  
+
     const userId = user.reg_id;
 
-    
-  
+
+
     await transaction.commit(); // <-- Commit only at the end after all actions
 
     performance.mark("end");
@@ -1598,7 +1600,7 @@ const adminLogin = async (req, res) => {
     return successResponse(res, 200, "Admin has been logged in successfully.", {
       reg_id: user.reg_id,
       reg_username: user.reg_username,
-      reg_role : user.reg_user_role,
+      reg_role: user.reg_user_role,
       reg_email: user.reg_email,
       token: accessToken,
       refres_token: refreshToken,
