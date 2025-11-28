@@ -140,9 +140,6 @@ const {
   checkLadderLimitForUser,
 } = require("./controllers/ladder/ladderMethods");
 
-const {
-  scheduleUpdateOfTickerListInDBCron,
-} = require("./controllers/cronScheduler/updateTickerListDB");
 const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
 const { shoonyaWebsocketOrderStatus } = require("./controllers/websocket/shoonyaWebsocket/brokerWebSocketController");
 const BrokerFactory = require("./broker/brokerFactory");
