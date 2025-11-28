@@ -14,7 +14,9 @@ const Reminder = sequelizeInstance.define('dd_reminders', {
     references: {
       model: 'dd_registrations',
       key: 'reg_id'
-    }
+    },
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
   },
   message: {
     type: DataTypes.STRING(500),
