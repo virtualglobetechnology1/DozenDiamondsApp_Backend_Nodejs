@@ -244,20 +244,6 @@ const resetAccountParameters = async (
       raw: true,
       transaction,
     });
-    const watchListCount = await dd_watchlist.findAll({
-      attributes: ["wl_ticker_id"],
-      where: { wl_reg_id: userId },
-      raw: true,
-      transaction,
-    });
-
-    for (let i = 0; i < watchListCount.length; i++) {
-      await decrementWatchlistCount(
-        watchListCount[i].wl_ticker_id,
-        userId,
-        tradingMode
-      );
-    }
 
     await dd_ladders_implementation.update(
       { isDeleteLadImp: true },
@@ -527,6 +513,7 @@ const updateUserAccountDetails = async (userId, tradingMode, runId) => {
         lad_user_id: userId,
         isDeleteLadImp: false,
         lad_trading_mode: tradingMode,
+        lad_deleted: false
       },
       raw: true,
     });

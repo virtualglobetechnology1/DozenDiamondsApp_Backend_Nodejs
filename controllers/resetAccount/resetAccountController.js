@@ -26,6 +26,7 @@ const resetWithRetainLadder = async (req, res) => {
         lad_user_id: userId,
         isDeleteLadImp: false,
         lad_trading_mode: tradingMode,
+        lad_deleted: false
       },
       raw: true,
     });
