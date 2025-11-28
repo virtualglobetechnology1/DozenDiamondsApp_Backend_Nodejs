@@ -37,6 +37,7 @@ const {
   getImplementedLaddersPostMethod,
   recreateLadderForAllUser,
   recreateLadderForIndividualUser,
+  reorderSelectedStocks
 } = require("../../controllers/ladder/ladderController");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const {
@@ -100,6 +101,12 @@ ladderRouter.get(
   checkCurrentTradingMode,
   fetchLadderCreationTickers
 );
+ladderRouter.post(
+  "/user/:id/ladder/reorder-selected-stocks",
+  validateTradingIsEnable,
+  checkCurrentTradingMode,
+  reorderSelectedStocks
+)
 ladderRouter.patch(
   "/user/:id/ladder/update",
   validateTradingIsEnable,

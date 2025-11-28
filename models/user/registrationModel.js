@@ -140,6 +140,10 @@ const dd_registrations = sequelizeInstance.define(
       type: DataTypes.TINYINT,
       defaultValue: 0,
     },
+    appleId:{
+      type: DataTypes.STRING,
+      allowNull: true,
+    }
   },
   {
     tableName: "dd_registrations",

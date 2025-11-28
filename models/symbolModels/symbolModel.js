@@ -90,7 +90,7 @@ const dd_ticker_list = sequelizeInstance.define('dd_ticker_list', {
 }, {
     tableName: 'dd_new_ticker_list',
     // tableName: 'dd_ticker_lists',
-    timestamps: false,
+    timestamps: true,
     charset: 'utf8mb4',
     collate: 'utf8mb4_0900_ai_ci',
     indexes: [

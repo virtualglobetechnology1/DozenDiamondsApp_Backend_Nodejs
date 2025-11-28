@@ -1264,6 +1264,7 @@ function getAppleSigninKey(kid) {
 
 async function verifyAppleToken(token) {
   try {
+    console.log("Verifying Apple token:", token);
     const decodedHeader = jwt.decode(token, { complete: true })
     const kid = decodedHeader.header.kid;
     const applePublicKey = await getAppleSigninKey(kid)
@@ -1272,10 +1273,11 @@ async function verifyAppleToken(token) {
       algorithms: ['RS256'],
       issuer: 'https://appleid.apple.com',
     })
-
+    console.log("Verified Apple payload:", verifiedPayload);
     return verifiedPayload;
   }
   catch (error) {
+    console.error("Apple token verification error:", error);
     throw new Error("Apple Token Verification Failed. Please Try again.")
   }
 }
@@ -1295,13 +1297,23 @@ const handleAppleAuthenication = async (req, res) => {
       );
     }
 
-    let user = await dd_registrations.findOne({
-      where: {
-        reg_email: applepayload.email
-      }
-    })
+    if (applepayload.email) {
+      const update = await dd_registrations.update({
 
-    let isNewUser = false
+        appleId: applepayload.sub
+      }, {
+        where: {
+          reg_email: applepayload.email
+        }
+      }
+      );
+      console.log("update apple authentication: ", update)
+    }
+    let user = await dd_registrations.findOne({
+      where: { appleId: applepayload.sub },
+      raw: true,
+    });
+    console.log("Apple user found: ", user)
     if (user) {
       if (applepayload.email_verified && !user.reg_email_verify) {
         if (user.reg_email.endsWith('@privaterelay.appleid.com') && user.reg_sms_verify == 0) {
