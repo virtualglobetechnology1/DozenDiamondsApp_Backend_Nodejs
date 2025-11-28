@@ -1264,6 +1264,7 @@ function getAppleSigninKey(kid) {
 
 async function verifyAppleToken(token) {
   try {
+    console.log("Verifying Apple token:", token);
     const decodedHeader = jwt.decode(token, { complete: true })
     const kid = decodedHeader.header.kid;
     const applePublicKey = await getAppleSigninKey(kid)
@@ -1272,10 +1273,11 @@ async function verifyAppleToken(token) {
       algorithms: ['RS256'],
       issuer: 'https://appleid.apple.com',
     })
-
+    console.log("Verified Apple payload:", verifiedPayload);
     return verifiedPayload;
   }
   catch (error) {
+    console.error("Apple token verification error:", error);
     throw new Error("Apple Token Verification Failed. Please Try again.")
   }
 }
@@ -1295,13 +1297,23 @@ const handleAppleAuthenication = async (req, res) => {
       );
     }
 
-    let user = await dd_registrations.findOne({
-      where: {
-        reg_email: applepayload.email
-      }
-    })
+    if (applepayload.email) {
+      const update = await dd_registrations.update({
 
-    let isNewUser = false
+        appleId: applepayload.sub
+      }, {
+        where: {
+          reg_email: applepayload.email
+        }
+      }
+      );
+      console.log("update apple authentication: ", update)
+    }
+    let user = await dd_registrations.findOne({
+      where: { appleId: applepayload.sub },
+      raw: true,
+    });
+    console.log("Apple user found: ", user)
     if (user) {
       if (applepayload.email_verified && !user.reg_email_verify) {
         if (user.reg_email.endsWith('@privaterelay.appleid.com') && user.reg_sms_verify == 0) {
@@ -1505,7 +1517,7 @@ const adminLogin = async (req, res) => {
         "reg_id",
         "reg_username",
         "reg_password",
-       "reg_user_role",
+        "reg_user_role",
         "reg_email",
         "reg_account_status",
         "broker_admin",
@@ -1527,9 +1539,9 @@ const adminLogin = async (req, res) => {
         req.url
       );
     }
-    console.log("here is the user role: ",user ,"\n here is the reg_user_role: ",user.reg_user_role);
-    if(user.reg_user_role == "USER"){
-       await transaction.rollback(); // Rollback if user not found
+    console.log("here is the user role: ", user, "\n here is the reg_user_role: ", user.reg_user_role);
+    if (user.reg_user_role == "USER") {
+      await transaction.rollback(); // Rollback if user not found
       return errorResponse(
         res,
         new ForbiddenError(
@@ -1583,11 +1595,11 @@ const adminLogin = async (req, res) => {
         );
       }
     }
-  
+
     const userId = user.reg_id;
 
-    
-  
+
+
     await transaction.commit(); // <-- Commit only at the end after all actions
 
     performance.mark("end");
@@ -1600,7 +1612,7 @@ const adminLogin = async (req, res) => {
     return successResponse(res, 200, "Admin has been logged in successfully.", {
       reg_id: user.reg_id,
       reg_username: user.reg_username,
-      reg_role : user.reg_user_role,
+      reg_role: user.reg_user_role,
       reg_email: user.reg_email,
       token: accessToken,
       refres_token: refreshToken,
