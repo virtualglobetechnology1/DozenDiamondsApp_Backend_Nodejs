@@ -1283,6 +1283,7 @@ async function verifyAppleToken(token) {
 }
 
 
+
 const handleAppleAuthenication = async (req, res) => {
   try {
     const { apple_token, fcm_token } = req.body;
@@ -1297,23 +1298,13 @@ const handleAppleAuthenication = async (req, res) => {
       );
     }
 
-    if (applepayload.email) {
-      const update = await dd_registrations.update({
-
-        appleId: applepayload.sub
-      }, {
-        where: {
-          reg_email: applepayload.email
-        }
-      }
-      );
-      console.log("update apple authentication: ", update)
-    }
     let user = await dd_registrations.findOne({
-      where: { appleId: applepayload.sub },
-      raw: true,
-    });
-    console.log("Apple user found: ", user)
+      where: {
+        reg_email: applepayload.email
+      }
+    })
+
+    let isNewUser = false
     if (user) {
       if (applepayload.email_verified && !user.reg_email_verify) {
         if (user.reg_email.endsWith('@privaterelay.appleid.com') && user.reg_sms_verify == 0) {
