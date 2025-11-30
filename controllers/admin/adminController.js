@@ -51,6 +51,7 @@ const { findPreviousTradeId } = require("../trade/tradeMethods.js");
 
 const { system_constants } = require("../../models/system/systemConstants.js");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel.js");
+const { isOrderAlreadyExistInRedis } = require("../order/orderBookRedis.js");
 
 
 const backupTableById = async (req, res) => {
@@ -1592,6 +1593,49 @@ const unverifyEmailAndMobileOfAUsers = async (req, res) => {
   }
 }
 
+const getUserOrdersWhoseOrderKeyIsNotPresentInRedis = async (req, res) => {
+  try {
+    const realTimeOpenOrderList = await dd_orders.findAll({
+      where: {
+        order_status: "OPEN",
+        order_trading_mode: "REALTIME-PAPER",
+        isDeletedOrders: false,
+      },
+      raw: true
+    });
+
+    const responseData = [];
+
+    await Promise.all(
+      realTimeOpenOrderList.map(async (order) => {
+        const isExist = await isOrderAlreadyExistInRedis(
+          order.order_type,
+          order.order_stock_name,
+          order.order_exchange,
+          order.order_id
+        );
+
+        if (!isExist) {
+          responseData.push({
+            user_id: order.order_user_id,
+            order_id: order.order_id,
+            ladder_id: order.order_ladder_id
+          });
+        }
+      })
+    );
+
+    return successResponse(res, 200, "Success", responseData);
+  } catch (error) {
+    console.log(error);
+    return errorResponse(
+      res,
+      error,
+      req.url
+    );
+  }
+}
+
 module.exports = {
   addDDPIReferenceStock,
   getDDPIReferenceStock,
@@ -1603,5 +1647,6 @@ module.exports = {
   deleteLadderByLadId,
   getUserActivityByLadIdAndDate,
   executeRealTradingOrderFromTheCodeStuck,
-  unverifyEmailAndMobileOfAUsers
+  unverifyEmailAndMobileOfAUsers,
+  getUserOrdersWhoseOrderKeyIsNotPresentInRedis
 };

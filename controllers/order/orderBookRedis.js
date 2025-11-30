@@ -53,4 +53,15 @@ const removeOrderFromRedisOrderBook = async (orderId) => {
   }
 };
 
-module.exports = { addOrderInRedisOrderBook, removeOrderFromRedisOrderBook };
+const isOrderAlreadyExistInRedis = async (orderType, stockName, exchange, orderId) => {
+  const upperCaseOrderType = orderType.toUpperCase();
+  const orderKey = `${"orderBook"}:${stockName}:${exchange}:${upperCaseOrderType}`;
+  const isExist = await redis.zrank(orderKey, orderId);
+  if (isExist !== null) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+module.exports = { addOrderInRedisOrderBook, removeOrderFromRedisOrderBook, isOrderAlreadyExistInRedis };
