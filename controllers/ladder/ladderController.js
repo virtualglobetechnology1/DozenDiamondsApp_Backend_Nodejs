@@ -1963,6 +1963,12 @@ const mergeLadders = async (req, res) => {
     const ladder1 = fetchLadders[0];
     const ladder2 = fetchLadders[1];
 
+    const isInitialBuyExecutedOfLadder1 = ladder1?.lad_initial_buy_executed ? false : true;
+    const isInitialBuyExecutedOfLadder2 = ladder2?.lad_initial_buy_executed ? false : true;
+    if (isInitialBuyExecutedOfLadder1 && isInitialBuyExecutedOfLadder2) {
+      throw new BadRequestError("Merge ladder can not be possible, because initial buy order of one of the ladder is not executed");
+    }
+
     const r1 = convertToUnits(ladder1.lad_initial_buy_quantity) / (convertToCurrency(ladder1.lad_target_price) - convertToCurrency(ladder1.lad_initial_buy_price))
     const r2 = convertToUnits(ladder2.lad_initial_buy_quantity) / (convertToCurrency(ladder2.lad_target_price) - convertToCurrency(ladder2.lad_initial_buy_price))
     const r3 = r1 + r2;
@@ -2498,6 +2504,11 @@ const updateLadderOrderSize = async (req, res) => {
       },
     });
 
+    const isInitialBuyExecuted = ladder?.lad_initial_buy_executed ? false : true;
+    if (isInitialBuyExecuted) {
+      throw new BadRequestError("Order size can not be changed, because initial buy order is not executed");
+    }
+
     const p = ladder.lad_initial_buy_executed ? convertToCurrency(ladder.lad_last_trade_order_price) : convertToCurrency(ladder.lad_initial_buy_price);
     const t = convertToCurrency(ladder.lad_target_price);
     const d = convertToUnits(lad_default_buy_sell_quantity);
@@ -2908,6 +2919,11 @@ const updateLadderStepSize = async (req, res) => {
       },
     });
 
+    const isInitialBuyExecuted = ladder?.lad_initial_buy_executed ? false : true;
+    if (isInitialBuyExecuted) {
+      throw new BadRequestError("Step size can not be changed, because initial buy order is not executed");
+    }
+
     const p = ladder.lad_initial_buy_executed ? convertToCurrency(ladder.lad_last_trade_order_price) : convertToCurrency(ladder.lad_initial_buy_price);
     const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
     const s = convertToCurrency(ladder.lad_step_size);
@@ -3311,6 +3327,12 @@ const updateLadderTargetPrice = async (req, res) => {
     const id = userId;
 
     const ladderDetails = await dd_ladders_implementation.findByPk(lad_id, { raw: true });
+
+    const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
+    if (isInitialBuyExecuted) {
+      throw new BadRequestError("Target price can not be changed, because initial buy order is not executed");
+    }
+
     const tradingMode = ladderDetails.lad_trading_mode;
 
     if (ladderDetails.lad_current_status == "MODIFIED") {
@@ -3836,14 +3858,18 @@ const moveFundsToLadder = async (req, res) => {
       },
     });
 
-    console.log('from_lad_id', from_lad_id);
-
     const fromLadderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: from_lad_id,
         lad_user_id: id,
       },
     });
+
+    const isInitialBuyExecutedOfLadder1 = toLadderDetails?.lad_initial_buy_executed ? false : true;
+    const isInitialBuyExecutedOfLadder2 = fromLadderDetails?.lad_initial_buy_executed ? false : true;
+    if (isInitialBuyExecutedOfLadder1 && isInitialBuyExecutedOfLadder2) {
+      throw new BadRequestError("Move funds to ladder can not be possible, because initial buy order of one of the ladder is not executed");
+    }
 
     if (toLadderDetails && fromLadderDetails) {
       const toLadderCashNeeded = toLadderDetails.lad_cash_needed;
