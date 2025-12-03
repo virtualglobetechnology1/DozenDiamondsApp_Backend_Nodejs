@@ -1222,6 +1222,10 @@ const softDeleteLadderApi = async (req, res) => {
   try {
     const userId = req.userId;
     const { lad_id, minimumLimitPrice, timeInMinutes } = req.body;
+
+    if (convertToUnits(timeInMinutes) < 1 || convertToUnits(timeInMinutes) > 30) {
+      throw new BadRequestError("Time in minutes must be greater than 1 minute & less than 30 minutes.")
+    }
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,

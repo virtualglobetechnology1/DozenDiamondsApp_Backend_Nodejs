@@ -4,6 +4,7 @@ const {
   errorResponse,
   InternalServerError,
   NotFoundError,
+  BadRequestError,
 } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
 const { getCurrentPrice } = require("../reuse/reusableMethods");
@@ -695,6 +696,10 @@ const ClosePositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.userId);
     const { postnId, minimumLimitPrice, timeInMinutes } = req.body;
+
+    if (convertToUnits(timeInMinutes) < 1 || convertToUnits(timeInMinutes) > 30){
+      throw new BadRequestError("Time in minutes must be greater than 1 min & less than 30 minutes.")
+    }
 
     const laders = await dd_ladders_implementation.findAll({
       where: {
