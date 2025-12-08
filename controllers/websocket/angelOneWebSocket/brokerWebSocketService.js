@@ -15,6 +15,7 @@ const { dd_ladders_implementation } = require('../../../models/ladder/ladderMode
 const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtremeFluctuation');
 const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
 const { create_user_activity } = require('../../activity/activityMethods');
+const { sendOrderNotification } = require('./brokerWebSocketController');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
@@ -69,7 +70,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
                     createOrderList.push(orderDetails);
-
+                    await sendOrderNotification(orderObject, orderObject.order_user_id, "Order Created");
                 } else if (placeOrderDetails.status == "rejected") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
@@ -83,7 +84,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 }
             } else {
                 console.log("Error in createRealTradingOrder_____", response);
-                await handleAngelOneErrorStatus(response);
+                handleAngelOneErrorStatus(response);
                 // throw new InternalServerError(response.message, response.errorcode);
             }
 
