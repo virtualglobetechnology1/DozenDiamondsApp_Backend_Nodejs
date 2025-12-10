@@ -295,7 +295,7 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
 
         await sendPushNotification(
           [fcmTokenDetails?.fcm_token],
-          "Order Executed",
+          "Order Created",
           `${orderDetails.dataValues.order_type} ${orderDetails.dataValues.order_units} shares of ${orderDetails.dataValues.order_stock_name} at ₹${orderDetails.dataValues.order_open_price} on ${orderDetails.dataValues.order_exchange}.`
         );
       }

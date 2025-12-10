@@ -489,7 +489,7 @@ async function handlePartialOrder(orderObject, ladderDetails) {
     }
 }
 
-const sendOrderExecutionNotification = async (orderObject, userId) => {
+const sendOrderNotification = async (orderObject, userId, title) => {
   try {
     const fcmTokenDetails = await dd_fcm_token.findOne({
       where: {
@@ -508,7 +508,7 @@ const sendOrderExecutionNotification = async (orderObject, userId) => {
 
     await sendPushNotification(
       [fcmTokenDetails.fcm_token],
-      "Order Executed",
+      title,
       message
     );
 
@@ -556,12 +556,8 @@ const executeOrderForRealTrading = async (
 
         console.log("brokerOrderDetails", brokerOrderDetails);
 
-
-        // if (brokerOrderDetails.status == "Rejected") {
-        //     await cancelRealOrder(orderObject.order_user_id, orderObject);
-        // }
-        sendOrderExecutionNotification(orderObject,orderObject.order_user_id)
-        if(orderObject.order_status == "CLOSED"){
+        await sendOrderNotification(orderObject, orderObject.order_user_id, "Order Executed")
+        if (orderObject.order_status == "CLOSED") {
             console.log("Order is already executed...", orderObject);
         }
         else if (orderObject.order_ladder_id == null &&
@@ -3236,5 +3232,6 @@ module.exports = {
     startAngelOneSocketPrice,
     handleAmoOrderIdConversionToRegularOrderId,
     executeOrderReconciliation,
-    cancelOpenOrderWhichIsNotPlacedByKoshApp
+    cancelOpenOrderWhichIsNotPlacedByKoshApp,
+    sendOrderNotification
 }
