@@ -55,12 +55,22 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             console.log("userId not found.......");
             return;
         }
-        if (user_id && userSockets[user_id] && (userSockets[user_id].readyState === WebSocket.OPEN || userSockets[user_id].readyState === WebSocket.CONNECTING)) {
-            console.log("Connection already exists or is being established for user:", user_id);
-            return;
+
+        const existingSocket = userSockets[user_id];
+        if(existingSocket){
+            if (existingSocket.readyState === WebSocket.OPEN ||
+                existingSocket.readyState === WebSocket.CONNECTING) {
+                console.log("Connection already exists or is being established for user:", user_id);
+                return;
+            }
+
+            if (existingSocket.readyState === WebSocket.CLOSING ||
+                existingSocket.readyState === WebSocket.CLOSED) {
+                delete userSockets[user_id];
+            }
         }
 
-        if (userSocketConnecting[user_id]) {
+        if (userSocketConnecting[user_id]) { // Prevent race-condition double calls
             console.log("WebSocket is already in the process of connecting for user:", user_id);
             return;
         }
@@ -73,32 +83,37 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
         });
 
         if (!dd_broker_details || !dd_broker_details.broker_other_details.jwtToken) {
+            delete userSocketConnecting[user_id];
             throw new BadRequestError("Authorization token not found.");
         }
 
+        const token = dd_broker_details.broker_other_details.jwtToken;
         const ws = new WebSocket(WEBSOCKET_ORDER_STATUS_URL, {
-            headers: {
-                Authorization: `Bearer ${dd_broker_details.broker_other_details.jwtToken}`,
-            },
+            headers: { Authorization: `Bearer ${token}`, },
         });
+
+        userSockets[user_id] = ws;
+        ws.clientId = user_id;
 
         ws.on("open", async () => {
             console.log("Connected to the WebSocket server.");
-            ws.clientId = user_id;
-            userSockets[user_id] = ws;
             delete userSocketConnecting[user_id];
-            const threadId = generateThreadId();
-            await create_user_activity(
-                `ThreadId generated for ws order status: ${threadId}`,
-                user_id,
-                null,
-                { },
-                "Logging calls",
-                5,
-                null,
-                null,
-                threadId
-            );
+            try {
+                const threadId = generateThreadId();
+                await create_user_activity(
+                    `ThreadId generated for ws order status: ${threadId}`,
+                    user_id,
+                    null,
+                    {},
+                    "Logging calls",
+                    5,
+                    null,
+                    null,
+                    threadId
+                );
+            } catch (error) {
+                console.log("Activity log failed:", error.message);
+            }
 
             // setInterval(() => {
             //     if (ws.readyState === WebSocket.OPEN) {
@@ -126,9 +141,9 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
 
         ws.on("error", async (error) => {
             try {
-                await handleAngelOneWebSocketOrderStatusError(error);
+                handleAngelOneWebSocketOrderStatusError(error);
             } catch (err) {
-                const userId = ws.clientId ? ws.clientId : user_id;
+                const userId = ws.clientId || user_id;
                 await create_user_activity(
                     `Error occurred for user: ${userId}`,
                     userId,
@@ -144,19 +159,31 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
 
         ws.on("close", () => {
             const user_id = ws.clientId;
-            console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
-            console.warn(`ws.closedByUser:  ${ws.closedByUser} `);
 
-            if (ws.closedByUser != true) {
-                angelOneWebsocketOrderStatus(user_id);
-            } else {
-                delete userSockets[user_id];
-                console.warn("socket disconnected....")
+            delete userSockets[user_id];
+            delete userSocketConnecting[user_id];
+
+            console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
+            if (ws.closedByUser === true) {
+                console.warn("Closed intentionally, not reconnecting.");
+                return;
             }
+            angelOneWebsocketOrderStatus(user_id);
         });
 
 
     } catch (error) {
+        await create_user_activity(
+            `Error occurred for user while connecting angelone websocket: ${user_id}`,
+            user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
+        delete userSocketConnecting[user_id];
+        delete userSockets[user_id];
         throw error;
     }
 }
@@ -462,7 +489,7 @@ async function handlePartialOrder(orderObject, ladderDetails) {
     }
 }
 
-const sendOrderExecutionNotification = async (orderObject, userId) => {
+const sendOrderNotification = async (orderObject, userId, title) => {
   try {
     const fcmTokenDetails = await dd_fcm_token.findOne({
       where: {
@@ -481,7 +508,7 @@ const sendOrderExecutionNotification = async (orderObject, userId) => {
 
     await sendPushNotification(
       [fcmTokenDetails.fcm_token],
-      "Order Executed",
+      title,
       message
     );
 
@@ -529,12 +556,8 @@ const executeOrderForRealTrading = async (
 
         console.log("brokerOrderDetails", brokerOrderDetails);
 
-
-        // if (brokerOrderDetails.status == "Rejected") {
-        //     await cancelRealOrder(orderObject.order_user_id, orderObject);
-        // }
-        sendOrderExecutionNotification(orderObject,orderObject.order_user_id)
-        if(orderObject.order_status == "CLOSED"){
+        await sendOrderNotification(orderObject, orderObject.order_user_id, "Order Executed")
+        if (orderObject.order_status == "CLOSED") {
             console.log("Order is already executed...", orderObject);
         }
         else if (orderObject.order_ladder_id == null &&
@@ -3209,5 +3232,6 @@ module.exports = {
     startAngelOneSocketPrice,
     handleAmoOrderIdConversionToRegularOrderId,
     executeOrderReconciliation,
-    cancelOpenOrderWhichIsNotPlacedByKoshApp
+    cancelOpenOrderWhichIsNotPlacedByKoshApp,
+    sendOrderNotification
 }
