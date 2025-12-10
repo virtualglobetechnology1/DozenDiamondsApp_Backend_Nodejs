@@ -10,9 +10,14 @@ const { updateAllTablesRecentRuns, findRunIds } = require("./recentRunMethods");
 const getAllTheRecentRunOfAUser = async (req, res) => {
   try {
     const userId = req.params.id;
+    // Get pagination params from frontend app
+    const page = parseInt(req.query.page) || 1;  
+    const limit = parseInt(req.query.limit) || 10; 
+    const offset = (page - 1) * limit;
+
     const runIdList = await findRunIds(true, userId);
 
-    if (runIdList.length === 0) {
+    if (!runIdList || runIdList.length === 0) {
       return errorResponse(
         res,
         new BadRequestError("User doesn't have any runs", 400, ""),
@@ -20,9 +25,17 @@ const getAllTheRecentRunOfAUser = async (req, res) => {
       );
     }
 
+    const paginatedRuns = runIdList.slice(offset, offset + limit);
+
     return successResponse(res, 200, "here is the run ids", {
-      recent_run: runIdList,
+      recent_run: paginatedRuns,
+      total: runIdList.length,
+      page,
+      limit,
+      totalPages: Math.ceil(runIdList.length / limit),
     });
+
+
   } catch (error) {
     console.error("here is the error in the catch ", err);
     return errorResponse(
