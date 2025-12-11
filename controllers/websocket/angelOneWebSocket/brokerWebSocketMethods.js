@@ -9,6 +9,9 @@ const { generateThreadId } = require("../../calculations/calculations");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
+const reconnectTimers = {};         // Tracks per-user reconnect timers
+const reconnectBackoff = {};        // Tracks per-user backoff delay
+const HEARTBEAT_INTERVAL = 10000; // 10 seconds
 
 const fetchAllPreviousOrderCancelledByBroker = async () => {
     const ordersCancelByBroker = await dd_orders.findAll({
@@ -474,5 +477,8 @@ module.exports = {
     handleAngelOneErrorStatus,
     adjustOrderPrice,
     handlePlaceOrderResponse,
-    handlePlaceGTTOrderResponse
+    handlePlaceGTTOrderResponse,
+    reconnectTimers,         
+    reconnectBackoff,
+    HEARTBEAT_INTERVAL
 }
