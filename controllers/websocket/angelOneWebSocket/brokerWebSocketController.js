@@ -29,7 +29,7 @@ const { fetchLadderQuantity } = require("../../reuse/reusableMethods");
 const { dd_trades } = require("../../../models/trade/tradeModels");
 const { SmartAPI } = require("smartapi-javascript");
 
-const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, fetchUserNormalOpenOrder, getUserIdsWithOpenOrders, limitOrderToGtt, userSockets, userSocketConnecting } = require("./brokerWebSocketMethods");
+const { fetchAllPreviousOrderCancelledByBroker, fetchOrderDetailsByBrokerOrderId, fetchLadderDetails, processOrders, handleAngelOneWebSocketOrderStatusError, fetchUserNormalOpenOrder, getUserIdsWithOpenOrders, limitOrderToGtt, userSockets, userSocketConnecting, reconnectTimers, reconnectBackoff, HEARTBEAT_INTERVAL } = require("./brokerWebSocketMethods");
 const { executeOrderForFomoBuySellOrderRealTrading } = require("../../order/fomoOrderMethods");
 const { dd_stock } = require("../../../models/stock/stockModel");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
@@ -94,7 +94,30 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
 
         userSockets[user_id] = ws;
         ws.clientId = user_id;
+        ws.isAlive = true; // heartbeat flag
 
+        const heartbeat = () => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+            if (!ws.isAlive) {
+                // Didn't receive pong from last ping → terminate and reconnect
+                console.warn(`No pong from user ${user_id}. Terminating socket.`);
+                ws.terminatedByHeartbeat = true;
+                ws.terminate(); // will trigger 'close' → scheduleReconnect
+                return;
+            }
+
+            ws.isAlive = false; // will be set true on pong
+            ws.ping(); // send ping
+        };
+
+        ws.__heartbeatInterval = setInterval(heartbeat, HEARTBEAT_INTERVAL);
+
+        ws.on('pong', () => {
+            ws.isAlive = true; // pong received → socket alive
+        });
+
+        
         ws.on("open", async () => {
             console.log("Connected to the WebSocket server.");
             delete userSocketConnecting[user_id];
@@ -114,30 +137,28 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             } catch (error) {
                 console.log("Activity log failed:", error.message);
             }
-
-            // setInterval(() => {
-            //     if (ws.readyState === WebSocket.OPEN) {
-            //         ws.ping();
-            //         console.log("Sent ping");
-            //     }
-            // }, 1000);
         });
 
-        ws.on("message", (data) => {
+        ws.on("message", async (data) => {
             try {
                 const response = JSON.parse(data);
                 // console.log("Received message:", response);
                 if (response["order-status"]) {
-                    handleAngelOneOrderStatus(response["order-status"], response, ws.clientId);
+                    await handleAngelOneOrderStatus(response["order-status"], response, ws.clientId);
                 }
             } catch (error) {
-                throw error;
+                await create_user_activity(
+                    `Error occurred for user while getting msg from angelOneWebsocketOrderStatus: ${user_id}`,
+                    user_id,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
             }
         });
 
-        // ws.on('pong', () => {
-        //     console.log("Received pong, connection is alive");
-        // });
 
         ws.on("error", async (error) => {
             try {
@@ -145,7 +166,7 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             } catch (err) {
                 const userId = ws.clientId || user_id;
                 await create_user_activity(
-                    `Error occurred for user: ${userId}`,
+                    `Error occurred for user in angelOneWebsocketOrderStatus: ${userId}`,
                     userId,
                     null,
                     { error: error.message },
@@ -153,26 +174,30 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                     4,
                     null
                 );
-                console.log("error_________________________________", userId, err)
             }
         });
 
         ws.on("close", () => {
             const user_id = ws.clientId;
-
-            delete userSockets[user_id];
-            delete userSocketConnecting[user_id];
+            clearInterval(ws.__heartbeatInterval);
+            cleanupUser(user_id);
 
             console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
             if (ws.closedByUser === true) {
                 console.warn("Closed intentionally, not reconnecting.");
                 return;
             }
-            angelOneWebsocketOrderStatus(user_id);
+
+            scheduleReconnect(user_id);
         });
 
 
     } catch (error) {
+        const ws = userSockets[user_id];
+        if (ws) {
+            ws.closedByUser = true; 
+        }
+        cleanupUser(user_id);
         await create_user_activity(
             `Error occurred for user while connecting angelone websocket: ${user_id}`,
             user_id,
@@ -182,11 +207,52 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
             4,
             null
         );
-        delete userSocketConnecting[user_id];
-        delete userSockets[user_id];
         throw error;
     }
 }
+
+const scheduleReconnect = (user_id) => {
+    if (reconnectTimers[user_id]) return;
+
+    reconnectBackoff[user_id] = reconnectBackoff[user_id] || 1000;
+
+    const delay = Math.min(30000, reconnectBackoff[user_id]);
+
+    console.log(`Reconnecting socket for user ${user_id} in ${delay} ms`);
+
+    reconnectTimers[user_id] = setTimeout(async () => {
+        delete reconnectTimers[user_id];
+
+        if (userSockets[user_id] && userSockets[user_id].readyState === WebSocket.OPEN) {
+            console.log(`User ${user_id} socket already connected. Reconnect cancelled.`);
+            reconnectBackoff[user_id] = 1000; // reset backoff
+            return;
+        }
+
+        try {
+            await angelOneWebsocketOrderStatus(user_id);
+            reconnectBackoff[user_id] *= 2; // exponential backoff
+        } catch (err) {
+            console.log("Reconnect error:", err.message);
+        }
+
+        // Cap backoff to max 30s
+        reconnectBackoff[user_id] = Math.min(reconnectBackoff[user_id], 30000);
+
+    }, delay);
+}
+
+const cleanupUser = (user_id) => {
+    const ws = userSockets[user_id];
+    if (ws) {
+        if (ws.__heartbeatInterval) clearInterval(ws.__heartbeatInterval);
+        try { ws.close(); } catch { }
+    }
+
+    delete userSockets[user_id];
+    delete userSocketConnecting[user_id];
+}
+
 
 const storeWebSocketResponseInWebSocketOrderStatusFile = async (orderStatusResponse) => {
     const filePath = path.join(__dirname, "brokerWebSocketOrderStatusResponse.log");
@@ -207,21 +273,22 @@ const storeWebSocketResponseInWebSocketOrderStatusFile = async (orderStatusRespo
 // })()
 
 const closeWebSocketConnection = (user_id) => {
-    if (userSockets[user_id]) {
-        console.log(`Closing WebSocket connection for user ${user_id}`);
+    const ws = userSockets[user_id];
+    if (!ws) return;
 
-        const closeSocketTimeout = setTimeout(() => {
-            userSockets[user_id].closedByUser = true;
-            userSockets[user_id].close();
-            delete userSockets[user_id];
-        }, 5000);
+    console.log(`Closing WebSocket connection for user ${user_id}`);
 
-        const previousCloseSocketTimeout = userSockets[user_id].closeSocketTimeout;
-        clearInterval(previousCloseSocketTimeout);
+    const closeSocketTimeout = setTimeout(() => {
+        ws.closedByUser = true;
+        if (ws.__heartbeatInterval) clearInterval(ws.__heartbeatInterval);
+        try { ws.close(); } catch { }
+        delete userSockets[user_id];
+    }, 5000);
 
-        userSockets[user_id].closeSocketTimeout = closeSocketTimeout;
+    const previousCloseSocketTimeout = ws.closeSocketTimeout;
+    clearTimeout(previousCloseSocketTimeout);
+    ws.closeSocketTimeout = closeSocketTimeout;
 
-    }
 }
 
 async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
