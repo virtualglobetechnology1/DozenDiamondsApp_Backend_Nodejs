@@ -82,7 +82,9 @@ const shoonyaCustomerLogin = async (req, res) => {
         // Hash password
         const hashPass = crypto.createHash('sha256')
             .update(pwd)
-            .digest('hex');
+        .digest('hex');
+       
+      const pwd_hash = hashPass; 
         console.log("[STEP 5] Hashed Password Created.");
 
         // Build login payload
@@ -121,7 +123,7 @@ const shoonyaCustomerLogin = async (req, res) => {
                 const brokerDetail = await dd_broker.create({
                     broker_name: "SHOONYA",
                     reg_id: userId,
-                    broker_api_credentials: { userid, vc, appkey, apiKey, imei, totp_secret },
+                    broker_api_credentials: { userid, vc, appkey, apiKey, imei, totp_secret,pwd_hash },
                     broker_other_details: {
                         susertoken: response.data.susertoken,
                         susertokenspl: response.data.susertokenspl,
@@ -138,7 +140,7 @@ const shoonyaCustomerLogin = async (req, res) => {
                 console.log("[DB UPDATE] Updating existing broker record...");
                 await dd_broker.update(
                     {
-                        broker_api_credentials: { userid, vc, appkey, apiKey, imei, totp_secret },
+                        broker_api_credentials: { userid, vc, appkey, apiKey, imei, totp_secret ,pwd_hash},
                         broker_other_details: {
                             susertoken: response.data.susertoken,
                             susertokenspl: response.data.susertokenspl,

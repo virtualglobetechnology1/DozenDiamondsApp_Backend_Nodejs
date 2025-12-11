@@ -136,7 +136,7 @@ async function handleShoonyaOrderStatus(orderStatus, response, user_id) {
                 await handleShoonyaCompletedOrder(orderObject, ladderDetails, "socket", user_id);
             case "OPEN":
             case "PENDING":
-                await handlePartialFilledOrder(orderObject, ladderDetails, response, user_id);
+                // await handlePartialFilledOrder(orderObject, ladderDetails, response, user_id);
                 break;
             case "CANCELLED":
                 await handleCancelOrdersByBroker(orderObject);
