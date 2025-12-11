@@ -54,6 +54,7 @@ const contactSupportRouter = require("./contactSupportRoutes.js");
 const { getRazorpayPlans, initiateRazorpayOrder, verifyRazorpayPayment } = require("../../controllers/subscription/subscription.js");
 const subscriptionRoutes = require("./subscriptionRoutes.js");
 const { reminderRouter } = require("./reminderRoutes.js");
+const zerodhaRouter = require("./zerodhaRoutes.js");
 
 const router = express.Router();
 router.use("/", historicalDataRoutes);
@@ -67,6 +68,7 @@ router.use("/", healthRouter);
 // <<<<<<< chaitanya
 router.use("/", angelOneRouter);
 router.use("/", shoonyaRouter);
+router.use("/", zerodhaRouter);
 router.use("/", profitMartRouter);
 router.use("/", upstocksRouter);
 router.use("/", iiflRouter);
