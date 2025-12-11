@@ -224,7 +224,7 @@ const registerUser = async (req, res) => {
   try {
     performance.mark("start");
 
-    const { firstName, lastName, password, emailId, mobileNo, fcm_token, countryOfLegalResidence, stateOfLegalResidence } =
+    const { firstName, lastName, password, emailId, mobileNo, fcm_token, country, state,city } =
       req.body;
 
     const fieldErrors = validateFields(req);
@@ -338,8 +338,9 @@ const registerUser = async (req, res) => {
         reg_email: emailId,
         reg_password: "",
         reg_mobile: mobileNo,
-        // country_of_legal_residence: countryOfLegalResidence,
-        // state_of_legal_residence: stateOfLegalResidence,
+        reg_country: country,
+        state: state,
+        city: city
       },
       { transaction }
     );
