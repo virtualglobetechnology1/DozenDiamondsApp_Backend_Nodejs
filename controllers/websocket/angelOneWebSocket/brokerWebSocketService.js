@@ -19,6 +19,11 @@ const { sendOrderNotification } = require('./brokerWebSocketController');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
+
+//  
+
+
+
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
         let isInitialBuy = false;
@@ -45,10 +50,10 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             adjustOrderPrice(orderObject);
            
 
-            await traTradingService.webSocketOrderStatus(orderObject.order_user_id);
-
+            await traTradingService.webSocketOrderStatus(orderObject.order_user_id); //angel one sovket 
+          
             const message = await verifyOrderBookOfUser(orderObject.order_user_id);
-
+        
             // before creating new order clear timeOut if there is any close socket connection exist
             if (userSockets[orderObject.order_user_id]?.closeSocketTimeout) {
                 const previousCloseSocketTimeout = userSockets[orderObject.order_user_id].closeSocketTimeout;
@@ -114,6 +119,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
         // return { status: false, message: "Error", error: error };
     }
 };
+
+
 
 const startAngelOneSmartAPIWebsocketStreaming2POINT0 = async (jwtToken, feedToken, bseSecurityCodeList, nseSecurityCodeList) => {
     try {

@@ -17,6 +17,7 @@ const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket
 const { angel_one_raw_orderbook } = require("../../../models/AngelOneOrderBook/angelOneRawOrderBook");
 const { angel_one_raw_trade_book } = require("../../../models/AngelOneOrderBook/angelOneRawTradeBook");
 const angel_one_user_rms_limit = require("../../../models/AngelOneOrderBook/angelOneRMSLimit");
+const { sendAngelAutoLoginFailedEmail } = require("./angelOneApiFailureEmail");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     if (!token) {
@@ -1375,23 +1376,38 @@ const checkAngelOneLoginForUsers = async () => {
                 if (!qr_key) {
                     throw new NotFoundError("Missing token or API key for Angel One.");
                 }
-                const totpGenerater = TOTP.generate(qr_key);
-                const totp = totpGenerater.otp;
+                let count = 0;
+                while (count < 3) {
+                    const totpGenerater = TOTP.generate(qr_key);
+                    const totp = totpGenerater.otp;
 
-                const url = ANGEL_ONE_CUSTOMER_LOGIN_URL;
+                    const url = ANGEL_ONE_CUSTOMER_LOGIN_URL;
 
-                const response = await fetch(url, {
-                    method: "POST",
-                    headers: headers,
-                    body: JSON.stringify({
-                        "clientcode": `${client_code}`,
-                        "password": `${password}`,
-                        "totp": `${totp}`,
-                        "state": "STATE_VARIABLE"
-                    }),
-                    maxBodyLength: Infinity,
-                });
-                const data = await response.json();
+                    const response = await fetch(url, {
+                        method: "POST",
+                        headers: headers,
+                        body: JSON.stringify({
+                            "clientcode": `${client_code}`,
+                            "password": `${password}`,
+                            "totp": `${totp}`,
+                            "state": "STATE_VARIABLE"
+                        }),
+                        maxBodyLength: Infinity,
+                    });
+                    const data = await response.json();
+                    if (data?.status == true) {
+                        break;
+                    }
+                    if (count == 2) {
+                        await sendAngelAutoLoginFailedEmail({
+                            userId: broker.reg_id,
+                            reason: "Invalid token",
+                            time: new Date(),
+                        });
+                        // send email to the adrian saif and prateek for auto login failure.
+                    }
+                    count++;
+                }
                 const updatedBrokerDetail = await dd_broker.update(
                     {
                         broker_api_credentials: {

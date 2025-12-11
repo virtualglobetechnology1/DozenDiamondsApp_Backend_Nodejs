@@ -112,8 +112,6 @@ module.exports = {
         raw: true,
       });
 
-      console.log("stockDetails_________________",stockDetails);
-      
 
       let bseSecurityCode = null;
       let nseSecurityCode = null;

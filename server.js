@@ -91,6 +91,27 @@ const {
 } = require("./controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { awsHealth } = require("./controllers/health/healthController");
 
+
+
+
+
+
+async function startShoonyaWebSocket(userId) {
+  try {
+    // 1. Get broker instance from factory
+    const broker = BrokerFactory.getBrokerInstance("SHOONYA", userId);
+
+    // 2. Call the WebSocket method defined in ShoonyaBroker
+    await broker.webSocketOrderStatus(userId);
+
+    console.log(`✅ Shoonya WebSocket started successfully for user: ${userId}`);
+  } catch (error) {
+    console.error(`❌ Failed to start Shoonya WebSocket for user ${userId}:`, error);
+  }
+}
+
+
+
 const port = process.env.PORT || 3000;
 
 const intervalForSocketData = process.env.INTERVALFORSOCKETDATA || 300000;
@@ -119,11 +140,11 @@ const {
   checkLadderLimitForUser,
 } = require("./controllers/ladder/ladderMethods");
 
-const {
-  scheduleUpdateOfTickerListInDBCron,
-} = require("./controllers/cronScheduler/updateTickerListDB");
 const { gradedLogicToSellOrder, gradedLogicTBuyOrder } = require("./controllers/gradedLogic/gradedLogicAlgo");
+const { shoonyaWebsocketOrderStatus } = require("./controllers/websocket/shoonyaWebsocket/brokerWebSocketController");
+const BrokerFactory = require("./broker/brokerFactory");
 const { razorpayWebhook } = require("./controllers/subscription/subscription");
+const { startEnqueuer } = require("./services/reminder/reminderEnqueuer");
 
 app.use(express.json());
 
@@ -135,9 +156,9 @@ function validateWebhookSignature(payload, signature, secret) {
   return expectedSignature === signature;
 }
 const rawBodySaver = (req, res, buf) => {
-    if (buf && buf.length) {
-        req.rawBody = buf.toString('utf8');
-    }
+  if (buf && buf.length) {
+    req.rawBody = buf.toString('utf8');
+  }
 }
 app.post('/razorpay/webhook', express.raw({ type: 'application/json', verify: rawBodySaver }), razorpayWebhook);
 // app.post("/razorpay/webhook", async (req, res) => {
@@ -392,6 +413,8 @@ cron.schedule("* 10 * * *", runSubscriptionExpiryNotification, {
   timezone: "Asia/Kolkata",
 });
 
+startEnqueuer()
+
 notificationQueue.process("notification", async (job) => {
   try {
     const jobId = job.id;
@@ -404,8 +427,8 @@ notificationQueue.process("notification", async (job) => {
 
 subscribeExpiryQueue.process("expire-subscribe", async (job) => {
   const { reg_id } = job.data;
-   await handleSubscriptionExpiryNotification(reg_id);
-  
+  await handleSubscriptionExpiryNotification(reg_id);
+
 });
 
 subscribeQueue.process(async (job) => {
@@ -550,7 +573,7 @@ app.set("view engine", "ejs");
 app.get("/", function (req, res) {
   res.sendFile(__dirname + "/htmlpage.html");
 });
-
+//shoonyaWebsocketOrderStatus(8260)
 cronJobs();
 // initializeFunctionsForRealTradingWhenServerRestart();
 initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
@@ -578,7 +601,7 @@ server.on("upgrade", (request, socket, head) => {
 });
 // scheduleUpdateOfTickerListInDBCron();
 refreshSmartApiToken();
-
+// setTimeout(() => startShoonyaWebSocket("8260"), 5000);
 server.listen(port, "0.0.0.0", function () {
   console.log(`Node app is running on ${port}`);
 });

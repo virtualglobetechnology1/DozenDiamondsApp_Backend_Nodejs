@@ -37,6 +37,12 @@ const dd_registrations = sequelizeInstance.define(
       allowNull: true,
       defaultValue: null,
     },
+    // country_of_legal_residence: {
+    //   type: DataTypes.STRING(245),
+    // },
+    // state_of_legal_residence: {
+    //   type: DataTypes.STRING(245),
+    // },
     city: {
       type: DataTypes.STRING(245),
     },
@@ -75,16 +81,16 @@ const dd_registrations = sequelizeInstance.define(
     reg_otp: {
       type: DataTypes.TEXT,
     },
-    reg_sms_otp:{
-       type: DataTypes.TEXT,
+    reg_sms_otp: {
+      type: DataTypes.TEXT,
     },
-    reg_sms_otp_exp:{
-     type: DataTypes.DATE,
+    reg_sms_otp_exp: {
+      type: DataTypes.DATE,
       defaultValue: "0000-00-00 00:00:00",
     },
-    reg_sms_verify:{
-      type:DataTypes.TINYINT,
-      defaultValue:0
+    reg_sms_verify: {
+      type: DataTypes.TINYINT,
+      defaultValue: 0
 
     },
     reg_email_verify: {
@@ -134,6 +140,10 @@ const dd_registrations = sequelizeInstance.define(
       type: DataTypes.TINYINT,
       defaultValue: 0,
     },
+    appleId:{
+      type: DataTypes.STRING,
+      allowNull: true,
+    }
   },
   {
     tableName: "dd_registrations",

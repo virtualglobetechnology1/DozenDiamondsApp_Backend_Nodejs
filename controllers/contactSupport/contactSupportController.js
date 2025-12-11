@@ -10,6 +10,8 @@ const multer = require("multer");
 const {
   CustomerSupportList,
 } = require("../../models/customerSupport/customerSupportList");
+const { uploadFileToS3 } = require("./contactSupportMethods");
+const CustomerSupportFiles = require("../../models/customerSupport/customerSupportFiles");
 
 const sendEmailToSupport = async (req, res) => {
   try {
@@ -17,54 +19,66 @@ const sendEmailToSupport = async (req, res) => {
     const emailSubject = req.body.subject;
     const emailMessage = req.body.message;
     let category = req.body.category;
-    if (category == "Select Category") {
-      console.log("adding the select category as null");
-      category = null;
-    }
-    const imageFile = req.file;
+
+    if (category === "Select Category") category = null;
+
+    const file = req.file;
+
     const userDetails = await dd_registrations.findByPk(userId, {
       attributes: ["reg_email", "reg_username"],
       raw: true,
     });
 
-    let imageBuffer = null;
-    let imageMime = null;
-
-    if (imageFile) {
-      imageBuffer = imageFile.buffer; // ✅ Use buffer directly from memory
-      imageMime = imageFile.mimetype;
-    }
-
-    // Save support request to DB
-    await CustomerSupportList.create({
+    const ticket = await CustomerSupportList.create({
+      user_id: userId,
       subject: emailSubject,
       message: emailMessage,
-      category: category,
-      image: imageBuffer, // BLOB column
+      category,
       created_at: new Date(),
       updated_at: new Date(),
+      ticket_id: `TICKET-${Date.now()}-${userId}`,
     });
 
-    // Send email (optional)
+    const s3Key = await uploadFileToS3(file.buffer, file.originalname, file.mimetype);
+
+    await CustomerSupportFiles.create({
+      ticket_id: ticket.id,
+      file_name: file.originalname,
+      file_type: file.mimetype,
+      s3_key: s3Key,
+      created_at: new Date(),
+    });
+
+    const attachments = [
+      {
+        filename: file.originalname,
+        content: file.buffer,
+        contentType: file.mimetype,
+      },
+    ];
+
+
     const data = {
       emailContext: emailMessage,
       email: userDetails.reg_email,
       username: userDetails.reg_username,
-      emailSubject: emailSubject,
+      emailSubject,
+      attachments,
     };
 
     const selectedTemplate = "contactSupportTemplate";
 
-    // await nodemailer.sendEmailToContact(
-    //   data,
-    //   userDetails.reg_email,
-    //   emailSubject,
-    //   selectedTemplate
-    // );
+    await nodemailer.sendEmailToContact(
+      data,
+      userDetails.reg_email,
+      emailSubject,
+      selectedTemplate
+    );
 
     return successResponse(res, 200, "Support request submitted successfully.");
   } catch (error) {
-    console.error("error from the sendEmail", error);
+    console.error("Error from sendEmailToSupport:", error);
+
     return errorResponse(
       res,
       new InternalServerError(
@@ -76,6 +90,7 @@ const sendEmailToSupport = async (req, res) => {
     );
   }
 };
+
 
 const viewImageOfContactSupport = async (req, res) => {
   try {

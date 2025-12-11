@@ -39,7 +39,7 @@ const dd_ticker_list = sequelizeInstance.define('dd_ticker_list', {
         allowNull: false,
     },
     ticker_face_value: {
-        type: DataTypes.INTEGER,
+        type: DataTypes.DECIMAL(10, 2),
         allowNull: false,
     },
     ticker_isin_no: {
@@ -79,10 +79,18 @@ const dd_ticker_list = sequelizeInstance.define('dd_ticker_list', {
         allowNull: true,
         defaultValue: 1,
     },
+    ticker_last_seen: {
+        type: DataTypes.DATE,
+        allowNull: true,
+    },
+    ticker_status_changed_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+    }
 }, {
     tableName: 'dd_new_ticker_list',
     // tableName: 'dd_ticker_lists',
-    timestamps: false,
+    timestamps: true,
     charset: 'utf8mb4',
     collate: 'utf8mb4_0900_ai_ci',
     indexes: [

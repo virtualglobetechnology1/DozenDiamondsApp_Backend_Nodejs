@@ -15,28 +15,14 @@ const getLadderCreationTickers = async (userId,tradingMode) => {
         "ss_ticker",
         ["ss_simulated_price", "ss_current_price"],
         "ss_exchange",
+        "sort_order",
       ],
       where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false , trading_mode:tradingMode},
       raw: true,
+      order: [["sort_order", "ASC"]],
     });
 
-    const ladderCreationTickerIdList = await dd_user_stock.findAll({
-      attributes: [
-        "us_ticker_id",
-        "us_id",
-        "us_ticker",
-        "us_ticker_security_code",
-        "us_ticker_isin_no",
-        "us_ticker_exchange",
-        "us_number_of_ladder",
-        "us_simulated_price",
-      ],
-      where: { user_id: userId ,isDeleteUserStock:false,trading_mode:tradingMode},
-      raw: true,
-    });
 
-    // const currentTradingMode = await checkCurrentSimulationMode(userId)
-    // console.log("ladderCreationTickerList", ladderCreationTickerList)
     return {
       status: true,
       messsage: "Success",

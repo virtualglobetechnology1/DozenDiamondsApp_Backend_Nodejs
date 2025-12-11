@@ -729,7 +729,9 @@ const convertPositionAngelOneCustomerPortfolio = async (req, res) => {
     });
   }
 };
+//why taken as controller here
 
+//===========================================================================
 const getAngelOnePlaceOrder = async (req, res) => {
   try {
     const userID = req.params.id;
