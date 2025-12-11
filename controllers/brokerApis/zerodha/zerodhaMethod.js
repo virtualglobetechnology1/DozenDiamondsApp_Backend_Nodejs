@@ -8,7 +8,7 @@ const ShortUniqueId = require("short-unique-id");
 const { InternalServerError, BadRequestError } = require("../../errorhandler/responseHandler")
 const { redisOptions } = require("../../../util/redisConfig");
 const { dd_orders } = require("../../../models/order/orderModel")
-const dd_zerodha_order_book = require("../../../models/ZerodhaOrderBook/zerodhaOrderBook")
+// const dd_zerodha_order_book = require("../../../models/ZerodhaOrderBook/zerodhaOrderBook")
 const moment = require("moment");
 
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");

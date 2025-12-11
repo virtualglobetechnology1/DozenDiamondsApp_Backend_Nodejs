@@ -1,37 +1,89 @@
-
-const Redis = require("ioredis");
 const { errorResponse, successResponse } = require("../../errorhandler/responseHandler");
 const { saveCredsToDB, generateLoginUrl, generateAccessToken, } = require("./zerodhaMethod");
-const { redisOptions } = require("../../../util/redisConfig");
 
-const redis = new Redis(redisOptions);
+
+
+const { KiteConnect } = require("kiteconnect");
+// const { errorResponse } = require("../../errorhandler/responseHandler");
+const { dd_broker } = require("../../../models/broker/brokerModel");
+const { dd_user_configurations } = require("../../../util/associations");
+
 const zerodhaCustomerLogin = async (req, res) => {
     try {
-        const userId = req.params.id
-        const { api_key, api_secret } = req.body
+        const userId = req.params.id;
+        const { api_key, api_secret, request_token } = req.body;
 
-        if (!api_key || !api_secret) {
-            return res.status(400).json({ message: "api_key and api_secret are required" });
+        // Validate inputs
+        if (!api_key || !api_secret || !request_token) {
+            return res.status(400).json({
+                message: "api_key, api_secret, and request_token are required",
+            });
         }
 
-        const broker_id = await saveCredsToDB(userId, api_key, api_secret)
-
-        const loginUrl = await generateLoginUrl(broker_id)
-
-        console.log(loginUrl);
-        console.log("Here is broker ID ", broker_id);
-
-        return res.status(200).json({
-            message: "Login URL generated",
-            broker_id,
-            login_url: loginUrl,
+        // Save temporary credentials (or update if exists)
+        const broker = await dd_broker.create({
+            reg_id: userId,
+            broker_name: "Zerodha",
+            broker_api_credentials: {
+                api_key,
+                api_secret
+            }
         });
-        
+
+        const broker_id = broker.broker_id;
+
+        // Step 1: Create KiteConnect instance
+        const kc = new KiteConnect({ api_key });
+
+        // Step 2: Generate session using request_token
+        const session = await kc.generateSession(request_token, api_secret);
+
+        // Step 3: Validate access token
+        if (!session.access_token) {
+            return res.status(400).json({
+                message: "Failed to generate access token",
+            });
+        }
+
+        const tokens = {
+            access_token: session.access_token,
+            public_token: session.public_token,
+            api_key,
+            api_secret
+        };
+
+        // Step 4: Save tokens
+        await dd_broker.update(
+            { broker_other_details: tokens },
+            {
+                where: {
+                    broker_id,
+                    broker_name: "Zerodha"
+                }
+            }
+        );
+
+        // Step 5: Link broker to user
+        await dd_user_configurations.update(
+            { broker_id },
+            { where: { reg_id: userId } }
+        );
+
+        // Step 6: Response
+        // return res.status(200).json({
+        //     message: "Zerodha Login Successful",
+        //     broker_id,
+        //     user_id: session.user_id,
+        //     access_token: session.access_token,
+        //     public_token: session.public_token
+        // });
+       return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
+
     } catch (error) {
-        console.log(error)
-        return errorResponse(res, 500, "Data not found")
+        console.log("Error in login:", error);
+        return errorResponse(res, 500, "Login failed");
     }
-}
+};
 
 
 const getAccessToken = async (req, res) => {
