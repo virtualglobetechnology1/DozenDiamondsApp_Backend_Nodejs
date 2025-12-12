@@ -165,11 +165,17 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                 handleAngelOneWebSocketOrderStatusError(error);
             } catch (err) {
                 const userId = ws.clientId || user_id;
+                const errorMessage = error.message;
+
+                if (errorMessage.split(" ").includes("403") || errorMessage.split(" ").includes("401")) {
+                    ws.closedByUser = true;
+                }
+
                 await create_user_activity(
                     `Error occurred for user in angelOneWebsocketOrderStatus: ${userId}`,
                     userId,
                     null,
-                    { error: error.message },
+                    { error: err.message },
                     "Logging Bugs",
                     4,
                     null
@@ -247,11 +253,30 @@ const cleanupUser = (user_id) => {
     const ws = userSockets[user_id];
     if (ws) {
         if (ws.__heartbeatInterval) clearInterval(ws.__heartbeatInterval);
-        try { ws.close(); } catch { }
     }
 
     delete userSockets[user_id];
     delete userSocketConnecting[user_id];
+    delete reconnectTimers[user_id];
+}
+
+const closeWebSocketConnection = (user_id) => {
+    const ws = userSockets[user_id];
+    if (!ws) return;
+
+    console.log(`Closing WebSocket connection for user ${user_id}`);
+
+    const closeSocketTimeout = setTimeout(() => {
+        ws.closedByUser = true;
+        if (ws.__heartbeatInterval) clearInterval(ws.__heartbeatInterval);
+        try { ws.close(); } catch { }
+        delete userSockets[user_id];
+    }, 5000);
+
+    const previousCloseSocketTimeout = ws.closeSocketTimeout;
+    clearTimeout(previousCloseSocketTimeout);
+    ws.closeSocketTimeout = closeSocketTimeout;
+
 }
 
 
@@ -273,24 +298,7 @@ const storeWebSocketResponseInWebSocketOrderStatusFile = async (orderStatusRespo
 //     await storeWebSocketResponseInWebSocketOrderStatusFile();
 // })()
 
-const closeWebSocketConnection = (user_id) => {
-    const ws = userSockets[user_id];
-    if (!ws) return;
 
-    console.log(`Closing WebSocket connection for user ${user_id}`);
-
-    const closeSocketTimeout = setTimeout(() => {
-        ws.closedByUser = true;
-        if (ws.__heartbeatInterval) clearInterval(ws.__heartbeatInterval);
-        try { ws.close(); } catch { }
-        delete userSockets[user_id];
-    }, 5000);
-
-    const previousCloseSocketTimeout = ws.closeSocketTimeout;
-    clearTimeout(previousCloseSocketTimeout);
-    ws.closeSocketTimeout = closeSocketTimeout;
-
-}
 
 async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
     try {
