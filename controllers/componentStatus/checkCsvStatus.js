@@ -25,55 +25,55 @@ const {
 
 module.exports = {
   checkCsvStatus: async (userId) => {
-    try{
-    const isAbleToSendPositionCsv = await dd_positions.findAll({
+  try {
+    const positionCount = await dd_positions.count({
       where: {
         postn_user_id: userId,
         postn_position_status: "OPEN",
         isDeletedPosition: false,
       },
-      raw: true,
-    });
-    const isAbleToSendLadderCsv = await dd_ladders_implementation.findAll({
-      where: { lad_user_id: userId, lad_deleted: 0, isDeleteLadImp: false },
-      raw: true,
     });
 
-    const isAbleToSendtradeCsv = await dd_trades.findAll({
+    const ladderCount = await dd_ladders_implementation.count({
+      where: { lad_user_id: userId, lad_deleted: 0, isDeleteLadImp: false },
+    });
+
+    const tradeCount = await dd_trades.count({
       where: {
         trade_user_id: userId,
         trade_unsettled_trade_units: { [Op.gt]: 0 },
         isDeleteTrade: false,
       },
-      raw: true,
     });
-    const isAbleToSendOpenBuyOrdersCsv = await dd_orders.findAll({
+
+    const openOrderCount = await dd_orders.count({
       where: {
         order_user_id: userId,
         order_status: "CLOSED",
         isDeletedOrders: false,
       },
-      raw: true,
     });
-    const isAbleToSendActivityCsv = await dd_user_activity.findAll({
+
+    const activityCount = await dd_user_activity.count({
       where: { act_user_id: userId, isDeleteUserActivity: false },
-      raw: true,
     });
 
     return {
       isAbleToSendCsv: {
-        position: isAbleToSendPositionCsv.length == 0 ? false : true,
-        trade: isAbleToSendtradeCsv.length == 0 ? false : true,
-        ladder: isAbleToSendLadderCsv.length == 0 ? false : true,
-        open_order: isAbleToSendOpenBuyOrdersCsv.length == 0 ? false : true,
-        activity: isAbleToSendActivityCsv.length == 0 ? false : true,
+        position: positionCount > 0,
+        trade: tradeCount > 0,
+        ladder: ladderCount > 0,
+        open_order: openOrderCount > 0,
+        activity: activityCount > 0,
       },
     };
-  }catch(err){
+
+  } catch (err) {
     console.log(err);
     throw err;
   }
-  },
+},
+
   checkTradingMode: async (userId) => {
     try {
       const tradingModeData = await dd_user_configurations.findOne({
