@@ -2,13 +2,15 @@ const axios = require("axios");
 const { dd_broker } = require("../../../models/broker/brokerModel")
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel")
 const { NotFoundError, BadRequestError } = require("../../errorhandler/responseHandler")
-const { SHOONYA_CUSTOMER_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GET_LIVE_MARKET_DATA_URL, SHOONYA_CUSTOMER_GTT_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GTT_PLACE_ORDER_API, SHOONYA_CUSTOMER_LIMITS_ORDER_API, SHOONYA_CUSTOMER_MODIFY_ORDER_API, SHOONYA_CUSTOMER_ORDER_BOOK_API, SHOONYA_CUSTOMER_PLACE_ORDER_API, SHOONYA_CUSTOMER_SINGLE_ORDER_STATUS_API, SHOONYA_CUSTOMER_HOLDING_API, SHOONYA_CUSTOMER_GTT_LIST } = require("./shoonyaApiConstant")
+const { SHOONYA_CUSTOMER_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GET_LIVE_MARKET_DATA_URL, SHOONYA_CUSTOMER_GTT_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GTT_PLACE_ORDER_API, SHOONYA_CUSTOMER_LIMITS_ORDER_API, SHOONYA_CUSTOMER_MODIFY_ORDER_API, SHOONYA_CUSTOMER_ORDER_BOOK_API, SHOONYA_CUSTOMER_PLACE_ORDER_API, SHOONYA_CUSTOMER_SINGLE_ORDER_STATUS_API, SHOONYA_CUSTOMER_HOLDING_API, SHOONYA_CUSTOMER_GTT_LIST, SHOONYA_CUSTOMER_LOGIN_API } = require("./shoonyaApiConstant")
 const { dd_orders } = require("../../../models/order/orderModel");
 const ShortUniqueId = require("short-unique-id");
 const { v4: uuidv4 } = require("uuid");
 const { authenticator } = require("otplib");
 const { dd_shoonya_order_book } = require("../../../models/ShoonyaOrderBook/shoonyaOrderBook");
 const { getUserIdsWithOpenOrders, fetchUserNormalOpenOrder } = require("../angelOneApis/angelOneMethods");
+const { sendAngelAutoLoginFailedEmail } = require("../angelOneApis/angelOneApiFailureEmail");
+const { create_user_activity } = require("../../activity/activityMethods");
 
 const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
 
@@ -45,7 +47,6 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
         const userid = accessToken?.broker_api_credentials?.userid
         const act_id = accessToken?.broker_other_details?.actid
    
-        console.log("access token " , keys )
 
         const stockDetails = await dd_ticker_list.findOne({ where: { ticker_id: ticker_id }, raw: true })
         if (stockDetails == null) {
@@ -911,65 +912,86 @@ const checkShoonyaLoginForUsers = async () => {
                     continue;
                 }
 
-                // Generate new TOTP
-                const totp = authenticator.generate(totp_secret);
+                let count = 0;
+                while (count < 3) {
+                    // Generate new TOTP
+                    const totp = authenticator.generate(totp_secret);
 
-                // Prepare final appkey
-                const finalAppKey = appkey
-                    ? appkey
-                    : crypto.createHash("sha256").update(`${userid}|${apiKey}`).digest("hex");
+                    // Prepare final appkey
+                    const finalAppKey = appkey
+                        ? appkey
+                        : crypto.createHash("sha256").update(`${userid}|${apiKey}`).digest("hex");
 
-                // Build login payload
-                const jData = {
-                    apkversion: "1.0.0",
-                    uid: userid,
-                    pwd: pwd_hash,
-                    factor2: totp,
-                    imei,
-                    source: "API",
-                    vc,
-                    appkey: finalAppKey
-                };
+                    // Build login payload
+                    const jData = {
+                        apkversion: "1.0.0",
+                        uid: userid,
+                        pwd: pwd_hash,
+                        factor2: totp,
+                        imei,
+                        source: "API",
+                        vc,
+                        appkey: finalAppKey
+                    };
 
-                const payload = "jData=" + JSON.stringify(jData);
+                    const payload = "jData=" + JSON.stringify(jData);
 
-                // Shoonya API request
-                const response = await axios.post(
-                    SHOONYA_CUSTOMER_LOGIN_API,
-                    payload,
-                    { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
-                );
+                    // Shoonya API request
+                    const response = await axios.post(
+                        SHOONYA_CUSTOMER_LOGIN_API,
+                        payload,
+                        { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+                    );
 
-                const data = response.data;
+                    const data = response.data;
 
-                if (data?.stat !== "Ok") {
-                    console.log("Shoonya Login Failed for user:", userId, data);
-                    continue;
+                    if (data?.stat == "Ok") {
+                        // Update database
+                        await dd_broker.update(
+                            {
+                                broker_api_credentials: {
+                                    userid,
+                                    vc,
+                                    apiKey,
+                                    imei,
+                                    totp_secret,
+                                    appkey: finalAppKey,
+                                    pwd_hash
+                                },
+                                broker_other_details: {
+                                    susertoken: data.susertoken,
+                                    susertokenspl: data.susertokenspl,
+                                    actid: data.actid
+                                },
+                                broker_warning_status: "ACTIVE"
+                            },
+                            { where: { reg_id: userId, broker_name: "SHOONYA" } }
+                        );
+
+                        await create_user_activity(
+                            `Shoonya autologin successful for user: ${userId}`,
+                            userId,
+                            {},
+                            'Login',
+                            1,
+                            null,
+                            "res"
+                        );
+                        break;
+                    }
+
+                    if (count == 2) {
+                        await sendAngelAutoLoginFailedEmail({
+                            userId: broker.reg_id,
+                            reason: "Invalid token",
+                            time: new Date(),
+                        });
+                        // send email to the adrian saif and prateek for auto login failure.
+                    }
+                    count++;
                 }
 
-                // Update database
-                await dd_broker.update(
-                    {
-                        broker_api_credentials: {
-                            userid,
-                            vc,
-                            apiKey,
-                            imei,
-                            totp_secret,
-                            appkey: finalAppKey,
-                            pwd_hash
-                        },
-                        broker_other_details: {
-                            susertoken: data.susertoken,
-                            susertokenspl: data.susertokenspl,
-                            actid: data.actid
-                        },
-                        broker_warning_status: "ACTIVE"
-                    },
-                    { where: { reg_id: userId, broker_name: "SHOONYA" } }
-                );
 
-                console.log("Shoonya auto-login success for user:", userId);
 
             } catch (err) {
                 console.log("Error in checkShoonyaLoginForUsers inner:", err.message);
