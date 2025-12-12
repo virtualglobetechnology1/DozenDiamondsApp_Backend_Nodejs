@@ -18,6 +18,7 @@ const { angel_one_raw_orderbook } = require("../../../models/AngelOneOrderBook/a
 const { angel_one_raw_trade_book } = require("../../../models/AngelOneOrderBook/angelOneRawTradeBook");
 const angel_one_user_rms_limit = require("../../../models/AngelOneOrderBook/angelOneRMSLimit");
 const { sendAngelAutoLoginFailedEmail } = require("./angelOneApiFailureEmail");
+const { create_user_activity } = require("../../activity/activityMethods");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     if (!token) {
@@ -1396,6 +1397,36 @@ const checkAngelOneLoginForUsers = async () => {
                     });
                     const data = await response.json();
                     if (data?.status == true) {
+                        const updatedBrokerDetail = await dd_broker.update(
+                            {
+                                broker_api_credentials: {
+                                    qr_key: qr_key,
+                                    client_code: client_code,
+                                    password: password,
+                                    totp: totp,
+                                    api_key: apiKey,
+                                },
+                                broker_other_details: {
+                                    jwtToken: data?.data?.jwtToken,
+                                    refreshToken: data?.data?.refreshToken,
+                                    feedToken: data?.data?.feedToken,
+                                },
+                                broker_warning_status: "ACTIVE"
+                            },
+                            {
+                                where: { reg_id: userId, broker_name: "AngelOne" },
+                            }
+                        );
+                        
+                        await create_user_activity(
+                            `Angelone autologin  successful for user: ${userId}`,
+                            userId,
+                            {},
+                            'Login',
+                            1,
+                            null,
+                            "res"
+                        );
                         break;
                     }
                     if (count == 2) {
@@ -1408,26 +1439,7 @@ const checkAngelOneLoginForUsers = async () => {
                     }
                     count++;
                 }
-                const updatedBrokerDetail = await dd_broker.update(
-                    {
-                        broker_api_credentials: {
-                            qr_key: qr_key,
-                            client_code: client_code,
-                            password: password,
-                            totp: totp,
-                            api_key: apiKey,
-                        },
-                        broker_other_details: {
-                            jwtToken: data?.data?.jwtToken,
-                            refreshToken: data?.data?.refreshToken,
-                            feedToken: data?.data?.feedToken,
-                        },
-                        broker_warning_status: "ACTIVE"
-                    },
-                    {
-                        where: { reg_id: userId, broker_name: "AngelOne" },
-                    }
-                );
+
             }
             catch (err) {
                 console.log("Error in checkAngelOneLoginForUsers inner", err)

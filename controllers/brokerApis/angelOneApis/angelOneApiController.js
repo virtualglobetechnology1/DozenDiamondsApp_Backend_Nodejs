@@ -61,6 +61,7 @@ const { head } = require("../../../routes/v1/positionRoutes");
 const { angel_one_raw_orderbook } = require("../../../models/AngelOneOrderBook/angelOneRawOrderBook");
 const { Op } = require("sequelize");
 const angel_one_brokerage_summary = require("../../../models/AngelOneOrderBook/angelOneBrokerageSummary");
+const { create_user_activity } = require("../../activity/activityMethods");
 
 const angelOneCustomerLogin = async (req, res, next) => {
   try {
@@ -216,6 +217,15 @@ const angelOneCustomerLogin = async (req, res, next) => {
           });
         }
       }
+      await create_user_activity(
+        `Login successful for user: ${userId}`,
+        userId,
+        {},
+        'Login',
+        1,
+        null,
+        "res"
+      );
       await angelOneWebsocketOrderStatus(userId);
       return successResponse(res, 200, "Success", { broker_name: "AngelOne" });
     } else {

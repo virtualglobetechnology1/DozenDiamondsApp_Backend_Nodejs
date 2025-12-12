@@ -165,11 +165,17 @@ const angelOneWebsocketOrderStatus = async (user_id) => {
                 handleAngelOneWebSocketOrderStatusError(error);
             } catch (err) {
                 const userId = ws.clientId || user_id;
+                const errorMessage = error.message;
+
+                if (errorMessage.split(" ").includes("403") || errorMessage.split(" ").includes("401")) {
+                    ws.closedByUser = true;
+                }
+
                 await create_user_activity(
                     `Error occurred for user in angelOneWebsocketOrderStatus: ${userId}`,
                     userId,
                     null,
-                    { error: error.message },
+                    { error: err.message },
                     "Logging Bugs",
                     4,
                     null
@@ -245,8 +251,9 @@ const scheduleReconnect = (user_id) => {
 
 const cleanupUser = (user_id) => {
     const ws = userSockets[user_id];
-    if (!ws) return;
-    if (ws.__heartbeatInterval) clearInterval(ws.__heartbeatInterval);
+    if (ws) {
+        if (ws.__heartbeatInterval) clearInterval(ws.__heartbeatInterval);
+    }
 
     delete userSockets[user_id];
     delete userSocketConnecting[user_id];
