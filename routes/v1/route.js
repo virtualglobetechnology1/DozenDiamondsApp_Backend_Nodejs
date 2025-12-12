@@ -32,6 +32,7 @@ const smcRouter = require("./smcRoutes.js");
 const fivePaisaRouter = require("./5paisaRoutes.js");
 const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js");
 const angelOneRouter = require("./angelOneRoutes.js");
+const subBrokerRouter = require("./subBrokerRoutes.js");
 const { watch } = require("fs");
 const watchListRouter = require("./watchListRoutes.js");
 const userStockInUsedRouter = require("./userStockInUsedRoutes.js");
@@ -79,7 +80,7 @@ router.use("/", sharkhanRouter);
 router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
 router.use("/", cron);
-
+router.use("/", subBrokerRouter);
 // =======
 // router.use("/", upstocksRouter);
 // router.use("/", iiflRouter);

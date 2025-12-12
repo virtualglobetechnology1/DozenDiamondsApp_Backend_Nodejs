@@ -66,8 +66,8 @@ const getUserDetails = async (req, res) => {
     const { reg_mpin, ...restUserDetails } = userDetails;
     const responsePayload = {
       ...userDetails,
-      phone_verified: userDetails.reg_sms_verify == 1?true:false,
-      email_verified: userDetails.reg_email_verify == 1? true:false,
+      phone_verified: userDetails.reg_sms_verify == 1 ? true : false,
+      email_verified: userDetails.reg_email_verify == 1 ? true : false,
       mpin_exist: !!userDetails.reg_mpin,
       broker_name: brokerName,
       client_code: clientCode,
@@ -91,7 +91,7 @@ const getUserDetails = async (req, res) => {
 const updateUserDetails = async (req, res) => {
   try {
     const { id } = req.params;
-    const { reg_username, dob, reg_mobile, reg_user_city, reg_country } =
+    const { reg_username, dob, reg_mobile, country, city, state } =
       req.body;
     const userDetails = await dd_registrations.findOne({
       where: { reg_id: id },
@@ -112,9 +112,9 @@ const updateUserDetails = async (req, res) => {
       updateFields.reg_mobile = reg_mobile;
       updateFields.reg_sms_verify = 0; // or false depending on your DB type
     }
-    if (reg_user_city) updateFields.reg_user_city = reg_user_city;
-    if (reg_country) updateFields.reg_country = reg_country;
-
+    if (city) updateFields.city = city;
+    if (country) updateFields.reg_country = reg_country;
+    if (state) updateFields.state = state;
     if (Object.keys(updateFields).length > 0) {
       await dd_registrations.update(updateFields, {
         where: { reg_id: id },
