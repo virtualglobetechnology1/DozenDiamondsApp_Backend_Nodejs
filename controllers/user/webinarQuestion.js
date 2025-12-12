@@ -11,7 +11,7 @@ const { dd_questions } = require('../../models/questions/questionModel');
 const { sequelizeInstance } = require("../../util/database.js");
 const { dd_user_response_questions } = require("../../models/questions/userresponsequestionModel.js");
 const { dd_user_configurations } = require("../../util/associations.js");
-const { webinarOtpQueue, getOtpFromRedis } = require("../../checkQueue.js");
+const { webinarOtpQueue, getOtpFromRedis, redis } = require("../../checkQueue.js");
 const { WEBINAR_OTP_TIME } = require("../../helpers/constants/queueContant.js");
 
 
@@ -190,93 +190,117 @@ const deleteQuestions = async (req, res) => {
     }
 }
 
+const SEVEN_DAYS = 7 * 24 * 60 * 60;
 
 const validateWebinarOtp = async (req, res) => {
   try {
-    const { userId } = req.body;
-    if (!userId) {
-      throw new BadRequestError("userId is required.");
+    const webinarOtpKey = process.env.REDIS_WEBINAR_OTP_QUEUE_NAME;
+    const { userId, otp } = req.body;
+
+    if (!userId) throw new BadRequestError("userId is required.");
+    if (!otp) throw new BadRequestError("OTP is required.");
+
+    const acronymLength = 2;
+    const acronym = otp.substring(0, acronymLength);
+    const actualOtp = otp; // entire OTP including acronym
+
+    // Redis key is based on acronym
+    const key = `${webinarOtpKey}-${acronym}`;
+
+    // Fetch stored OTP from Redis
+    const storedOtp = await redis.get(key);
+
+    if (!storedOtp) {
+      return errorResponse(
+        res,
+        new BadRequestError("OTP expired or not found. Please request a new OTP.")
+      );
     }
-    const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
-    const { otp } = req.body;
 
-    if (!otp) {
-      return errorResponse(res, new BadRequestError("OTP is required."));
+    console.log("Stored OTP:", storedOtp);
+    console.log("User OTP:", actualOtp);
+
+    // Compare full OTP string as stored
+    if (storedOtp !== actualOtp) {
+      return errorResponse(
+        res,
+        new BadRequestError("Invalid OTP. Please enter the correct OTP.")
+      );
     }
 
-    const job = await webinarOtpQueue.getJob(webinarOtpQueueName);
-    let webinarOtpData = null;
-    if (job?.id) {
-      const jobId = job.id;
-      webinarOtpData = await getOtpFromRedis(jobId);
-      const webinarOtp = webinarOtpData.OTP.toString();
-      const userOtp = otp.toString();
-      console.log("webinarOtp", webinarOtp);
+    // Mark OTP as verified for the user
+    await dd_user_configurations.update(
+      { webinar_otp_verified: true, sub_broker_referened: acronym },
+      { where: { reg_id: userId } }
+    );
 
-      if (userOtp == webinarOtp) {
-        await dd_user_configurations.update(
-          { webinar_otp_verified: true },
-          { where: { reg_id: userId } }
-        );
-        return successResponse(res, 200, "Webinar OTP validated successfully.", webinarOtpData);
-      } else {
-        return errorResponse(res, new BadRequestError("Invalid webinar otp, please type valid webinar otp."));
-      }
-
-    } else {
-      throw new InternalServerError("Webinar OTP has been expired, please try again after some time or contact support");
-    }
+    return successResponse(res, 200, "Webinar OTP validated successfully.", {
+      OTP: storedOtp,
+      acronym,
+      verifiedFor: userId,
+    });
 
   } catch (error) {
+    console.error("Error validating webinar OTP:", error);
     return errorResponse(res, error, req.url);
+  }
+};
+
+
+async function storeOtpKey(key, otp) {
+  const value = String(otp);
+
+  // Try node-redis v4 style first (set(key, value, { EX: seconds })).
+  try {
+    await redis.set(key, value, { EX: SEVEN_DAYS });
+    return;
+  } catch (err) {
+    // If it fails, try legacy style (set key value EX seconds) used by ioredis or old clients
+    if (err && (err.message.includes('syntax') || err.message.includes('wrong'))) {
+      try {
+        await redis.set(key, value, 'EX', SEVEN_DAYS);
+        return;
+      } catch (err2) {
+        // rethrow the second error if it also fails
+        throw err2;
+      }
+    }
+    // if it wasn't a client-style issue, rethrow original
+    throw err;
   }
 }
 
 const addWebinarOtp = async (req, res) => {
   try {
-    const webinarOtpQueueName = `${process.env.REDIS_WEBINAR_OTP_QUEUE_NAME}`;
-    const webinarSecretKey = `${process.env.WEBINAR_SECRET_KEY}`;
-    const { otp, secret_key } = req.body;
-
-    if (!otp) {
-      throw new BadRequestError("OTP is required.");
-    }
-    else if (!secret_key) {
-      throw new BadRequestError("secret_key is required.");
-    }
-
-    if (secret_key.toString() !== webinarSecretKey.toString()) {
-      return errorResponse(res, new BadRequestError("Invalid secret key, please enter valid secret key."));
+    const acronym = req.body.acronym;
+    const webinarOtpKey = process.env.REDIS_WEBINAR_OTP_QUEUE_NAME;
+    const webinarSecretKey = process.env.WEBINAR_SECRET_KEY;
+    let { otp, secret_key } = req.body;
+const key = `${webinarOtpKey}-${acronym}`;
+otp = `${acronym}${otp}`;
+console.log("otp", otp);
+    if (!otp) throw new BadRequestError('OTP is required.');
+    if (!secret_key) throw new BadRequestError('secret_key is required.');
+    if (secret_key !== webinarSecretKey) {
+      return errorResponse(res, new BadRequestError('Invalid secret key.'));
     }
 
-    const job = await webinarOtpQueue.getJob(webinarOtpQueueName);
-    if (job?.id) {
-      await job.remove();
-    }
+    // store only the OTP (no extra object passed to redis.set)
+    await storeOtpKey(key, otp);
 
-    const time = new Date();
-    const otpObject = {
-      OTP: otp.toString(),
-      createdTime: time
-    }
-
-    await webinarOtpQueue.add(otpObject, {
-      delay: 1000 * 60 * 60 * 24 * WEBINAR_OTP_TIME,
-      jobId: `${webinarOtpQueueName}`,
-      removeOnComplete: true,
-    });
-
-    return successResponse(res, 200, `Webinar OTP added successfully and will be expired after ${WEBINAR_OTP_TIME} days.`, otpObject);
-
-  } catch (error) {
-    console.error('Error inserting user responses:', error);
-    return errorResponse(
+    const otpObject = { OTP: String(otp), createdTime: new Date().toISOString() };
+    return successResponse(
       res,
-      error,
-      req.url
+      200,
+      `Webinar OTP added successfully and will expire after ${SEVEN_DAYS / 86400} days.`,
+      otpObject
     );
+  } catch (error) {
+    console.error('Error inserting webinar OTP:', error);
+    return errorResponse(res, error, req.url);
   }
-}
+};
+
 
 const removeWebinarOtp = async (req, res) => {
   try {
