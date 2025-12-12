@@ -6,7 +6,8 @@ const { SHOONYA_CUSTOMER_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GET_LIVE_MARKET_DATA
 const { dd_orders } = require("../../../models/order/orderModel");
 const ShortUniqueId = require("short-unique-id");
 const { v4: uuidv4 } = require("uuid");
-//const { dd_shoonya_order_book } = require("../../../models/ShoonyaOrderBook/shoonyaOrderBook");
+const { authenticator } = require("otplib");
+const { dd_shoonya_order_book } = require("../../../models/ShoonyaOrderBook/shoonyaOrderBook");
 const { getUserIdsWithOpenOrders, fetchUserNormalOpenOrder } = require("../angelOneApis/angelOneMethods");
 
 const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
@@ -886,6 +887,98 @@ const getShoonyaCustomerGetAllHoldings = async (userId) => {
 
 
 
+const checkShoonyaLoginForUsers = async () => {
+    try {
+        const allBroker = await dd_broker.findAll({
+            where: { broker_name: "SHOONYA" },
+            raw: true
+        });
+
+        for (const broker of allBroker) {
+            try {
+                const userId = broker.reg_id;
+                const creds = broker?.broker_api_credentials;
+
+                if (!creds) {
+                    console.log("Missing Shoonya credentials for user:", userId);
+                    continue;
+                }
+
+                const { userid, vc, apiKey, imei, totp_secret, appkey, pwd_hash } = creds;
+
+                if (!userid || !vc || !apiKey || !imei || !totp_secret || !pwd_hash) {
+                    console.log("Invalid Shoonya credentials for user:", userId);
+                    continue;
+                }
+
+                // Generate new TOTP
+                const totp = authenticator.generate(totp_secret);
+
+                // Prepare final appkey
+                const finalAppKey = appkey
+                    ? appkey
+                    : crypto.createHash("sha256").update(`${userid}|${apiKey}`).digest("hex");
+
+                // Build login payload
+                const jData = {
+                    apkversion: "1.0.0",
+                    uid: userid,
+                    pwd: pwd_hash,
+                    factor2: totp,
+                    imei,
+                    source: "API",
+                    vc,
+                    appkey: finalAppKey
+                };
+
+                const payload = "jData=" + JSON.stringify(jData);
+
+                // Shoonya API request
+                const response = await axios.post(
+                    SHOONYA_CUSTOMER_LOGIN_API,
+                    payload,
+                    { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+                );
+
+                const data = response.data;
+
+                if (data?.stat !== "Ok") {
+                    console.log("Shoonya Login Failed for user:", userId, data);
+                    continue;
+                }
+
+                // Update database
+                await dd_broker.update(
+                    {
+                        broker_api_credentials: {
+                            userid,
+                            vc,
+                            apiKey,
+                            imei,
+                            totp_secret,
+                            appkey: finalAppKey,
+                            pwd_hash
+                        },
+                        broker_other_details: {
+                            susertoken: data.susertoken,
+                            susertokenspl: data.susertokenspl,
+                            actid: data.actid
+                        },
+                        broker_warning_status: "ACTIVE"
+                    },
+                    { where: { reg_id: userId, broker_name: "SHOONYA" } }
+                );
+
+                console.log("Shoonya auto-login success for user:", userId);
+
+            } catch (err) {
+                console.log("Error in checkShoonyaLoginForUsers inner:", err.message);
+            }
+        }
+    } catch (err) {
+        console.error("Error in checkShoonyaLoginForUsers outer:", err.message);
+    }
+};
 
 
 
@@ -905,5 +998,6 @@ module.exports = {
     verifyOrderBookOfUSer,
     verifyOrderBookAllUser,
     verifyOrderCancelledByBroker,
-    getShoonyaCustomerGetAllHoldings
+    getShoonyaCustomerGetAllHoldings,
+    checkShoonyaLoginForUsers
 }

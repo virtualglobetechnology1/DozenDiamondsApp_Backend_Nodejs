@@ -3,6 +3,7 @@ const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversion
 const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers,fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable, fillDataInAngelOneUserRMSLimit } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { angelOneBrokerageCalculator } = require("../../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
+
 module.exports = {
   cronSchedulerToGetNewTokenAngelOne: async () => {
     try {
@@ -17,6 +18,8 @@ module.exports = {
       console.log("err in cronSchedulerToGetNewTokenAngelOne", err);
     }
   },
+
+
   cronSchedulerToPlaceOrder: async () => {
     try {
       console.log("In cronSchedulerToPlaceOrder scheduler");
