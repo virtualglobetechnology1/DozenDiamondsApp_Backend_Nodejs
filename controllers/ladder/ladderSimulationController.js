@@ -57,6 +57,7 @@ const simualteTickerPrice = async (req, res) => {
         lad_ticker_id: tickerId,
         lad_deleted: false,
         isDeleteLadImp: false,
+        lad_trading_mode: "SIMULATION-PAPER"
       },
       raw: true,
     });
