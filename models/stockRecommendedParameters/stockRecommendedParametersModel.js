@@ -84,7 +84,7 @@ const dd_stock_recommended_parameter = sequelizeInstance.define(
     },
   },
   {
-    tableName: "dd_stock_recommended_parameter_2025", // Optional: Define the table name explicitly
+    tableName: "dd_stock_recommended_parameter_2025",
     charset: "utf8mb4",
     collate: "utf8mb4_0900_ai_ci",
     timestamps: false, // Disable Sequelize's default timestamps (createdAt, updatedAt)
