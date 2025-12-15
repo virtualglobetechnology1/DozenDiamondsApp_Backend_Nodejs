@@ -135,11 +135,9 @@ const {
 } = require("../../helpers/constants/queueContant.js");
 const { getLatestStockPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods.js");
 const { dd_brokerage_and_taxes } = require("../../models/brokerageAndTaxes/brokerageAndTaxes.js");
-const { USE_REALTIME_WEBSOCKET_FOR_SHOONYA } = require("../../helpers/constants/brokerContant.js");
-const { dd_broker } = require("../../models/broker/brokerModel.js");
+const { validateRealTimePriceSocketForRealTrading } = require("../websocket/angelOneWebSocket/brokerWebSocketMethods.js");
 
 
- 
 function adjustOrderPrice(orderObject) {
   const orderPrice = convertToCurrency(orderObject.order_open_price);
   const orderIsBuy = orderObject.order_type === "BUY";
@@ -791,7 +789,10 @@ const updateOrderStatusParameters = async (
     }
 
     if (orderDetails.order_trading_mode == "REAL") {
-      await validateRealTimePriceSocketForRealTrading(orderId, orderDetails.order_user_id);
+      const isValidate = await validateRealTimePriceSocketForRealTrading(orderDetails.order_user_id);
+      if (isValidate) {
+        await removeOrderFromRedisOrderBook(orderId);
+      }
     }
 
     const isOrderStatusParameters = await dd_orders.update(updateData, {
@@ -808,19 +809,6 @@ const updateOrderStatusParameters = async (
   }
 };
 
-const validateRealTimePriceSocketForRealTrading = async (orderId, userId) => {
-  const brokerDetails = await dd_broker.findOne({
-    attributes: ["broker_name"],
-    where: { reg_id: userId },
-    raw: true
-  });
-
-  if (brokerDetails) {
-    if (brokerDetails.broker_name == "SHOONYA" && USE_REALTIME_WEBSOCKET_FOR_SHOONYA) {
-      await removeOrderFromRedisOrderBook(orderId);
-    }
-  }
-}
 
 const updateBrokerageAndTaxesInOrder = async (brokerOrderDetails, orderId, orderObject = null) => {
   const updateData = {};
