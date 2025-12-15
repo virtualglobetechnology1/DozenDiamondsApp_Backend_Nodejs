@@ -54,10 +54,10 @@ module.exports = {
       },
     });
 
-    const activityCount = await dd_user_activity.count({
-      where: { act_user_id: userId, isDeleteUserActivity: false },
-    });
-
+    // const activityCount = await dd_user_activity.count({
+    //   where: { act_user_id: userId, isDeleteUserActivity: false },
+    // });
+const activityCount = 1;
     return {
       isAbleToSendCsv: {
         position: positionCount > 0,
