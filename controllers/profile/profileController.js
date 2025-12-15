@@ -23,12 +23,13 @@ const getUserDetails = async (req, res) => {
         "reg_email",
         "reg_username",
         "reg_mobile",
-        "reg_user_city",
-        "reg_country",
+        "city",
+        "country",
         "reg_datetime",
         "reg_sms_verify",
         "reg_email_verify",
-        "reg_mpin"
+        "reg_mpin",
+        "state"
 
       ],
       where: { reg_id: id },
