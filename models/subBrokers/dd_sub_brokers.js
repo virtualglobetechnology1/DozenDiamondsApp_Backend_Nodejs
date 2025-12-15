@@ -21,10 +21,14 @@ const { Sequelize, DataTypes, Model, Op } = require('sequelize');
         type: DataTypes.STRING(50),
         allowNull: false,
       },
+      broker_code: {
+         type: DataTypes.STRING(50),
+          allowNull: true, 
+      }
     },
     {
       tableName: "dd_sub_brokers",
-      timestamps: true, // createdAt, updatedAt
+      timestamps: true, 
     }
   );
 
