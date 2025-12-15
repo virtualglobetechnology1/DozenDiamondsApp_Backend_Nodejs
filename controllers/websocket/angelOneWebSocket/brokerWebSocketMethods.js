@@ -6,6 +6,8 @@ const { create_user_activity } = require("../../activity/activityMethods");
 const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { generateThreadId } = require("../../calculations/calculations");
+const { dd_broker } = require("../../../models/broker/brokerModel");
+const { USE_REALTIME_WEBSOCKET_FOR_SHOONYA } = require("../../../helpers/constants/brokerContant");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
@@ -458,6 +460,23 @@ const handlePlaceGTTOrderResponse = async (responseData, orderObject) => {
     return responseData;
 }
 
+const validateRealTimePriceSocketForRealTrading = async (userId) => {
+    const brokerDetails = await dd_broker.findOne({
+        attributes: ["broker_name"],
+        where: { reg_id: userId },
+        raw: true
+    });
+
+    let flag = false
+    if (brokerDetails) {
+        if (brokerDetails.broker_name == "SHOONYA" && USE_REALTIME_WEBSOCKET_FOR_SHOONYA) {
+            flag = true;
+            return flag;
+        }
+    }
+    return flag;
+}
+
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
     fetchOrderDetailsByBrokerOrderId,
@@ -480,5 +499,6 @@ module.exports = {
     handlePlaceGTTOrderResponse,
     reconnectTimers,         
     reconnectBackoff,
-    HEARTBEAT_INTERVAL
+    HEARTBEAT_INTERVAL,
+    validateRealTimePriceSocketForRealTrading
 }
