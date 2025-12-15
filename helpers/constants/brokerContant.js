@@ -1,0 +1,5 @@
+const USE_REALTIME_WEBSOCKET_FOR_SHOONYA = true
+
+module.exports = {
+    USE_REALTIME_WEBSOCKET_FOR_SHOONYA
+}

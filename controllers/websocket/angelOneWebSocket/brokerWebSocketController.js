@@ -3309,5 +3309,6 @@ module.exports = {
     handleAmoOrderIdConversionToRegularOrderId,
     executeOrderReconciliation,
     cancelOpenOrderWhichIsNotPlacedByKoshApp,
-    sendOrderNotification
+    sendOrderNotification,
+    executeOrderForRealTrading
 }

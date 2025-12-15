@@ -2,7 +2,7 @@ const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
 const { dd_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
-const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder, adjustOrderPrice } = require('./brokerWebSocketMethods');
+const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder, adjustOrderPrice, validateRealTimePriceSocketForRealTrading } = require('./brokerWebSocketMethods');
 const { convertToCurrency, convertToUnits } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
 const { dd_stock_price_range } = require('../../../models/stock/stockPriceRangeModel');
@@ -16,6 +16,7 @@ const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtreme
 const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
 const { create_user_activity } = require('../../activity/activityMethods');
 const { sendOrderNotification } = require('./brokerWebSocketController');
+const { addOrderInRedisOrderBook, removeOrderFromRedisOrderBook } = require('../../order/orderBookRedis');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
@@ -73,6 +74,18 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
 
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+
+                    const isValid = await validateRealTimePriceSocketForRealTrading(orderObject.order_user_id);
+                    if (isValid) {
+                        await addOrderInRedisOrderBook(
+                            orderObject.order_stock_name,
+                            orderObject.order_exchange,
+                            orderObject.order_open_price,
+                            orderObject.order_id,
+                            orderObject.order_type
+                        );
+                    }
+
                     orderObject.order_id = orderDetails.order_id;
                     createOrderList.push(orderDetails);
                     await sendOrderNotification(orderObject, orderObject.order_user_id, "Order Created");
@@ -663,6 +676,11 @@ const cancelRealOrder = async (orderToCancel) => {
                         await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
                     }
                 }
+            }
+
+            const isValidated = await validateRealTimePriceSocketForRealTrading(orderToCancel.order_user_id)
+            if (isValidated) {
+                await removeOrderFromRedisOrderBook(orderToCancel.order_id);
             }
         } else {
             if (orderToCancel.order_id) {
