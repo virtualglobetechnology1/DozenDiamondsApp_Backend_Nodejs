@@ -135,6 +135,8 @@ const {
 } = require("../../helpers/constants/queueContant.js");
 const { getLatestStockPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods.js");
 const { dd_brokerage_and_taxes } = require("../../models/brokerageAndTaxes/brokerageAndTaxes.js");
+const { USE_REALTIME_WEBSOCKET_FOR_SHOONYA } = require("../../helpers/constants/brokerContant.js");
+const { dd_broker } = require("../../models/broker/brokerModel.js");
 
 
  
@@ -757,6 +759,7 @@ const updateOrderStatusParameters = async (
         "order_stock_name",
         "order_type",
         "order_trading_mode",
+        "order_user_id"
       ],
       where: { order_id: orderId },
       raw: true,
@@ -786,6 +789,11 @@ const updateOrderStatusParameters = async (
     if (orderDetails.order_trading_mode == "REALTIME-PAPER") {
       await removeOrderFromRedisOrderBook(orderId);
     }
+
+    if (orderDetails.order_trading_mode == "REAL") {
+      await validateRealTimePriceSocketForRealTrading(orderId, orderDetails.order_user_id);
+    }
+
     const isOrderStatusParameters = await dd_orders.update(updateData, {
       where: { order_id: orderId },
     });
@@ -799,6 +807,20 @@ const updateOrderStatusParameters = async (
     // return errorResponse(res, 500);
   }
 };
+
+const validateRealTimePriceSocketForRealTrading = async (orderId, userId) => {
+  const brokerDetails = await dd_broker.findOne({
+    attributes: ["broker_name"],
+    where: { reg_id: userId },
+    raw: true
+  });
+
+  if (brokerDetails) {
+    if (brokerDetails.broker_name == "SHOONYA" && USE_REALTIME_WEBSOCKET_FOR_SHOONYA) {
+      await removeOrderFromRedisOrderBook(orderId);
+    }
+  }
+}
 
 const updateBrokerageAndTaxesInOrder = async (brokerOrderDetails, orderId, orderObject = null) => {
   const updateData = {};
