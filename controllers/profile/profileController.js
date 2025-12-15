@@ -113,7 +113,7 @@ const updateUserDetails = async (req, res) => {
       updateFields.reg_sms_verify = 0; // or false depending on your DB type
     }
     if (city) updateFields.city = city;
-    if (country) updateFields.reg_country = reg_country;
+    if (country) updateFields.country = country;
     if (state) updateFields.state = state;
     if (Object.keys(updateFields).length > 0) {
       await dd_registrations.update(updateFields, {
