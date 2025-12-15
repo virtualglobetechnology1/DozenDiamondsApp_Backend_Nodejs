@@ -9100,7 +9100,11 @@ const cancelRealOrder = async (orderToCancel) => {
             await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
           }
         }
+      }
 
+      const isValidated = await validateRealTimePriceSocketForRealTrading(orderToCancel.order_user_id)
+      if (isValidated) {
+        await removeOrderFromRedisOrderBook(orderToCancel.order_id);
       }
     } else {
       if (orderToCancel.order_id) {

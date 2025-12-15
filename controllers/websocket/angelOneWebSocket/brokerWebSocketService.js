@@ -16,7 +16,7 @@ const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtreme
 const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
 const { create_user_activity } = require('../../activity/activityMethods');
 const { sendOrderNotification } = require('./brokerWebSocketController');
-const { addOrderInRedisOrderBook } = require('../../order/orderBookRedis');
+const { addOrderInRedisOrderBook, removeOrderFromRedisOrderBook } = require('../../order/orderBookRedis');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
@@ -676,6 +676,11 @@ const cancelRealOrder = async (orderToCancel) => {
                         await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
                     }
                 }
+            }
+
+            const isValidated = await validateRealTimePriceSocketForRealTrading(orderToCancel.order_user_id)
+            if (isValidated) {
+                await removeOrderFromRedisOrderBook(orderToCancel.order_id);
             }
         } else {
             if (orderToCancel.order_id) {
