@@ -1438,7 +1438,7 @@ const executeOrderForRealTrading = async (
                     where: {
                         order_ladder_id: ladderDetails.lad_id,
                         previous_ladder_order_id:
-                            orderObject.previous_ladder_order_id,
+                            orderObject?.previous_ladder_order_id || null,
                         order_status: "OPEN",
                         order_id: { [Op.ne]: orderObject.order_id }
                     },
@@ -1928,7 +1928,7 @@ const executeOrderForRealTrading = async (
                 const orderToCancel = await dd_orders.findOne({
                     where: {
                         order_ladder_id: ladderDetails.lad_id,
-                        previous_ladder_order_id: orderObject.previous_ladder_order_id,
+                        previous_ladder_order_id: orderObject?.previous_ladder_order_id || null,
                         order_status: "OPEN",
                         order_id: { [Op.ne]: orderObject.order_id }
                     },
