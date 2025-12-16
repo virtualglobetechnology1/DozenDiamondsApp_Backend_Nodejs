@@ -2648,12 +2648,6 @@ const updateLadderOrderSize = async (req, res) => {
           order_user_id: id,
           order_ladder_id: lad_id,
           order_status: "OPEN",
-          [Op.or]: [
-            { order_follow_up: "PARTIAL_NO_FOLLOW_UP" },
-            { order_follow_up: "Buy&Sell" },
-            { order_follow_up: "ADD_CASH" },
-            { order_follow_up: "Cash_holding_order" },
-          ],
           isDeletedOrders: false,
         },
         raw: true,
@@ -2719,7 +2713,7 @@ const updateLadderOrderSize = async (req, res) => {
         order_exchange: newLadderDetails.lad_exchange,
         order_ticker_id: newLadderDetails.lad_ticker_id,
         order_stock_name: newLadderDetails.lad_ticker,
-        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id ? lastExecutedOrder?.previous_ladder_order_id : null,
+        previous_ladder_order_id: lastExecutedOrder?.order_id ? lastExecutedOrder?.order_id : null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
@@ -3072,12 +3066,6 @@ const updateLadderStepSize = async (req, res) => {
           order_user_id: id,
           order_ladder_id: lad_id,
           order_status: "OPEN",
-          [Op.or]: [
-            { order_follow_up: "PARTIAL_NO_FOLLOW_UP" },
-            { order_follow_up: "Buy&Sell" },
-            { order_follow_up: "ADD_CASH" },
-            { order_follow_up: "Cash_holding_order" },
-          ],
           isDeletedOrders: false,
         },
         raw: true,
@@ -3128,7 +3116,7 @@ const updateLadderStepSize = async (req, res) => {
         order_exchange: ladderDetails.lad_exchange,
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
-        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id ? lastExecutedOrder?.previous_ladder_order_id : null,
+        previous_ladder_order_id: lastExecutedOrder?.order_id ? lastExecutedOrder?.order_id : null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
@@ -3554,7 +3542,7 @@ const updateLadderTargetPrice = async (req, res) => {
         order_stock_name: newLadderDetails.lad_ticker,
         order_ladder_id: newLadderDetails.lad_id,
         order_follow_up: "MODIFY_TARGET",
-        previous_ladder_order_id: lastExecutedOrder.previous_ladder_order_id,
+        previous_ladder_order_id: lastExecutedOrder?.order_id || null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
