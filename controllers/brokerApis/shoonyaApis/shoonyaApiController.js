@@ -156,7 +156,7 @@ const shoonyaCustomerLogin = async (req, res) => {
 
             return res.status(200).json({
                 status: true,
-                message: "Shoonya Login Successful",
+                message: "success",
                 data: { broker_name: "SHOONYA" }
             });
         } else {
