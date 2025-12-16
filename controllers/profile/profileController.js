@@ -24,7 +24,7 @@ const getUserDetails = async (req, res) => {
         "reg_username",
         "reg_mobile",
         "city",
-        "country",
+        "reg_country",
         "reg_datetime",
         "reg_sms_verify",
         "reg_email_verify",
@@ -130,6 +130,8 @@ const updateUserDetails = async (req, res) => {
         "reg_mobile",
         "reg_user_city",
         "reg_country",
+        "state",
+        "city"
       ],
       where: { reg_id: id },
       raw: true,
