@@ -1046,37 +1046,43 @@ const verifyOrderCancelledByBroker = async () => {
 
         console.log("userIds__", userIds)
 
-        if (userIds.length > 0) {
-            for (const user_id of userIds) {
-                try {
-                    const openOrderList = await fetchUserNormalOpenOrder(user_id, "REAL");
-                    console.log("openOrderList__", openOrderList)
-                    if (openOrderList.length > 0) {
-                        const order_book_details = await angelOneOrderBookMethod(user_id);
-                        const order_book_details_set = new Set();
-                        if (order_book_details.data) {
-                            order_book_details.data.forEach((order_book) => {
-                                if (order_book.status == "cancelled" || order_book.orderstatus == "cancelled") {
-                                    order_book_details_set.add(order_book.uniqueorderid);
-                                }
-                            })
+        for (const user_id of userIds) {
+            try {
+                const openOrderList = await fetchUserNormalOpenOrder(user_id, "REAL");
+                console.log("openOrderList__", openOrderList)
+                if (openOrderList.length > 0) {
+                    const orderBook = await angelOneOrderBookMethod(user_id);
+                    if (!orderBook?.data || !Array.isArray(orderBook.data)) continue;
+
+                    const cancelledSet = new Set();
+                    const executedSet = new Set();
+
+                    for (const ob of orderBook.data) {
+                        const status = ob.status || ob.orderstatus;
+
+                        if (status === "cancelled") {
+                            cancelledSet.add(ob.uniqueorderid);
                         }
 
-                        if (order_book_details_set.size > 0) {
-                            for (const order of openOrderList) {
-                                // check open order is cancelled by broker
-                                if (order_book_details_set.has(order.broker_uid)) {
-                                    await handleCancelOrdersByBroker(order);
-                                } else {
-                                    await handleCancelOrdersByBroker(order);
-                                }
-                            }
+                        if (status === "complete") {
+                            executedSet.add(ob.uniqueorderid);
                         }
                     }
-                } catch (error) {
-                    console.log("error in verifyOrderCancelledByBroker", error)
-                }
 
+                    for (const order of openOrderList) {
+                        if (cancelledSet.has(order.broker_uid)) {
+                            await handleCancelOrdersByBroker(order);
+                        }
+                    }
+
+                    for (const order of openOrderList) {
+                        if (executedSet.has(order.broker_uid)) {
+                            await handleExecutionOrderForGoingToCancelOrder(order);
+                        }
+                    }
+                }
+            } catch (error) {
+                console.log("error in verifyOrderCancelledByBroker", error)
             }
         }
 
@@ -1084,6 +1090,35 @@ const verifyOrderCancelledByBroker = async () => {
         console.log("error in verifyOrderCancelledByBroker", error);
     }
 }
+
+const handleExecutionOrderForGoingToCancelOrder = async (order) => {
+    const { executeOrderForRealTrading } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
+    const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { raw: true })
+    const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
+    await executeOrderForRealTrading(order, isInitialBuyExecuted, "", order.order_user_id, order.order_trading_mode);
+    await handleCorrespondingOrderCancelStateForExecutedOrder(order);
+}
+
+const handleCorrespondingOrderCancelStateForExecutedOrder = async (order) => {
+    const correspondingOrder = await dd_orders.findOne({
+        where: {
+            previous_ladder_order_id: order?.previous_ladder_order_id || null,
+            order_ladder_id: order.order_ladder_id,
+            order_id: { [Op.ne]: order.order_id },
+            order_type: order.order_type == "BUY" ? "SELL" : "BUY",
+            isDeletedOrders: false,
+        },
+        raw: true
+    });
+
+    if (correspondingOrder?.order_cancelled_by_broker == "YES") {
+        await dd_orders.update(
+            { order_status: "CANCELED", order_cancelled_by_broker: "NO", },
+            { where: { order_id: correspondingOrder.order_id } }
+        );
+    }
+}
+
 
 const getAngelOneLTPData = async (requestData, userId) => {
     try {
