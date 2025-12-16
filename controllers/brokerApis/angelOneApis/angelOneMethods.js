@@ -1095,8 +1095,8 @@ const handleExecutionOrderForGoingToCancelOrder = async (order) => {
     const { executeOrderForRealTrading } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
     const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { raw: true })
     const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
-    await executeOrderForRealTrading(order, isInitialBuyExecuted, "", order.order_user_id, order.order_trading_mode);
     await handleCorrespondingOrderCancelStateForExecutedOrder(order);
+    await executeOrderForRealTrading(order, isInitialBuyExecuted, "", order.order_user_id, order.order_trading_mode);
 }
 
 const handleCorrespondingOrderCancelStateForExecutedOrder = async (order) => {
