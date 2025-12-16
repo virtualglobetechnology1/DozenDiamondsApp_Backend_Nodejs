@@ -8977,7 +8977,7 @@ const fetchAllOpenOrderOfByLadId = async (
   try {
     if (orderType == "BUY") {
       const buyOrderDetails = await dd_orders.findByPk(orderId, {
-        attributes: ["order_open_price", "order_units"],
+        attributes: ["order_open_price", "order_units", "previous_ladder_order_id"],
         raw: true,
       });
 
@@ -9002,12 +9002,26 @@ const fetchAllOpenOrderOfByLadId = async (
       console.log("ladderDetails -----", ladderDetails);
 
       if (!sellOrderDetails) {
-        sellOrderDetails = {
-          order_open_price:
-            convertToCurrency(buyOrderDetails.order_open_price) +
-            convertToCurrency(ladderDetails.lad_step_size),
-          order_units: -buyOrderDetails.order_units,
-        };
+        sellOrderDetails = await dd_orders.findOne({
+          where: {
+            previous_ladder_order_id: buyOrderDetails?.previous_ladder_order_id || null,
+            order_ladder_id: ladderId,
+            order_type: "SELL",
+            isDeletedOrders: false,
+            order_cancelled_by_broker: "NO"
+          },
+          raw: true
+        });
+
+        if (!sellOrderDetails) {
+          sellOrderDetails = {
+            order_open_price:
+              convertToCurrency(buyOrderDetails.order_open_price) +
+              convertToCurrency(ladderDetails.lad_step_size),
+            order_units: -buyOrderDetails.order_units,
+          };
+        }
+
       }
 
       return {
@@ -9017,7 +9031,7 @@ const fetchAllOpenOrderOfByLadId = async (
         sellQty: convertToUnits(sellOrderDetails.order_units),
       };
     } else {
-      const buyOrderDetails = await dd_orders.findOne({
+      let buyOrderDetails = await dd_orders.findOne({
         attributes: ["order_open_price", "order_units"],
         where: {
           order_status: "OPEN",
@@ -9029,9 +9043,23 @@ const fetchAllOpenOrderOfByLadId = async (
       });
 
       const sellOrderDetails = await dd_orders.findByPk(orderId, {
-        attributes: ["order_open_price", "order_units"],
+        attributes: ["order_open_price", "order_units", "previous_ladder_order_id"],
         raw: true,
       });
+
+
+      if (!buyOrderDetails) {
+        buyOrderDetails = await dd_orders.findOne({
+          where: {
+            previous_ladder_order_id: sellOrderDetails?.previous_ladder_order_id || null,
+            order_ladder_id: ladderId,
+            order_type: "BUY",
+            isDeletedOrders: false,
+            order_cancelled_by_broker: "NO"
+          },
+          raw: true
+        });
+      }
 
       console.log("sellOrderDetailshhhhhh", sellOrderDetails);
       return {
