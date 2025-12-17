@@ -1,121 +1,531 @@
-const fetch = require('node-fetch');
+const axios = require("axios");
 const crypto = require("crypto");
-// Replace these with your actual API details
-const API_KEY = 'vKbiGKeQ6agevOfbpQvvnPXZudr2oaCa';
-const VENDOR_KEY = null; // Set to null if not required
-const STATE = 'YOUR_STATE'; // Replace with your desired state parameter
-const DEFAULT_LOGIN_URI = 'https://api.sharekhan.com/skapi/auth/login.html'; // Replace with Sharekhan's login URL
-const btoa = require('btoa');
+const { dd_broker } = require("../../../models/broker/brokerModel");
+const { dd_orders } = require("../../../models/order/orderModel");
+const { BadRequestError, NotFoundError } = require("../../errorhandler/responseHandler");
 
-async function getSharKhanLoginURL() {
-    // Build the URL with query parameters
-    const url = `${DEFAULT_LOGIN_URI}?api_key=${API_KEY}&vender_key=${VENDOR_KEY || ''}`;
+const {
+    SHAREKHAN_ORDER_BOOK_API,
+    SHAREKHAN_PLACE_ORDER_API,
+    SHAREKHAN_MODIFY_ORDER_API,
+    SHAREKHAN_CANCEL_ORDER_API,
+    SHAREKHAN_CANCEL_ORDER_BY_ID_API,
+    SHAREKHAN_TRADE_BOOK_API,
+    SHAREKHAN_ORDER_HISTORY_API,
+    SHAREKHAN_ORDER_TRADE_HISTORY_API,
+    SHAREKHAN_HOLDINGS_API,
+    SHAREKHAN_FUNDS_API
 
+} = require("./sharekhanApiConstants");
+
+
+const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
-        // Fetch the login URL (assuming GET request)
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`Error: ${response.statusText}`);
+        console.log("Place Order Input:", placeOrderObject, "\nOrder DB Object:", orderObject);
+
+        const requiredFields = [
+            "customerId", "scripCode", "tradingSymbol", "exchange",
+            "transactionType", "quantity", "price", "orderType",
+            "validity", "productType", "channelUser", "requestType", "userID"
+        ];
+
+        const payloadKeys = Object.keys(placeOrderObject);
+        const isValidated = requiredFields.every(field => payloadKeys.includes(field));
+
+        if (!isValidated) {
+            throw new BadRequestError(`Missing required parameters: ${requiredFields.join(", ")}`);
         }
-        const loginURL = await response // Assuming it returns a URL as plain text
 
-        console.log('Login URL:', loginURL);
-        return loginURL;
-    } catch (error) {
-        console.error('Failed to fetch login URL:', error);
-        throw error;
-    }
-}
-const decryptRequestToken = async (apiSecretKey, apiRequestToken) => {
+        const {
+            customerId,
+            scripCode,
+            tradingSymbol,
+            exchange,
+            transactionType,
+            quantity,
+            disclosedQty,
+            price,
+            triggerPrice,
+            rmsCode,
+            afterHour,
+            orderType,
+            channelUser,
+            validity,
+            requestType,
+            productType,
+            instrumentType,
+            strikePrice,
+            optionType,
+            expiry,
+            userID
+        } = placeOrderObject;
 
-    const secretKey = Buffer.from(apiSecretKey, "utf-8");
-    const algorithm = "aes-256-gcm";
-    const iv = Buffer.from("AAAAAAAAAAAAAAAAAAAAAA==", "base64"); // Ensure the IV is in base64 format (12 bytes)
-
-    // Step 1: Parse the `request_token` (this is just for illustration)
-    const requestToken = `${apiRequestToken}`;
-    console.log("requestToken", requestToken)
-    const [requestId, customerId] = requestToken.split("|");
-
-    // Decryption function
-    function decryptToken(encryptedToken, secretKey, iv) {
-        // Decode the base64url to base64 to be compatible with Node's crypto module
-        const tokenBuffer = Buffer.from(encryptedToken, "base64url"); // Assuming base64url encoded input
-        const encryptedData = tokenBuffer.slice(0, tokenBuffer.length - 16); // Extract the encrypted data
-        const authTag = tokenBuffer.slice(tokenBuffer.length - 16); // Extract the auth tag
-
-        // Create the decipher object
-        const decipher = crypto.createDecipheriv(algorithm, secretKey, iv);
-        decipher.setAuthTag(authTag); // Set the auth tag for authentication
-
-        // Decrypt the data
-        let decrypted = decipher.update(encryptedData, "base64", "utf8");
-        decrypted += decipher.final("utf8");
-
-        return decrypted;
-    }
-
-    // Step 2: Decrypt the `request_token`
-    try {
-        const decryptedToken = decryptToken(requestToken, secretKey, iv);
-        console.log("Decrypted Token:", decryptedToken);
-    } catch (error) {
-        console.error("Decryption failed:", error);
-        return; // Exit early if decryption fails
-    }
-
-    // Step 3: Swap `Customer ID` and `Request ID`
-    const swappedToken = `${customerId}|${requestId}`;
-    console.log("Swapped Token:", swappedToken);
-
-    // Encryption function
-    function encryptToken(data, secretKey, iv) {
-        // Create cipher object
-        const cipher = crypto.createCipheriv(algorithm, secretKey, iv);
-        let encrypted = cipher.update(data, "utf8", "base64");
-        encrypted += cipher.final("base64");
-
-        const authTag = cipher.getAuthTag(); // Get the authentication tag
-        const combinedBuffer = Buffer.concat([Buffer.from(encrypted, "base64"), authTag]);
-
-        // Return the combined encrypted data and auth tag as base64url
-        return combinedBuffer.toString("base64url");
-    }
-
-    // Step 4: Re-encrypt the swapped token
-    const reEncryptedToken = encryptToken(swappedToken, secretKey, iv);
-    // console.log("Re-Encrypted Token:", reEncryptedToken);
-    return reEncryptedToken
-}
-async function loginSharekhan(apiKey, requestToken, state) {
-    // Base64 encode the requestToken since versionId is not provided
-    // const encodedToken = btoa(requestToken);
-
-    // console.log("encodedToken", encodedToken)
-    const url = 'https://api.sharekhan.com/skapi/services/access/token';
-    const body = {
-        apiKey: apiKey,
-        requestToken: requestToken,
-        state: state,
-        versionId: 1005
-    };
-
-    try {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            raw: true
         });
 
-        const data = await response.json();
+        if (!broker) throw new NotFoundError("Sharekhan account not found.");
 
-        if (response.ok) {
-            console.log('Login Successful:', data);
+        const accessToken = broker?.broker_other_details?.accessToken;
+        if (!accessToken) throw new BadRequestError("Sharekhan access token missing. Please login again.");
+
+        const remoteOrderId = crypto.randomUUID();
+
+        const payload = {
+            customerId,
+            scripCode,
+            tradingSymbol,
+            exchange,
+            transactionType,
+            quantity,
+            disclosedQty: disclosedQty || "0",
+            price,
+            triggerPrice: triggerPrice || "0",
+            rmsCode: rmsCode || "ANY",
+            afterHour: afterHour || "N",
+            orderType,
+            channelUser,
+            validity,
+            requestType,
+            productType,
+            instrumentType: instrumentType || "",
+            strikePrice: strikePrice || "-1",
+            optionType: optionType || "XX",
+            expiry: expiry || "",
+            remarks: remoteOrderId
+        };
+
+        console.log("📤 Sharekhan PLACE Payload:", payload);
+
+        const response = await axios.post(SHAREKHAN_ORDER_BOOK_API, payload, {
+            // headers: { "Content-Type": "application/json", "access-token": accessToken }
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            }
+        });
+
+        console.log("📥 Sharekhan PLACE Response:", response.data);
+
+        if (response?.data?.status === "success") {
+
+            orderObject.broker_order_id = response?.data?.data?.orderId || null;
+            orderObject.broker_uid = remoteOrderId;
+
+            const order = await dd_orders.create(orderObject);
+
+            if (!orderObject.order_original_id) {
+                await dd_orders.update(
+                    { order_original_id: order.order_id },
+                    { where: { order_id: order.order_id } }
+                );
+            }
+
+            return {
+                success: true,
+                message: "Sharekhan Order Placed Successfully ✅",
+                remoteOrderId,
+                brokerResponse: response.data
+            };
+        }
+
+        return { success: false, brokerResponse: response.data };
+
+    } catch (error) {
+        console.error("❌ SHAREKHAN PLACE ORDER ERROR:", error.message);
+        if (error.response) console.error("API ERROR:", error.response.data);
+        throw error;
+    }
+};
+
+const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
+    try {
+        console.log("Modify Payload Received:", modifyOrderObject, "\nExisting DB Order:", orderObject);
+
+        const requiredFields = [
+            "orderId", "customerId", "scripCode", "tradingSymbol",
+            "exchange", "transactionType", "quantity", "userID"
+        ];
+
+        const inputFields = Object.keys(modifyOrderObject);
+        const isValidated = requiredFields.every(field => inputFields.includes(field));
+
+        if (!isValidated) {
+            throw new BadRequestError(
+                `Missing required parameters. Required: ${requiredFields.join(", ")}`
+            );
+        }
+
+        const {
+            orderId,
+            customerId,
+            scripCode,
+            tradingSymbol,
+            exchange,
+            transactionType,
+            quantity,
+            disclosedQty,
+            executedQty,
+            price,
+            triggerPrice,
+            rmsCode,
+            afterHour,
+            orderType,
+            channelUser,
+            validity,
+            requestType,
+            productType,
+            userID
+        } = modifyOrderObject;
+
+        const broker = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SHAREKHAN" }, raw: true });
+
+        if (!broker) {
+            throw new NotFoundError("Sharekhan account not found.");
+        }
+
+        const accessToken = broker?.broker_other_details?.accessToken;
+
+        if (!accessToken) {
+            throw new BadRequestError("Sharekhan access token missing. Please login again.");
+        }
+
+        const remoteModifyId = crypto.randomUUID();
+
+        const payload = {
+            orderId,
+            customerId,
+            scripCode,
+            tradingSymbol,
+            exchange,
+            transactionType,
+            quantity,
+            disclosedQty: disclosedQty || 0,
+            executedQty: executedQty || 0,
+            price: price || "0",
+            triggerPrice: triggerPrice || "0",
+            rmsCode: rmsCode || "ANY",
+            afterHour: afterHour || "N",
+            orderType: orderType || "NORMAL",
+            channelUser: channelUser || "API",
+            validity: validity || "GFD",
+            requestType: requestType || "MODIFY",
+            productType: productType || "INVESTMENT",
+            remarks: remoteModifyId
+        };
+
+        console.log("📤 Sharekhan Modify Payload:", payload);
+
+        // const headers = {
+        //     "Content-Type": "application/json",
+        //     "access-token": accessToken
+        // };
+
+
+        const response = await axios.post(SHAREKHAN_MODIFY_ORDER_API, payload, {
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            },
+        });
+
+        console.log("📥 Sharekhan Modify Response:", response.data);
+
+        if (response?.data?.status === "success" || response?.data?.message?.includes("Success")) {
+            return {
+                ...response.data,
+                remoteModifyId,
+                remoteOrderId: orderObject?.broker_uid
+            };
         } else {
-            console.error('Login Failed:', data);
+            return response.data;
+        }
+
+    } catch (error) {
+        console.error("❌ SHAREKHAN MODIFY ERROR:", error.message);
+        if (error.response) console.error("API ERROR:", error.response.data);
+        throw error;
+    }
+};
+
+const sharekhanCancelOrder = async (orderId, userID) => {
+    try {
+        console.log("🟡 SHAREKHAN CANCEL ORDER CALLED", { orderId, userID });
+
+        if (!orderId) {
+            throw new BadRequestError("Missing required parameter: orderId");
+        }
+
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            raw: true
+        });
+
+        if (!broker) {
+            throw new NotFoundError("Sharekhan account not found for this user");
+        }
+
+        const accessToken = broker?.broker_other_details?.accessToken;
+        if (!accessToken) {
+            throw new BadRequestError("Sharekhan access token missing. Please login again.");
+        }
+
+        const url = `${SHAREKHAN_CANCEL_ORDER_API}/${orderId}`;
+
+        const response = await axios.get(url, {
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            },
+        });
+
+        console.log("📥 SHAREKHAN CANCEL RESPONSE:", response.data);
+
+        if (response?.data?.status === "SUCCESS" || response?.data?.success === true) {
+            return {
+                success: true,
+                message: "Order cancelled successfully ✅",
+                data: response.data
+            };
+        }
+
+        return {
+            success: false,
+            message: "Sharekhan cancel order failed ❌",
+            data: response.data
+        };
+
+    } catch (error) {
+        console.error("❌ SHAREKHAN CANCEL ORDER ERROR:", error.response?.data || error.message);
+        throw error;
+    }
+};
+
+const sharekhanGetOrdersForDay = async (userID) => {
+    try {
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            raw: true,
+        });
+
+        if (!broker) throw new NotFoundError("Sharekhan account not found for this user");
+
+        const accessToken = broker?.broker_other_details?.accessToken;
+        const customerId = broker?.broker_api_credentials?.customerId;
+
+        if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
+
+        const url = `${SHAREKHAN_ORDER_BOOK_API}/${customerId}`;
+
+        const response = await axios.get(url, {
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            },
+        });
+
+        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+            return {
+                success: true,
+                message: "Order history retrieved successfully",
+                count: response.data.data.length,
+                data: response.data.data,
+            };
+        }
+
+        return {
+            success: false,
+            message: "Failed to retrieve order history",
+            data: response.data,
+        };
+
+    } catch (error) {
+        throw error;
+    }
+};
+
+const sharekhanGetTradesForDay = async (userID) => {
+    try {
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            raw: true,
+        });
+
+        if (!broker) throw new NotFoundError("Sharekhan account not found for this user");
+
+        const accessToken = broker?.broker_other_details?.accessToken;
+        const customerId = broker?.broker_api_credentials?.customerId;
+
+        if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
+
+        const url = `${SHAREKHAN_TRADE_BOOK_API}/${customerId}?reportType=trades`;
+
+        const response = await axios.get(url, {
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            },
+        });
+
+        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+            return {
+                success: true,
+                message: "Trade history retrieved successfully",
+                count: response.data.data.length,
+                data: response.data.data,
+            };
+        }
+
+        return {
+            success: false,
+            message: "Failed to retrieve trade history",
+            data: response.data,
+        };
+
+    } catch (error) {
+        throw error;
+    }
+};
+
+const sharekhanGetOrderHistory = async (userID, orderId) => {
+    try {
+        if (!orderId) throw new BadRequestError("Order ID is required");
+
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            raw: true,
+        });
+
+        if (!broker) throw new NotFoundError("Sharekhan account not found for this user");
+
+        const accessToken = broker?.broker_other_details?.accessToken;
+        const customerId = broker?.broker_api_credentials?.customerId;
+
+        if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
+
+        const url = `${SHAREKHAN_ORDER_HISTORY_API}/${customerId}`;
+
+        const response = await axios.get(url, {
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            },
+        });
+
+        const historyList = response?.data?.data || [];
+        const filteredHistory = historyList.filter((item) => item.orderId == orderId);
+
+        return {
+            success: true,
+            message: "Order history retrieved successfully",
+            orderId,
+            totalRecords: filteredHistory.length,
+            data: filteredHistory,
+        };
+
+    } catch (error) {
+        throw error;
+    }
+};
+
+const sharekhanGetTradesOfOrder = async (userID, orderId, exchange) => {
+    try {
+        if (!orderId) throw new BadRequestError("Order ID is required");
+        if (!exchange) throw new BadRequestError("Exchange is required");
+
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            raw: true,
+        });
+
+        if (!broker) throw new NotFoundError("Sharekhan account not found for this user");
+
+        const accessToken = broker?.broker_other_details?.accessToken;
+        const customerId = broker?.broker_api_credentials?.customerId;
+
+        if (!customerId) throw new BadRequestError("Customer ID missing for this Sharekhan account");
+
+        const url = `${SHAREKHAN_ORDER_TRADE_HISTORY_API}/${exchange}/${customerId}/${orderId}`;
+
+        const response = await axios.get(url, {
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            },
+        });
+
+        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+            return {
+                success: true,
+                message: "Trades for order retrieved successfully",
+                orderId,
+                exchange,
+                count: response.data.data.length,
+                data: response.data.data,
+            };
+        } else {
+            return response.data;
+        }
+
+    } catch (error) {
+        throw error;
+    }
+};
+
+const sharekhanGetHoldings = async (userID) => {
+    try {
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            raw: true,
+        });
+
+        if (!broker) throw new NotFoundError("Sharekhan account not found for this user");
+
+        const accessToken = broker?.broker_other_details?.accessToken;
+        const customerId = broker?.broker_api_credentials?.customerId;
+
+        if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
+
+        const url = `${SHAREKHAN_HOLDINGS_API}/${customerId}`;
+
+        const response = await axios.get(url, {
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            },
+        });
+
+        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+            return {
+                success: true,
+                message: "Holdings retrieved successfully",
+                count: response.data.data.length,
+                data: response.data.data,
+            };
+        } else {
+            return response.data;
         }
     } catch (error) {
-        console.error('Error:', error);
+        throw error;
     }
-}
-module.exports = { getSharKhanLoginURL, decryptRequestToken, loginSharekhan }
+};
+
+module.exports = {
+    sharekhanPlaceOrder,
+    sharekhanModifyOrder,
+    sharekhanCancelOrder,
+    sharekhanGetOrdersForDay,
+    sharekhanGetTradesForDay,
+    sharekhanGetOrderHistory,
+    sharekhanGetTradesOfOrder,
+    sharekhanGetHoldings
+};

@@ -2,11 +2,11 @@ const express = require("express");
 const sharKhanRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
-const { sharKhanCustomerLogin } = require("../../controllers/brokerApis/sharKhanApis/sharKhanApiController");
+const { sharekhanCustomerLogin} = require("../../controllers/brokerApis/sharKhanApis/sharKhanApiController");
 
 
 
-sharKhanRouter.post("/user/:id/sharekhan/login", auth, isAuthenticated, sharKhanCustomerLogin)
+sharKhanRouter.post("/user/:id/sharekhan/login", auth, isAuthenticated, sharekhanCustomerLogin)
 // sharKhanRouter.get("/user/:id/active-simulator-tickers/fetch", auth, isAuthenticated,)
 // tradeRouter.get("/ticker/sector-list", auth, searchSectorSymbolList)
 
