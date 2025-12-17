@@ -7,7 +7,7 @@ const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { generateThreadId } = require("../../calculations/calculations");
 const { dd_broker } = require("../../../models/broker/brokerModel");
-const { USE_REALTIME_WEBSOCKET_FOR_SHOONYA } = require("../../../helpers/constants/brokerContant");
+const { USE_REALTIME_WEBSOCKET_FOR_SHOONYA, USE_REALTIME_WEBSOCKET_FOR_SHERKHAN } = require("../../../helpers/constants/brokerContant");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
@@ -473,6 +473,11 @@ const validateRealTimePriceSocketForRealTrading = async (userId) => {
             flag = true;
             return flag;
         }
+        else if (brokerDetails.broker_name == "SHERKHAN" && USE_REALTIME_WEBSOCKET_FOR_SHERKHAN) {
+            flag = true;
+            return flag;
+        }
+        
     }
     return flag;
 }
