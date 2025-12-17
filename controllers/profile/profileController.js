@@ -1,5 +1,5 @@
-const user_subscription = require("../../migrations/user_subscription");
 const { dd_broker } = require("../../models/broker/brokerModel");
+const { userSubscription } = require("../../models/subscription/userSubscription");
 const {
   dd_registrations,
   dd_user_configurations,
@@ -66,7 +66,7 @@ const getUserDetails = async (req, res) => {
       }
     }
     const { reg_mpin, ...restUserDetails } = userDetails;
-    const subscriptionDetails = await user_subscription.findOne({
+    const subscriptionDetails = await userSubscription.findOne({
       attributes: ["plan_name"],
       where: { reg_id: id, status: "ACTIVE" },
       raw: true,
