@@ -6,7 +6,7 @@ const { sharekhanCustomerLogin} = require("../../controllers/brokerApis/sharKhan
 
 
 
-sharKhanRouter.post("/user/:id/sharekhan/login", auth, isAuthenticated, sharekhanCustomerLogin)
+sharKhanRouter.post("/user/:id/sharekhan/sharekhanCustomerLogin", auth, isAuthenticated, sharekhanCustomerLogin)
 // sharKhanRouter.get("/user/:id/active-simulator-tickers/fetch", auth, isAuthenticated,)
 // tradeRouter.get("/ticker/sector-list", auth, searchSectorSymbolList)
 

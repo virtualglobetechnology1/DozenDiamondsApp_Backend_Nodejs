@@ -33,6 +33,10 @@ const { SHAREKHAN_LOGIN_PAGE_URL,
     SHAREKHAN_HOLDINGS_API,
     SHAREKHAN_FUNDS_API
 } = require("./shareKhanConstant");
+const { convertToUnits } = require("../../reuse/conversion");
+const { BadRequestError, successResponse } = require("../../errorhandler/responseHandler");
+const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
+const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
 
 
 
@@ -334,178 +338,329 @@ function decryptAES(encData, secretKey) {
 
 
 const sharekhanCustomerLogin = async (req, res, next) => {
-  console.log("\n========== SHAREKHAN LOGIN START ==========\n");
+    console.log("\n========== SHAREKHAN LOGIN START ==========\n");
+    try {
+        const userId = convertToUnits(req.params.id);
 
-  try {
-    const userId = convertToUnits(req.params.id);
+        const { apiKey, requestToken, secretKey, versionId, state } = req.body;
 
-    const { apiKey, requestToken, secretKey, versionId, state } = req.body;
+        if (!apiKey || !requestToken || !secretKey) {
+            throw new BadRequestError("apiKey, requestToken and secretKey are required");
+        }
 
-    if (!apiKey || !requestToken || !secretKey) {
-      throw new BadRequestError("apiKey, requestToken and secretKey are required");
-    }
+        /* ===============================
+           STEP 1 → TOKEN DECODE
+        =============================== */
+        let decoded =
+            versionId === "1005"
+                ? requestToken.replace(/-/g, "+").replace(/_/g, "/")
+                : requestToken;
 
-    /* ===============================
-       STEP 1 → TOKEN DECODE
-    =============================== */
-    let decoded =
-      versionId === "1005"
-        ? requestToken.replace(/-/g, "+").replace(/_/g, "/")
-        : requestToken;
+        const decrypted = decryptAES(decoded, secretKey);
+        const parts = decrypted.split("|");
 
-    const decrypted = decryptAES(decoded, secretKey);
-    const parts = decrypted.split("|");
+        if (parts.length !== 2) {
+            throw new BadRequestError("Invalid requestToken format");
+        }
 
-    if (parts.length !== 2) {
-      throw new BadRequestError("Invalid requestToken format");
-    }
+        const [requestId, customerId] = parts;
 
-    const [requestId, customerId] = parts;
+        console.log("parts", parts);
+        console.log("requestId, customerId", requestId, customerId);
 
-    /* ===============================
-       STEP 2 → SWAP & ENCRYPT
-    =============================== */
-    const swapped = `${customerId}|${requestId}`;
-    let encryptedSwapped = encryptAES(swapped, secretKey);
 
-    if (versionId === "1005") {
-      encryptedSwapped = encryptedSwapped
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_")
-        .replace(/=/g, "");
-    }
+        /* ===============================
+           STEP 2 → SWAP & ENCRYPT
+        =============================== */
+        const swapped = `${customerId}|${requestId}`;
+        let encryptedSwapped = encryptAES(swapped, secretKey);
 
-    /* ===============================
-       STEP 3 → GENERATE SESSION
-    =============================== */
-    const payload = { apiKey, requestToken: encryptedSwapped, state, ...(versionId && { versionId }) };
+        if (versionId === "1005") {
+            encryptedSwapped = encryptedSwapped
+                .replace(/\+/g, "-")
+                .replace(/\//g, "_")
+                .replace(/=/g, "");
+        }
 
-    const tokenResponse = await axios.post(SHAREKHAN_ACCESS_TOKEN_URL, payload);
-    const sessionData = tokenResponse.data;
+        /* ===============================
+           STEP 3 → GENERATE SESSION
+        =============================== */
+        const payload = { apiKey, requestToken: encryptedSwapped, state, ...(versionId && { versionId }) };
 
-    if (!sessionData?.accessToken) {
-      throw new BadRequestError("Failed to generate Sharekhan session");
-    }
+        const tokenResponse = await axios.post(SHAREKHAN_ACCESS_TOKEN_URL, payload);
+        console.log("tokenResponse", tokenResponse);
 
-    /* ===============================
-       STEP 4 → SAVE / UPDATE BROKER
-    =============================== */
-    const existingBroker = await dd_broker.findOne({
-      where: { reg_id: userId, broker_name: "SHAREKHAN" },
-      raw: true,
-    });
+        const sessionData = tokenResponse.data;
+        sessionData.accessToken = tokenResponse?.data?.data?.token;
 
-    if (!existingBroker) {
-      const broker = await dd_broker.create({
-        broker_name: "SHAREKHAN",
-        reg_id: userId,
-        broker_api_credentials: { apiKey, secretKey, versionId },
-        broker_other_details: sessionData,
-        broker_warning_status: "ACTIVE",
-      });
+        console.log("sessionData?.accessToken", sessionData?.accessToken);
 
-      await dd_user_configurations.update(
-        { broker_id: broker.dataValues.broker_id },
-        { where: { reg_id: userId } }
-      );
-    } else {
-      await dd_broker.update(
-        {
-          broker_api_credentials: { apiKey, secretKey, versionId },
-          broker_other_details: sessionData,
-          broker_warning_status: "ACTIVE",
-        },
-        { where: { reg_id: userId, broker_name: "SHAREKHAN" } }
-      );
-    }
 
-    /* ===============================
-       STEP 5 → FETCH FUNDS
-    =============================== */
-    const fundsResponse = await axios.get(SHAREKHAN_FUNDS_URL, {
-      headers: {
-        "access-token": sessionData.accessToken,
-        "api-key": apiKey,
-      },
-    });
+        if (!sessionData?.accessToken) {
+            throw new BadRequestError("Failed to generate Sharekhan session");
+        }
 
-    const currentCashBalance = fundsResponse?.data?.currentCashBalance;
-
-    /* ===============================
-       STEP 6 → FETCH HOLDINGS
-    =============================== */
-    const holdingsResponse = await axios.get(
-      `https://api.sharekhan.com/skapi/services/holdings/${customerId}`,
-      {
-        headers: {
-          "access-token": sessionData.accessToken,
-          "api-key": apiKey,
-        },
-      }
-    );
-
-    const holdings = holdingsResponse?.data;
-
-    /* ===============================
-       STEP 7 → FETCH LIMIT STATEMENT (Example: NC exchange)
-    =============================== */
-    const limitStmtResponse = await axios.get(
-      `https://api.sharekhan.com/skapi/services/limitstmt/NC/${customerId}`,
-      {
-        headers: {
-          "access-token": sessionData.accessToken,
-          "api-key": apiKey,
-        },
-      }
-    );
-
-    const limitStatement = limitStmtResponse?.data;
-
-    /* ===============================
-       STEP 8 → ALLOCATE CASH
-    =============================== */
-    if (currentCashBalance !== undefined) {
-      const recentRun = await dd_recent_run.findOne({
-        where: { user_id: userId, trading_mode: "REAL" },
-        raw: true,
-      });
-
-      const accountExists = await dd_user_account_details.findOne({
-        where: {
-          account_user_id: userId,
-          account_trading_mode: "REAL",
-          isAccountDetailsDeleted: 0,
-        },
-        raw: true,
-      });
-
-      if (!accountExists) {
-        await dd_user_account_details.create({
-          account_user_id: userId,
-          account_funds_in_play: currentCashBalance,
-          account_cash_left: currentCashBalance,
-          account_cash_deposit: currentCashBalance,
-          account_unallocated_cash: currentCashBalance,
-          account_cash_for_new_ladders: currentCashBalance,
-          account_trading_mode: "REAL",
-          recent_run: recentRun?.recent_run_id,
+        /* ===============================
+           STEP 4 → SAVE / UPDATE BROKER
+        =============================== */
+        const existingBroker = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "SHAREKHAN" },
+            raw: true,
         });
-      }
+
+        if (!existingBroker) {
+            const broker = await dd_broker.create({
+                broker_name: "SHAREKHAN",
+                reg_id: userId,
+                broker_api_credentials: { apiKey, secretKey, versionId, customerId },
+                broker_other_details: sessionData,
+                broker_warning_status: "ACTIVE",
+            });
+
+            await dd_user_configurations.update(
+                { broker_id: broker.dataValues.broker_id },
+                { where: { reg_id: userId } }
+            );
+        } else {
+            await dd_broker.update(
+                {
+                    broker_api_credentials: { apiKey, secretKey, versionId, customerId },
+                    broker_other_details: sessionData,
+                    broker_warning_status: "ACTIVE",
+                },
+                { where: { reg_id: userId, broker_name: "SHAREKHAN" } }
+            );
+        }
+
+        /* ===============================
+           STEP 5 → FETCH FUNDS
+        =============================== */
+        const SHAREKHAN_FUNDS_API_URL = SHAREKHAN_FUNDS_API + `/${"NC"}/${customerId}`
+
+        const fundsResponse = await axios.get(SHAREKHAN_FUNDS_API_URL, {
+            headers: {
+                "access-token": sessionData.accessToken,
+                "api-key": apiKey,
+                "Content-Type": "application/json",
+            },
+        });
+        console.log("fundsResponse", fundsResponse.data.data[0].currentCashBalance);
+
+
+        const currentCashBalance = fundsResponse?.data?.data[0].currentCashBalance;
+
+        /* ===============================
+           STEP 6 → ALLOCATE CASH
+        =============================== */
+        if (currentCashBalance !== undefined) {
+            const recentRun = await dd_recent_run.findOne({
+                where: { user_id: userId, trading_mode: "REAL" },
+                raw: true,
+            });
+
+            const accountExists = await dd_user_account_details.findOne({
+                where: {
+                    account_user_id: userId,
+                    account_trading_mode: "REAL",
+                    isAccountDetailsDeleted: 0,
+                },
+                raw: true,
+            });
+
+            if (!accountExists) {
+                await dd_user_account_details.create({
+                    account_user_id: userId,
+                    account_funds_in_play: currentCashBalance,
+                    account_cash_left: currentCashBalance,
+                    account_cash_deposit: currentCashBalance,
+                    account_unallocated_cash: currentCashBalance,
+                    account_cash_for_new_ladders: currentCashBalance,
+                    account_trading_mode: "REAL",
+                    recent_run: recentRun?.recent_run_id,
+                });
+            }
+        }
+
+        /* ===============================
+           STEP 9 → RETURN SUCCESS
+        =============================== */
+        return successResponse(res, 200, "Success", {
+            broker_name: "SHAREKHAN",
+            currentCashBalance,
+            message: "success"
+        });
+
+    } catch (error) {
+        console.log("error___", error);
+        next(error);
     }
+};
 
-    /* ===============================
-       STEP 9 → RETURN SUCCESS
-    =============================== */
-    return successResponse(res, 200, "Success", {
-      broker_name: "SHAREKHAN",
-      currentCashBalance,
-      holdings,
-      limitStatement,
-    });
+const sharekhanCustomerReLogin = async (req, res, next) => {
+    console.log("\n========== SHAREKHAN LOGIN START ==========\n");
+    try {
+        const userId = convertToUnits(req.params.id);
 
-  } catch (error) {
-    next(error);
-  }
+        const { apiKey, requestToken, secretKey, versionId, state } = req.body;
+
+        if (!apiKey || !requestToken || !secretKey) {
+            throw new BadRequestError("apiKey, requestToken and secretKey are required");
+        }
+
+        /* ===============================
+           STEP 1 → TOKEN DECODE
+        =============================== */
+        let decoded =
+            versionId === "1005"
+                ? requestToken.replace(/-/g, "+").replace(/_/g, "/")
+                : requestToken;
+
+        const decrypted = decryptAES(decoded, secretKey);
+        const parts = decrypted.split("|");
+
+        if (parts.length !== 2) {
+            throw new BadRequestError("Invalid requestToken format");
+        }
+
+        const [requestId, customerId] = parts;
+
+        console.log("parts", parts);
+        console.log("requestId, customerId", requestId, customerId);
+
+
+        /* ===============================
+           STEP 2 → SWAP & ENCRYPT
+        =============================== */
+        const swapped = `${customerId}|${requestId}`;
+        let encryptedSwapped = encryptAES(swapped, secretKey);
+
+        if (versionId === "1005") {
+            encryptedSwapped = encryptedSwapped
+                .replace(/\+/g, "-")
+                .replace(/\//g, "_")
+                .replace(/=/g, "");
+        }
+
+        /* ===============================
+           STEP 3 → GENERATE SESSION
+        =============================== */
+        const payload = { apiKey, requestToken: encryptedSwapped, state, ...(versionId && { versionId }) };
+
+        const tokenResponse = await axios.post(SHAREKHAN_ACCESS_TOKEN_URL, payload);
+        console.log("tokenResponse", tokenResponse);
+
+        const sessionData = tokenResponse.data;
+        sessionData.accessToken = tokenResponse?.data?.data?.token;
+
+        console.log("sessionData?.accessToken", sessionData?.accessToken);
+
+
+        if (!sessionData?.accessToken) {
+            throw new BadRequestError("Failed to generate Sharekhan session");
+        }
+
+        /* ===============================
+           STEP 4 → SAVE / UPDATE BROKER
+        =============================== */
+        const existingBroker = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "SHAREKHAN" },
+            raw: true,
+        });
+
+        if (!existingBroker) {
+            const broker = await dd_broker.create({
+                broker_name: "SHAREKHAN",
+                reg_id: userId,
+                broker_api_credentials: { apiKey, secretKey, versionId, customerId },
+                broker_other_details: sessionData,
+                broker_warning_status: "ACTIVE",
+            });
+
+            await dd_user_configurations.update(
+                { broker_id: broker.dataValues.broker_id },
+                { where: { reg_id: userId } }
+            );
+        } else {
+            await dd_broker.update(
+                {
+                    broker_api_credentials: { apiKey, secretKey, versionId, customerId },
+                    broker_other_details: sessionData,
+                    broker_warning_status: "ACTIVE",
+                },
+                { where: { reg_id: userId, broker_name: "SHAREKHAN" } }
+            );
+        }
+
+        /* ===============================
+           STEP 5 → FETCH FUNDS
+        =============================== */
+        const SHAREKHAN_FUNDS_API_URL = SHAREKHAN_FUNDS_API + `/${"NC"}/${customerId}`
+
+        const fundsResponse = await axios.get(SHAREKHAN_FUNDS_API_URL, {
+            headers: {
+                "access-token": sessionData.accessToken,
+                "api-key": apiKey,
+                "Content-Type": "application/json",
+            },
+        });
+        console.log("fundsResponse", fundsResponse.data.data[0].currentCashBalance);
+
+
+        const currentCashBalance = fundsResponse?.data?.data[0].currentCashBalance;
+
+        /* ===============================
+           STEP 6 → ALLOCATE CASH
+        =============================== */
+        if (currentCashBalance !== undefined) {
+            const recentRun = await dd_recent_run.findOne({
+                where: { user_id: userId, trading_mode: "REAL" },
+                raw: true,
+            });
+
+            const accountExists = await dd_user_account_details.findOne({
+                where: {
+                    account_user_id: userId,
+                    account_trading_mode: "REAL",
+                    isAccountDetailsDeleted: 0,
+                },
+                raw: true,
+            });
+
+            if (accountExists) {
+                await dd_user_account_details.update({
+                    account_user_id: userId,
+                    account_funds_in_play: currentCashBalance,
+                    account_cash_left: currentCashBalance,
+                    account_cash_deposit: currentCashBalance,
+                    account_unallocated_cash: currentCashBalance,
+                    account_cash_for_new_ladders: currentCashBalance,
+                    account_trading_mode: "REAL",
+                    recent_run: recentRun?.recent_run_id,
+                },
+                    {
+                        where: {
+                            account_user_id: userId,
+                            account_trading_mode: "REAL",
+                            isAccountDetailsDeleted: 0,
+                        },
+                    }
+                );
+            }
+        }
+
+        /* ===============================
+           STEP 9 → RETURN SUCCESS
+        =============================== */
+        return successResponse(res, 200, "Success", {
+            broker_name: "SHAREKHAN",
+            currentCashBalance,
+            message: "success"
+        });
+
+    } catch (error) {
+        console.log("error___", error);
+        next(error);
+    }
 };
 
 
@@ -1175,7 +1330,7 @@ const sharekhanGetHoldings = async (req, res) => {
 
 module.exports = {
     sharekhanCustomerLogin,
-    sharekhanGenerateAccessToken,
+    // sharekhanGenerateAccessToken,
     sharekhanPlaceOrder,
     sharekhanModifyOrder,
     sharekhanCancelOrder,
