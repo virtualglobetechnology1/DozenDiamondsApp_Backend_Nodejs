@@ -1,3 +1,4 @@
+const user_subscription = require("../../migrations/user_subscription");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const {
   dd_registrations,
@@ -65,6 +66,12 @@ const getUserDetails = async (req, res) => {
       }
     }
     const { reg_mpin, ...restUserDetails } = userDetails;
+    const subscriptionDetails = await user_subscription.findOne({
+      attributes: ["plan_name"],
+      where: { reg_id: id, status: "ACTIVE" },
+      raw: true,
+    });
+    const subscription = subscriptionDetails.plan_name ? subscriptionDetails.plan_name : null;
     const responsePayload = {
       ...userDetails,
       phone_verified: userDetails.reg_sms_verify == 1 ? true : false,
@@ -72,6 +79,7 @@ const getUserDetails = async (req, res) => {
       mpin_exist: !!userDetails.reg_mpin,
       broker_name: brokerName,
       client_code: clientCode,
+      subscription: subscription,
     };
     return successResponse(res, 200, "User details", responsePayload);
   } catch (error) {

@@ -1189,9 +1189,9 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
             raw: true,
           });
         }
-
-        return successResponse(res, 200, "Success");
       }
+        return successResponse(res, 200, "Success");
+      
     }
   } catch (error) {
     console.log("error", error);
