@@ -71,7 +71,11 @@ const getUserDetails = async (req, res) => {
       where: { reg_id: id, status: "ACTIVE" },
       raw: true,
     });
-    const subscription = subscriptionDetails.plan_name ? subscriptionDetails.plan_name : null;
+    let subscription = null;
+
+    if (subscriptionDetails && subscriptionDetails.plan_name) {
+      subscription = subscriptionDetails.plan_name;
+    }
     const responsePayload = {
       ...userDetails,
       phone_verified: userDetails.reg_sms_verify == 1 ? true : false,
