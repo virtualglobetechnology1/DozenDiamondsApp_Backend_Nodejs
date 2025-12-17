@@ -207,9 +207,10 @@ const verifyRazorpayPayment = async (req, res, next) => {
 
 const razorpayWebhook = async (req, res, next) => {
   try {
+    console.log("Received Razorpay webhook", req.body);
     const webhook_secret = process.env.RAZORPAY_WEBHOOK_SECRET
     const signature = req.headers['x-razorpay-signature']
-
+ console.log("here is the webhook_secret", webhook_secret);
     if (!webhook_secret) throw new BadRequestError("Webhook secret not configured")
 
     const raw = req.rawBody || (Buffer.isBuffer(req.body) ? req.body.toString('utf8') : JSON.stringify(req.body))
@@ -228,12 +229,14 @@ const razorpayWebhook = async (req, res, next) => {
     const { event, payload } = parsed || {}
 
     if (event === 'payment.captured') {
+      console.log("Processing payment.captured webhook");
       const pay = payload?.payment?.entity
       const orderId = pay?.order_id
       const paymentId = pay?.id
 
       if (orderId && paymentId) {
         try {
+          console.log("Finalizing payment for order:", orderId, paymentId);
           const trx = await razorpayTransaction.findOne({
             where: { razorpay_order_id: orderId },
             attributes: ['reg_id'],
@@ -242,7 +245,7 @@ const razorpayWebhook = async (req, res, next) => {
             await finalizePayment({ userId: trx.reg_id, orderId, paymentId })
           }
         } catch (error) {
-          logger.error(`Failed to process payment.captured webhook for order ${orderId}: ${error?.message || error}`)
+          console.error("Error finalizing payment from webhook:", error);
           return res.status(200).json(new ApiResponse(true, {}, "Webhook received but failed to process payment"))
         }
       }
@@ -250,6 +253,7 @@ const razorpayWebhook = async (req, res, next) => {
     }
 
     if (event === "payment.failed") {
+      console.log("Processing payment.failed webhook");
       //mark 'created' txns as failed (idempotent). Keep light/fast or enqueue a job.
       const p = payload?.payment?.entity;
       if (p?.order_id) {
@@ -270,7 +274,7 @@ const razorpayWebhook = async (req, res, next) => {
 
     return res.status(200).json(new ApiResponse(true, {}, "Unhandled webhook event type"))
   } catch (error) {
-    logger.error(`Failed to process webhook: ${error?.message || error}`)
+    console.error("Error processing Razorpay webhook:", error);
     return res.status(200).json({ success: false, message: error.message || "Failed to process webhook" })
   }
 }
