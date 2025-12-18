@@ -19,17 +19,12 @@ const {
 } = require("./sharekhanApiConstants");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
+const { getLatestStockPrice } = require("../../stock/stockMethods");
 
 
 const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
         console.log("Place Order Input:", placeOrderObject, "\nOrder DB Object:", orderObject);
-        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
-        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
-        placeOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        placeOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
-        placeOrderObject.tradingSymbol = data1?.fetched[0]?.tradingSymbol;
-        placeOrderObject.exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC";
 
         const stockDetails = await dd_ticker_list.findOne({
             where: { ticker_exchange: orderObject.order_exchange, ticker: orderObject.order_stock_name },
@@ -55,6 +50,12 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
             where: { reg_id: orderObject.order_user_id, broker_name: "SHAREKHAN" },
             raw: true
         });
+
+        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
+        placeOrderObject.customerId = broker?.broker_api_credentials?.customerId;
+        placeOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        placeOrderObject.tradingSymbol = data1?.fetched[0]?.tradingSymbol;
+        placeOrderObject.exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC";
 
         console.log("placeOrderObject", placeOrderObject);
 
@@ -142,8 +143,7 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
 
         console.log("📥 Sharekhan PLACE Response:", response.data);
 
-        if (response?.data?.status === "success") {
-
+        if (response?.data?.status == 200) {
             orderObject.broker_order_id = response?.data?.data?.orderId || null;
             orderObject.broker_uid = response?.data?.data?.orderId;
 
@@ -220,6 +220,7 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
         }
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_other_details?.apiKey;
 
         if (!accessToken) {
             throw new BadRequestError("Sharekhan access token missing. Please login again.");
@@ -267,7 +268,7 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
 
         console.log("📥 Sharekhan Modify Response:", response.data);
 
-        if (response?.data?.status === "success" || response?.data?.message?.includes("Success")) {
+        if (response?.data?.status === 200) {
             return {
                 ...response.data,
                 remoteModifyId,
@@ -286,8 +287,6 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
 
 const sharekhanCancelOrder1 = async (orderId, userID) => {
     try {
-        console.log("🟡 SHAREKHAN CANCEL ORDER CALLED", { orderId, userID });
-
         if (!orderId) {
             throw new BadRequestError("Missing required parameter: orderId");
         }
@@ -302,6 +301,7 @@ const sharekhanCancelOrder1 = async (orderId, userID) => {
         }
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_other_details?.apiKey;
         if (!accessToken) {
             throw new BadRequestError("Sharekhan access token missing. Please login again.");
         }
@@ -318,23 +318,23 @@ const sharekhanCancelOrder1 = async (orderId, userID) => {
 
         console.log("📥 SHAREKHAN CANCEL RESPONSE:", response.data);
 
-        if (response?.data?.status === "SUCCESS" || response?.data?.success === true) {
+        if (response?.data?.status == 200) {
             return {
                 success: true,
                 message: "Order cancelled successfully ✅",
-                data: response.data
+                brokerResponse: response.data
             };
         }
 
         return {
             success: false,
             message: "Sharekhan cancel order failed ❌",
-            data: response.data
+            brokerResponse: response.data
         };
 
     } catch (error) {
-        console.error("❌ SHAREKHAN CANCEL ORDER ERROR:", error.response?.data || error.message);
-        throw error;
+        console.error("❌ SHAREKHAN CANCEL ORDER ERROR:", error?.response?.data || error.message);
+        // throw error;
     }
 };
 
@@ -349,6 +349,7 @@ const sharekhanGetOrdersForDay = async (userID) => {
 
         const accessToken = broker?.broker_other_details?.accessToken;
         const customerId = broker?.broker_api_credentials?.customerId;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
 
         if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
 
@@ -393,6 +394,7 @@ const sharekhanGetTradesForDay = async (userID) => {
 
         const accessToken = broker?.broker_other_details?.accessToken;
         const customerId = broker?.broker_api_credentials?.customerId;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
 
         if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
 
@@ -439,6 +441,7 @@ const sharekhanGetOrderHistory = async (userID, orderId) => {
 
         const accessToken = broker?.broker_other_details?.accessToken;
         const customerId = broker?.broker_api_credentials?.customerId;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
 
         if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
 
@@ -482,6 +485,7 @@ const sharekhanGetTradesOfOrder = async (userID, orderId, exchange) => {
 
         const accessToken = broker?.broker_other_details?.accessToken;
         const customerId = broker?.broker_api_credentials?.customerId;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
 
         if (!customerId) throw new BadRequestError("Customer ID missing for this Sharekhan account");
 
@@ -524,6 +528,7 @@ const sharekhanGetHoldings = async (userID) => {
 
         const accessToken = broker?.broker_other_details?.accessToken;
         const customerId = broker?.broker_api_credentials?.customerId;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
 
         if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
 
@@ -542,7 +547,7 @@ const sharekhanGetHoldings = async (userID) => {
                 success: true,
                 message: "Holdings retrieved successfully",
                 count: response.data.data.length,
-                data: response.data.data,
+                brokerResponse: response.data,
             };
         } else {
             return response.data;
@@ -624,6 +629,7 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
         }
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_other_details?.apiKey;
 
         if (!accessToken) {
             throw new BadRequestError(
@@ -707,16 +713,20 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
 const sharekhanCancelOrder = async (orderId, userID) => {
     try {
         console.log("🟡 SHAREKHAN CANCEL ORDER CALLED", { orderId, userID });
+        console.log("🟡 SHAREKHAN CANCEL ORDER CALLED", { orderId, userID });
 
         /* -------------------- VALIDATION -------------------- */
         if (!orderId) {
+            throw new BadRequestError("Missing required parameter: orderId");
             throw new BadRequestError("Missing required parameter: orderId");
         }
 
         if (!userID) {
             throw new BadRequestError("Missing required parameter: userID");
+            throw new BadRequestError("Missing required parameter: userID");
         }
 
+        /* -------------------- FETCH ORDER FROM DB -------------------- */
         /* -------------------- FETCH ORDER FROM DB -------------------- */
         const order = await dd_orders.findOne({
             where: { id: orderId, user_id: userID },
@@ -725,8 +735,10 @@ const sharekhanCancelOrder = async (orderId, userID) => {
 
         if (!order) {
             throw new NotFoundError("Order not found in database");
+            throw new NotFoundError("Order not found in database");
         }
 
+        /* -------------------- FETCH BROKER -------------------- */
         /* -------------------- FETCH BROKER -------------------- */
         const broker = await dd_broker.findOne({
             where: { reg_id: userID, broker_name: "SHAREKHAN" },
@@ -738,6 +750,7 @@ const sharekhanCancelOrder = async (orderId, userID) => {
         }
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_other_details?.apiKey;
 
         if (!accessToken) {
             throw new BadRequestError(
@@ -793,7 +806,7 @@ const sharekhanCancelOrder = async (orderId, userID) => {
             return {
                 success: true,
                 message: "Order cancelled successfully ✅",
-                data: response.data
+                brokerResponse: response.data
             };
         }
 
@@ -818,6 +831,37 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
         console.log("\n========== SHAREKHAN PLACE GTT ORDER METHOD CALLED ==========\n");
         console.log("📥 Incoming GTT Order Object:", placeGTTOrderObject);
 
+        const stockDetails = await dd_ticker_list.findOne({
+            where: { ticker_exchange: orderObject.order_exchange, ticker: orderObject.order_stock_name },
+            raw: true,
+        });
+
+        if (stockDetails == null) {
+            throw new NotFoundError("Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+        const tokenSymbolList = {
+            NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+            BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+        };
+
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(
+            tokenSymbolList,
+            orderObject.order_user_id
+        );
+
+        const broker = await dd_broker.findOne({
+            where: { reg_id: orderObject.order_user_id, broker_name: "SHAREKHAN" },
+            raw: true
+        });
+
+        placeGTTOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
+        placeGTTOrderObject.customerId = broker?.broker_api_credentials?.customerId;
+        placeGTTOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        placeGTTOrderObject.tradingSymbol = data1?.fetched[0]?.tradingSymbol;
+
+
         // ✅ REQUIRED FIELD VALIDATION
         const requiredFields = [
             "customerId",
@@ -830,7 +874,6 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
             "triggerPrice",
             "channelUser",
             "productType",
-            "gtdd"
         ];
 
         const payloadKeys = Object.keys(placeGTTOrderObject);
@@ -859,14 +902,10 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
             userID
         } = placeGTTOrderObject;
 
-        // ✅ Fetch broker details
-        const broker = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "SHAREKHAN" },
-            raw: true
-        });
         if (!broker) throw new NotFoundError("Sharekhan account not found.");
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_other_details?.apiKey;
         if (!accessToken) throw new BadRequestError("Sharekhan access token missing. Please login again.");
 
         const remoteOrderId = crypto.randomUUID();
@@ -910,10 +949,8 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
         );
 
         console.log("📥 Sharekhan GTT API Response:", response.data);
-
         // ✅ Update order DB object
-        orderObject.broker_order_id = response?.data?.orderId || null;
-        orderObject.broker_uid = remoteOrderId;
+        orderObject.broker_gtt_id = response?.data?.orderId || null;
 
         const order = await dd_orders.create(orderObject);
 
@@ -932,8 +969,8 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
         };
 
     } catch (error) {
-        console.error("\n❌ SHAREKHAN PLACE GTT ORDER ERROR:", error.message);
-        if (error.response) console.error("API ERROR:", error.response.data);
+        console.error("\n❌ SHAREKHAN PLACE GTT ORDER ERROR:", error?.message);
+        if (error.response) console.error("API ERROR:", error?.response?.data);
         throw error;
     }
 };
@@ -997,6 +1034,7 @@ const sharekhanModifyGTTOrder = async (modifyGTTOrderObject, orderObject) => {
         if (!broker) throw new NotFoundError("Sharekhan account not found.");
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_other_details?.apiKey;
         if (!accessToken) throw new BadRequestError("Sharekhan access token missing. Please login again.");
 
         const remoteModifyId = crypto.randomUUID();
@@ -1112,6 +1150,7 @@ const sharekhanCancelGTTOrder = async (cancelGTTOrderObject, orderObject) => {
         if (!broker) throw new NotFoundError("Sharekhan account not found.");
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_other_details?.apiKey;
         if (!accessToken) throw new BadRequestError("Sharekhan access token missing. Please login again.");
 
         const remoteCancelId = crypto.randomUUID();
@@ -1174,10 +1213,6 @@ const sharekhanCancelGTTOrder = async (cancelGTTOrderObject, orderObject) => {
 
 
 
-
-
-
-
 const sharekhanGetFunds = async (userID, exchange) => {
     try {
         /* -------------------- FETCH BROKER -------------------- */
@@ -1192,6 +1227,7 @@ const sharekhanGetFunds = async (userID, exchange) => {
 
         const accessToken = broker?.broker_other_details?.accessToken;
         const customerId = broker?.broker_api_credentials?.customerId;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
 
         if (!accessToken) {
             throw new BadRequestError("Sharekhan access token missing. Please login again.");
@@ -1200,7 +1236,7 @@ const sharekhanGetFunds = async (userID, exchange) => {
         if (!customerId) {
             throw new BadRequestError("Customer ID not found for this Sharekhan account");
         }
-
+        exchange = "NC"
         if (!exchange) {
             throw new BadRequestError("Exchange is required (e.g. NSE / BSE)");
         }
@@ -1221,7 +1257,7 @@ const sharekhanGetFunds = async (userID, exchange) => {
             return {
                 success: true,
                 message: "Funds fetched successfully",
-                data: response.data.data,
+                brokerResponse: response.data,
             };
         }
 
@@ -1240,18 +1276,69 @@ const sharekhanGetFunds = async (userID, exchange) => {
     }
 };
 
-const shareKhanGetOrderById = async (userId, orderId, exchange) => {
+const shareKhanGetOrderById = async (userId, orderId) => {
+    try {
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "SHAREKHAN" },
+            raw: true,
+        });
 
+        if (!broker) throw new NotFoundError("Sharekhan account not found for this user");
+
+        const accessToken = broker?.broker_other_details?.accessToken;
+        const customerId = broker?.broker_api_credentials?.customerId;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+
+        if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
+
+        const url = `${SHAREKHAN_ORDER_BOOK_API}/${customerId}`;
+        const response = await axios.get(url, {
+            headers: {
+                "Content-Type": "application/json",
+                "access-token": accessToken,
+                "api-key": apiKey
+            },
+        });
+
+        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+            const orderResponse = getOrderByOrderId(response?.data, orderId);
+            return {
+                success: true,
+                message: "Order details received...",
+                brokerResponse: {
+                    status: 200,
+                    data: orderResponse
+                },
+            };
+        }
+
+        return {
+            success: false,
+            message: "Failed to retrieve order history",
+            brokerResponse: response.data,
+        };
+
+    } catch (error) {
+        throw error;
+    }
 }
 
-const shareKhanGetGTTOrderById = async (userId, orderId) => {
+const getOrderByOrderId = (response, orderId) => {
+    return (
+        response?.data?.find(
+            order => String(order.orderId) === String(orderId)
+        ) || null
+    );
+};
 
-}
 
 const shareKhanGetLatestPrice = async (tickerDetails) => {
     // file in stockMethods
     // getLatestStockPrice
-
+    const price = await getLatestStockPrice(tickerDetails);
+    return {
+        ltp: price
+    };
 }
 
 
@@ -1271,6 +1358,5 @@ module.exports = {
     sharekhanModifyGTTOrder,
     sharekhanCancelOrder1,
     shareKhanGetOrderById,
-    shareKhanGetGTTOrderById,
     shareKhanGetLatestPrice
 };

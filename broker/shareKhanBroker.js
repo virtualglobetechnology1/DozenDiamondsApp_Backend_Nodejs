@@ -1,8 +1,7 @@
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
-const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttGetOrderResponse, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse } = require("../util/dto/shoonyaResponseData");
-const { sharekhanPlaceOrder } = require("../util/dto/shareKhanResponseData");
+const { sharekhanPlaceOrder, orderStatusByIdResponse, sharekhanCancelOrderDTO, gttPlaceOrderResponse, gttGetOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, sharekhanGetHoldingsDTO } = require("../util/dto/shareKhanResponseData");
 
 class ShareKhanBroker extends BrokerInterface {
     constructor(userId) {
@@ -27,7 +26,9 @@ class ShareKhanBroker extends BrokerInterface {
 
     async getFundsAndMargin() {
         try {
-            return await this.brokerMethods.sharekhanGetFunds(this.userId);
+            const fundMarginResponse = await this.brokerMethods.sharekhanGetFunds(this.userId);
+            const formatResponse = fundAndMarginResponse(fundMarginResponse);
+            return formatResponse?.data;
         } catch (error) {
             throw error
         }
@@ -35,7 +36,9 @@ class ShareKhanBroker extends BrokerInterface {
 
     async getCustomerPortfolioGetAllHoldings() {
         try {
-            return await this.brokerMethods.sharekhanGetHoldings(this.userId)
+            const response =  await this.brokerMethods.sharekhanGetHoldings(this.userId);
+            const formatResponse = sharekhanGetHoldingsDTO(response);
+            return formatResponse;
         } catch (error) {
             throw error;
         }
@@ -54,10 +57,12 @@ class ShareKhanBroker extends BrokerInterface {
 
     async modifyOrder(order, options = {}) {
         try {
-            const modifyOrderObject = createModifyOrderObject(order, options)
-            const response = await this.brokerMethods.sharekhanModifyOrder2(modifyOrderObject, order)
-            const formatResponse = modifyOrderResponseDTO(response, order.order_stock_name, response?.remoteOrderId)
-            return formatResponse;
+            // const modifyOrderObject = createModifyOrderObject(order, options)
+            // const response = await this.brokerMethods.sharekhanModifyOrder2(modifyOrderObject, order)
+            // const formatResponse = modifyOrderResponseDTO(response, order.order_stock_name, response?.remoteOrderId)
+            // return formatResponse;
+
+            // not done
         } catch (error) {
             throw error;
         }
@@ -66,12 +71,11 @@ class ShareKhanBroker extends BrokerInterface {
     async cancelOrder(orderToCancel) {
         try {
             const order_id = orderToCancel.broker_order_id;
-            const remoteOrderId = orderToCancel.broker_uid;
             const cancelOrderResponse = await this.brokerMethods.sharekhanCancelOrder(
                 order_id,
                 this.userId
             )
-            const formatResponse = cancelOrderResponseDTO(cancelOrderResponse, orderToCancel.order_stock_name, remoteOrderId)
+            const formatResponse = sharekhanCancelOrderDTO(cancelOrderResponse)
             return formatResponse;
         } catch (error) {
             throw error;
@@ -81,7 +85,7 @@ class ShareKhanBroker extends BrokerInterface {
     async placeGttOrder(order, options) {
         try {
             const gttOrderObject = createGttOrderObject(order, options = {})
-            const response = await this.brokerMethods.shoonyaCreateGTTOrderMethod(gttOrderObject, order)
+            const response = await this.brokerMethods.sharekhanPlaceGTTOrder(gttOrderObject, order)
             const formatResponse = gttPlaceOrderResponse(response)
             return formatResponse;
         } catch (error) {
@@ -91,10 +95,12 @@ class ShareKhanBroker extends BrokerInterface {
 
     async modifyGttOrder(order, options) {
         try {
-            const gttOrderObject = modifyGttOrderObject(order, options = {})
-            const response = await this.brokerMethods.sharekhanModifyGTTOrder(gttOrderObject, order)
-            const formatResponse = gttModifyOrderResponse(response)
-            return formatResponse;
+            // const gttOrderObject = modifyGttOrderObject(order, options = {})
+            // const response = await this.brokerMethods.sharekhanModifyGTTOrder(gttOrderObject, order)
+            // const formatResponse = gttModifyOrderResponse(response)
+            // return formatResponse;
+
+            // not done
         } catch (error) {
             throw error;
         }
@@ -103,8 +109,8 @@ class ShareKhanBroker extends BrokerInterface {
     async cancelGttOrder(orderToCancel) {
         try {
             const ruleDetailsObj = cancelGttOrderObject(orderToCancel);
-            const cancelGttOrderResponse = await sharekhanCancelOrder1(ruleDetailsObj)
-            const formatResponse = gttCancelOrderResponse(cancelGttOrderResponse, orderToCancel.order_stock_name);
+            const cancelGttOrderResponse = this.brokerMethods.sharekhanCancelOrder1(ruleDetailsObj)
+            const formatResponse = gttCancelOrderResponse(cancelGttOrderResponse);
             return formatResponse;
         } catch (error) {
             throw error;
@@ -120,7 +126,7 @@ class ShareKhanBroker extends BrokerInterface {
                 uniqueOrderId,
                 exchange
             );
-            const formatResponse = orderStatusResponseDTO(orderStatusResponse)
+            const formatResponse = orderStatusByIdResponse(orderStatusResponse)
             return formatResponse?.data;
         } catch (error) {
             throw error;
@@ -131,7 +137,7 @@ class ShareKhanBroker extends BrokerInterface {
         try {
             console.log("orderDetails", orderDetails)
             const gtt_order_id = orderDetails.broker_gtt_id;
-            const rule_details_res = await this.brokerMethods.shareKhanGetGTTOrderById(
+            const rule_details_res = await this.brokerMethods.shareKhanGetOrderById(
                 this.userId,
                 gtt_order_id
             )
@@ -148,15 +154,12 @@ class ShareKhanBroker extends BrokerInterface {
                 where: { ticker_id: ticker_id },
                 raw: true,
             })
-            const req_body = {
-                exchange: stockDetails?.ticker_exchange,
-                tradingsymbol: stockDetails?.ticker_exchange,
-                symboltoken: stockDetails?.ticker_security_code
+
+            const tickerDetails = {
+                tickerId: ticker_id,
+                ticker: stockDetails.ticker,
+                exchange: stockDetails?.ticker_exchange
             }
-
-
-            // add tickerDetails
-            const tickerDetails = {}
             return await this.brokerMethods.shareKhanGetLatestPrice(tickerDetails)
         } catch (error) {
             throw error;
@@ -188,7 +191,7 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
         "userID": orderObject.order_user_id
     }
 
-    if (orderType == "LIMIT"){
+    if (orderType == "LIMIT") {
         placeOrderObject.price = orderObject.order_open_price;
     }
     return placeOrderObject;
@@ -225,21 +228,24 @@ const createGttOrderObject = (orderObject, options = {}) => {
     const orderUnits = Math.abs(convertToUnits(orderObject.order_units))
     const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units))
     const newUnits = orderUnits - closeUnits;
+    const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
+    const exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC"
 
     return {
-        exch: orderObject.order_exchange,
-        tsym: orderObject.order_stock_name,
-        trantype: orderObject.order_type == "BUY" ? "B" : "S",
-        prctyp:
-            options?.orderType == "MARKET" ? "MKT" : "LMT",
-        prd:
-            options?.productType === "INTRADAY" ? "MIS" : "C",
-        ret: "DAY",
-        ai_t: "L",
-        validity: "GTT",
-        qty: newUnits,
-        prc: orderObject.order_open_price,
-        userID: orderObject.order_user_id
+        "transactionType": transactionType,
+        "quantity": newUnits,
+        "disclosedQty": 0,
+        "triggerPrice": "0",
+        "rmsCode": "ANY",
+        "afterHour": "N",
+        "orderType": "NORMAL",
+        "validity": "MyGTD",
+        "requestType": "NEW",
+        "productType": "INVESTMENT",
+        "userID": orderObject.order_user_id,
+        "price": orderObject.order_open_price,
+        "exchange": exchange,
+        "gtdd": "N"
     }
 }
 
