@@ -12,9 +12,10 @@ const {
 } = require("../../models/customerSupport/customerSupportList");
 const { uploadFileToS3 } = require("./contactSupportMethods");
 const CustomerSupportFiles = require("../../models/customerSupport/customerSupportFiles");
+const { sequelizeInstance } = require("../../util/database");
 
 const sendEmailToSupport = async (req, res) => {
-  const transaction = await sequelize.transaction();
+  const transaction = await sequelizeInstance.transaction();
 
   try {
     const userId = convertToUnits(req.userId);
