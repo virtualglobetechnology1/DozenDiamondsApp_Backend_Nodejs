@@ -54,7 +54,6 @@ const TradingService = require("../../broker/tradingService");
 const { dd_orders } = require("../../models/order/orderModel");
 const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
 const { dd_subscriptions } = require("../../models/transactions/ddSubscribtionModel");
-const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorpayModel");
 const moment = require('moment');
 const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
 const { removeOrderFromRedisOrderBook, addOrderInRedisOrderBook } = require("../order/orderBookRedis");
@@ -62,6 +61,7 @@ const { checkWithPrice } = require("../order/orderGenerationMethods");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { handleLimitOrdersValidations } = require("../order/orderValidationMethods");
 const { deleteDeactivateAndChangeStatusOfLadderToModified, createNewTrades, updateRecentTradeIdInLadder } = require("../splitOrder/spiltOrder");
+const { razorpayTransaction } = require("../../models/subscription/razorPayTransaction");
 
 const updateLadderParameters = async (
   ladId,
@@ -827,7 +827,7 @@ const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
 const checkLadderLimitForUser = async (tradingMode, userId) => {
   try {
 
-     const checkSubscribePlan = await dd_razorpay_transactions.findOne({
+     const checkSubscribePlan = await razorpayTransaction.findOne({
       where: { reg_id: userId, status: "paid" },
       order: [['created_at', 'DESC']],
       raw: true,
