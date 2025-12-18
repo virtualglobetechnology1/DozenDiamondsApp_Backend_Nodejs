@@ -9438,13 +9438,12 @@ const modifyRealCashHoldingOrder = async (orderObject) => {
 
     console.log("oldCashHoldingOrder", oldCashHoldingOrder);
 
-    // cancel old order
-    await dd_orders.update(
-      { order_status: "CANCELED" },
-      { where: { order_id: oldCashHoldingOrder.order_id } }
-    );
-
     if (oldCashHoldingOrder) {
+      // cancel old order
+      await dd_orders.update(
+        { order_status: "CANCELED" },
+        { where: { order_id: oldCashHoldingOrder.order_id } }
+      );
       const ruleDetails = {
         id: oldCashHoldingOrder.broker_gtt_id,
         tradingsymbol: orderObject.order_stock_name,
@@ -9474,13 +9473,49 @@ const modifyRealCashHoldingOrder = async (orderObject) => {
         );
       }
     }
+    else {
+      const ladder = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true })
+
+      const { actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice } = cashHoldingOrder(convertToCurrency(ladder.lad_cash_needed), convertToCurrency(ladder.lad_initial_buy_price));
+      console.log("actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice", actualLowerBuyOrderPrice, unitsToBuyAtLowerPrice);
+
+      let holdingOrderDetails = {
+        order_type: "BUY",
+        order_status: "OPEN",
+        order_ladder_name: ladder.lad_name,
+        order_user_id: orderObject.order_user_id,
+        order_position_id: null,
+        order_ladder_id: ladder.lad_id,
+        order_automated: 1,
+        order_open_price: actualLowerBuyOrderPrice,
+        order_trading_mode: orderObject.order_trading_mode,
+        order_units: unitsToBuyAtLowerPrice,
+        order_closed_units: 0,
+        order_cash_gain: 0,
+        order_realized_profit: 0,
+        order_exchange: ladder.lad_exchange,
+        order_ticker_id: ladder.lad_ticker_id,
+        order_stock_name: ladder.lad_ticker,
+        order_follow_up: "Cash_holding_order",
+        isDeletedOrders: false,
+        cumulative_executed_orders: 0,
+        order_settled_trade_units: 0,
+        order_unsettled_trade_units: 0,
+        order_lad_unsold_stocks_cash_gain: 0.0,
+      }
+      //create order
+      if (orderObject.order_trading_mode == "REAL") {
+        await createRealCashHoldingOrder(holdingOrderDetails);
+      }
+
+    }
     return {
       status: true,
       createOrderList: createOrderList,
     };
   } catch (error) {
     console.log("Error in modifyRealCashHoldingOrder: ", error);
-    throw error;
+    // throw error;
   }
 };
 const multipleOfTick = async (orderId) => {
@@ -9578,6 +9613,7 @@ const createBuyOrderTradeRelation = async (
       ot_position_id: ladderDetails.lad_position_id,
       ot_ladder_id: ladderDetails.lad_id,
       ot_automated: 1,
+      ot_trade_id: previousTradeId,
       ot_trade_execution_price: null,
       ot_trading_mode: ladderDetails.lad_trading_mode,
       ot_trade_units: previousTrade.trade_unsettled_trade_units,
@@ -9680,6 +9716,7 @@ const createSellOrderTradeRelation = async (
       ot_position_id: ladderDetails.lad_position_id,
       ot_ladder_id: ladderDetails.lad_id,
       ot_automated: 1,
+      ot_trade_id: previousTrade.trade_id,
       ot_trade_execution_price: null,
       ot_trading_mode: ladderDetails.lad_trading_mode,
       ot_order_units: sellOrderDetails.createOrderList[0].order_units,
