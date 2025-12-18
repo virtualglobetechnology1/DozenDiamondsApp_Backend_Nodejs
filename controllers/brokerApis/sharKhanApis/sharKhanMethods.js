@@ -18,15 +18,21 @@ const {
 
 } = require("./sharekhanApiConstants");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
+const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 
 
 const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
         console.log("Place Order Input:", placeOrderObject, "\nOrder DB Object:", orderObject);
-        const userId = orderObject.order_user_id
+        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
+        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
+        placeOrderObject.customerId = broker?.broker_api_credentials?.customerId;
+        placeOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        placeOrderObject.tradingSymbol = data1?.fetched[0]?.tradingSymbol;
+        placeOrderObject.exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC";
 
         const stockDetails = await dd_ticker_list.findOne({
-            where: { ticker_exchange: exchange, ticker: symbol_name },
+            where: { ticker_exchange: orderObject.order_exchange, ticker: orderObject.order_stock_name },
             raw: true,
         });
 
@@ -42,29 +48,20 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
 
         const data1 = await getLtpStockListByTokenSymbolsAngelOne(
             tokenSymbolList,
-            userId
+            orderObject.order_user_id
         );
 
-
-
         const broker = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            where: { reg_id: orderObject.order_user_id, broker_name: "SHAREKHAN" },
             raw: true
         });
-
-        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
-        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
-        placeOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        placeOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
-        placeOrderObject.tradingSymbol = data1?.fetched[0]?.tradingSymbol;
-        placeOrderObject.exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC";
 
         console.log("placeOrderObject", placeOrderObject);
 
         const requiredFields = [
             "customerId", "scripCode", "tradingSymbol", "exchange",
             "transactionType", "quantity", "price", "orderType",
-            "validity", "productType", "channelUser", "requestType",
+            "validity", "productType", "channelUser", "requestType", userID
         ];
 
         const payloadKeys = Object.keys(placeOrderObject);
@@ -103,6 +100,7 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
         if (!broker) throw new NotFoundError("Sharekhan account not found.");
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_other_details?.apiKey;
         if (!accessToken) throw new BadRequestError("Sharekhan access token missing. Please login again.");
 
         const remoteOrderId = crypto.randomUUID();
@@ -169,8 +167,8 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
         return { success: false, brokerResponse: response.data };
 
     } catch (error) {
-        console.error("❌ SHAREKHAN PLACE ORDER ERROR:", error.message);
-        if (error.response) console.error("API ERROR:", error.response.data);
+        console.error("❌ SHAREKHAN PLACE ORDER ERROR:", error?.message);
+        if (error.response) console.error("API ERROR:", error?.response?.data);
         throw error;
     }
 };
