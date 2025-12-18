@@ -3,6 +3,7 @@ const {
   dd_ticker_with_ladder,
 } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 const { dd_selected_stocks } = require("../../util/associations");
+const { generateSmartApiToken } = require("../cronScheduler/corn");
 const { errorResponse } = require("../errorhandler/responseHandler");
 const { getLtpStockListByTokenSymbols } = require("../smartAPIs/smartApiFunctions");
 
@@ -14,6 +15,7 @@ const getLadderCreationTickers = async (userId, tradingMode) => {
         "ss_reg_id",
         "ss_ticker_id",
         "ss_ticker",
+        "ss_security_code",
         ["ss_simulated_price", "ss_current_price"],
         "ss_exchange",
         "sort_order",
@@ -34,16 +36,30 @@ const getLadderCreationTickers = async (userId, tradingMode) => {
         let nseTokenSymbolList = [];
 
         if (ladderCreation.ss_exchange === "NSE") {
-          nseTokenSymbolList.push(ladderCreation.ss_ticker);
+          nseTokenSymbolList.push(ladderCreation.ss_security_code);
         } else if (ladderCreation.ss_exchange === "BSE") {
-          bseTokenSymbolList.push(ladderCreation.ss_ticker);
+          bseTokenSymbolList.push(ladderCreation.ss_security_code);
         }
 
-        const tickerDetails = await getLtpStockListByTokenSymbols(
+        let tickerDetails = await getLtpStockListByTokenSymbols(
           bseTokenSymbolList,
           nseTokenSymbolList
         );
-
+        console.log("tickerDetails before retry", tickerDetails);
+        let count = 0;
+        while (count < 2 && (
+          (tickerDetails.errorCode && ["AG8001", "AB4030"].includes(tickerDetails.errorCode)) ||
+          (tickerDetails.unfetched && tickerDetails.unfetched.some(item => ["AG8001", "AB4030"].includes(item.errorCode)))
+        )) {
+          console.log("Retrying to generate token and fetch data...");
+          await generateSmartApiToken();
+          tickerDetails = await getLtpStockListByTokenSymbols(
+            [bseTokenSymbolList],
+            [nseTokenSymbolList]
+          );
+          console.log("tickerDetails after retry", tickerDetails);
+          count++;
+        }
         const ltpPrice =
           tickerDetails?.success === false
             ? 5000
@@ -55,7 +71,7 @@ const getLadderCreationTickers = async (userId, tradingMode) => {
         });
 
         // Optional: update instance value for response
-        ladderCreation.setDataValue("ss_current_price", ltpPrice);
+        ladderCreation.setDataValue("ss_current_price", String(ltpPrice));
       })
     );
 
