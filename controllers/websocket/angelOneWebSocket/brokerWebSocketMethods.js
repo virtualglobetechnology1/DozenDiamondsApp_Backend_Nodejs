@@ -473,7 +473,7 @@ const validateRealTimePriceSocketForRealTrading = async (userId) => {
             flag = true;
             return flag;
         }
-        else if (brokerDetails.broker_name == "SHERKHAN" && USE_REALTIME_WEBSOCKET_FOR_SHERKHAN) {
+        else if (brokerDetails.broker_name == "SHAREKHAN" && USE_REALTIME_WEBSOCKET_FOR_SHERKHAN) {
             flag = true;
             return flag;
         }
