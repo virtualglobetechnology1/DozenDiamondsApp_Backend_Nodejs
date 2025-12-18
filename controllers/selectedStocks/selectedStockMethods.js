@@ -4,8 +4,9 @@ const {
 } = require("../../models/tickerWithLadder/tickerWithLadderModel");
 const { dd_selected_stocks } = require("../../util/associations");
 const { errorResponse } = require("../errorhandler/responseHandler");
+const { getLtpStockListByTokenSymbols } = require("../smartAPIs/smartApiFunctions");
 
-const getLadderCreationTickers = async (userId,tradingMode) => {
+const getLadderCreationTickers = async (userId, tradingMode) => {
   try {
     const ladderCreationTickerList = await dd_selected_stocks.findAll({
       attributes: [
@@ -17,23 +18,65 @@ const getLadderCreationTickers = async (userId,tradingMode) => {
         "ss_exchange",
         "sort_order",
       ],
-      where: { ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false , trading_mode:tradingMode},
-      raw: true,
+      where: {
+        ss_reg_id: userId,
+        ss_removed: 0,
+        isDeletedSelectedStocks: false,
+        trading_mode: tradingMode,
+      },
       order: [["sort_order", "ASC"]],
+      raw: false, // IMPORTANT – we need model instances
     });
 
+    await Promise.all(
+      ladderCreationTickerList.map(async (ladderCreation) => {
+        let bseTokenSymbolList = [];
+        let nseTokenSymbolList = [];
+
+        if (ladderCreation.ss_exchange === "NSE") {
+          nseTokenSymbolList.push(ladderCreation.ss_ticker);
+        } else if (ladderCreation.ss_exchange === "BSE") {
+          bseTokenSymbolList.push(ladderCreation.ss_ticker);
+        }
+
+        const tickerDetails = await getLtpStockListByTokenSymbols(
+          bseTokenSymbolList,
+          nseTokenSymbolList
+        );
+
+        const ltpPrice =
+          tickerDetails?.success === false
+            ? 5000
+            : tickerDetails?.fetched?.[0]?.ltp || 5000;
+
+        // ✅ Save new current price in DB
+        await ladderCreation.update({
+          ss_current_price: ltpPrice,
+        });
+
+        // Optional: update instance value for response
+        ladderCreation.setDataValue("ss_current_price", ltpPrice);
+      })
+    );
 
     return {
       status: true,
-      messsage: "Success",
+      message: "Success",
       statusCode: 200,
-      data: { ladder_creation_ticker_list: ladderCreationTickerList },
+      data: {
+        ladder_creation_ticker_list: ladderCreationTickerList,
+      },
     };
   } catch (error) {
-    console.log("error", error);
-    errorResponse(res, 500);
+    console.error("error", error);
+    return {
+      status: false,
+      message: "Internal Server Error",
+      statusCode: 500,
+    };
   }
 };
+
 
 const decrementSelectedStockCount = async (tickerId) => {
   try {

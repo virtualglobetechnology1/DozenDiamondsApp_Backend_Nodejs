@@ -146,12 +146,11 @@ const {
 const {
   dd_subscription_plans,
 } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
-const {
-  dd_razorpay_transactions,
-} = require("../../models/transactions/ddRazorpayModel");
+
 const { addOrderToGradedLogicQueue } = require("../gradedLogic/gradedLogicAlgo");
 const { getLatestStockPrice, getUserSimulatedPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 const { realtimeStockQueue, setModifyTargetValue } = require("../../checkQueue");
+const { razorpayTransaction } = require("../../models/subscription/razorPayTransaction");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -1103,7 +1102,7 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
     let checkSubscribePlan = null;
 
     if (tradingMode === "REAL") {
-      checkSubscribePlan = await dd_razorpay_transactions.findOne({
+      checkSubscribePlan = await razorpayTransaction.findOne({
         where: { reg_id: userId, status: "paid" },
         order: [["created_at", "DESC"]],
         raw: true,
