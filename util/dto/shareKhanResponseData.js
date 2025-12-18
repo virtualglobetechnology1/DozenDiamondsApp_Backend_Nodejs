@@ -8,7 +8,7 @@ const {
     angelOneGTTPlaceOrderDTO,
     angelOneGTTCancelOrderDTO,
     angelOneGTTGetOrderDTO
-} = require("./angelOneBaseResponse");
+} = require("./baseResponseData");
 
 // -------------------------------
 // Helpers

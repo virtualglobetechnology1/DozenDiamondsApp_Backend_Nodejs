@@ -17,16 +17,54 @@ const {
     SHAREKHAN_FUNDS_API
 
 } = require("./sharekhanApiConstants");
+const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 
 
 const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
         console.log("Place Order Input:", placeOrderObject, "\nOrder DB Object:", orderObject);
+        const userId = orderObject.order_user_id
+
+        const stockDetails = await dd_ticker_list.findOne({
+            where: { ticker_exchange: exchange, ticker: symbol_name },
+            raw: true,
+        });
+
+        if (stockDetails == null) {
+            throw new NotFoundError("Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+        const tokenSymbolList = {
+            NSE: exchange === "NSE" ? [securityCode] : [null], // Wrap securityCode in an array
+            BSE: exchange === "BSE" ? [securityCode] : [null], // Wrap securityCode in an array
+        };
+
+        const data1 = await getLtpStockListByTokenSymbolsAngelOne(
+            tokenSymbolList,
+            userId
+        );
+
+
+
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "SHAREKHAN" },
+            raw: true
+        });
+
+        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
+        placeOrderObject.scripCode = data1?.fetched[0]?.symbolToken;
+        placeOrderObject.customerId = broker?.broker_api_credentials?.customerId;
+        placeOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        placeOrderObject.tradingSymbol = data1?.fetched[0]?.tradingSymbol;
+        placeOrderObject.exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC";
+
+        console.log("placeOrderObject", placeOrderObject);
 
         const requiredFields = [
             "customerId", "scripCode", "tradingSymbol", "exchange",
             "transactionType", "quantity", "price", "orderType",
-            "validity", "productType", "channelUser", "requestType", "userID"
+            "validity", "productType", "channelUser", "requestType",
         ];
 
         const payloadKeys = Object.keys(placeOrderObject);
@@ -60,10 +98,7 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
             userID
         } = placeOrderObject;
 
-        const broker = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "SHAREKHAN" },
-            raw: true
-        });
+
 
         if (!broker) throw new NotFoundError("Sharekhan account not found.");
 
@@ -98,7 +133,7 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
 
         console.log("📤 Sharekhan PLACE Payload:", payload);
 
-        const response = await axios.post(SHAREKHAN_ORDER_BOOK_API, payload, {
+        const response = await axios.post(SHAREKHAN_PLACE_ORDER_API, payload, {
             // headers: { "Content-Type": "application/json", "access-token": accessToken }
             headers: {
                 "Content-Type": "application/json",
@@ -112,7 +147,7 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
         if (response?.data?.status === "success") {
 
             orderObject.broker_order_id = response?.data?.data?.orderId || null;
-            orderObject.broker_uid = remoteOrderId;
+            orderObject.broker_uid = response?.data?.data?.orderId;
 
             const order = await dd_orders.create(orderObject);
 
@@ -1207,6 +1242,19 @@ const sharekhanGetFunds = async (userID, exchange) => {
     }
 };
 
+const shareKhanGetOrderById = async (userId, orderId, exchange) => {
+
+}
+
+const shareKhanGetGTTOrderById = async (userId, orderId) => {
+
+}
+
+const shareKhanGetLatestPrice = async (tickerDetails) => {
+    // file in stockMethods
+    // getLatestStockPrice
+
+}
 
 
 
@@ -1218,5 +1266,13 @@ module.exports = {
     sharekhanGetTradesForDay,
     sharekhanGetOrderHistory,
     sharekhanGetTradesOfOrder,
-    sharekhanGetHoldings
+    sharekhanGetHoldings,
+    sharekhanGetFunds,
+    sharekhanModifyOrder2,
+    sharekhanPlaceGTTOrder,
+    sharekhanModifyGTTOrder,
+    sharekhanCancelOrder1,
+    shareKhanGetOrderById,
+    shareKhanGetGTTOrderById,
+    shareKhanGetLatestPrice
 };
