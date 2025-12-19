@@ -146,7 +146,6 @@ const BrokerFactory = require("./broker/brokerFactory");
 const { razorpayWebhook } = require("./controllers/subscription/subscription");
 const { startEnqueuer } = require("./services/reminder/reminderEnqueuer");
 
-app.use(express.json());
 
 function validateWebhookSignature(payload, signature, secret) {
   const expectedSignature = crypto
@@ -161,6 +160,7 @@ const rawBodySaver = (req, res, buf) => {
   }
 }
 app.post('/razorpay/webhook', express.raw({ type: 'application/json', verify: rawBodySaver }), razorpayWebhook);
+app.use(express.json());
 // app.post("/razorpay/webhook", async (req, res) => {
 //   try {
 //     const secret = "12345678";
