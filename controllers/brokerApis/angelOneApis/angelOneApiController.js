@@ -532,10 +532,10 @@ const angelOneFundsAndMargins = async (req, res) => {
     } else {
       const TradingService = require("../../../broker/tradingService");
       const user = {
-        broker: accessToken.broker_name,
+        broker: accessToken?.broker_name,
         userId: userId
       }
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const response = await traTradingService.getFundsAndMargin(userId);
       if (response.status == true) {
         return res.status(200).send({ data: response });
@@ -548,12 +548,15 @@ const angelOneFundsAndMargins = async (req, res) => {
   } catch (error) {
     console.log("error", error);
 
-    // return errorResponse(res, 500, "Internal Server Error", {
-    //     code: "SERVER_ERROR",
-    //     description: "An unexpected error occurred on the server.",
-    //     suggestion:
-    //         "Please try again later or contact support if the issue persists.",
-    // }, error.message)
+   return errorResponse(
+      res,
+      new InternalServerError(
+        error,
+        500,
+        error?.message
+      ),
+      req.url
+    );
   }
 };
 
@@ -561,41 +564,49 @@ const angelOneCustomerPortfolioGetHoldings = async (req, res) => {
   try {
     const userId = req.params.id;
     const accessToken = await dd_broker.findOne({
-      where: { reg_id: userId, broker_name: "AngelOne" },
+      where: { reg_id: userId },
       raw: true,
     });
-    const token = accessToken?.broker_other_details?.jwtToken;
-    const apiKey = accessToken?.broker_api_credentials?.api_key;
-    const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL;
-    const headers = ANGEL_ONE_HEADER(token, apiKey);
-    const response = await fetch(url, {
-      method: "GET",
-      headers: headers,
-    });
+    if (accessToken.broker_name == "AngelOne") {
+      const token = accessToken?.broker_other_details?.jwtToken;
+      const apiKey = accessToken?.broker_api_credentials?.api_key;
+      const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL;
+      const headers = ANGEL_ONE_HEADER(token, apiKey);
+      const response = await fetch(url, {
+        method: "GET",
+        headers: headers,
+      });
 
-    const data = await response.json();
-    console.log("data", data);
-
-    if (data?.message == "SUCCESS") {
-      res.status(200).send({ data: data });
-      res.status(200).send({ data: data });
+      const data = await response.json();
+      if (data?.status == true) {
+        res.status(200).send({ data: data });
+      } else {
+        return errorResponse(res, 400, "Failed", data?.status);
+      }
     } else {
-      return errorResponse(res, 400, "Failed", data?.status);
-    }
-  } catch (err) {
-    console.log(err);
+      const TradingService = require("../../../broker/tradingService");
+      const user = {
+        broker: accessToken?.broker_name,
+        userId: userId
+      }
 
+      const traTradingService = await TradingService.create(user);
+      const response = await traTradingService.getCustomerPortfolioGetHoldings(userId);
+      if (response.status == true) {
+        return res.status(200).send({ data: response });
+      }
+    }
+
+  } catch (err) {
+    console.log("error in holding", err);
     return errorResponse(
       res,
-      500,
-      "Internal Server Error",
-      {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err.message
+      new InternalServerError(
+        err,
+        500,
+        err?.message
+      ),
+      req.url
     );
   }
 };
@@ -630,10 +641,10 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (req, res) => {
     } else {
       const TradingService = require("../../../broker/tradingService");
       const user = {
-        broker: accessToken.broker_name,
+        broker: accessToken?.broker_name,
         userId: userID
       }
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const response = await traTradingService.getCustomerPortfolioGetAllHoldings(userID);
       if (response.status == true) {
         return res.status(200).send({ data: response });
@@ -645,12 +656,15 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (req, res) => {
   } catch (error) {
     console.log(error);
 
-    return errorResponse(res, 500, "Internal Server Error", {
-      code: "SERVER_ERROR",
-      description: "An unexpected error occurred on the server.",
-      suggestion:
-        "Please try again later or contact support if the issue persists.",
-    });
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error,
+        500,
+        error?.message
+      ),
+      req.url
+    );
   }
 };
 

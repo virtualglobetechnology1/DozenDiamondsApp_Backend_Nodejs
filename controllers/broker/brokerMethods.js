@@ -85,8 +85,7 @@ const realTradingBroker = async (order) => {
             broker: "AngelOne",
             userId: userId
         }
-        const traTradingService = new TradingService(user);
-
+        const traTradingService = await TradingService.create(user);
         let executedUnits = 0;
         let executedPrice = null;
         let status = "Pending";
@@ -103,8 +102,7 @@ const realTradingBroker = async (order) => {
             status = "Rejected";
         }
         executedPrice = orderDetailsRes.averageprice;
-
-        const tradeBook = await traTradingService.getTradeBook();
+        const tradeBook = await traTradingService.getTradeBook(orderObject.order_id);
         let orderTradeList = [];
         if (Array.isArray(tradeBook?.data)) {
             orderTradeList = getOrderTradeByOrderId(tradeBook?.data, orderDetailsRes.orderid);
@@ -216,7 +214,7 @@ const calculateDPChargesForUser = async () => {
             try {
                 const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
                 const user = { broker: brokerDetails.broker_name, userId: userId };
-                const tradingService = new TradingService(user);
+                const tradingService = await TradingService.create(user);
 
                 const ticker = position.postn_ticker_id;
                 const exchange = position.postn_exchange;
@@ -291,7 +289,7 @@ const calculateParametersFromOrderTradeList = (orderTradeList, logic) => {
 }
 
 const calculateCashGainUsingTrade = (orderTrade) => {
-    const tradeExecutionPrice = convertToCurrency((orderTrade.fillprice).toFixed(2));
+    const tradeExecutionPrice = convertToCurrency((orderTrade.fillprice));
     const tradeExecutedUnits = convertToUnits(orderTrade.fillsize);
     const sign = orderTrade.transactiontype === "BUY" ? -1 : 1;
 

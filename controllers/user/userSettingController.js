@@ -92,29 +92,44 @@ const toggleTradingMode = async (req, res) => {
           { where: userConfiguration?.broker_id },
           { raw: true }
         );
-        const token = brokerDetails?.broker_other_details?.jwtToken;
-        const apiKey = brokerDetails?.broker_api_credentials?.api_key;
-        const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
-        const headers = ANGEL_ONE_HEADER(token, apiKey);
 
-        const response = await fetch(url, {
-          method: "GET",
-          headers: headers,
-        });
-        const data = await response.json();
-        console.log("data", data);
-        if (data.success == false && data.errorCode == "AG8001") {
-          return errorResponse(
-            res,
-            new UnauthorizedError(
-              "Session Expired",
-              401,
-              "Your session has expired. Please log in again to continue.",
-              { tokenExpired: true }
-            ),
-            req.url
-          );
+        if (brokerDetails?.broker_name == "AngelOne") {
+          const token = brokerDetails?.broker_other_details?.jwtToken;
+          const apiKey = brokerDetails?.broker_api_credentials?.api_key;
+          const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
+          const headers = ANGEL_ONE_HEADER(token, apiKey);
+
+          const response = await fetch(url, {
+            method: "GET",
+            headers: headers,
+          });
+          const data = await response.json();
+          console.log("data", data);
+          if (data.success == false && data.errorCode == "AG8001") {
+            return errorResponse(
+              res,
+              new UnauthorizedError(
+                "Session Expired",
+                401,
+                "Your session has expired. Please log in again to continue.",
+                { tokenExpired: true }
+              ),
+              req.url
+            );
+          }
         }
+        else {
+          const user = {
+            broker: brokerDetails?.broker_name,
+            userId: userId
+          }
+          const traTradingService = await TradingService.create(user);
+          const response = await traTradingService.getFundsAndMargin(userId);
+          if (response.status == true) {
+            console.log("User Can switch trading mode");
+          }
+        }
+
       }
 
       // Now update trading mode
@@ -269,7 +284,7 @@ const authenicationCDSLNSDL = async (req, res) => {
     };
 
 
-    const traTradingService = new TradingService(user);
+    const traTradingService = await TradingService.create(user);
 
     if (authStatus?.auth_status === "authorized") {
       return successResponse(res, 200, "Broker Already Authorized", {

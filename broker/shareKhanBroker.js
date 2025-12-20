@@ -1,14 +1,13 @@
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
-const { sharekhanPlaceOrder, orderStatusByIdResponse, sharekhanCancelOrderDTO, gttPlaceOrderResponse, gttGetOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, sharekhanGetHoldingsDTO } = require("../util/dto/shareKhanResponseData");
+const { sharekhanPlaceOrder, orderStatusByIdResponse, sharekhanCancelOrderDTO, gttPlaceOrderResponse, gttGetOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, sharekhanGetAllHoldingsDTO, getTradeBookResponse, getOrderBookBookResponse, sharekhanGetHoldingsDTO } = require("../util/dto/shareKhanResponseData");
 
 class ShareKhanBroker extends BrokerInterface {
     constructor(userId) {
         super();
         this.userId = userId;
         this.brokerMethods = require("../controllers/brokerApis/sharKhanApis/sharKhanMethods")
-        // this.brokerWebSocketController = require("../controllers/websocket/shoonyaWebsocket/brokerWebSocketController")
     }
 
     async webSocketOrderStatus(userId, options) {
@@ -36,7 +35,17 @@ class ShareKhanBroker extends BrokerInterface {
 
     async getCustomerPortfolioGetAllHoldings() {
         try {
-            const response =  await this.brokerMethods.sharekhanGetHoldings(this.userId);
+            const response = await this.brokerMethods.sharekhanGetHoldings(this.userId);
+            const formatResponse = sharekhanGetAllHoldingsDTO(response);
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    async getCustomerPortfolioGetHoldings() {
+        try {
+            const response = await this.brokerMethods.sharekhanGetHoldings(this.userId);
             const formatResponse = sharekhanGetHoldingsDTO(response);
             return formatResponse;
         } catch (error) {
@@ -71,7 +80,7 @@ class ShareKhanBroker extends BrokerInterface {
     async cancelOrder(orderToCancel) {
         try {
             const order_id = orderToCancel.broker_order_id;
-            const cancelOrderResponse = await this.brokerMethods.sharekhanCancelOrder(
+            const cancelOrderResponse = await this.brokerMethods.sharekhanCancelOrderByOrderId(
                 order_id,
                 this.userId
             )
@@ -109,7 +118,7 @@ class ShareKhanBroker extends BrokerInterface {
     async cancelGttOrder(orderToCancel) {
         try {
             const ruleDetailsObj = cancelGttOrderObject(orderToCancel);
-            const cancelGttOrderResponse = this.brokerMethods.sharekhanCancelOrder1(ruleDetailsObj)
+            const cancelGttOrderResponse = this.brokerMethods.sharekhanCancelOrderByOrderId(ruleDetailsObj.broker_gtt_id, ruleDetailsObj.order_user_id)
             const formatResponse = gttCancelOrderResponse(cancelGttOrderResponse);
             return formatResponse;
         } catch (error) {
@@ -161,6 +170,46 @@ class ShareKhanBroker extends BrokerInterface {
                 exchange: stockDetails?.ticker_exchange
             }
             return await this.brokerMethods.shareKhanGetLatestPrice(tickerDetails)
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    async getTradeBook(orderId) {
+        try {
+            const api_trade_book_details = await this.brokerMethods.sharekhanGetTradeBook(this.userId, orderId);
+            const formatResponse = getTradeBookResponse(api_trade_book_details);
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
+    async getOrderBook() {
+        try {
+            const api_order_book_details = await this.brokerMethods.sharekhanGetOrdersForDay(this.userId);
+            const formatResponse = getOrderBookBookResponse(api_order_book_details);
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    async getMarketData(ticker_id) {
+        try {
+            console.log("here is the ticker_id of the marketData", ticker_id);
+            const stockDetails = await dd_ticker_list.findOne({
+                where: { ticker_id: ticker_id },
+                raw: true,
+            });
+            const { ticker_exchange: exchange, ticker_security_code: symboltoken } =
+                stockDetails;
+            const req_body = {
+                mode: "FULL",
+                exchangeTokens: {
+                    [exchange]: [symboltoken],
+                },
+            };
+            return await this.brokerMethods.getShareKhanLiveMarketData(req_body, this.userId);
         } catch (error) {
             throw error;
         }

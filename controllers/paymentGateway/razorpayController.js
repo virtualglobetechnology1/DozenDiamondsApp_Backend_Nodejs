@@ -326,7 +326,7 @@ const getAllSubscriptionPlans = async (req, res) => {
         userId: userId,
       };
 
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
 
       const fundsMargin = await traTradingService.getFundsAndMargin();
       console.log("fundsMargin", fundsMargin);

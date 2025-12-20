@@ -8,7 +8,10 @@ const {
     angelOneFundAndMarginDTO,
     angelOneGTTPlaceOrderDTO,
     angelOneGTTCancelOrderDTO,
-    angelOneGTTGetOrderDTO
+    angelOneGTTGetOrderDTO,
+    angelOneTradeBookDTO,
+    angelOneGetAllHoldingsDTO,
+    angelOneGetHoldingsDTO
 } = require("./baseResponseData");
 
 // -------------------------------
@@ -109,8 +112,8 @@ const gttGetOrderResponse = (response) => {
     const status = isSuccess(response);
     return angelOneGTTGetOrderDTO({
         status,
-        message: status ? "SUCCESS" : response?.data?.message || "rejected",
-        errorcode: status ? "" : response?.data?.errorType || "UNKNOW_ERROR",
+        message: status ? "SUCCESS" : response?.brokerResponse.data?.message || "rejected",
+        errorcode: status ? "" : response?.brokerResponse.data?.errormsg || "UNKNOW_ERROR",
         data: {
             status: mapInitialStatus(response?.brokerResponse?.data?.orderStatus),
             createddate: (response?.brokerResponse?.data?.exchDateTime),
@@ -129,12 +132,130 @@ const gttGetOrderResponse = (response) => {
     })
 };
 
+const getTradeBookResponse = (response) => {
+    const status = isSuccess(response);
+
+    const trades = status
+        ? response.brokerResponse.data
+            .filter(o => o.orderStatus === "FullyExecuted")
+            .map(o => mapSharekhanOrderToAngelTrade(o))
+        : [];
+
+    return angelOneTradeBookDTO({
+        status,
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "rejected",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
+        data: trades
+    });
+};
+const getOrderBookBookResponse = (response) => {
+    const status = isSuccess(response);
+    return angelOneOrderBookDTO({
+        status,
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "rejected",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
+        data: response.brokerResponse.data.map(mapSharekhanOrderToAngelOneDTO),
+    })
+};
+
+const mapSharekhanStatus = (status) => {
+    switch (status) {
+        case "FullyExecuted":
+            return "complete";
+        case "Cancelled":
+            return "cancelled";
+        case "Rejected":
+            return "rejected";
+        case "Open":
+            return "open";
+        default:
+            return status.toLowerCase();
+    }
+};
+
+
+const mapSharekhanOrderToAngelOneDTO = (order) => {
+    const filledQty = Number(order.execQty || 0);
+    const totalQty = Number(order.orderQty || 0);
+
+    return {
+        variety: NORMAL,
+        ordertype: order.priceType?.toUpperCase() || LIMIT,
+        producttype: INTRADAY, // or DELIVERY based on your logic
+        duration: DAY,
+        price: String(order.orderPrice || "0"),
+        triggerprice: "0",
+        quantity: String(totalQty),
+        disclosedquantity: "0",
+        squareoff: "0",
+        stoploss: "0",
+        trailingstoploss: "0",
+        tradingsymbol: `${order.tradingSymbol}-EQ`,
+        transactiontype: order.buySell === "B" ? BUY : SELL,
+        exchange: order.exchange === "NC" ? NSE : order.exchange,
+        symboltoken: order.scripCode || null,
+        instrumenttype: "",
+        strikeprice: "-1",
+        optiontype: "",
+        expirydate: "",
+        lotsize: "1",
+        cancelsize: String(filledQty),
+        averageprice: String(order.execPrice || "0"),
+        filledshares: String(filledQty),
+        unfilledshares: String(totalQty - filledQty),
+        orderid: order.orderId,
+        text: order.errorMsg || "",
+        status: mapSharekhanStatus(order.orderStatus),
+        orderstatus: mapSharekhanStatus(order.orderStatus),
+        updatetime: order.lastModTime,
+        exchtime: order.lastModTime,
+        exchorderupdatetime: order.lastModTime,
+        fillid: "",
+        filltime: "",
+        parentorderid: "",
+        uniqueorderid: order.exchOrderId,
+        exchangeorderid: order.exchOrderId,
+    };
+};
+
+
+const mapSharekhanOrderToAngelTrade = (order) => {
+    const price = Number(order.orderPrice);
+    const qty = Number(order.orderQty);
+
+    return {
+        exchange: "",            // e.g. "NSE"
+        producttype: "",      // "DELIVERY"
+        tradingsymbol: "",  // "ITC-EQ"
+        instrumenttype: "",
+        symbolgroup: "EQ",
+        strikeprice: "-1",
+        optiontype: "",
+        expirydate: "",
+        marketlot: "1",
+        precision: "2",
+        multiplier: "-1",
+
+        tradevalue: (price * qty).toFixed(2),
+        transactiontype: "", // BUY / SELL
+        fillprice: price.toFixed(2),
+        fillsize: qty.toString(),
+
+        orderid: order.orderId,
+        fillid: ``,
+        filltime: `${order.exchAckDateTime}`
+    };
+};
+
+
+
+
 const orderStatusByIdResponse = (response) => {
     const status = isSuccess(response);
     return angelOneOrderStatusDTO({
         status,
         message: status ? "SUCCESS" : response?.data?.message || "Failed to fetch order status",
-        errorcode: status ? "" : response?.data?.errorType || "ORDER_STATUS_EXCEPTION",
+        errorcode: status ? "" : response?.data?.errormsg || "ORDER_STATUS_EXCEPTION",
         data: status ? {
             variety: "",
             ordertype: "",
@@ -168,7 +289,7 @@ const sharekhanPlaceOrder = (response, script = "UNKNOWN") => {
     const status = isSuccess(response);
     return angelOnePlaceOrderDTO({
         status,
-        message: status ? "SUCCESS" : response?.brokerResponse.data?.Message || "Order failed",
+        message: status ? "SUCCESS" : response?.brokerResponse.data?.message || "Order failed",
         errorcode: status ? "" : response?.brokerResponse.data?.errormsg || "UNKNOWN_ERROR",
         data: {
             script,
@@ -234,17 +355,17 @@ const sharekhanGetTradesOfOrder = (response) => {
     });
 };
 
-const sharekhanGetHoldingsDTO = (response) => {
+const sharekhanGetAllHoldingsDTO = (response) => {
     const status = isSuccess(response);
-    return angelOneFundAndMarginDTO({
+    return angelOneGetAllHoldingsDTO({
         status,
         message: status ? "SUCCESS" : response?.brokerResponse.data?.message || "Failed to fetch holdings",
-        errorcode: status ? "" : response?.brokerResponse.data?.errormsg || "UNKNOWN_ERROR",
-        data: mapSharekhanHoldingsToAngelOne(response?.brokerResponse)
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
+        data: mapSharekhanAllHoldingsToAngelOne(response?.brokerResponse)
     });
 };
 
-const mapSharekhanHoldingsToAngelOne = (shResponse = {}) => {
+const mapSharekhanAllHoldingsToAngelOne = (shResponse = {}) => {
     const holdings = (shResponse.data || []).map(item => {
         const quantity = Number(item.aval ?? 0);
         const avgPrice = Number(item.holdPrice ?? 0);
@@ -286,6 +407,41 @@ const mapSharekhanHoldingsToAngelOne = (shResponse = {}) => {
     };
 };
 
+const sharekhanGetHoldingsDTO = (response) => {
+    const status = isSuccess(response);
+    return angelOneGetHoldingsDTO({
+        status,
+        message: status ? "SUCCESS" : response?.brokerResponse.data?.message || "Failed to fetch holdings",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
+        data: response?.brokerResponse?.data?.map(mapSharekhanHoldingToAngelOneDTO) || [],
+    });
+};
+
+const mapSharekhanHoldingToAngelOneDTO = (holding) => {
+  const receivableQty = Number(holding.receivable || 0);
+  const availableQty = Number(holding.aval || 0);
+
+  return {
+    tradingsymbol: `${holding.tradingSymbol}-EQ`,
+    exchange: holding.exchange,
+    isin: "",
+    t1quantity: receivableQty,
+    realisedquantity: availableQty,
+    quantity: receivableQty + availableQty,
+    authorisedquantity: Number(holding.dp || 0),
+    product: "DELIVERY",
+    collateralquantity: Number(holding.pledge || 0),
+    collateraltype: null,
+    haircut: 0,
+    averageprice: Number(holding.holdPrice || 0),
+    ltp: 0,
+    symboltoken: "",
+    close: 0,
+    profitandloss: 0,
+    pnlpercentage: 0,
+  };
+};
+
 
 
 module.exports = {
@@ -301,5 +457,8 @@ module.exports = {
     sharekhanGetOrdersForDay,
     sharekhanGetTradesForDay,
     sharekhanGetTradesOfOrder,
+    sharekhanGetAllHoldingsDTO,
+    getTradeBookResponse,
+    getOrderBookBookResponse,
     sharekhanGetHoldingsDTO
 };
