@@ -1413,7 +1413,7 @@ const sharekhanGetFunds = async (userID, exchange) => {
         return {
             success: false,
             message: response.data.message || "Failed to fetch funds",
-            data: response.data.data || {},
+            brokerResponse: response.data.data || {},
         };
 
     } catch (error) {
