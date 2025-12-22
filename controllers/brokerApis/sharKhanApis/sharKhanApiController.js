@@ -391,9 +391,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
 
         const sessionData = tokenResponse.data;
         sessionData.accessToken = tokenResponse?.data?.data?.token;
-
-        console.log("sessionData?.accessToken", sessionData?.accessToken);
-
+        sessionData.customerProfileData = tokenResponse?.data?.data;
 
         if (!sessionData?.accessToken) {
             throw new BadRequestError("Failed to generate Sharekhan session");
@@ -443,8 +441,6 @@ const sharekhanCustomerLogin = async (req, res, next) => {
                 "Content-Type": "application/json",
             },
         });
-        console.log("fundsResponse", fundsResponse.data.data[0].currentCashBalance);
-
 
         const currentCashBalance = fundsResponse?.data?.data[0].currentCashBalance;
 
@@ -501,7 +497,8 @@ const sharekhanCustomerLogin = async (req, res, next) => {
         return successResponse(res, 200, "Success", {
             broker_name: "SHAREKHAN",
             currentCashBalance,
-            message: "success"
+            message: "success",
+            sessionData: sessionData,
         });
 
     } catch (error) {
