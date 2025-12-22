@@ -424,7 +424,7 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                 broker: "AngelOne",
                 userId: orderObject.order_user_id
             }
-            const traTradingService = new TradingService(user);
+            const traTradingService = await TradingService.create(user);
 
             const stock_circuit_range = await dd_stock_price_range.findOne({
                 attributes: ["ticker_id", "upperCircuitPrice", "lowerCircuitPrice", "deleted_stock"],
@@ -553,7 +553,7 @@ async function handlePartialOrder(orderObject, ladderDetails) {
                 broker: "AngelOne",
                 userId: orderObject.order_user_id
             }
-            const traTradingService = new TradingService(user);
+            const traTradingService = await TradingService.create(user);
             const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: responseMessage.data.uniqueorderid });
             if (orderDetailsRes.orderstatus === "cancelled") {
                 await executeOrderForRealTrading(orderObject, ladderDetails.lad_initial_buy_executed ? false : true, "", orderObject.order_user_id, orderObject.order_trading_mode, "PARTIALLY_CLOSED");
@@ -2712,7 +2712,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                             try {
                                 // modify buy order
                                 const user = { broker: "AngelOne", userId: correspondingBuyOrder.order_user_id };
-                                const tradingService = new TradingService(user);
+                                const tradingService = await TradingService.create(user);
                                 correspondingBuyOrder.order_units = closeUnits;
 
                                 let modifyResponse = {};
@@ -2828,7 +2828,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                         } else if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) < convertToUnits(ladderOrderSize)) {
                             try {
                                 const user = { broker: "AngelOne", userId: correspondingSellOrder.order_user_id };
-                                const tradingService = new TradingService(user);
+                                const tradingService = await TradingService.create(user);
                                 correspondingSellOrder.order_units = -closeUnits;
 
                                 let modifyResponse = {};
@@ -2909,42 +2909,7 @@ const recreateRealTradingOrder = async () => {
             sortedOrder.push(...cancelled_order[ticker_id]);
         }
 
-        const userIds = sortedOrder.map(order => order.order_user_id);
-        const loginDetails = await dd_broker.findAll({ where: { reg_id: userIds, broker_name: "AngelOne" }, raw: true });
-
-        if (loginDetails.length > 0) {
-            // for (const broker_details of loginDetails) {
-            //     if (broker_details?.broker_api_credentials?.api_key &&
-            //         broker_details?.broker_api_credentials?.password &&
-            //         broker_details?.broker_api_credentials?.client_code
-            //     ) {
-            //         // need authenticator secret key to generate token
-            //         // console.log("broker_details..",broker_details)
-            //         try {
-            //             const token = TOTP.generate("MT2NLR3RCXXUHSLTIQGCO7BM34");
-            //             const { client_code, password, api_key } = broker_details.broker_api_credentials;
-            //             const smart_api = new SmartAPI({ api_key: api_key });
-            //             const sessionData = await smart_api.generateSession(client_code, password, `${token.otp}`)
-            //                 .catch((err) => {
-            //                     throw new SessionRequestError(`Session generation error: ${err}`);
-            //                 });
-            //             if (sessionData.status == true) {
-            //                 const { jwtToken, feedToken, refreshToken } = sessionData.data;
-            //                 await dd_broker.update(
-            //                     { broker_other_details: { jwtToken: jwtToken, refreshToken: refreshToken, feedToken: feedToken } },
-            //                     { where: { reg_id: broker_details.reg_id, broker_name: broker_details.broker_name } },
-            //                     { raw: true }
-            //                 )
-            //             }
-            //         } catch (error) {
-            //             console.log("error in recreating order", error);
-            //         }
-
-
-            //     }
-            // }
-            await processOrders(sortedOrder, createRealTradingOrder);
-        }
+        await processOrders(sortedOrder, createRealTradingOrder);
 
     } catch (error) {
         console.log("Error in recreateRealTradingOrder: ", error);
@@ -3020,7 +2985,7 @@ const handleAmoOrderIdConversionToRegularOrderId = async () => {
 const initializeSocketsForOpenOrdersAndPriceForCircuitLimit = async () => {
     try {
         const user = { broker: "AngelOne", userId: null };
-        const traTradingService = new TradingService(user);
+        const traTradingService = await TradingService.create(user);
         await traTradingService.startAngelOneSocketPrice()
         const userIds = await getUserIdsWithOpenOrders();
         if (userIds.length > 0) {
@@ -3144,7 +3109,7 @@ const startAngelOneSocketPrice = async () => {
         if (sessionData) {
             const { jwtToken, feedToken } = sessionData.data;
             const user = { broker: "AngelOne", userId: null }
-            const traTradingService = new TradingService(user);
+            const traTradingService = await TradingService.create(user);
             await traTradingService.restartWebSocket2POINT0(jwtToken, feedToken);
         }
     } catch (error) {
@@ -3168,7 +3133,7 @@ const executeOrderReconciliation = async () => {
                 const userId = broker.reg_id;
                 console.log("In executeOrderReconciliation");
                 const user = { broker: "AngelOne", userId: userId };
-                const traTradingService = new TradingService(user);
+                const traTradingService = await TradingService.create(user);
                 const orderBook = await traTradingService.getOrderBook();
 
                 const startOfToday = moment().startOf('day').utc().toDate();
@@ -3286,7 +3251,7 @@ const executeOrderReconciliation = async () => {
 const cancelOpenOrderWhichIsNotPlacedByKoshApp = async (userId) => {
     try {
         const user = { broker: "AngelOne", userId: userId };
-        const traTradingService = new TradingService(user);
+        const traTradingService = await TradingService.create(user);
         const orderBook = await traTradingService.getOrderBook();
         const startOfYesterday = moment.tz("Asia/Kolkata").subtract(1, "day").startOf("day").utc().toDate();
         const now = moment.tz("Asia/Kolkata").utc().toDate();

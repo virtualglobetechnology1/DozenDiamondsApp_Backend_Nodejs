@@ -322,7 +322,7 @@ const getUserAccountDetails = async (req, res) => {
 
     if (tradingMode === "REAL") {
       const user = { broker: "AngelOne", userId };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
 
       // Fetch funds and margin
       const fundsAndMarginData = await traTradingService.getFundsAndMargin();

@@ -9146,7 +9146,7 @@ const cancelRealOrder = async (orderToCancel) => {
         broker: "AngelOne",
         userId: orderToCancel.order_user_id,
       };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const orderStatusResponse = await traTradingService.getOrderDetails(
         orderToCancel
       );
@@ -9200,7 +9200,7 @@ const cancelGTTRealOrder = async (orderToCancel) => {
         broker: "AngelOne",
         userId: orderToCancel.order_user_id,
       };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const cancelGttOrderResponse = await traTradingService.cancelGttOrder(
         orderToCancel
       );
@@ -9238,7 +9238,7 @@ const cancelRealOrdersDueToSubscription = async (userId) => {
           userId: order.order_user_id,
         };
 
-        const traTradingService = new TradingService(user);
+        const traTradingService = await TradingService.create(user);
 
         if (order.is_gtt_order) {
           const cancelGttOrderResponse = await traTradingService.cancelGttOrder(order);
@@ -9302,7 +9302,7 @@ const recreateRealOrdersDueToSubscription = async (userId) => {
           broker: "AngelOne",
           userId: userId
         }
-        const traTradingService = new TradingService(user);
+        const traTradingService = await TradingService.create(user);
         console.log("order", order, "order.is_gtt_order", order.broker_gtt_id, order?.broker_uid)
         if (order?.broker_gtt_id) {
           const gttOrderObject = limitOrderToGtt(order);
@@ -9389,7 +9389,7 @@ const createRealCashHoldingOrder = async (orderObject) => {
         broker: "AngelOne",
         userId: orderObject.order_user_id,
       };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const gttOrderRes = await traTradingService.placeGttOrder(orderObject);
       console.log("gttOrderRes from angelOneCreateRuleMethod", gttOrderRes);
 
@@ -9949,7 +9949,7 @@ const cancelPartialOrder = async (orderDetails, anotherPartialOrder) => {
     const orderType = orderDetails.order_type;
     const totalUnits = convertToUnits(orderDetails.order_units) + convertToUnits(anotherPartialOrder.order_units);
     const user = { broker: "AngelOne", userId: orderDetails.order_user_id };
-    const tradingService = new TradingService(user);
+    const tradingService = await TradingService.create(user);
     anotherPartialOrder.order_units = totalUnits;
 
     if (orderDetails.order_trading_mode == "REAL") {

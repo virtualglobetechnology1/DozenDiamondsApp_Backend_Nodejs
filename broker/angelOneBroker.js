@@ -14,6 +14,7 @@ const {
   angelOneOrderBookMethod,
   angelOneBrokerageCalculatorMethod,
   angelOneTradeBookMethod,
+  getAngelOneCustomerPortfolioGetHoldings,
 } = require("../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { handlePlaceOrderResponse, handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
@@ -60,6 +61,13 @@ class AngelOneBroker extends BrokerInterface {
   async getCustomerPortfolioGetAllHoldings() {
     try {
       return await getAngelOneCustomerPortfolioGetAllHoldings(this.userId);
+    } catch (error) {
+      throw error;
+    }
+  }
+  async getCustomerPortfolioGetHoldings() {
+    try {
+      return await getAngelOneCustomerPortfolioGetHoldings(this.userId);
     } catch (error) {
       throw error;
     }

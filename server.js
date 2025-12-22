@@ -495,6 +495,7 @@ notificationQueue.process(async (job) => {
 //     console.error("here is the error", error);
 //   }
 // });
+require("./services/queue/queueProcess");
 
 orderQueue.process(async (job) => {
   try {

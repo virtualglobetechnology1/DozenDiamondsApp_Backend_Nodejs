@@ -55,7 +55,7 @@ const fomoInitialBuyCash = async (order, res) => {
     else if (order.order_trading_mode === "REAL") {
       try {
         const user = { broker: "AngelOne", userId: order.order_user_id }
-        const tradingService = new TradingService(user);
+        const tradingService = await TradingService.create(user);
         const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
         price = ltp_data.ltp;
       } catch (error) {
@@ -357,7 +357,7 @@ const fomoAddCashOrWithdrawCash = async (order) => {
     else if (order.order_trading_mode === "REAL") {
       try {
         const user = { broker: "AngelOne", userId: order.order_user_id }
-        const tradingService = new TradingService(user);
+        const tradingService = await TradingService.create(user);
         const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
         price = ltp_data.ltp;
       } catch (error) {
@@ -491,7 +491,7 @@ const fomoModifyTarget = async (order) => {
     else if (order.order_trading_mode === "REAL") {
       try {
         const user = { broker: "AngelOne", userId: order.order_user_id }
-        const tradingService = new TradingService(user);
+        const tradingService = await TradingService.create(user);
         const ltp_data = await tradingService.getLatestPrice(order.order_ticker_id);
         price = ltp_data.ltp;
       } catch (error) {

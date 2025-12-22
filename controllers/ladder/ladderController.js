@@ -1280,7 +1280,7 @@ const softDeleteLadderApi = async (req, res) => {
     let price = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: userId };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
@@ -3421,7 +3421,7 @@ const updateLadderTargetPrice = async (req, res) => {
     let currentPrice = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: ladderDetails.lad_user_id };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );

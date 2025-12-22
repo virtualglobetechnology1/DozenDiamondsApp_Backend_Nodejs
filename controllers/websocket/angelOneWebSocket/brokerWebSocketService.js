@@ -42,7 +42,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
         });
 
         const user = { broker: "AngelOne", userId: orderObject.order_user_id }
-        const traTradingService = new TradingService(user);
+        const traTradingService = await TradingService.create(user);
         if (isDuplicateOrder != null && options.GTT_ORDER) {
             duplicateOrderList.push(orderObject);
         } else {
@@ -51,8 +51,9 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
            
 
             await traTradingService.webSocketOrderStatus(orderObject.order_user_id); //angel one sovket 
-          
-            const message = await verifyOrderBookOfUser(orderObject.order_user_id);
+            if(false){
+                const message = await verifyOrderBookOfUser(orderObject.order_user_id);
+            }
         
             // before creating new order clear timeOut if there is any close socket connection exist
             if (userSockets[orderObject.order_user_id]?.closeSocketTimeout) {
@@ -73,6 +74,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
 
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
+                    orderObject.order_id = orderDetails.order_id;
 
                     const isValid = await validateRealTimePriceSocketForRealTrading(orderObject.order_user_id);
                     if (isValid) {
@@ -85,7 +87,6 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                         );
                     }
 
-                    orderObject.order_id = orderDetails.order_id;
                     createOrderList.push(orderDetails);
                     const { sendOrderNotification } = require('./brokerWebSocketController');
                     await sendOrderNotification(orderObject, orderObject.order_user_id, "Order Created");
@@ -407,7 +408,7 @@ const checkToConvertGttOrderToLimitOrder = async (tickerIds) => {
                         if (orderToCancel) {
                             convertedGttOrderTickerIds.add(orderToCancel.order_ticker_id);
                             const user = { broker: "AngelOne", userId: orderToCancel.order_user_id }
-                            const traTradingService = new TradingService(user);
+                            const traTradingService = await TradingService.create(user);
                             const cancelGttOrderResponse = await traTradingService.cancelGttOrder(orderToCancel);
                             if (cancelGttOrderResponse.status == true) {
                                 await dd_orders_trades.update(
@@ -472,7 +473,7 @@ const reduceOrderExtremeOrderNotExecuted = async (orderObject) => {
 
         let price = null;
         const user = { broker: "AngelOne", userId: orderDetails.order_user_id }
-        const tradingService = new TradingService(user);
+        const tradingService = await TradingService.create(user);
         const ltp_data = await tradingService.getLatestPrice(orderDetails.order_ticker_id);
         price = ltp_data.ltp;
 
@@ -648,7 +649,7 @@ const cancelRealOrder = async (orderToCancel) => {
                 broker: "AngelOne",
                 userId: orderToCancel.order_user_id,
             };
-            const traTradingService = new TradingService(user);
+            const traTradingService = await TradingService.create(user);
             const orderStatusResponse = await traTradingService.getOrderDetails(
                 orderToCancel
             );
