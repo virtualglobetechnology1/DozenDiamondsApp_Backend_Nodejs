@@ -2960,9 +2960,6 @@ const handleAmoOrderIdConversionToRegularOrderId = async () => {
             raw: true
         });
 
-        const startOfYesterday = moment.tz("Asia/Kolkata").subtract(1, "day").startOf("day").utc().toDate();
-        const now = moment.tz("Asia/Kolkata").utc().toDate();
-
         for (const user of real_trading_users) {
             try {
                 const orderList = await dd_orders.findAll({
@@ -2972,9 +2969,6 @@ const handleAmoOrderIdConversionToRegularOrderId = async () => {
                         isDeletedOrders: false,
                         order_follow_up: { [Op.ne]: "Cash_holding_order" },
                         broker_gtt_id: null,
-                        createdAt: {
-                            [Op.between]: [startOfYesterday, now],
-                        },
                     },
                     raw: true
                 });
