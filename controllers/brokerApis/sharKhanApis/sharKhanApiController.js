@@ -19,7 +19,6 @@ const { dd_user_configurations } = require("../../../util/associations");
 
 
 
-const { wrapper } = require("axios-cookiejar-support");
 const { CookieJar } = require("tough-cookie");
 
 const { TOTP } = require("totp-generator");
@@ -337,6 +336,13 @@ function decryptAES(encData, secretKey) {
 //         });
 //     }
 // };
+let wrapper;
+async function getAxiosWrapper() {
+    if (!wrapper) {
+        ({ wrapper } = await import("axios-cookiejar-support"));
+    }
+    return wrapper;
+}
 
 
 async function getSharekhanRequestToken({
@@ -348,6 +354,8 @@ async function getSharekhanRequestToken({
     versionId,
 }) {
     /* -------------------- SESSION -------------------- */
+    const wrapper = await getAxiosWrapper();
+
     const jar = new CookieJar();
     const client = wrapper(
         axios.create({
@@ -466,15 +474,15 @@ const sharekhanCustomerLogin = async (req, res, next) => {
     try {
         const userId = convertToUnits(req.params.id);
 
-         const {apiKey,totpSecret,loginId,password,secretKey,versionId,state} = req.body;
+        const { apiKey, totpSecret, loginId, password, secretKey, versionId, state } = req.body;
 
         if (!apiKey || !totpSecret || !loginId || !password || !secretKey || !versionId || !state) {
-       throw new BadRequestError("apiKey, totpSecret, loginId, password, secretKey, versionId, and state are required");
-     }
-       
-        
-     //get requests token  
-      const tokenData = await getSharekhanRequestToken({
+            throw new BadRequestError("apiKey, totpSecret, loginId, password, secretKey, versionId, and state are required");
+        }
+
+
+        //get requests token  
+        const tokenData = await getSharekhanRequestToken({
             apiKey,
             loginId,
             password,
@@ -485,7 +493,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
 
         console.log("request token:", tokenData.requestToken);
 
-        const requestToken = tokenData.requestToken; 
+        const requestToken = tokenData.requestToken;
 
         let decoded =
             versionId === "1005"
@@ -548,7 +556,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
             const broker = await dd_broker.create({
                 broker_name: "SHAREKHAN",
                 reg_id: userId,
-                broker_api_credentials: { apiKey, secretKey, versionId, customerId ,password,totpSecret},
+                broker_api_credentials: { apiKey, secretKey, versionId, customerId, password, totpSecret },
                 broker_other_details: sessionData,
                 broker_warning_status: "ACTIVE",
             });
@@ -560,7 +568,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
         } else {
             await dd_broker.update(
                 {
-                    broker_api_credentials: { apiKey, secretKey, versionId, customerId,password,totpSecret},
+                    broker_api_credentials: { apiKey, secretKey, versionId, customerId, password, totpSecret },
                     broker_other_details: sessionData,
                     broker_warning_status: "ACTIVE",
                 },
