@@ -62,7 +62,7 @@ const spiltOrderCheckForEachPosition = async (userId, ladderList, position) => {
 
         const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
         const user = { broker: brokerDetails.broker_name, userId: userId }
-        const tradingService = new TradingService(user);
+        const tradingService = await TradingService.create(user);
 
         const customerHoldings = await tradingService.getCustomerPortfolioGetAllHoldings();
         const stockDetails = await dd_stock.findOne({
@@ -190,7 +190,7 @@ function adjustPriceBaseOnTickSize(price, exchange) {
 
 const checkIsAnyBuyOrderExecuted = async (user, symboltoken) => {
     try {
-        const tradingService = new TradingService(user);
+        const tradingService = await TradingService.create(user);
         const orderBook = await tradingService.getOrderBook();
         let isAnyOrderExecuted = false;
 

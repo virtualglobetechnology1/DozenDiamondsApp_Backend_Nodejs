@@ -79,7 +79,7 @@ const addFomoCash = async function (req, res) {
     let currentPrice = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: lad_user_id };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
@@ -184,7 +184,7 @@ const withdrawFomoCash = async function (req, res) {
     let currentPrice = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: lad_user_id };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
@@ -241,7 +241,7 @@ const withdrawFomoCash = async function (req, res) {
 const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
   try {
     const user = { broker: "AngelOne", userId: userId };
-    const traTradingService = new TradingService(user);
+    const traTradingService = await TradingService.create(user);
     const fundsAndMarginData = await traTradingService.getFundsAndMargin();
 
     console.log("fundsAndMarginData", fundsAndMarginData);

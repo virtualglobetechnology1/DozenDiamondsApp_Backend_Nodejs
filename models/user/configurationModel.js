@@ -47,6 +47,10 @@ const dd_user_configurations = sequelizeInstance.define('dd_user_configurations'
         type: DataTypes.TINYINT,
         allowNull: false,
         defaultValue: 1
+    },
+    sub_broker_referened:{
+        type: DataTypes.STRING(10), // length 10 to hold acronyms comfortably
+      allowNull: true,
     }
 }, {
     tableName: 'dd_user_configurations',

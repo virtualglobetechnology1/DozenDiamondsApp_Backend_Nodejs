@@ -16,10 +16,11 @@ const { dd_razorpay_transactions } = require("../../models/transactions/ddRazorp
 const { sequelizeInstance } = require("../../util/database");
 const { dd_user_subscribed_plans } = require("../../models/UserSubscribedPlans/dd_user_subscribed_plans");
 const { dd_subscription_plans } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
-const { userSubscription } = require("../../models/subscription/userSubscription");
+
 const dotenv = require("dotenv");
 dotenv.config();
 const axios = require("axios");
+const { userSubscription } = require("../../models/subscription/userSubscription");
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID,
   key_secret: process.env.RAZORPAY_KEY_SECRET,

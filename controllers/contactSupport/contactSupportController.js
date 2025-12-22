@@ -12,71 +12,95 @@ const {
 } = require("../../models/customerSupport/customerSupportList");
 const { uploadFileToS3 } = require("./contactSupportMethods");
 const CustomerSupportFiles = require("../../models/customerSupport/customerSupportFiles");
+const { sequelizeInstance } = require("../../util/database");
 
 const sendEmailToSupport = async (req, res) => {
+  const transaction = await sequelizeInstance.transaction();
+
   try {
     const userId = convertToUnits(req.userId);
-    const emailSubject = req.body.subject;
-    const emailMessage = req.body.message;
-    let category = req.body.category;
-
-    if (category === "Select Category") category = null;
-
+    const { subject, message } = req.body;
+    let { category } = req.body;
     const file = req.file;
+
+    if (!subject || !message) {
+      return errorResponse(
+        res,
+        new BadRequestError("Subject and message are required"),
+        req.url
+      );
+    }
+
+    category = category && category !== "Select Category" ? category : null;
 
     const userDetails = await dd_registrations.findByPk(userId, {
       attributes: ["reg_email", "reg_username"],
       raw: true,
     });
 
-    const ticket = await CustomerSupportList.create({
-      user_id: userId,
-      subject: emailSubject,
-      message: emailMessage,
-      category,
-      created_at: new Date(),
-      updated_at: new Date(),
-      ticket_id: `TICKET-${Date.now()}-${userId}`,
-    });
+    if (!userDetails) {
+      return errorResponse(
+        res,
+        new BadRequestError("User not found"),
+        req.url
+      );
+    }
 
-    const s3Key = await uploadFileToS3(file.buffer, file.originalname, file.mimetype);
-
-    await CustomerSupportFiles.create({
-      ticket_id: ticket.id,
-      file_name: file.originalname,
-      file_type: file.mimetype,
-      s3_key: s3Key,
-      created_at: new Date(),
-    });
-
-    const attachments = [
+    const ticket = await CustomerSupportList.create(
       {
+        user_id: userId,
+        subject,
+        message,
+        category,
+        ticket_id: `TICKET-${Date.now()}-${userId}`,
+      },
+      { transaction }
+    );
+
+    let attachments = [];
+
+    if (file) {
+      const s3Key = await uploadFileToS3(
+        file.buffer,
+        file.originalname,
+        file.mimetype
+      );
+
+      await CustomerSupportFiles.create(
+        {
+          ticket_id: ticket.id,
+          file_name: file.originalname,
+          file_type: file.mimetype,
+          s3_key: s3Key,
+        },
+        { transaction }
+      );
+
+      attachments.push({
         filename: file.originalname,
         content: file.buffer,
         contentType: file.mimetype,
-      },
-    ];
+      });
+    }
 
-
-    const data = {
-      emailContext: emailMessage,
-      email: userDetails.reg_email,
-      username: userDetails.reg_username,
-      emailSubject,
-      attachments,
-    };
-
-    const selectedTemplate = "contactSupportTemplate";
+    await transaction.commit();
 
     await nodemailer.sendEmailToContact(
-      data,
+      {
+        emailContext: message,
+        email: userDetails.reg_email,
+        username: userDetails.reg_username,
+        emailSubject: subject,
+        attachments,
+      },
       userDetails.reg_email,
-      emailSubject,
-      selectedTemplate
+      subject,
+      "contactSupportTemplate"
     );
 
     return successResponse(res, 200, "Support request submitted successfully.");
   } catch (error) {
+    await transaction.rollback();
     console.error("Error from sendEmailToSupport:", error);
 
     return errorResponse(

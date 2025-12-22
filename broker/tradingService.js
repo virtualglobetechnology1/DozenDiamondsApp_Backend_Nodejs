@@ -3,8 +3,25 @@ const BrokerFactory = require("./brokerFactory");
 
 class TradingService {
 
-  constructor(user) {
-    this.broker = BrokerFactory.getBrokerInstance(user.broker, user.userId);
+  constructor(broker) {
+    this.broker = broker;
+  }
+
+  static async create(user) {
+    let brokerUser = {}
+    if (user.broker == "AngelOne" && user.userId == null) {
+      brokerUser.broker = "AngelOne"
+      brokerUser.userId = null
+    } else {
+      brokerUser = await getBroker(user.userId);
+    }
+
+    const brokerInstance = BrokerFactory.getBrokerInstance(
+      brokerUser.broker,
+      brokerUser.userId
+    );
+
+    return new TradingService(brokerInstance);
   }
 
   async webSocketOrderStatus(userId, options) {
@@ -49,6 +66,21 @@ class TradingService {
   async getCustomerPortfolioGetAllHoldings() {
     try {
       return await this.broker.getCustomerPortfolioGetAllHoldings();
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getCustomerPortfolioGetHoldings() {
+    try {
+      return await this.broker.getCustomerPortfolioGetHoldings();
+    } catch (error) {
+      throw error;
+    }
+  }
+  async getCustomerProfileData() {
+    try {
+      return await this.broker.getCustomerProfileData();
     } catch (error) {
       throw error;
     }
@@ -149,9 +181,9 @@ class TradingService {
     }
   }
 
-  async getTradeBook() {
+  async getTradeBook(orderId) {
     try {
-      return this.broker.getTradeBook();
+      return this.broker.getTradeBook(orderId);
     } catch (error) {
       throw error;
     }
@@ -165,6 +197,21 @@ class TradingService {
     }
   }
 
+}
+
+const getBroker = async (user_id) => {
+  const broker = await dd_broker.findOne({ where: { reg_id: user_id } });
+  if (broker) {
+    return {
+      broker: broker.broker_name,
+      userId: broker.reg_id,
+    }
+  } else {
+    return {
+      broker: "",
+      userId: user_id,
+    }
+  }
 }
 
 module.exports = TradingService;

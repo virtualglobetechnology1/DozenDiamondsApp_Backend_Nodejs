@@ -27,7 +27,7 @@ const updateLimitPriceOfSellOrder = async (orderObject, newOrderPrice) => {
   }
 
   const user = { broker: "AngelOne", userId: orderObject.order_user_id };
-  const tradingService = new TradingService(user);
+  const tradingService = await TradingService.create(user);
 
   let modifyResponse = {};
   if (orderObject.order_trading_mode == "REAL") {
@@ -68,7 +68,7 @@ const updateLimitPriceOfBuyOrder = async (orderObject, newOrderPrice) => {
   }
 
   const user = { broker: "AngelOne", userId: orderObject.order_user_id };
-  const tradingService = new TradingService(user);
+  const tradingService = await TradingService.create(user);
 
   let modifyResponse = {};
   if (orderObject.order_trading_mode == "REAL") {

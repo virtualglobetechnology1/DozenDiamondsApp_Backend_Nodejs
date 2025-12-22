@@ -2,7 +2,7 @@ const { panchPaisaPlaceOrder, panchPaisaCancelOrder, panchPaisaIndividualOrderSt
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 const { convertToUnits } = require("../controllers/reuse/conversion");
-const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse } = require("../util/dto/panchPaisaResponseData");
+const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse, fundAndMarginResponse } = require("../util/dto/panchPaisaResponseData");
 
 class PanchPaisaBroker extends BrokerInterface {
     constructor(userId) {
@@ -149,7 +149,7 @@ class PanchPaisaBroker extends BrokerInterface {
   async getFundsAndMargin() {
     try {
       const FundMarginResponse =  await panchPaisaFundsAndMargins(this.userId)
-      const formatResponse = gttGetOrderResponse(FundMarginResponse);
+      const formatResponse = fundAndMarginResponse(FundMarginResponse);
       return formatResponse; 
     } catch (error) {
       throw error

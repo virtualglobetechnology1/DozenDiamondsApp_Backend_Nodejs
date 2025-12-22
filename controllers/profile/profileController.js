@@ -1,4 +1,5 @@
 const { dd_broker } = require("../../models/broker/brokerModel");
+const { userSubscription } = require("../../models/subscription/userSubscription");
 const {
   dd_registrations,
   dd_user_configurations,
@@ -23,12 +24,13 @@ const getUserDetails = async (req, res) => {
         "reg_email",
         "reg_username",
         "reg_mobile",
-        "reg_user_city",
+        "city",
         "reg_country",
         "reg_datetime",
         "reg_sms_verify",
         "reg_email_verify",
-        "reg_mpin"
+        "reg_mpin",
+        "state"
 
       ],
       where: { reg_id: id },
@@ -64,13 +66,24 @@ const getUserDetails = async (req, res) => {
       }
     }
     const { reg_mpin, ...restUserDetails } = userDetails;
+    const subscriptionDetails = await userSubscription.findOne({
+      attributes: ["plan_name"],
+      where: { reg_id: id, status: "ACTIVE" },
+      raw: true,
+    });
+    let subscription = null;
+
+    if (subscriptionDetails && subscriptionDetails.plan_name) {
+      subscription = subscriptionDetails.plan_name;
+    }
     const responsePayload = {
       ...userDetails,
-      phone_verified: userDetails.reg_sms_verify == 1?true:false,
-      email_verified: userDetails.reg_email_verify == 1? true:false,
+      phone_verified: userDetails.reg_sms_verify == 1 ? true : false,
+      email_verified: userDetails.reg_email_verify == 1 ? true : false,
       mpin_exist: !!userDetails.reg_mpin,
       broker_name: brokerName,
       client_code: clientCode,
+      subscription: subscription,
     };
     return successResponse(res, 200, "User details", responsePayload);
   } catch (error) {
@@ -91,7 +104,7 @@ const getUserDetails = async (req, res) => {
 const updateUserDetails = async (req, res) => {
   try {
     const { id } = req.params;
-    const { reg_username, dob, reg_mobile, reg_user_city, reg_country } =
+    const { reg_username, dob, reg_mobile, country, city, state } =
       req.body;
     const userDetails = await dd_registrations.findOne({
       where: { reg_id: id },
@@ -112,9 +125,9 @@ const updateUserDetails = async (req, res) => {
       updateFields.reg_mobile = reg_mobile;
       updateFields.reg_sms_verify = 0; // or false depending on your DB type
     }
-    if (reg_user_city) updateFields.reg_user_city = reg_user_city;
-    if (reg_country) updateFields.reg_country = reg_country;
-
+    if (city) updateFields.city = city;
+    if (country) updateFields.country = country;
+    if (state) updateFields.state = state;
     if (Object.keys(updateFields).length > 0) {
       await dd_registrations.update(updateFields, {
         where: { reg_id: id },
@@ -129,6 +142,8 @@ const updateUserDetails = async (req, res) => {
         "reg_mobile",
         "reg_user_city",
         "reg_country",
+        "state",
+        "city"
       ],
       where: { reg_id: id },
       raw: true,

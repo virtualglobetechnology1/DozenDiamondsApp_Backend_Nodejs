@@ -146,12 +146,11 @@ const {
 const {
   dd_subscription_plans,
 } = require("../../models/subscriptionPlan/ddSubscriptionPlanModels");
-const {
-  dd_razorpay_transactions,
-} = require("../../models/transactions/ddRazorpayModel");
+
 const { addOrderToGradedLogicQueue } = require("../gradedLogic/gradedLogicAlgo");
 const { getLatestStockPrice, getUserSimulatedPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 const { realtimeStockQueue, setModifyTargetValue } = require("../../checkQueue");
+const { razorpayTransaction } = require("../../models/subscription/razorPayTransaction");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -1063,19 +1062,34 @@ const updateLadderImplementationStatus = async (req, res) => {
 };
 
 const updateLadderImplementationAllLadderStatus = async (req, res) => {
+  const t = await sequelizeInstance.transaction();
+
   try {
     const userId = convertToUnits(req.userId);
-    const ladderStatus = req.body.lad_status;
+    const ladderStatus = req.body.lad_status; // "ACTIVE" | "INACTIVE"
     const tradingMode = req.current_trading_mode;
+
+    if (!["ACTIVE", "INACTIVE"].includes(ladderStatus)) {
+      return errorResponse(
+        res,
+        new BadRequestError("Invalid ladder status", 400, ""),
+        req.url
+      );
+    }
+
+    // 1️⃣ Fetch all ladders
     const userLadders = await dd_ladders_implementation.findAll({
       where: {
         lad_user_id: userId,
-        lad_deleted: 0,
+        lad_deleted: false,
         lad_trading_mode: tradingMode,
       },
+      transaction: t,
+      raw: true,
     });
 
-    if (userLadders.length === 0) {
+    if (!userLadders.length) {
+      await t.rollback();
       return errorResponse(
         res,
         new BadRequestError("Ladder Not Found", 400, ""),
@@ -1083,122 +1097,144 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
       );
     }
 
-    const checkSubscribePlan = await dd_razorpay_transactions.findOne({
-      where: { reg_id: userId, status: "paid" },
-      order: [["created_at", "DESC"]],
-      raw: true,
-    });
+    // 2️⃣ Subscription validation (REAL mode only)
+    let allowedLimit = Infinity;
+    let checkSubscribePlan = null;
 
-    if (!checkSubscribePlan && tradingMode == "REAL") {
-      return errorResponse(
-        res,
-        new BadRequestError(
-          "You don't have an active subscription plan.",
-          400,
-          ""
-        ),
-        req.url
-      );
+    if (tradingMode === "REAL") {
+      checkSubscribePlan = await razorpayTransaction.findOne({
+        where: { reg_id: userId, status: "paid" },
+        order: [["created_at", "DESC"]],
+        raw: true,
+        transaction: t,
+      });
+
+      if (!checkSubscribePlan) {
+        await t.rollback();
+        return errorResponse(
+          res,
+          new BadRequestError(
+            "You don't have an active subscription plan.",
+            400,
+            ""
+          ),
+          req.url
+        );
+      }
+
+      const amount = Number(checkSubscribePlan.amount);
+      if (amount === 30000) allowedLimit = 2;
+      else if (amount === 100000) allowedLimit = 10;
+      else if (amount === 300000) allowedLimit = 15;
+      else if (amount === 500000) allowedLimit = Infinity;
     }
 
-    let allowedLimit = 0;
-    const amount = Number(checkSubscribePlan?.amount);
-    if (amount === 30000) allowedLimit = 2;
-    else if (amount === 100000) allowedLimit = 10;
-    else if (amount === 300000) allowedLimit = 15;
-    else if (amount === 500000) allowedLimit = Infinity;
-
-    const updateLadderData = {};
-    const updateAccountData = {};
-    console.log("here is the userLadders: ", userLadders);
-    for (let i = 0; i < userLadders.length; i++) {
-      const {
-        account_cash_needed_for_inactive_ladders,
-        account_cash_needed_for_active_ladders,
-      } = await dd_user_account_details.findOne({
+    // 3️⃣ Validate bulk activation limit
+    if (ladderStatus === "ACTIVE" && allowedLimit !== Infinity) {
+      const currentActiveCount = await dd_ladders_implementation.count({
         where: {
-          account_user_id: userId,
-          account_trading_mode: tradingMode,
-          isAccountDetailsDeleted: false,
+          lad_user_id: userId,
+          lad_status: "ACTIVE",
+          lad_trading_mode: tradingMode,
+          lad_deleted: false,
         },
-        raw: true,
+        transaction: t,
       });
-      if (ladderStatus === "INACTIVE") {
-        const lad_inactivate_time = new Date();
-        updateLadderData.lad_status = "INACTIVE";
-        updateLadderData.lad_inactivate_time = lad_inactivate_time;
-        updateAccountData.account_cash_needed_for_inactive_ladders =
-          convertToCurrency(account_cash_needed_for_inactive_ladders) +
-          convertToCurrency(userLadders[i].lad_cash_needed);
-      } else {
-        if (ladderStatus === "ACTIVE" && userLadders.lad_status !== "ACTIVE") {
-          if (checkSubscribePlan) {
-            const currentActiveCount = await dd_ladders_implementation.count({
-              where: {
-                lad_user_id: userId,
-                lad_status: "ACTIVE",
-                lad_trading_mode: tradingMode,
-                isDeleteLadImp: false,
-                lad_deleted: false,
-              },
-            });
 
-            if (
-              allowedLimit !== Infinity &&
-              currentActiveCount >= allowedLimit
-            ) {
-              const subscriptionDate = moment(checkSubscribePlan.created_at);
-              const today = moment();
+      const laddersToActivate = userLadders.filter(
+        l => l.lad_status !== "ACTIVE"
+      ).length;
 
-              if (today.diff(subscriptionDate, "days") > 30) {
-                throw new Error(
-                  "Subscription has expired. Please renew to activate ladders."
-                );
-              }
-              return errorResponse(
-                res,
-                new BadRequestError(
-                  `You can create a maximum of ${allowedLimit} active ladders for this subscription plan.`,
-                  400,
-                  ""
-                ),
-                req.url
-              );
-            }
-          }
-
-          const lad_activate_time = new Date();
-          updateLadderData.lad_status = "ACTIVE";
-          updateLadderData.lad_activate_time = lad_activate_time;
-          updateAccountData.account_cash_needed_for_inactive_ladders =
-            convertToCurrency(account_cash_needed_for_inactive_ladders) -
-            convertToCurrency(userLadders[i].lad_cash_needed);
-        }
-        if (ladderStatus !== userLadders[i].lad_status) {
-          const isLadderImplementationStatusUpdated =
-            await dd_ladders_implementation.update(updateLadderData, {
-              where: { lad_id: userLadders[i].lad_id },
-            });
-
-          await dd_user_account_details.update(updateAccountData, {
-            where: {
-              account_user_id: userId,
-              account_trading_mode: tradingMode,
-              isAccountDetailsDeleted: false,
-            },
-            raw: true,
-          });
-        }
-
-        return successResponse(res, 200, "Success");
+      if (currentActiveCount + laddersToActivate > allowedLimit) {
+        await t.rollback();
+        return errorResponse(
+          res,
+          new BadRequestError(
+            `You can have a maximum of ${allowedLimit} active ladders for this subscription plan.`,
+            400,
+            ""
+          ),
+          req.url
+        );
       }
     }
+
+    // 4️⃣ Fetch account details ONCE
+    const accountDetails = await dd_user_account_details.findOne({
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
+      },
+      raw: true,
+      transaction: t,
+    });
+
+    if (!accountDetails) {
+      await t.rollback();
+      throw new Error("Account details not found");
+    }
+
+    // 5️⃣ Calculate total cash movement
+    let totalCash = 0;
+
+    userLadders.forEach(ladder => {
+      if (ladder.lad_status !== ladderStatus) {
+        totalCash += Number(ladder.lad_cash_needed);
+      }
+    });
+
+    // 6️⃣ Prepare updates
+    const ladderUpdateData = {
+      lad_status: ladderStatus,
+      ...(ladderStatus === "ACTIVE"
+        ? { lad_activate_time: new Date() }
+        : { lad_inactivate_time: new Date() }),
+    };
+
+    // 7️⃣ Bulk update ladders
+    await dd_ladders_implementation.update(ladderUpdateData, {
+      where: {
+        lad_user_id: userId,
+        lad_trading_mode: tradingMode,
+        lad_deleted: false,
+      },
+      transaction: t,
+    });
+
+    // 8️⃣ Update account cash ONCE
+    let accountUpdateData = {};
+
+    if (ladderStatus === "INACTIVE") {
+      accountUpdateData.account_cash_needed_for_inactive_ladders =
+        convertToCurrency(accountDetails.account_cash_needed_for_inactive_ladders) +
+        convertToCurrency(totalCash);
+    } else {
+      accountUpdateData.account_cash_needed_for_inactive_ladders =
+        convertToCurrency(accountDetails.account_cash_needed_for_inactive_ladders) -
+        convertToCurrency(totalCash);
+    }
+
+    await dd_user_account_details.update(accountUpdateData, {
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
+      },
+      transaction: t,
+    });
+
+    // 9️⃣ Commit transaction
+    await t.commit();
+
+    return successResponse(res, 200, "All ladders updated successfully");
   } catch (error) {
-    console.log("error", error);
-    const userId = convertToUnits(req.params.id);
+    await t.rollback();
+    console.error("updateLadderImplementationAllLadderStatus error:", error);
+
     await create_user_activity(
-      "Error from updateLadderImplementationAllLadderStatus function",
-      userId,
+      "Error from updateLadderImplementationAllLadderStatus",
+      convertToUnits(req.userId),
       null,
       { error: error.message },
       "Logging Bugs",
@@ -1206,17 +1242,19 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
       null,
       res
     );
+
     return errorResponse(
       res,
       new InternalServerError(
         error.message,
         500,
-        "An unexpected error occurred while saving Ladder Definition."
+        "An unexpected error occurred while updating ladders."
       ),
       req.url
     );
   }
 };
+
 
 const softDeleteLadderApi = async (req, res) => {
   try {
@@ -1242,7 +1280,7 @@ const softDeleteLadderApi = async (req, res) => {
     let price = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: userId };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
@@ -3383,7 +3421,7 @@ const updateLadderTargetPrice = async (req, res) => {
     let currentPrice = null;
     if (ladderDetails.lad_trading_mode == "REAL") {
       const user = { broker: "AngelOne", userId: ladderDetails.lad_user_id };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );

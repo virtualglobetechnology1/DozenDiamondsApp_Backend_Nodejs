@@ -54,17 +54,13 @@ module.exports = {
       },
     });
 
-    const activityCount = await dd_user_activity.count({
-      where: { act_user_id: userId, isDeleteUserActivity: false },
-    });
-
     return {
       isAbleToSendCsv: {
         position: positionCount > 0,
         trade: tradeCount > 0,
         ladder: ladderCount > 0,
         open_order: openOrderCount > 0,
-        activity: activityCount > 0,
+        activity: positionCount > 0, // using position count for activity as if there is position then there will be activity, and put the activity table in the new database. 15 dec 2025
       },
     };
 

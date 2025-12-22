@@ -258,7 +258,7 @@ const replicateTradeController = async function (req, res) {
     if (tradingMode == "REAL") {
       const userId = convertToUnits(req.userId);
       const user = { broker: "AngelOne", userId: userId };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const fundsAndMarginData = await traTradingService.getFundsAndMargin();
 
       const ladderDetails = await dd_ladders_implementation.findAll({
