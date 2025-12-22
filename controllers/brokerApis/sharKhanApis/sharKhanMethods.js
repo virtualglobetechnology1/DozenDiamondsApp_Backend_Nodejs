@@ -1522,6 +1522,49 @@ const getShareKhanLiveMarketData = async (req_body, user_id) => {
     }
 }
 
+const getShareKhanCustomerProfileData = async (userId) => {
+    try {
+        const customerProfileData = {
+            userId: null,
+            state: "",
+            fullName: "",
+            token: "",
+            customerId: "",
+            loginId: "",
+            exchanges: [],
+            btplusServiceEnabled: false,
+            broker: "Sharekhan"
+        }
+
+        const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "SHAREKHAN" } });
+
+        if (brokerDetails) {
+            const customerData = brokerDetails?.broker_other_details?.customerProfileData;
+            if (customerData) {
+                customerProfileData.userId = customerData?.userId || "";
+                customerProfileData.state = customerData?.state || "";
+                customerProfileData.fullName = customerData?.fullName || "";
+                customerProfileData.customerId = customerData?.customerId || "";
+                customerProfileData.loginId = customerData?.loginId || "";
+                customerProfileData.exchanges = customerData?.exchanges || "";
+                customerProfileData.btplusServiceEnabled = customerData?.btplusServiceEnabled || "";
+                customerProfileData.broker = customerData?.broker || "";
+            }
+        }
+
+        return {
+            brokerResponse: {
+                status: 200,
+                data: customerProfileData
+            }
+        }
+
+    } catch (error) {
+        throw error;
+
+    }
+}
+
 
 
 module.exports = {
@@ -1542,5 +1585,6 @@ module.exports = {
     shareKhanGetLatestPrice,
     sharekhanGetTradeBook,
     sharekhanCancelOrderByOrderId,
-    getShareKhanLiveMarketData
+    getShareKhanLiveMarketData,
+    getShareKhanCustomerProfileData
 };

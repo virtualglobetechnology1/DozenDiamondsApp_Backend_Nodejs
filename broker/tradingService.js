@@ -78,6 +78,13 @@ class TradingService {
       throw error;
     }
   }
+  async getCustomerProfileData() {
+    try {
+      return await this.broker.getCustomerProfileData();
+    } catch (error) {
+      throw error;
+    }
+  }
 
   async placeOrder(order, options = {}) {
     try {

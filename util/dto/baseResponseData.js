@@ -122,7 +122,15 @@ const angelOneTradeBookDTO = ({
 }) => {
     return { status , message , errorcode , data}
 }
-module.exports = { angelOneGTTGetOrderDTO ,angelOnePlaceOrderDTO ,angelOneModifyOrderDTO ,angelOneCancelOrderDTO ,angelOneOrderBookDTO ,angelOneOrderStatus ,angelOneGTTPlaceOrderDTO ,angelOneGTTModifyOrderDTO , angelOneGTTCancelOrderDTO , angelOneFundAndMarginDTO ,angelOneTradeBookDTO, angelOneOrderStatusDTO, angelOneGetAllHoldingsDTO, angelOneGetHoldingsDTO}
+const angelOnePortfolioDTO = ({
+    status = false,
+    message = "",
+    errorcode = "",
+    data = {}
+}) => {
+    return { status , message , errorcode , data}
+}
+module.exports = { angelOneGTTGetOrderDTO ,angelOnePlaceOrderDTO ,angelOneModifyOrderDTO ,angelOneCancelOrderDTO ,angelOneOrderBookDTO ,angelOneOrderStatus ,angelOneGTTPlaceOrderDTO ,angelOneGTTModifyOrderDTO , angelOneGTTCancelOrderDTO , angelOneFundAndMarginDTO ,angelOneTradeBookDTO, angelOneOrderStatusDTO, angelOneGetAllHoldingsDTO, angelOneGetHoldingsDTO, angelOnePortfolioDTO}
 
 
 

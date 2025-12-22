@@ -1,7 +1,7 @@
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
-const { sharekhanPlaceOrder, orderStatusByIdResponse, sharekhanCancelOrderDTO, gttPlaceOrderResponse, gttGetOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, sharekhanGetAllHoldingsDTO, getTradeBookResponse, getOrderBookBookResponse, sharekhanGetHoldingsDTO } = require("../util/dto/shareKhanResponseData");
+const { sharekhanPlaceOrder, orderStatusByIdResponse, sharekhanCancelOrderDTO, gttPlaceOrderResponse, gttGetOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, sharekhanGetAllHoldingsDTO, getTradeBookResponse, getOrderBookBookResponse, sharekhanGetHoldingsDTO, sharekhanGetPortfolioDTO } = require("../util/dto/shareKhanResponseData");
 
 class ShareKhanBroker extends BrokerInterface {
     constructor(userId) {
@@ -47,6 +47,16 @@ class ShareKhanBroker extends BrokerInterface {
         try {
             const response = await this.brokerMethods.sharekhanGetHoldings(this.userId);
             const formatResponse = sharekhanGetHoldingsDTO(response);
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    async getCustomerProfileData() {
+        try {
+            const response = await this.brokerMethods.getShareKhanCustomerProfileData(this.userId);
+            const formatResponse = sharekhanGetPortfolioDTO(response);
             return formatResponse;
         } catch (error) {
             throw error;

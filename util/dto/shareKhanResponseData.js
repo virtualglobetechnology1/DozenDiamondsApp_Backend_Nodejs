@@ -11,7 +11,8 @@ const {
     angelOneGTTGetOrderDTO,
     angelOneTradeBookDTO,
     angelOneGetAllHoldingsDTO,
-    angelOneGetHoldingsDTO
+    angelOneGetHoldingsDTO,
+    angelOnePortfolioDTO
 } = require("./baseResponseData");
 
 // -------------------------------
@@ -418,28 +419,59 @@ const sharekhanGetHoldingsDTO = (response) => {
 };
 
 const mapSharekhanHoldingToAngelOneDTO = (holding) => {
-  const receivableQty = Number(holding.receivable || 0);
-  const availableQty = Number(holding.aval || 0);
+    const receivableQty = Number(holding.receivable || 0);
+    const availableQty = Number(holding.aval || 0);
 
+    return {
+        tradingsymbol: `${holding.tradingSymbol}-EQ`,
+        exchange: holding.exchange,
+        isin: "",
+        t1quantity: receivableQty,
+        realisedquantity: availableQty,
+        quantity: receivableQty + availableQty,
+        authorisedquantity: Number(holding.dp || 0),
+        product: "DELIVERY",
+        collateralquantity: Number(holding.pledge || 0),
+        collateraltype: null,
+        haircut: 0,
+        averageprice: Number(holding.holdPrice || 0),
+        ltp: 0,
+        symboltoken: "",
+        close: 0,
+        profitandloss: 0,
+        pnlpercentage: 0,
+    };
+};
+
+const sharekhanGetPortfolioDTO = (response) => {
+    const status = isSuccess(response);
+    return angelOnePortfolioDTO({
+        status,
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "Failed to fetch holdings",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
+        data: mapSharekhanPortfolioToAngelOneDTO(response?.brokerResponse?.data),
+    });
+};
+
+const mapSharekhanPortfolioToAngelOneDTO = (sharekhanData) => {
   return {
-    tradingsymbol: `${holding.tradingSymbol}-EQ`,
-    exchange: holding.exchange,
-    isin: "",
-    t1quantity: receivableQty,
-    realisedquantity: availableQty,
-    quantity: receivableQty + availableQty,
-    authorisedquantity: Number(holding.dp || 0),
-    product: "DELIVERY",
-    collateralquantity: Number(holding.pledge || 0),
-    collateraltype: null,
-    haircut: 0,
-    averageprice: Number(holding.holdPrice || 0),
-    ltp: 0,
-    symboltoken: "",
-    close: 0,
-    profitandloss: 0,
-    pnlpercentage: 0,
+    clientcode: sharekhanData.customerId,
+    name: sharekhanData.fullName,
+    email: "",
+    mobileno: "",
+    exchanges: (sharekhanData.exchanges || []).map(mapSharekhanExchange),
+    products: [],
+    lastlogintime: "",
+    broker: sharekhanData.broker,
   };
+};
+
+const mapSharekhanExchange = (ex) => {
+  switch (ex) {
+    case "NC": return "nse_cm";
+    case "BC": return "bse_cm";
+    default: return ex.toLowerCase();
+  }
 };
 
 
@@ -460,5 +492,6 @@ module.exports = {
     sharekhanGetAllHoldingsDTO,
     getTradeBookResponse,
     getOrderBookBookResponse,
-    sharekhanGetHoldingsDTO
+    sharekhanGetHoldingsDTO,
+    sharekhanGetPortfolioDTO
 };
