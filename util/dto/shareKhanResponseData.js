@@ -136,17 +136,33 @@ const gttGetOrderResponse = (response) => {
 const getTradeBookResponse = (response) => {
     const status = isSuccess(response);
 
-    const trades = status
-        ? response.brokerResponse.data
-            .filter(o => o.orderStatus === "FullyExecuted")
-            .map(o => mapSharekhanOrderToAngelTrade(o))
-        : [];
 
     return angelOneTradeBookDTO({
         status,
         message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "rejected",
         errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
-        data: trades
+        data: (response?.brokerResponse.data || []).map(trade => ({
+            exchange: trade.exchangeCode || "NSE",
+            producttype: DELIVERY,
+            tradingsymbol: `${trade.tradingSymbol}-EQ`,
+            instrumenttype: "",
+            symbolgroup: trade.segmentCode || "EQ",
+            strikeprice: "-1",
+            optiontype: "",
+            expirydate: "",
+            marketlot: "1",
+            precision: "2",
+            multiplier: "-1",
+            tradevalue: String(trade.totalTradeAmt ?? trade.tradeAmt ?? "0"),
+            transactiontype: trade.buySell === "B" ? "BUY" : "SELL",
+            fillprice: String(trade.tradePrice),
+            fillsize: String(trade.tradeQty),
+            orderid: String(trade.orderId),
+            fillid: String(trade.tradeId),
+            filltime: trade.tradeDateTime
+                ? trade.tradeDateTime.split(" ")[1].split(".")[0]
+                : "",
+        }))
     });
 };
 const getOrderBookBookResponse = (response) => {
@@ -216,35 +232,6 @@ const mapSharekhanOrderToAngelOneDTO = (order) => {
         parentorderid: "",
         uniqueorderid: order.exchOrderId,
         exchangeorderid: order.exchOrderId,
-    };
-};
-
-
-const mapSharekhanOrderToAngelTrade = (order) => {
-    const price = Number(order.orderPrice);
-    const qty = Number(order.orderQty);
-
-    return {
-        exchange: "",            // e.g. "NSE"
-        producttype: "",      // "DELIVERY"
-        tradingsymbol: "",  // "ITC-EQ"
-        instrumenttype: "",
-        symbolgroup: "EQ",
-        strikeprice: "-1",
-        optiontype: "",
-        expirydate: "",
-        marketlot: "1",
-        precision: "2",
-        multiplier: "-1",
-
-        tradevalue: (price * qty).toFixed(2),
-        transactiontype: "", // BUY / SELL
-        fillprice: price.toFixed(2),
-        fillsize: qty.toString(),
-
-        orderid: order.orderId,
-        fillid: ``,
-        filltime: `${order.exchAckDateTime}`
     };
 };
 
@@ -454,24 +441,24 @@ const sharekhanGetPortfolioDTO = (response) => {
 };
 
 const mapSharekhanPortfolioToAngelOneDTO = (sharekhanData) => {
-  return {
-    clientcode: sharekhanData.customerId,
-    name: sharekhanData.fullName,
-    email: "",
-    mobileno: "",
-    exchanges: (sharekhanData.exchanges || []).map(mapSharekhanExchange),
-    products: [],
-    lastlogintime: "",
-    broker: sharekhanData.broker,
-  };
+    return {
+        clientcode: sharekhanData.customerId,
+        name: sharekhanData.fullName,
+        email: "",
+        mobileno: "",
+        exchanges: (sharekhanData.exchanges || []).map(mapSharekhanExchange),
+        products: [],
+        lastlogintime: "",
+        broker: sharekhanData.broker,
+    };
 };
 
 const mapSharekhanExchange = (ex) => {
-  switch (ex) {
-    case "NC": return "nse_cm";
-    case "BC": return "bse_cm";
-    default: return ex.toLowerCase();
-  }
+    switch (ex) {
+        case "NC": return "nse_cm";
+        case "BC": return "bse_cm";
+        default: return ex.toLowerCase();
+    }
 };
 
 
