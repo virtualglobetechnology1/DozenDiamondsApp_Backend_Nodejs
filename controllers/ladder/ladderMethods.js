@@ -275,6 +275,7 @@ const handleStartTradingMode = async (
           order_status: "OPEN",
           isDeletedOrders: false,
           order_ladder_id: ladder.lad_id,
+          order_follow_up: { [Op.ne]: "Cash_holding_order" }
         },
         raw: true
       });
@@ -680,7 +681,7 @@ const isUserBrokerAccountLogin = async (req, res, next) => {
       
       const userId = convertToUnits(req.params.id);
       const user = { broker: "AngelOne", userId: userId }
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const brokerAccountFundsDetails = await traTradingService.getFundsAndMargin();
       // console.log("brokerAccountFundsDetails",brokerAccountFundsDetails);
       next();
@@ -744,7 +745,7 @@ const ordergenerator = async (lad_id, tradingMode) => {
 const checkIsBrokerHasEnoughCash = async (new_cash_added, userId) => {
   try {
     const user = { broker: "AngelOne", userId: userId };
-    const traTradingService = new TradingService(user);
+    const traTradingService = await TradingService.create(user);
     const fundsAndMarginData = await traTradingService.getFundsAndMargin();
 
     console.log("fundsAndMarginData", fundsAndMarginData);
@@ -829,7 +830,7 @@ const checkLadderLimitForUser = async (tradingMode, userId) => {
 
      const checkSubscribePlan = await razorpayTransaction.findOne({
       where: { reg_id: userId, status: "paid" },
-      order: [['created_at', 'DESC']],
+      order: [['createdAt', 'DESC']],
       raw: true,
     });
 
@@ -930,7 +931,7 @@ const handleCancelOrderWhenActivateLadder = async (ladderDetails, ladderStatus) 
         }
         else if (tradingMode == "REAL") {
           const user = { broker: "AngelOne", userId: order.order_user_id };
-          const traTradingService = new TradingService(user);
+          const traTradingService = await TradingService.create(user);
           if (order.broker_gtt_id) {
             await traTradingService.placeGttOrder(order);
           } else {
@@ -961,7 +962,7 @@ const handleCancelOrderWhenActivateLadder = async (ladderDetails, ladderStatus) 
       for (const order of orderList) {
         if (tradingMode == "REAL") {
           const user = { broker: "AngelOne", userId: order.order_user_id };
-          const traTradingService = new TradingService(user);
+          const traTradingService = await TradingService.create(user);
           try {
             if (order.order_status == "OPEN") {
               if (order.broker_gtt_id) {

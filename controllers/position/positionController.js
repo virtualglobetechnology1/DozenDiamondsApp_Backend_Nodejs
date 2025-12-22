@@ -720,7 +720,7 @@ const ClosePositions = async (req, res) => {
     let price = null;
     if (tradingMode == "REAL") {
       const user = { broker: "AngelOne", userId: userId };
-      const traTradingService = new TradingService(user);
+      const traTradingService = await TradingService.create(user);
       const ltp_data = await traTradingService.getLatestPrice(
         laders[0].lad_ticker_id
       );
