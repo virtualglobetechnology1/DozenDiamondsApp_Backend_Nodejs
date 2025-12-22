@@ -399,29 +399,48 @@ const angelOneCustomerProfile = async (req, res) => {
   try {
     const userId = req.params.id;
     const accessToken = await dd_broker.findOne({
-      where: { reg_id: userId, broker_name: "AngelOne" },
+      where: { reg_id: userId },
       raw: true,
     });
-    const token = accessToken?.broker_other_details?.jwtToken;
-    const apiKey = accessToken?.broker_api_credentials?.api_key;
-    const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
-    const headers = ANGEL_ONE_HEADER(token, apiKey);
+    if (accessToken.broker_name == "AngelOne") {
+      const token = accessToken?.broker_other_details?.jwtToken;
+      const apiKey = accessToken?.broker_api_credentials?.api_key;
+      const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
+      const headers = ANGEL_ONE_HEADER(token, apiKey);
 
-    const response = await fetch(url, {
-      method: "GET",
-      headers: headers,
-    });
-    const data = await response.json();
-    console.log("data1422", data);
-    if (data?.message == "SUCCESS") {
-      data.data.lastlogintime = moment(accessToken?.updated_at)
-        .tz("Asia/Kolkata")
-        .format("DD/MM/YYYY, hh:mm:ss A");
-      data.data.broker = "Angel One";
-      return res.status(200).send({ data: data });
-    } else {
-      return errorResponse(res, 400, data?.message, data?.status);
+      const response = await fetch(url, {
+        method: "GET",
+        headers: headers,
+      });
+      const data = await response.json();
+      console.log("data1422", data);
+      if (data?.message == "SUCCESS") {
+        data.data.lastlogintime = moment(accessToken?.updated_at)
+          .tz("Asia/Kolkata")
+          .format("DD/MM/YYYY, hh:mm:ss A");
+        data.data.broker = "Angel One";
+        return res.status(200).send({ data: data });
+      } else {
+        return errorResponse(res, 400, data?.message, data?.status);
+      }
     }
+    else {
+      const TradingService = require("../../../broker/tradingService");
+      const user = {
+        broker: accessToken?.broker_name,
+        userId: userId
+      }
+      const traTradingService = await TradingService.create(user);
+      const response = await traTradingService.getCustomerProfileData(userId);
+      if (response.status == true) {
+        response.data.lastlogintime = moment(accessToken?.updated_at)
+          .tz("Asia/Kolkata")
+          .format("DD/MM/YYYY, hh:mm:ss A");
+        return res.status(200).send({ data: response });
+      }
+
+    }
+
   } catch (err) {
     console.log(err);
     return errorResponse(
@@ -538,7 +557,12 @@ const angelOneFundsAndMargins = async (req, res) => {
       const traTradingService = await TradingService.create(user);
       const response = await traTradingService.getFundsAndMargin(userId);
       if (response.status == true) {
-        return res.status(200).send({ data: response });
+        return res.status(200).send({
+          data: {
+            status: true,
+            data: response
+          }
+        });
       } else {
         return errorResponse(res, 400, "Failed", response?.status);
       }

@@ -1,7 +1,7 @@
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
-const { sharekhanPlaceOrder, orderStatusByIdResponse, sharekhanCancelOrderDTO, gttPlaceOrderResponse, gttGetOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, sharekhanGetAllHoldingsDTO, getTradeBookResponse, getOrderBookBookResponse, sharekhanGetHoldingsDTO } = require("../util/dto/shareKhanResponseData");
+const { sharekhanPlaceOrder, orderStatusByIdResponse, sharekhanCancelOrderDTO, gttPlaceOrderResponse, gttGetOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, sharekhanGetAllHoldingsDTO, getTradeBookResponse, getOrderBookBookResponse, sharekhanGetHoldingsDTO, sharekhanGetPortfolioDTO } = require("../util/dto/shareKhanResponseData");
 
 class ShareKhanBroker extends BrokerInterface {
     constructor(userId) {
@@ -53,6 +53,16 @@ class ShareKhanBroker extends BrokerInterface {
         }
     }
 
+    async getCustomerProfileData() {
+        try {
+            const response = await this.brokerMethods.getShareKhanCustomerProfileData(this.userId);
+            const formatResponse = sharekhanGetPortfolioDTO(response);
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
+
     async placeOrder(order, options = {}) {
         try {
             const placeOrderObject = createPlaceOrderObject(order, options)
@@ -66,11 +76,12 @@ class ShareKhanBroker extends BrokerInterface {
 
     async modifyOrder(order, options = {}) {
         try {
-            // const modifyOrderObject = createModifyOrderObject(order, options)
-            // const response = await this.brokerMethods.sharekhanModifyOrder2(modifyOrderObject, order)
-            // const formatResponse = modifyOrderResponseDTO(response, order.order_stock_name, response?.remoteOrderId)
-            // return formatResponse;
+            const orderDetailsResponse = await this.getOrderDetails(order);
 
+            const modifyOrderObject = createModifyOrderObject(order, options, orderDetailsResponse)
+            const response = await this.brokerMethods.sharekhanModifyOrder2(modifyOrderObject, order)
+            const formatResponse = sharekhanPlaceOrder(response)
+            return formatResponse;
             // not done
         } catch (error) {
             throw error;
@@ -104,10 +115,11 @@ class ShareKhanBroker extends BrokerInterface {
 
     async modifyGttOrder(order, options) {
         try {
-            // const gttOrderObject = modifyGttOrderObject(order, options = {})
-            // const response = await this.brokerMethods.sharekhanModifyGTTOrder(gttOrderObject, order)
-            // const formatResponse = gttModifyOrderResponse(response)
-            // return formatResponse;
+            const orderDetailsResponse = await this.getGttOrderDetails(order);
+            const gttOrderObject = modifyGttOrderObject(order, options = {}, orderDetailsResponse)
+            const response = await this.brokerMethods.sharekhanModifyGTTOrder(gttOrderObject, order)
+            const formatResponse = gttPlaceOrderResponse(response)
+            return formatResponse;
 
             // not done
         } catch (error) {
@@ -134,8 +146,12 @@ class ShareKhanBroker extends BrokerInterface {
                 this.userId,
                 uniqueOrderId,
                 exchange
-            );
-            const formatResponse = orderStatusByIdResponse(orderStatusResponse)
+            );  
+
+            const formatResponse = orderStatusByIdResponse(orderStatusResponse);
+            if(formatResponse.status == true){
+                formatResponse.data.uniqueorderid = orderDetails.broker_uid;
+            }
             return formatResponse?.data;
         } catch (error) {
             throw error;
@@ -246,30 +262,32 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
     return placeOrderObject;
 }
 
-const createModifyOrderObject = (orderObject, options = {}) => {
-    const prctyp = options?.orderType == "MARKET" ? "MKT" : "LMT";
+const createModifyOrderObject = (orderObject, options = {}, orderResponse) => {
     const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
-    const prd =
-        options?.productType == "INTRADAY" ? "MIS" : "C";
+    const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
 
     const modifyOrderObject = {
-        exch: orderObject.order_exchange,
-        norenordno: orderObject.broker_order_id,
-        tysm: orderObject.order_stock_name,
-        qty:
-            orderObject.order_type == "BUY"
-                ? orderObject.order_units
-                : -orderObject.order_units,
-        prd: prd,
-        trantype: orderObject.order_type == "BUY" ? "B" : "S",
-        prctyp: prctyp,
-        ret: "DAY",
-        ticker_id: orderObject.order_ticker_id,
-        userID: orderObject.order_user_id
+        "orderId": orderObject?.broker_order_id,
+        "transactionType": transactionType,
+        "quantity": orderObject.order_type == "BUY"
+            ? orderObject.order_units
+            : -orderObject.order_units,
+        "executedQty": orderResponse?.execQty || 0,
+        "disclosedQty": 0,
+        "triggerPrice": "0",
+        "rmsCode": orderResponse?.rmsCode || "ANY",
+        "afterHour": "N",
+        "orderType": "NORMAL",
+        "validity": "GFD",
+        "exchange": orderObject.order_exchange == "NSE" ? "NC" : "BC",
+        "requestType": "MODIFY",
+        "productType": "INVESTMENT",
+        "userID": orderObject.order_user_id
     }
 
-    if (orderType == "LIMIT")
-        modifyOrderObject.prc = orderObject.order_open_price;
+    if (orderType == "LIMIT") {
+        modifyOrderObject.price = orderObject.order_open_price;
+    }
     return modifyOrderObject
 }
 
@@ -298,32 +316,35 @@ const createGttOrderObject = (orderObject, options = {}) => {
     }
 }
 
-const modifyGttOrderObject = (orderObject, options = {}) => {
-    const orderUnits = Math.abs(convertToUnits(orderObject.order_units))
-    const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units))
-    const newUnits = orderUnits - closeUnits;
-    return {
-        al_id: orderObject.broker_gtt_id,
-        userID: orderObject.order_user_id,
-        exch: orderObject.order_exchange,
-        tsym:
-            orderObject.order_stock_name.endsWith("-EQ")
-                ? orderObject.order_stock_name
-                : `${orderObject.order_stock_name}-EQ`,
-        trantype: orderObject.order_type,
-        prctyp:
-            options?.orderType == "MARKET" ? "MKT" : "LMT",
-        prd:
-            options?.productType === "INTRADAY" ? "MIS" : "C",
-        ret: "DAY",
-        ai_t: "L",
-        validity: "GTT",
-        qty: newUnits,
-        prc: orderObject.order_open_price,
-        userID: orderObject.order_user_id
+const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
+    const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
+    const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
 
-
+    const modifyOrderObject = {
+        "orderId": orderObject?.broker_order_id,
+        "transactionType": transactionType,
+        "quantity": orderObject.order_type == "BUY"
+            ? orderObject.order_units
+            : -orderObject.order_units,
+        "executedQty": orderResponse?.execQty || 0,
+        "disclosedQty": 0,
+        "triggerPrice": "0",
+        "rmsCode": orderResponse?.rmsCode || "ANY",
+        "afterHour": "N",
+        "orderType": "NORMAL",
+        "validity": "MyGTD",
+        "exchange": orderObject.order_exchange == "NSE" ? "NC" : "BC",
+        "requestType": "MODIFY",
+        "productType": "INVESTMENT",
+        "userID": orderObject.order_user_id,
+        "gtdd": "N"
     }
+
+    if (orderType == "LIMIT") {
+        modifyOrderObject.price = orderObject.order_open_price;
+    }
+    return modifyOrderObject
+
 }
 
 const cancelGttOrderObject = (orderToCancel, options = {}) => {

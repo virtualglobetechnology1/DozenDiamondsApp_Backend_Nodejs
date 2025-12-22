@@ -11,7 +11,8 @@ const {
     angelOneGTTGetOrderDTO,
     angelOneTradeBookDTO,
     angelOneGetAllHoldingsDTO,
-    angelOneGetHoldingsDTO
+    angelOneGetHoldingsDTO,
+    angelOnePortfolioDTO
 } = require("./baseResponseData");
 
 // -------------------------------
@@ -65,7 +66,7 @@ const fundAndMarginResponse = (response) => {
         errorcode: status ? "" : response?.brokerResponse.data?.errormsg || response?.head?.statusDescription,
         data: {
             status: status,
-            net: (convertToCurrency(equityMargin?.currentCashBalance || 0) + convertToCurrency(equityMargin?.nonCashLimit || 0)) ?? "0",
+            net: (convertToCurrency(equityMargin?.currentCashBalance || 0) + convertToCurrency(equityMargin?.nonCashLimit || 0)).toString() ?? "0",
             availablecash: equityMargin?.currentCashBalance?.toString() ?? "0",
             availableintradaypayin: "0",
             availablelimitmargin: "0",
@@ -135,17 +136,33 @@ const gttGetOrderResponse = (response) => {
 const getTradeBookResponse = (response) => {
     const status = isSuccess(response);
 
-    const trades = status
-        ? response.brokerResponse.data
-            .filter(o => o.orderStatus === "FullyExecuted")
-            .map(o => mapSharekhanOrderToAngelTrade(o))
-        : [];
 
     return angelOneTradeBookDTO({
         status,
         message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "rejected",
         errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
-        data: trades
+        data: (response?.brokerResponse.data || []).map(trade => ({
+            exchange: trade.exchangeCode || "NSE",
+            producttype: DELIVERY,
+            tradingsymbol: `${trade.tradingSymbol}-EQ`,
+            instrumenttype: "",
+            symbolgroup: trade.segmentCode || "EQ",
+            strikeprice: "-1",
+            optiontype: "",
+            expirydate: "",
+            marketlot: "1",
+            precision: "2",
+            multiplier: "-1",
+            tradevalue: String(trade.totalTradeAmt ?? trade.tradeAmt ?? "0"),
+            transactiontype: trade.buySell === "B" ? "BUY" : "SELL",
+            fillprice: String(trade.tradePrice),
+            fillsize: String(trade.tradeQty),
+            orderid: String(trade.orderId),
+            fillid: String(trade.tradeId),
+            filltime: trade.tradeDateTime
+                ? trade.tradeDateTime.split(" ")[1].split(".")[0]
+                : "",
+        }))
     });
 };
 const getOrderBookBookResponse = (response) => {
@@ -219,43 +236,14 @@ const mapSharekhanOrderToAngelOneDTO = (order) => {
 };
 
 
-const mapSharekhanOrderToAngelTrade = (order) => {
-    const price = Number(order.orderPrice);
-    const qty = Number(order.orderQty);
-
-    return {
-        exchange: "",            // e.g. "NSE"
-        producttype: "",      // "DELIVERY"
-        tradingsymbol: "",  // "ITC-EQ"
-        instrumenttype: "",
-        symbolgroup: "EQ",
-        strikeprice: "-1",
-        optiontype: "",
-        expirydate: "",
-        marketlot: "1",
-        precision: "2",
-        multiplier: "-1",
-
-        tradevalue: (price * qty).toFixed(2),
-        transactiontype: "", // BUY / SELL
-        fillprice: price.toFixed(2),
-        fillsize: qty.toString(),
-
-        orderid: order.orderId,
-        fillid: ``,
-        filltime: `${order.exchAckDateTime}`
-    };
-};
-
-
 
 
 const orderStatusByIdResponse = (response) => {
     const status = isSuccess(response);
     return angelOneOrderStatusDTO({
         status,
-        message: status ? "SUCCESS" : response?.data?.message || "Failed to fetch order status",
-        errorcode: status ? "" : response?.data?.errormsg || "ORDER_STATUS_EXCEPTION",
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "Failed to fetch order status",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "ORDER_STATUS_EXCEPTION",
         data: status ? {
             variety: "",
             ordertype: "",
@@ -272,12 +260,12 @@ const orderStatusByIdResponse = (response) => {
             filledshares: String(response?.brokerResponse?.data?.execQty),
             unfilledshares: String(convertToUnits(response?.brokerResponse?.data?.orderQty) - convertToUnits(response?.brokerResponse?.data?.execQty)),
             orderid: String(response?.brokerResponse?.data?.orderId),
-            text: response?.brokerResponse?.data?.text || "",
+            text: response?.brokerResponse?.data?.errormsg || "",
             status: parseOrderStatus(response?.brokerResponse?.data?.orderStatus),
             orderstatus: parseOrderStatus(response?.brokerResponse?.data?.orderStatus),
             exchtime: (response?.brokerResponse?.data?.exchDateTime),
             updatetime: (response?.brokerResponse?.data?.updateDate),
-            uniqueorderid: response?.uniqueorderid
+            uniqueorderid: response?.brokerResponse?.data?.uniqueorderid
         } : {}
     });
 };
@@ -289,8 +277,8 @@ const sharekhanPlaceOrder = (response, script = "UNKNOWN") => {
     const status = isSuccess(response);
     return angelOnePlaceOrderDTO({
         status,
-        message: status ? "SUCCESS" : response?.brokerResponse.data?.message || "Order failed",
-        errorcode: status ? "" : response?.brokerResponse.data?.errormsg || "UNKNOWN_ERROR",
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "Order failed",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
         data: {
             script,
             orderid: response.brokerResponse?.data?.orderId,
@@ -418,28 +406,59 @@ const sharekhanGetHoldingsDTO = (response) => {
 };
 
 const mapSharekhanHoldingToAngelOneDTO = (holding) => {
-  const receivableQty = Number(holding.receivable || 0);
-  const availableQty = Number(holding.aval || 0);
+    const receivableQty = Number(holding.receivable || 0);
+    const availableQty = Number(holding.aval || 0);
 
-  return {
-    tradingsymbol: `${holding.tradingSymbol}-EQ`,
-    exchange: holding.exchange,
-    isin: "",
-    t1quantity: receivableQty,
-    realisedquantity: availableQty,
-    quantity: receivableQty + availableQty,
-    authorisedquantity: Number(holding.dp || 0),
-    product: "DELIVERY",
-    collateralquantity: Number(holding.pledge || 0),
-    collateraltype: null,
-    haircut: 0,
-    averageprice: Number(holding.holdPrice || 0),
-    ltp: 0,
-    symboltoken: "",
-    close: 0,
-    profitandloss: 0,
-    pnlpercentage: 0,
-  };
+    return {
+        tradingsymbol: `${holding.tradingSymbol}-EQ`,
+        exchange: holding.exchange,
+        isin: "",
+        t1quantity: receivableQty,
+        realisedquantity: availableQty,
+        quantity: receivableQty + availableQty,
+        authorisedquantity: Number(holding.dp || 0),
+        product: "DELIVERY",
+        collateralquantity: Number(holding.pledge || 0),
+        collateraltype: null,
+        haircut: 0,
+        averageprice: Number(holding.holdPrice || 0),
+        ltp: 0,
+        symboltoken: "",
+        close: 0,
+        profitandloss: 0,
+        pnlpercentage: 0,
+    };
+};
+
+const sharekhanGetPortfolioDTO = (response) => {
+    const status = isSuccess(response);
+    return angelOnePortfolioDTO({
+        status,
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "Failed to fetch holdings",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
+        data: mapSharekhanPortfolioToAngelOneDTO(response?.brokerResponse?.data),
+    });
+};
+
+const mapSharekhanPortfolioToAngelOneDTO = (sharekhanData) => {
+    return {
+        clientcode: sharekhanData.customerId,
+        name: sharekhanData.fullName,
+        email: "",
+        mobileno: "",
+        exchanges: (sharekhanData.exchanges || []).map(mapSharekhanExchange),
+        products: [],
+        lastlogintime: "",
+        broker: sharekhanData.broker,
+    };
+};
+
+const mapSharekhanExchange = (ex) => {
+    switch (ex) {
+        case "NC": return "nse_cm";
+        case "BC": return "bse_cm";
+        default: return ex.toLowerCase();
+    }
 };
 
 
@@ -460,5 +479,6 @@ module.exports = {
     sharekhanGetAllHoldingsDTO,
     getTradeBookResponse,
     getOrderBookBookResponse,
-    sharekhanGetHoldingsDTO
+    sharekhanGetHoldingsDTO,
+    sharekhanGetPortfolioDTO
 };

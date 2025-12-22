@@ -59,6 +59,9 @@ class BrokerInterface {
   async getCustomerPortfolioGetAllHoldings(userId) {
     throw new Error("Method not implemented");
   }
+  async getCustomerProfileData(userId) {
+    throw new Error("Method not implemented");
+  }
 
   async getPosition(userId) {
     throw new Error("Method not implemented");

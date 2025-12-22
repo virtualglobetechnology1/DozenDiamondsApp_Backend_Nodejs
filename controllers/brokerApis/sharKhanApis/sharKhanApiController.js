@@ -19,6 +19,10 @@ const { dd_user_configurations } = require("../../../util/associations");
 
 
 
+const { CookieJar } = require("tough-cookie");
+
+const { TOTP } = require("totp-generator");
+
 const crypto = require("crypto");
 const { SHAREKHAN_LOGIN_PAGE_URL,
     SHAREKHAN_ACCESS_TOKEN_URL,
@@ -332,7 +336,136 @@ function decryptAES(encData, secretKey) {
 //         });
 //     }
 // };
+let wrapper;
+async function getAxiosWrapper() {
+    if (!wrapper) {
+        ({ wrapper } = await import("axios-cookiejar-support"));
+    }
+    return wrapper;
+}
 
+
+async function getSharekhanRequestToken({
+    apiKey,
+    loginId,
+    password,
+    totpSecret,
+    state,
+    versionId,
+}) {
+    /* -------------------- SESSION -------------------- */
+    const wrapper = await getAxiosWrapper();
+
+    const jar = new CookieJar();
+    const client = wrapper(
+        axios.create({
+            jar,
+            withCredentials: true,
+        })
+    );
+
+    /* -------------------- HEADERS (UNCHANGED) -------------------- */
+    const headers = {
+        authority: "api.sharekhan.com",
+        accept: "*/*",
+        "accept-encoding": "gzip, deflate, br, zstd",
+        "accept-language": "en-US,en;q=0.9",
+        "content-type": "application/json",
+        origin: "https://api.sharekhan.com",
+        priority: "u=1, i",
+        "sec-ch-ua":
+            `"Google Chrome";v="143", "Chromium";v="143", "Not A(Brand)";v="24"`,
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": `"Windows"`,
+        "sec-fetch-dest": "empty",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-site": "same-origin",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "x-requested-with": "XMLHttpRequest",
+    };
+
+    /* ---------------- STEP 1: GET login page ---------------- */
+    await client.get(
+        "https://api.sharekhan.com/skapi/auth/login.html",
+        {
+            params: {
+                api_key: apiKey,
+                state,
+                version_id: versionId,
+            },
+            headers: {
+                "User-Agent": headers["user-agent"],
+            },
+        }
+    );
+
+    /* ---------------- STEP 2: POST login ---------------- */
+    const loginResp = await client.post(
+        "https://api.sharekhan.com/skapi/auth/login",
+        {
+            loginId,
+            membershipPwd: password,
+            apiKey,
+            state,
+            versionId,
+            isLoginAfterActivation: "0",
+            userId: "",
+            vendorKey: "",
+        },
+        { headers }
+    );
+
+    const requestSessionId = loginResp?.data?.requestSessionId;
+    if (!requestSessionId) {
+        throw new Error("requestSessionId missing");
+    }
+
+    /* ---------------- STEP 3: TOTP ---------------- */
+    const otp = TOTP.generate(totpSecret).otp;
+    console.log("TOTP:", otp);
+
+    /* ---------------- STEP 4: Verify OTP ---------------- */
+    const otpResp = await client.post(
+        "https://api.sharekhan.com/skapi/auth/verifyOTP",
+        {
+            loginId,
+            apiKey,
+            otp: "",
+            requestSessionId,
+            state,
+            totp: otp,
+            userId: "",
+            validateBy: "TOTP",
+            vendorKey: "",
+            versionId,
+        },
+        {
+            headers,
+            maxRedirects: 0,
+            validateStatus: () => true,
+        }
+    );
+
+    /* ---------------- STEP 5: Extract request_token ---------------- */
+    const data = otpResp?.data;
+    console.log("OTP response data:", data);
+
+    if (!data?.responseUrl) {
+        throw new Error("responseUrl not found");
+    }
+
+    const parsedUrl = new URL(data.responseUrl);
+    const requestToken = parsedUrl.searchParams.get("request_token");
+
+    if (!requestToken) {
+        throw new Error("request_token missing");
+    }
+
+    return {
+        requestToken,
+        responseUrl: data.responseUrl,
+    };
+}
 
 
 
@@ -341,22 +474,34 @@ const sharekhanCustomerLogin = async (req, res, next) => {
     try {
         const userId = convertToUnits(req.params.id);
 
-        const { apiKey, requestToken, secretKey, versionId, state } = req.body;
+        const { apiKey, totpSecret, loginId, password, secretKey, versionId, state } = req.body;
 
-        if (!apiKey || !requestToken || !secretKey) {
-            throw new BadRequestError("apiKey, requestToken and secretKey are required");
+        if (!apiKey || !totpSecret || !loginId || !password || !secretKey || !versionId || !state) {
+            throw new BadRequestError("apiKey, totpSecret, loginId, password, secretKey, versionId, and state are required");
         }
 
-        /* ===============================
-           STEP 1 → TOKEN DECODE
-        =============================== */
+
+        //get requests token  
+        const tokenData = await getSharekhanRequestToken({
+            apiKey,
+            loginId,
+            password,
+            totpSecret,
+            state,
+            versionId
+        });
+
+        console.log("request token:", tokenData.requestToken);
+
+        const requestToken = tokenData.requestToken;
+
         let decoded =
             versionId === "1005"
                 ? requestToken.replace(/-/g, "+").replace(/_/g, "/")
                 : requestToken;
 
         const decrypted = decryptAES(decoded, secretKey);
-        const parts = decrypted.split("|");
+        const parts = decrypted.split("|");  
 
         if (parts.length !== 2) {
             throw new BadRequestError("Invalid requestToken format");
@@ -369,7 +514,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
 
 
         /* ===============================
-           STEP 2 → SWAP & ENCRYPT
+            STEP 2 → SWAP & ENCRYPT
         =============================== */
         const swapped = `${customerId}|${requestId}`;
         let encryptedSwapped = encryptAES(swapped, secretKey);
@@ -390,10 +535,10 @@ const sharekhanCustomerLogin = async (req, res, next) => {
         console.log("tokenResponse", tokenResponse);
 
         const sessionData = tokenResponse.data;
+
+        //profile details :-  tokenResponse.data.data 
         sessionData.accessToken = tokenResponse?.data?.data?.token;
-
-        console.log("sessionData?.accessToken", sessionData?.accessToken);
-
+        sessionData.customerProfileData = tokenResponse?.data?.data;
 
         if (!sessionData?.accessToken) {
             throw new BadRequestError("Failed to generate Sharekhan session");
@@ -411,7 +556,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
             const broker = await dd_broker.create({
                 broker_name: "SHAREKHAN",
                 reg_id: userId,
-                broker_api_credentials: { apiKey, secretKey, versionId, customerId },
+                broker_api_credentials: { apiKey, secretKey, versionId, customerId, password, totpSecret },
                 broker_other_details: sessionData,
                 broker_warning_status: "ACTIVE",
             });
@@ -423,7 +568,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
         } else {
             await dd_broker.update(
                 {
-                    broker_api_credentials: { apiKey, secretKey, versionId, customerId },
+                    broker_api_credentials: { apiKey, secretKey, versionId, customerId, password, totpSecret },
                     broker_other_details: sessionData,
                     broker_warning_status: "ACTIVE",
                 },
@@ -443,8 +588,6 @@ const sharekhanCustomerLogin = async (req, res, next) => {
                 "Content-Type": "application/json",
             },
         });
-        console.log("fundsResponse", fundsResponse.data.data[0].currentCashBalance);
-
 
         const currentCashBalance = fundsResponse?.data?.data[0].currentCashBalance;
 
@@ -501,7 +644,8 @@ const sharekhanCustomerLogin = async (req, res, next) => {
         return successResponse(res, 200, "Success", {
             broker_name: "SHAREKHAN",
             currentCashBalance,
-            message: "success"
+            message: "success",
+            sessionData: sessionData,
         });
 
     } catch (error) {
@@ -515,12 +659,27 @@ const sharekhanCustomerReLogin = async (req, res, next) => {
     try {
         const userId = convertToUnits(req.params.id);
 
-        const { apiKey, requestToken, secretKey, versionId, state } = req.body;
+       const {apiKey,totpSecret,loginId,password,secretKey,versionId,state} = req.body;
 
-        if (!apiKey || !requestToken || !secretKey) {
-            throw new BadRequestError("apiKey, requestToken and secretKey are required");
-        }
+     if (!apiKey || !totpSecret || !loginId || !password || !secretKey || !versionId || !state) {
+       throw new BadRequestError("apiKey, totpSecret, loginId, password, secretKey, versionId, and state are required");
+     }
+       
+        
+        
+      const tokenData = await getSharekhanRequestToken({
+            apiKey,
+            loginId,
+            password,
+            totpSecret,
+            state,
+            versionId
+        });
 
+        console.log("request token:", tokenData.requestToken);
+
+        const requestToken = tokenData.requestToken;    
+        
         /* ===============================
            STEP 1 → TOKEN DECODE
         =============================== */
@@ -1351,7 +1510,9 @@ module.exports = {
     sharekhanGetOrdersForDay,
     sharekhanGetTradesForDay,
     sharekhanGetTradesOfOrder,
-    sharekhanGetHoldings
+    sharekhanGetHoldings,
+    getSharekhanRequestToken
+    
 };
 
 
