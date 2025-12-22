@@ -557,7 +557,12 @@ const angelOneFundsAndMargins = async (req, res) => {
       const traTradingService = await TradingService.create(user);
       const response = await traTradingService.getFundsAndMargin(userId);
       if (response.status == true) {
-        return res.status(200).send({ data: response });
+        return res.status(200).send({
+          data: {
+            status: true,
+            data: response
+          }
+        });
       } else {
         return errorResponse(res, 400, "Failed", response?.status);
       }

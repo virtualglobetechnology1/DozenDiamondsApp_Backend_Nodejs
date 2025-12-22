@@ -66,7 +66,7 @@ const fundAndMarginResponse = (response) => {
         errorcode: status ? "" : response?.brokerResponse.data?.errormsg || response?.head?.statusDescription,
         data: {
             status: status,
-            net: (convertToCurrency(equityMargin?.currentCashBalance || 0) + convertToCurrency(equityMargin?.nonCashLimit || 0)) ?? "0",
+            net: (convertToCurrency(equityMargin?.currentCashBalance || 0) + convertToCurrency(equityMargin?.nonCashLimit || 0)).toString() ?? "0",
             availablecash: equityMargin?.currentCashBalance?.toString() ?? "0",
             availableintradaypayin: "0",
             availablelimitmargin: "0",
@@ -255,8 +255,8 @@ const orderStatusByIdResponse = (response) => {
     const status = isSuccess(response);
     return angelOneOrderStatusDTO({
         status,
-        message: status ? "SUCCESS" : response?.data?.message || "Failed to fetch order status",
-        errorcode: status ? "" : response?.data?.errormsg || "ORDER_STATUS_EXCEPTION",
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "Failed to fetch order status",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "ORDER_STATUS_EXCEPTION",
         data: status ? {
             variety: "",
             ordertype: "",
@@ -273,12 +273,12 @@ const orderStatusByIdResponse = (response) => {
             filledshares: String(response?.brokerResponse?.data?.execQty),
             unfilledshares: String(convertToUnits(response?.brokerResponse?.data?.orderQty) - convertToUnits(response?.brokerResponse?.data?.execQty)),
             orderid: String(response?.brokerResponse?.data?.orderId),
-            text: response?.brokerResponse?.data?.text || "",
+            text: response?.brokerResponse?.data?.errormsg || "",
             status: parseOrderStatus(response?.brokerResponse?.data?.orderStatus),
             orderstatus: parseOrderStatus(response?.brokerResponse?.data?.orderStatus),
             exchtime: (response?.brokerResponse?.data?.exchDateTime),
             updatetime: (response?.brokerResponse?.data?.updateDate),
-            uniqueorderid: response?.uniqueorderid
+            uniqueorderid: response?.brokerResponse?.data?.uniqueorderid
         } : {}
     });
 };

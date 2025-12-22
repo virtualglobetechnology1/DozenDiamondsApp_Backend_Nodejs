@@ -830,7 +830,7 @@ const checkLadderLimitForUser = async (tradingMode, userId) => {
 
      const checkSubscribePlan = await razorpayTransaction.findOne({
       where: { reg_id: userId, status: "paid" },
-      order: [['created_at', 'DESC']],
+      order: [['createdAt', 'DESC']],
       raw: true,
     });
 

@@ -144,8 +144,12 @@ class ShareKhanBroker extends BrokerInterface {
                 this.userId,
                 uniqueOrderId,
                 exchange
-            );
-            const formatResponse = orderStatusByIdResponse(orderStatusResponse)
+            );  
+
+            const formatResponse = orderStatusByIdResponse(orderStatusResponse);
+            if(formatResponse.status == true){
+                formatResponse.data.uniqueorderid = orderDetails.broker_uid;
+            }
             return formatResponse?.data;
         } catch (error) {
             throw error;
