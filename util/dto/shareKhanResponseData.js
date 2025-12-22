@@ -277,8 +277,8 @@ const sharekhanPlaceOrder = (response, script = "UNKNOWN") => {
     const status = isSuccess(response);
     return angelOnePlaceOrderDTO({
         status,
-        message: status ? "SUCCESS" : response?.brokerResponse.data?.message || "Order failed",
-        errorcode: status ? "" : response?.brokerResponse.data?.errormsg || "UNKNOWN_ERROR",
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "Order failed",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
         data: {
             script,
             orderid: response.brokerResponse?.data?.orderId,

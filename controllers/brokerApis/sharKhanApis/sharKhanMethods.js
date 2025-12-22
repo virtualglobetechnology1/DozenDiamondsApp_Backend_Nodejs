@@ -190,9 +190,31 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
     try {
         console.log("Modify Payload Received:", modifyOrderObject, "\nExisting DB Order:", orderObject);
 
+        const stockDetails = await dd_ticker_list.findOne({
+            where: { ticker_exchange: orderObject.order_exchange, ticker: orderObject.order_stock_name },
+            raw: true,
+        });
+
+        if (stockDetails == null) {
+            throw new NotFoundError("Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+
+        const broker = await dd_broker.findOne({
+            where: { reg_id: orderObject.order_user_id, broker_name: "SHAREKHAN" },
+            raw: true
+        });
+
+
+        modifyOrderObject.scripCode = securityCode;
+        modifyOrderObject.customerId = broker?.broker_api_credentials?.customerId;
+        modifyOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        modifyOrderObject.tradingSymbol = orderObject?.order_stock_name;
+
+
         const requiredFields = [
-            "orderId", "customerId", "scripCode", "tradingSymbol",
-            "exchange", "transactionType", "quantity", "userID"
+            "orderId", "exchange", "transactionType", "quantity", "userID"
         ];
 
         const inputFields = Object.keys(modifyOrderObject);
@@ -226,7 +248,6 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
             userID
         } = modifyOrderObject;
 
-        const broker = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SHAREKHAN" }, raw: true });
 
         if (!broker) {
             throw new NotFoundError("Sharekhan account not found.");
@@ -251,7 +272,7 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
             quantity,
             disclosedQty: disclosedQty || 0,
             executedQty: executedQty || 0,
-            price: price || "0",
+            price: price || 0,
             triggerPrice: triggerPrice || "0",
             rmsCode: rmsCode || "ANY",
             afterHour: afterHour || "N",
@@ -265,12 +286,6 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
 
         console.log("📤 Sharekhan Modify Payload:", payload);
 
-        // const headers = {
-        //     "Content-Type": "application/json",
-        //     "access-token": accessToken
-        // };
-
-
         const response = await axios.post(SHAREKHAN_MODIFY_ORDER_API, payload, {
             headers: {
                 "Content-Type": "application/json",
@@ -283,17 +298,20 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
 
         if (response?.data?.status === 200) {
             return {
-                ...response.data,
-                remoteModifyId,
-                remoteOrderId: orderObject?.broker_uid
+                success: true,
+                message: "Sharekhan modify order Successful ✅",
+                brokerResponse: response.data
             };
         } else {
             handleShareKhanErrorStatus(response.data)
         }
 
+        return { success: false, brokerResponse: response.data };
+
+
     } catch (error) {
-        console.error("❌ SHAREKHAN MODIFY ERROR:", error.message);
-        if (error.response) console.error("API ERROR:", error.response.data);
+        console.error("❌ SHAREKHAN MODIFY ERROR:", error?.message);
+        if (error.response) console.error("API ERROR:", error?.response?.data);
         throw error;
     }
 };
@@ -639,6 +657,27 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
             orderObject
         );
 
+        const stockDetails = await dd_ticker_list.findOne({
+            where: { ticker_exchange: orderObject.order_exchange, ticker: orderObject.order_stock_name },
+            raw: true,
+        });
+
+        if (stockDetails == null) {
+            throw new NotFoundError("Stock not found.");
+        }
+
+        const { ticker_security_code: securityCode } = stockDetails;
+
+        const broker = await dd_broker.findOne({
+            where: { reg_id: orderObject.order_user_id, broker_name: "SHAREKHAN" },
+            raw: true
+        });
+
+        modifyOrderObject.scripCode = securityCode;
+        modifyOrderObject.customerId = broker?.broker_api_credentials?.customerId;
+        modifyOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        modifyOrderObject.tradingSymbol = orderObject?.order_stock_name;
+
         /* -------------------- VALIDATION -------------------- */
         const requiredFields = [
             "orderId",
@@ -648,7 +687,6 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
             "exchange",
             "transactionType",
             "quantity",
-            "userID",
         ];
 
         const inputFields = Object.keys(modifyOrderObject);
@@ -688,10 +726,6 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
         /* -------------------- FETCH BROKER -------------------- */
         console.log("[STEP] Fetching Sharekhan Broker Details...");
 
-        const broker = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "SHAREKHAN" },
-            raw: true,
-        });
 
         if (!broker) {
             throw new NotFoundError("Sharekhan account not found.");
@@ -725,7 +759,7 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
             afterHour: afterHour || "N",
             orderType: orderType || "NORMAL",
             channelUser: channelUser || "API",
-            validity: validity || "GFD",
+            validity: validity || "MyGTD",
             requestType: requestType || "MODIFY",
             productType: productType || "INVESTMENT",
             remarks: remoteModifyId,
@@ -749,29 +783,24 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
         console.log("📥 Sharekhan Modify Response:", response.data);
 
         /* -------------------- RESPONSE HANDLING -------------------- */
-        if (
-            response?.data?.status === 200 ||
-            response?.data?.status === "success" ||
-            response?.data?.message?.includes("Success")
-        ) {
+
+        if (response?.data?.status === 200) {
             return {
                 success: true,
-                ...response.data,
-                remoteModifyId,
-                remoteOrderId: orderObject?.broker_uid || null,
+                message: "Sharekhan modify GTT order Successful ✅",
+                brokerResponse: response.data
             };
+        } else {
+            handleShareKhanErrorStatus(response.data)
         }
 
-        return {
-            success: false,
-            ...response.data,
-        };
+        return { success: false, brokerResponse: response.data };
 
     } catch (error) {
         console.error("\n❌ SHAREKHAN MODIFY METHOD ERROR");
-        console.error("Error Message:", error.message);
+        console.error("Error Message:", error?.message);
         if (error.response) {
-            console.error("API Error:", error.response.data);
+            console.error("API Error:", error?.response?.data);
         }
         console.error("=========================================\n");
         throw error;
