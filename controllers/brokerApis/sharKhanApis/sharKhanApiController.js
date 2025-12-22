@@ -41,7 +41,6 @@ const { convertToUnits } = require("../../reuse/conversion");
 const { BadRequestError, successResponse } = require("../../errorhandler/responseHandler");
 const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
 const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
-const { create_user_activity } = require("../../activity/activityMethods");
 
 // const {
 //     errorResponse,
@@ -620,22 +619,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
                     account_trading_mode: "REAL",
                     recent_run: recentRun?.recent_run_id,
                 });
-            } else {
-                const { recreateRealTradingOrder } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
-                try {
-                    await recreateRealTradingOrder();
-                } catch (error) {
-                    await create_user_activity(
-                        `Error occurred for user in order recreation: ${userId}`,
-                        userId,
-                        null,
-                        { error: error.message },
-                        "Logging Bugs",
-                        4,
-                        null
-                    );
-                }
-            }
+            } 
         }
 
         /* ===============================
