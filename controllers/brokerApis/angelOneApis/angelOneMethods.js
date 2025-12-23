@@ -1053,7 +1053,7 @@ const verifyOrderCancelledByBroker = async () => {
                 const openOrderList = await fetchUserNormalOpenOrder(user_id, "REAL");
                 console.log("openOrderList__", openOrderList)
                 if (openOrderList.length > 0) {
-                    const user = { broker: "AngelOne", userId: orderObject.order_user_id }
+                    const user = { broker: "AngelOne", userId: user_id }
                     const traTradingService = await TradingService.create(user);
                     const orderBook = await traTradingService.getOrderBook(user_id);
                     if (!orderBook?.data || !Array.isArray(orderBook.data)) continue;
