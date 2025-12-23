@@ -110,10 +110,34 @@ const processOrders = async (orders, createRealTradingOrder) => {
                 const createdOrder = await createRealTradingOrder(orderObject);
                 if (createdOrder.createOrderList.length > 0 && createdOrder.createOrderList[0].order_id) {
                     await dd_orders.update({ order_status: "CANCELLED_BY_BROKER" }, { where: { order_id: order.order_id } });
-                    await dd_orders_trades.update(
-                        { ot_order_id: createdOrder.createOrderList[0].order_id },
-                        { where: { ot_order_id: order.order_id } }
-                    )
+
+                    const orderTrade = await dd_orders_trades.findOne({
+                        where: { ot_order_id: order.order_id },
+                        raw: true
+                    });
+
+                    try {
+                        if (orderTrade) {
+                            const orderTradeObject = recreateOrderTradeRelationObject(orderTrade);
+                            orderTradeObject.ot_order_id = createdOrder.createOrderList[0].order_id;
+                            await dd_orders_trades.create(orderTradeObject);
+                        }
+                    } catch (error) {
+                        await create_user_activity(
+                            "Error occurred in recreating trades",
+                            order.order_id,
+                            null,
+                            { error: error.message },
+                            "Logging Bugs",
+                            4,
+                            null
+                        );
+
+                        await dd_orders_trades.update(
+                            { ot_order_id: createdOrder.createOrderList[0].order_id },
+                            { where: { ot_order_id: order.order_id } }
+                        );
+                    }
 
                 }
             } catch (error) {
@@ -134,6 +158,29 @@ const processOrders = async (orders, createRealTradingOrder) => {
         throw error;
     }
 };
+
+const recreateOrderTradeRelationObject = (orderTrade) => {
+    const orderTradeObject = {
+        ot_order_type: orderTrade.ot_order_type,
+        ot_order_status: "OPEN",
+        ot_user_id: orderTrade.ot_user_id,
+        ot_position_id: orderTrade.ot_position_id,
+        ot_ladder_id: orderTrade.ot_ladder_id,
+        ot_automated: 1,
+        ot_trade_id: orderTrade.ot_trade_id || null,
+        ot_trade_execution_price: orderTrade.ot_trade_execution_price,
+        ot_trading_mode: orderTrade.ot_trading_mode,
+        ot_trade_units: orderTrade.ot_trade_units,
+        ot_order_units: orderTrade.ot_order_units,
+        ot_trade_order_units: orderTrade.ot_trade_order_units,
+        ot_trade_buy_price: orderTrade.ot_trade_buy_price,
+        ot_order_closed_units: orderTrade.ot_order_closed_units,
+        ot_cash_gain: orderTrade.ot_cash_gain,
+        ot_realized_profit: orderTrade.ot_realized_profit,
+        ot_exchange: orderTrade.ot_exchange,
+    };
+    return orderTradeObject;
+}
 
 const handleAngelOneWebSocketOrderStatusError = (error) => {
     try {
