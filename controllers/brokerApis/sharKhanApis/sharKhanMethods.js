@@ -462,49 +462,22 @@ const sharekhanGetTradesForDay = async (userID) => {
 
 const sharekhanGetTradeBook = async (userID, orderId) => {
     try {
-        const broker = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "SHAREKHAN" },
-            raw: true,
-        });
-
-        if (!broker) throw new NotFoundError("Sharekhan account not found for this user");
-
-        const accessToken = broker?.broker_other_details?.accessToken;
-        const customerId = broker?.broker_api_credentials?.customerId;
-        const apiKey = broker?.broker_api_credentials?.apiKey;
-
-        if (!customerId) throw new BadRequestError("Customer ID not found for this Sharekhan account");
-
         const orderDetails = await dd_orders.findByPk(orderId, { raw: true, attributes: ["order_exchange", "broker_order_id"] });
-        console.log("orderId",orderId);
-        
-        const exchange = orderDetails.order_exchange == "NSE" ? "NC" : "BC"
 
+        const response = await shareKhanGetOrderById(userID, orderDetails.broker_order_id)
 
-        const url = `${SHAREKHAN_ORDER_TRADE_HISTORY_API}/${exchange}/${customerId}/${orderDetails.broker_order_id}`;
-
-        const response = await axios.get(url, {
-            headers: {
-                "Content-Type": "application/json",
-                "access-token": accessToken,
-                "api-key": apiKey
-            },
-        });
-        console.log("response?.data_______________", response?.data);
-
-        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+        if (response?.status === true) {
             return {
                 success: true,
                 message: "Trade history retrieved successfully",
-                count: response.data.data.length,
-                brokerResponse: response.data,
+                brokerResponse: response.brokerResponse,
             };
         }
 
         return {
             success: false,
             message: "Failed to retrieve trade history",
-            brokerResponse: response.data,
+            brokerResponse: response.brokerResponse,
         };
 
     } catch (error) {
