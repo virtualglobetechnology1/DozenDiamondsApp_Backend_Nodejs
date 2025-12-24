@@ -2580,6 +2580,28 @@ const updateLadderOrderSize = async (req, res) => {
       throw new BadRequestError("Order size can not be changed, because initial buy order is not executed");
     }
 
+    const orderDetails = await dd_orders.findAll({
+      where: {
+        order_user_id: id,
+        order_ladder_id: lad_id,
+        order_status: "OPEN",
+        isDeletedOrders: false,
+      },
+      raw: true
+    });
+
+    for (const order of orderDetails) {
+      if (order.order_follow_up == "MODIFY_TARGET") {
+        throw new BadRequestError("Order size can not be changed right now, because modify target order is still open")
+      }
+      else if (order.order_follow_up == "ADD_CASH") {
+        throw new BadRequestError("Order size can not be changed right now, because add-cash to ladder order is still open")
+      }
+      else if (order.order_follow_up == "WITHDRAW_CASH") {
+        throw new BadRequestError("Order size can not be changed right now, because add-cash to ladder order is still open")
+      }
+    }
+
     const p = ladder.lad_initial_buy_executed ? convertToCurrency(ladder.lad_last_trade_order_price) : convertToCurrency(ladder.lad_initial_buy_price);
     const t = convertToCurrency(ladder.lad_target_price);
     const d = convertToUnits(lad_default_buy_sell_quantity);
@@ -2989,6 +3011,28 @@ const updateLadderStepSize = async (req, res) => {
       throw new BadRequestError("Step size can not be changed, because initial buy order is not executed");
     }
 
+    const orderDetails = await dd_orders.findAll({
+      where: {
+        order_user_id: id,
+        order_ladder_id: lad_id,
+        order_status: "OPEN",
+        isDeletedOrders: false,
+      },
+      raw: true
+    });
+
+    for (const order of orderDetails) {
+      if (order.order_follow_up == "MODIFY_TARGET") {
+        throw new BadRequestError("step-size can not be changed right now, because modify target order is still open")
+      }
+      else if (order.order_follow_up == "ADD_CASH") {
+        throw new BadRequestError("step-size can not be changed right now, because add-cash to ladder order is still open")
+      }
+      else if (order.order_follow_up == "WITHDRAW_CASH") {
+        throw new BadRequestError("step-size can not be changed right now, because add-cash to ladder order is still open")
+      }
+    }
+
     const p = ladder.lad_initial_buy_executed ? convertToCurrency(ladder.lad_last_trade_order_price) : convertToCurrency(ladder.lad_initial_buy_price);
     const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
     const s = convertToCurrency(ladder.lad_step_size);
@@ -3396,21 +3440,30 @@ const updateLadderTargetPrice = async (req, res) => {
 
     if (ladderDetails.lad_current_status == "MODIFIED") {
       throw new BadRequestError("Can not place order of modified ladder, your order is already placed")
-
     }
-    const orderDetails = await dd_orders.findOne({
+
+    const orderDetails = await dd_orders.findAll({
       where: {
         order_user_id: id,
         order_ladder_id: lad_id,
-        order_follow_up: "MODIFY_TARGET",
         order_status: "OPEN",
         isDeletedOrders: false,
       },
+      raw: true
     });
 
-    if (orderDetails) {
-      throw new BadRequestError("Order already placed for modify-target of ladder")
+    for (const order of orderDetails) {
+      if (order.order_follow_up == "MODIFY_TARGET") {
+        throw new BadRequestError("Order already placed for modify-target of ladder")
+      }
+      else if (order.order_follow_up == "ADD_CASH") {
+        throw new BadRequestError("target price can not be changed right now, because add-cash to ladder order is still open")
+      }
+      else if (order.order_follow_up == "WITHDRAW_CASH") {
+        throw new BadRequestError("target price can not be changed right now, because add-cash to ladder order is still open")
+      }
     }
+
 
     if (stock_to_be_bought == 0) {
       throw new BadRequestError(
@@ -3580,7 +3633,7 @@ const updateLadderTargetPrice = async (req, res) => {
         order_stock_name: newLadderDetails.lad_ticker,
         order_ladder_id: newLadderDetails.lad_id,
         order_follow_up: "MODIFY_TARGET",
-        previous_ladder_order_id: lastExecutedOrder?.order_id || null,
+        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id || null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
