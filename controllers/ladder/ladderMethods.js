@@ -351,7 +351,21 @@ const handleStartTradingMode = async (
       if (tradingMode == "REAL") {
         const options = { isInitialBuy: true }
         orderDetails = await createRealTradingOrder(orderObject, options);
-        await createRealCashHoldingOrder(holdingOrderDetails);
+        try {
+          await createRealCashHoldingOrder(holdingOrderDetails);
+        } catch (error) {
+          await create_user_activity(
+            `Error occurred for user while connecting angelone websocket: ${orderObject.order_user_id}`,
+            orderObject.order_user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+          );
+
+        }
+
       } else {
         orderDetails = await createOrder(orderObject, tradingMode, true);
       }
