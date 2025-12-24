@@ -1440,7 +1440,9 @@ const executeOrderForRealTrading = async (
                         previous_ladder_order_id:
                             orderObject?.previous_ladder_order_id || null,
                         order_status: "OPEN",
-                        order_id: { [Op.ne]: orderObject.order_id }
+                        order_id: { [Op.ne]: orderObject.order_id },
+                        order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                        isDeletedOrders: false
                     },
                     raw: true,
                 });
@@ -1480,8 +1482,8 @@ const executeOrderForRealTrading = async (
                             order_ladder_id: ladderDetails.lad_id,
                             order_status: "OPEN",
                             isDeletedOrders: false,
-                            order_follow_up: "Buy&Sell",
-                            order_id: { [Op.ne]: orderObject.order_id }
+                            order_id: { [Op.ne]: orderObject.order_id },
+                            order_follow_up: { [Op.ne]: "Cash_holding_order" },
                         },
                         raw: true
                     });
@@ -1492,7 +1494,8 @@ const executeOrderForRealTrading = async (
                                 order_ladder_id: ladderDetails.lad_id,
                                 order_status: "OPEN",
                                 isDeletedOrders: false,
-                                order_follow_up: "Buy&Sell"
+                                order_id: { [Op.ne]: orderObject.order_id },
+                                order_follow_up: { [Op.ne]: "Cash_holding_order" },
                             },
                             raw: true
                         });
@@ -1930,7 +1933,9 @@ const executeOrderForRealTrading = async (
                         order_ladder_id: ladderDetails.lad_id,
                         previous_ladder_order_id: orderObject?.previous_ladder_order_id || null,
                         order_status: "OPEN",
-                        order_id: { [Op.ne]: orderObject.order_id }
+                        order_id: { [Op.ne]: orderObject.order_id },
+                        order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                        isDeletedOrders: false
                     },
                     raw: true,
                 });
@@ -1969,7 +1974,7 @@ const executeOrderForRealTrading = async (
                             order_ladder_id: ladderDetails.lad_id,
                             order_status: "OPEN",
                             isDeletedOrders: false,
-                            order_follow_up: "Buy&Sell",
+                            order_follow_up: { [Op.ne]: "Cash_holding_order" },
                             order_id: { [Op.ne]: orderObject.order_id }
                         },
                         raw: true
@@ -1981,7 +1986,8 @@ const executeOrderForRealTrading = async (
                                 order_ladder_id: ladderDetails.lad_id,
                                 order_status: "OPEN",
                                 isDeletedOrders: false,
-                                order_follow_up: "Buy&Sell"
+                                order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                                order_id: { [Op.ne]: orderObject.order_id }
                             },
                             raw: true
                         });
@@ -2384,6 +2390,8 @@ const executeOrderForRealTrading = async (
                             previous_ladder_order_id: orderObject.previous_ladder_order_id,
                             order_status: "OPEN",
                             order_id: { [Op.ne]: orderObject.order_id },
+                            order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                            isDeletedOrders: false
                         },
                         raw: true,
                     });
@@ -2422,7 +2430,7 @@ const executeOrderForRealTrading = async (
                                 order_ladder_id: ladderDetails.lad_id,
                                 order_status: "OPEN",
                                 isDeletedOrders: false,
-                                order_follow_up: "Buy&Sell",
+                                order_follow_up: { [Op.ne]: "Cash_holding_order" },
                                 order_id: { [Op.ne]: orderObject.order_id },
                             },
                             raw: true
@@ -2434,7 +2442,8 @@ const executeOrderForRealTrading = async (
                                     order_ladder_id: ladderDetails.lad_id,
                                     order_status: "OPEN",
                                     isDeletedOrders: false,
-                                    order_follow_up: "Buy&Sell"
+                                    order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                                    order_id: { [Op.ne]: orderObject.order_id },
                                 },
                                 raw: true
                             });
@@ -2899,8 +2908,8 @@ const recreateRealTradingOrder = async () => {
         for (const ticker_id in cancelled_order) {
             const stock = await dd_stock.findOne({ where: { ticker_id: ticker_id }, raw: true })
             const tickerDetails = { tickerId: ticker_id, ticker: stock.ticker_name, exchange: stock.ticker_exchange }
-            const currentPrice =  await getLatestStockPrice(tickerDetails);
-            
+            const currentPrice = await getLatestStockPrice(tickerDetails);
+
             cancelled_order[ticker_id] = cancelled_order[ticker_id].sort((a, b) => {
                 const diffA = Math.abs(a.order_open_price - currentPrice);
                 const diffB = Math.abs(b.order_open_price - currentPrice);
@@ -2908,7 +2917,6 @@ const recreateRealTradingOrder = async () => {
             });
             sortedOrder.push(...cancelled_order[ticker_id]);
         }
-
         await processOrders(sortedOrder, createRealTradingOrder);
 
     } catch (error) {

@@ -135,34 +135,47 @@ const gttGetOrderResponse = (response) => {
 
 const getTradeBookResponse = (response) => {
     const status = isSuccess(response);
+    const data = response?.brokerResponse?.data;
 
+    if (!status || !data) {
+        return angelOneTradeBookDTO({
+            status: false,
+            message: response?.brokerResponse?.message || "rejected",
+            errorcode: response?.brokerResponse?.errorMsg || "UNKNOWN_ERROR",
+            data: []
+        });
+    }
+
+    const fillQty = convertToCurrency(data.execQty || 0);
+    const fillPrice = convertToCurrency(data.execPrice || 0);
+    const tradeValue = (fillQty * fillPrice).toFixed(2);
 
     return angelOneTradeBookDTO({
-        status,
-        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "rejected",
-        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "UNKNOWN_ERROR",
-        data: (response?.brokerResponse.data || []).map(trade => ({
-            exchange: trade.exchangeCode || "NSE",
-            producttype: DELIVERY,
-            tradingsymbol: `${trade.tradingSymbol}-EQ`,
-            instrumenttype: "",
-            symbolgroup: trade.segmentCode || "EQ",
-            strikeprice: "-1",
-            optiontype: "",
-            expirydate: "",
+        status: true,
+        message: "SUCCESS",
+        errorcode: "",
+        data: [{
+            exchange: data.exchange === "NC" ? "NSE" :"BSE",
+            producttype:  "DELIVERY",
+            tradingsymbol: `${data.tradingSymbol}-EQ` || "",
+            instrumenttype: data.instrumentType || "",
+            symbolgroup: data.segment || "EQ",
+            strikeprice: data.strikePrice || "-1",
+            optiontype: data.optionType || "",
+            expirydate: data.expiryDate || "",
             marketlot: "1",
             precision: "2",
             multiplier: "-1",
-            tradevalue: String(trade.totalTradeAmt ?? trade.tradeAmt ?? "0"),
-            transactiontype: trade.buySell === "B" ? "BUY" : "SELL",
-            fillprice: String(trade.tradePrice),
-            fillsize: String(trade.tradeQty),
-            orderid: String(trade.orderId),
-            fillid: String(trade.tradeId),
-            filltime: trade.tradeDateTime
-                ? trade.tradeDateTime.split(" ")[1].split(".")[0]
-                : "",
-        }))
+            tradevalue: tradeValue,
+            transactiontype: data.buySell === "B" ? "BUY" : "SELL",
+            fillprice: fillPrice.toFixed(2),
+            fillsize: fillQty.toString(),
+            orderid: data.orderId || "",
+            fillid: data.exchOrderId || "",
+            filltime: data.exchDateTime
+                ? data.exchDateTime.split(" ")[1]?.split(".")[0]
+                : ""
+        }]
     });
 };
 const getOrderBookBookResponse = (response) => {

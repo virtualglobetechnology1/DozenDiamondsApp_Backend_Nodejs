@@ -1,4 +1,4 @@
-const { convertToUnits } = require("../controllers/reuse/conversion");
+const { convertToUnits, convertToCurrency } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 const { sharekhanPlaceOrder, orderStatusByIdResponse, sharekhanCancelOrderDTO, gttPlaceOrderResponse, gttGetOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, sharekhanGetAllHoldingsDTO, getTradeBookResponse, getOrderBookBookResponse, sharekhanGetHoldingsDTO, sharekhanGetPortfolioDTO } = require("../util/dto/shareKhanResponseData");
@@ -257,7 +257,7 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
     }
 
     if (orderType == "LIMIT") {
-        placeOrderObject.price = orderObject.order_open_price;
+        placeOrderObject.price = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
     return placeOrderObject;
 }
@@ -286,7 +286,7 @@ const createModifyOrderObject = (orderObject, options = {}, orderResponse) => {
     }
 
     if (orderType == "LIMIT") {
-        modifyOrderObject.price = orderObject.order_open_price;
+        modifyOrderObject.price = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
     return modifyOrderObject
 }
@@ -297,6 +297,7 @@ const createGttOrderObject = (orderObject, options = {}) => {
     const newUnits = orderUnits - closeUnits;
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
     const exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC"
+
 
     return {
         "transactionType": transactionType,
@@ -310,10 +311,12 @@ const createGttOrderObject = (orderObject, options = {}) => {
         "requestType": "NEW",
         "productType": "INVESTMENT",
         "userID": orderObject.order_user_id,
-        "price": orderObject.order_open_price,
+        "price": (convertToCurrency(orderObject.order_open_price)).toFixed(2),
         "exchange": exchange,
-        "gtdd": "N"
+        "gtdd": getDateAfterDays(179)
+
     }
+    
 }
 
 const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
@@ -337,11 +340,11 @@ const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
         "requestType": "MODIFY",
         "productType": "INVESTMENT",
         "userID": orderObject.order_user_id,
-        "gtdd": "N"
+        "gtdd": getDateAfterDays(179)
     }
 
     if (orderType == "LIMIT") {
-        modifyOrderObject.price = orderObject.order_open_price;
+        modifyOrderObject.price = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
     return modifyOrderObject
 
@@ -353,5 +356,17 @@ const cancelGttOrderObject = (orderToCancel, options = {}) => {
         userID: orderToCancel.order_user_id
     }
 }
+
+function getDateAfterDays(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+
+  return `${dd}/${mm}/${yyyy}`;
+}
+
 
 module.exports = ShareKhanBroker;
