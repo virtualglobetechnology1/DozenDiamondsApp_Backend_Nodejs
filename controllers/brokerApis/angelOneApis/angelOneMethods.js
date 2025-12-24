@@ -1110,6 +1110,7 @@ const handleCorrespondingOrderCancelStateForExecutedOrder = async (order) => {
             order_ladder_id: order.order_ladder_id,
             order_id: { [Op.ne]: order.order_id },
             order_type: order.order_type == "BUY" ? "SELL" : "BUY",
+            order_status: "CANCELED",
             isDeletedOrders: false,
         },
         raw: true

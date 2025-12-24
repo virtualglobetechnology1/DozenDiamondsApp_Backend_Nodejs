@@ -289,7 +289,7 @@ const calculateParametersFromOrderTradeList = (orderTradeList, logic) => {
 }
 
 const calculateCashGainUsingTrade = (orderTrade) => {
-    const tradeExecutionPrice = convertToCurrency((orderTrade.fillprice).toFixed(2));
+    const tradeExecutionPrice = convertToCurrency(convertToCurrency((orderTrade.fillprice)).toFixed(2));
     const tradeExecutedUnits = convertToUnits(orderTrade.fillsize);
     const sign = orderTrade.transactiontype === "BUY" ? -1 : 1;
 

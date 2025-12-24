@@ -3934,6 +3934,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
           order_type: "BUY",
           order_status: "OPEN",
           isDeletedOrders: false,
+          order_follow_up: { [Op.ne]: "Cash_holding_order" },
         },
         raw: true,
       });
@@ -4311,6 +4312,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
           order_type: "SELL",
           order_status: "OPEN",
           isDeletedOrders: false,
+          order_follow_up: { [Op.ne]: "Cash_holding_order" },
         },
         raw: true,
       });
