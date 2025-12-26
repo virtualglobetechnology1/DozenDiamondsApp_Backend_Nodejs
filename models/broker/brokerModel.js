@@ -216,6 +216,10 @@ const BrokerList = sequelizeInstance.define(
     allowNull: false,
     defaultValue: false,
     },
+    endpoint: {
+       type: DataTypes.STRING(255),
+      allowNull: true,
+    },
   },
   {
     tableName: "dd_broker_list",
@@ -248,10 +252,6 @@ const BrokerLoginFields = sequelizeInstance.define(
       allowNull: true,
     },
     hint: {
-       type: DataTypes.STRING(255),
-      allowNull: true,
-    },
-    endpoint: {
        type: DataTypes.STRING(255),
       allowNull: true,
     },
