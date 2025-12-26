@@ -216,7 +216,7 @@ const BrokerList = sequelizeInstance.define(
     allowNull: false,
     defaultValue: false,
     },
-    endpoint: {
+    brokerendpoint: {
        type: DataTypes.STRING(255),
       allowNull: true,
     },
