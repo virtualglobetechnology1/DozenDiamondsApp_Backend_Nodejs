@@ -1485,6 +1485,147 @@ const sharekhanGetHoldings = async (req, res) => {
     }
 };
 
+
+
+
+
+
+
+async function sharekhanAutoLogin(creds) {
+    const {
+        apiKey,
+        loginId,
+        password,
+        totpSecret,
+        secretKey,
+        versionId,
+        state
+    } = creds;
+    console.log("recived cred as ", creds)
+    // STEP 1 → request token
+    const { requestToken } = await getSharekhanRequestToken({
+        apiKey,
+        loginId,
+        password,
+        totpSecret,
+        state,
+        versionId
+    });
+    console.log("recived cred as ", creds)
+    console.log("recived ", requestToken)
+
+    // STEP 2 → decode / decrypt
+    let decoded =
+        versionId === "1005"
+            ? requestToken.replace(/-/g, "+").replace(/_/g, "/")
+            : requestToken;
+
+    const decrypted = decryptAES(decoded, secretKey);
+    const [requestId, customerId] = decrypted.split("|");
+
+    if (!requestId || !customerId) {
+        throw new Error("Invalid requestToken");
+    }
+
+    // STEP 3 → swap & encrypt
+    let encrypted = encryptAES(`${customerId}|${requestId}`, secretKey);
+
+    if (versionId === "1005") {
+        encrypted = encrypted
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=/g, "");
+    }
+
+    // STEP 4 → generate session
+    const tokenResp = await axios.post(SHAREKHAN_ACCESS_TOKEN_URL, {
+        apiKey,
+        requestToken: encrypted,
+        state,
+        versionId
+    });
+
+    const session = tokenResp?.data?.data;
+    if (!session?.token) {
+        throw new Error("Sharekhan login failed");
+    }
+
+    return {
+        accessToken: session.token,
+        customerId,
+        profile: session,
+        tokenGeneratedAt: new Date()
+    };
+}
+
+
+
+const checkSharekhanLoginForUsers = async () => {
+    try {
+        const allBroker = await dd_broker.findAll({
+            where: { broker_name: "SHAREKHAN" },
+            raw: true
+        });
+
+        for (const broker of allBroker) {
+            const userId = broker.reg_id;
+            const creds = broker.broker_api_credentials;
+
+            
+
+            if (!creds) {
+                console.log("Missing Sharekhan creds:", userId);
+                continue;
+            }
+
+            let count = 0;
+
+            while (count < 3) {
+                try {
+                    const session = await sharekhanAutoLogin(creds);
+
+                    await dd_broker.update(
+                        {
+                            broker_other_details: {
+                                ...broker.broker_other_details,
+                                accessToken: session.accessToken,
+                                customerId: session.customerId,
+                               // tokenGeneratedAt: session.tokenGeneratedAt
+                            },
+                            broker_warning_status: "ACTIVE"
+                        },
+                        {
+                            where: {
+                                reg_id: userId,
+                                broker_name: "SHAREKHAN"
+                            }
+                        }
+                    );
+
+                    console.log("Sharekhan auto-login success:", userId);
+                    break;
+
+                } catch (err) {
+                    console.log(
+                        `Sharekhan login failed (${count + 1}) for user ${userId}:`,
+                        err.message
+                    );
+
+                    if (count === 2) {
+                        // optional: email / alert
+                        console.log("Final failure for user:", userId);
+                    }
+
+                    count++;
+                }
+            }
+        }
+    } catch (err) {
+        console.log("Outer Sharekhan auto-login error:", err.message);
+    }
+};
+
+
 module.exports = {
     sharekhanCustomerLogin,
     // sharekhanGenerateAccessToken,
@@ -1495,7 +1636,8 @@ module.exports = {
     sharekhanGetTradesForDay,
     sharekhanGetTradesOfOrder,
     sharekhanGetHoldings,
-    getSharekhanRequestToken
+    getSharekhanRequestToken,
+    checkSharekhanLoginForUsers
     
 };
 
