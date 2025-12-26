@@ -907,17 +907,6 @@ const sharekhanCancelOrderByOrderId = async (orderId, userID) => {
             throw new BadRequestError("Missing required parameter: userID");
         }
 
-        /* -------------------- FETCH ORDER FROM DB -------------------- */
-        const order = await dd_orders.findOne({
-            where: { broker_order_id: orderId, order_user_id: userID },
-            raw: true
-        });
-        console.log("order_______________", order);
-
-        if (!order) {
-            throw new NotFoundError("Order not found in database");
-        }
-
         /* -------------------- FETCH BROKER -------------------- */
         const broker = await dd_broker.findOne({
             where: { reg_id: userID, broker_name: "SHAREKHAN" },

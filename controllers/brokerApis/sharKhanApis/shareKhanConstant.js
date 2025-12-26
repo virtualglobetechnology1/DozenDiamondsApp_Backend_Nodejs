@@ -13,6 +13,7 @@ const SHAREKHAN_TRADE_BOOK_API = `${BASE_URL}/services/trades`;
 
 const SHAREKHAN_ORDER_HISTORY_API = `${BASE_URL}/services/reports/exchange`;
 const SHAREKHAN_ORDER_TRADE_HISTORY_API = `${BASE_URL}/services/reports`;
+const SHAREKHAN_WEBSOCKET_ORDER_STATUS_URL = `wss://stream.sharekhan.com/skstream/api/stream`;
 
 const SHAREKHAN_HOLDINGS_API = `${BASE_URL}/services/holdings`;
 const SHAREKHAN_FUNDS_API = `${BASE_URL}/services/limitstmt`;
@@ -30,5 +31,6 @@ module.exports = {
     SHAREKHAN_ORDER_HISTORY_API,
     SHAREKHAN_ORDER_TRADE_HISTORY_API,
     SHAREKHAN_HOLDINGS_API,
-    SHAREKHAN_FUNDS_API
+    SHAREKHAN_FUNDS_API,
+    SHAREKHAN_WEBSOCKET_ORDER_STATUS_URL
 };
