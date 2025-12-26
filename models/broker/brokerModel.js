@@ -211,10 +211,55 @@ const BrokerList = sequelizeInstance.define(
       type: DataTypes.DECIMAL,
       allowNull: true,
     },
+     isActive: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    },
   },
   {
     tableName: "dd_broker_list",
     timestamps: false, // since you didn't mention created_at/updated_at
   }
 );
-module.exports = { dd_broker_tokens, dd_brokers, dd_broker, BrokerList };
+
+const BrokerLoginFields = sequelizeInstance.define(
+  "BrokerLoginFields",
+  {
+    id:{
+      type: DataTypes.INTEGER.UNSIGNED,
+      primaryKey: true,
+      autoIncrement: true,
+    },
+    broker_list_id: {
+     type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    key: {
+      type: DataTypes.STRING(255),
+      allowNull: false,
+    },
+    title: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    type: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    hint: {
+       type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    endpoint: {
+       type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+  },
+  {
+    tableName: "broker_login_fields",
+    timestamps: false, // since you didn't mention created_at/updated_at
+  }
+);
+
+module.exports = { dd_broker_tokens, dd_brokers, dd_broker, BrokerList,BrokerLoginFields };
