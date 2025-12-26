@@ -53,7 +53,6 @@ const panchPaisaWebSocketOrderStatus = async (user_id) => {
     }
 };
 
-panchPaisaWebSocketOrderStatus(8261)
 
 
 async function handlePanchPaisaOrderStatus(orderStatus, response, user_id) {
