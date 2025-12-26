@@ -1,7 +1,7 @@
 const { Op } = require("sequelize");
 const { dd_registrations } = require("../../util/associations");
 const { successResponse, errorResponse, InternalServerError } = require("../errorhandler/responseHandler");
-const {  BrokerList, dd_broker } = require("../../models/broker/brokerModel");
+const {  BrokerList, dd_broker,BrokerLoginFields } = require("../../models/broker/brokerModel");
 
 const searchBrokerFromRegistration = async (req, res) => {
     try {
@@ -105,40 +105,67 @@ const getAllBrokersByCustomerId = async (req, res) => {
 }
 
 
-const getBrokerList = async(req, res) => {
-    try {
-        const userId = req.params.id;
-        const brokerList = await BrokerList.findAll({
-            raw: true
-        })
+const getBrokerList = async (req, res) => {
+  try {
+    const userId = req.params.id;
+    // Fetch broker list
+    const brokerList = await BrokerList.findAll({ raw: true });
 
+    // Fetch user brokers
+    const userBrokers = await dd_broker.findAll({
+      where: { reg_id: userId },
+      attributes: ["broker_name", "loggedIn"],
+      raw: true
+    });
 
-        const userBrokers = await dd_broker.findAll({
-            where: { reg_id: userId },
-            attributes: ['broker_name','loggedIn'],
-            raw: true
-          });
+    const userBrokerNames = new Set(
+      userBrokers.map(b => b.broker_name)
+    );
 
-          const userBrokerNames = new Set(userBrokers.map(b => b.broker_name));
+    // Fetch only required login fields
+    const brokerListIds = brokerList.map(b => b.broker_list_id);
 
-          const brokerListWithLoggedIn = brokerList.map(broker => ({
-            ...broker,
-            isIntegratedIntoSystem: !!broker.isIntegratedIntoSystem,
-            is_logged_in: userBrokerNames.has(broker.loggedIn)
-          }));
-         return successResponse(res, 200, "Broker List fetched successfully.", brokerListWithLoggedIn);
-    } catch (error) {
-        return errorResponse(
-            res,
-            new InternalServerError(
-              error.message,
-              500,
-              "An unexpected error occurred while getBrokerList."
-            ),
-            req.url
-          );
+    const brokerLoginFields = await BrokerLoginFields.findAll({
+      where: { broker_list_id: brokerListIds },
+      raw: true
+    });
+
+    // map for broker_list_id to fields
+    const fieldMap = new Map();
+    for (const field of brokerLoginFields) {
+      if (!fieldMap.has(field.broker_list_id)) {
+        fieldMap.set(field.broker_list_id, []);
+      }
+      fieldMap.get(field.broker_list_id).push(field);
     }
-}
+
+    // Attach fields to brokers
+    const brokerListWithLoggedIn = brokerList.map(broker => ({
+      ...broker,
+      isIntegratedIntoSystem: !!broker.isIntegratedIntoSystem,
+      is_logged_in: userBrokerNames.has(broker.broker_name),
+      field_list: fieldMap.get(broker.broker_list_id) || []
+    }));
+
+    return successResponse(
+      res,
+      200,
+      "Broker List fetched successfully.",
+      brokerListWithLoggedIn
+    );
+
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error.message,
+        500,
+        "An unexpected error occurred while getBrokerList."
+      ),
+      req.url
+    );
+  }
+};
 
 module.exports = {
     searchBrokerFromRegistration,
