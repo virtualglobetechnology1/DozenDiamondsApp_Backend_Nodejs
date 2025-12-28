@@ -394,7 +394,10 @@ const sharekhanGetOrdersForDay = async (userID) => {
             },
         });
 
-        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+        if (response?.data?.status === 200) {
+            if (!Array.isArray(response?.data?.data)) {
+                response.data.data = []
+            }
             return {
                 success: true,
                 message: "Order history retrieved successfully",
