@@ -823,7 +823,7 @@ const angelOneOrderBookMethod = async (userId) => {
         if (responseData?.status == true) {
             return responseData;
         } else {
-            await handleAngelOneErrorStatus(responseData);
+            handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
