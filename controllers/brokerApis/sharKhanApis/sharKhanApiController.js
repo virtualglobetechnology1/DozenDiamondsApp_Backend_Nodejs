@@ -619,7 +619,10 @@ const sharekhanCustomerLogin = async (req, res, next) => {
                     account_trading_mode: "REAL",
                     recent_run: recentRun?.recent_run_id,
                 });
-            } 
+            } else {
+                const { shareKhanWebsocketOrderStatus } = require("../../websocket/shareKhanWebsocket/brokerWebSocketController");
+                await shareKhanWebsocketOrderStatus(userId);
+            }
         }
 
         /* ===============================

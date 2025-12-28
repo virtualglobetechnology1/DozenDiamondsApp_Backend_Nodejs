@@ -394,7 +394,10 @@ const sharekhanGetOrdersForDay = async (userID) => {
             },
         });
 
-        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+        if (response?.data?.status === 200) {
+            if (!Array.isArray(response?.data?.data)) {
+                response.data.data = []
+            }
             return {
                 success: true,
                 message: "Order history retrieved successfully",
@@ -905,17 +908,6 @@ const sharekhanCancelOrderByOrderId = async (orderId, userID) => {
 
         if (!userID) {
             throw new BadRequestError("Missing required parameter: userID");
-        }
-
-        /* -------------------- FETCH ORDER FROM DB -------------------- */
-        const order = await dd_orders.findOne({
-            where: { broker_order_id: orderId, order_user_id: userID },
-            raw: true
-        });
-        console.log("order_______________", order);
-
-        if (!order) {
-            throw new NotFoundError("Order not found in database");
         }
 
         /* -------------------- FETCH BROKER -------------------- */

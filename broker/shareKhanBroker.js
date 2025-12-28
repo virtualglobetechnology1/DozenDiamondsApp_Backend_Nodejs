@@ -8,11 +8,11 @@ class ShareKhanBroker extends BrokerInterface {
         super();
         this.userId = userId;
         this.brokerMethods = require("../controllers/brokerApis/sharKhanApis/sharKhanMethods")
+        this.brokerWebSocketController = require("../controllers/websocket/shareKhanWebsocket/brokerWebSocketController")
     }
 
     async webSocketOrderStatus(userId, options) {
-        return true;
-        // return await this.brokerWebSocketController.shoonyaWebSocketOrderStatus(userId)
+        return await this.brokerWebSocketController.shareKhanWebsocketOrderStatus(userId)
     }
 
     async verifyOrderBookofUser(userId) {

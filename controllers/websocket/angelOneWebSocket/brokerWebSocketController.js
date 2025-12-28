@@ -237,14 +237,15 @@ const scheduleReconnect = (user_id) => {
         }
 
         try {
-            await angelOneWebsocketOrderStatus(user_id);
+            const user = { userId: user_id };
+            const traTradingService = await TradingService.create(user);
+            await traTradingService.webSocketOrderStatus(user_id);
             reconnectBackoff[user_id] *= 2; // exponential backoff
+
+            reconnectBackoff[user_id] = Math.min(reconnectBackoff[user_id], 30000);
         } catch (err) {
             console.log("Reconnect error:", err.message);
         }
-
-        // Cap backoff to max 30s
-        reconnectBackoff[user_id] = Math.min(reconnectBackoff[user_id], 30000);
 
     }, delay);
 }
@@ -265,9 +266,9 @@ const closeWebSocketConnection = (user_id) => {
     if (!ws) return;
 
     console.log(`Closing WebSocket connection for user ${user_id}`);
+    ws.closedByUser = true;
 
     const closeSocketTimeout = setTimeout(() => {
-        ws.closedByUser = true;
         if (ws.__heartbeatInterval) clearInterval(ws.__heartbeatInterval);
         try { ws.close(); } catch { }
         delete userSockets[user_id];
@@ -3299,6 +3300,8 @@ const cancelOpenOrderWhichIsNotPlacedByKoshApp = async (userId) => {
 }
 
 
+
+
 module.exports = {
     angelOneWebsocketOrderStatus,
     handleCompletedOrder,
@@ -3314,5 +3317,7 @@ module.exports = {
     executeOrderReconciliation,
     cancelOpenOrderWhichIsNotPlacedByKoshApp,
     sendOrderNotification,
-    executeOrderForRealTrading
+    executeOrderForRealTrading,
+    cleanupUser,
+    scheduleReconnect
 }
