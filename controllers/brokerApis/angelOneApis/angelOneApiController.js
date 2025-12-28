@@ -1616,7 +1616,10 @@ const handleAngelOneOrderStatusWS = async (req, res) => {
   try {
     const { closeOrOpen, userId } = req.body;
     if (closeOrOpen == true) {
-      await angelOneWebsocketOrderStatus(userId);
+      const TradingService = require("../../../broker/tradingService");
+      const user = { userId: userId};
+      const traTradingService = await TradingService.create(user);
+      await traTradingService.webSocketOrderStatus(userId);
       res
         .status(200)
         .send({ message: "Open user socket connection successfull..." });
