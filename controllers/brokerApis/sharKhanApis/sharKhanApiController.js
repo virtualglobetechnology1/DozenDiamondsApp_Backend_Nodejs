@@ -343,7 +343,7 @@ async function getAxiosWrapper() {
     return wrapper;
 }
 
-
+//need more robust  detaiuled messages here  
 async function getSharekhanRequestToken({
     apiKey,
     loginId,
@@ -473,12 +473,13 @@ const sharekhanCustomerLogin = async (req, res, next) => {
     try {
         const userId = convertToUnits(req.params.id);
 
-        const { apiKey, totpSecret, loginId, password, secretKey, versionId, state } = req.body;
+        const { apiKey, totpSecret, loginId, password, secretKey } = req.body;
 
-        if (!apiKey || !totpSecret || !loginId || !password || !secretKey || !versionId || !state) {
+        if (!apiKey || !totpSecret || !loginId || !password || !secretKey ) {
             throw new BadRequestError("apiKey, totpSecret, loginId, password, secretKey, versionId, and state are required");
         }
-
+        const state = "12345"; 
+        const versionId = "1005";  
 
         //get requests token  
         const tokenData = await getSharekhanRequestToken({
