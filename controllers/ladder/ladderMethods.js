@@ -574,7 +574,7 @@ const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
         ladderId,
         jsonData,
         type,
-        1,
+        5,
         null,
         res
       );
