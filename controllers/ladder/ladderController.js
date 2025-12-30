@@ -3284,7 +3284,7 @@ const updateLadderStepSize = async (req, res) => {
             ladderDetails.lad_position_id,
             {},
             "Ladder Update",
-            1,
+            5,
             null,
             res
           );
@@ -3351,7 +3351,7 @@ const updateLadderStepSize = async (req, res) => {
           ladderDetails.lad_position_id,
           {},
           "Ladder Update",
-          1,
+          5,
           null,
           res
         );
@@ -3880,7 +3880,7 @@ const updateLadderTargetPrice = async (req, res) => {
       lad_id,
       jsonData,
       type,
-      1,
+      5,
       null,
       res
     );
@@ -4411,7 +4411,7 @@ const moveFundsToLadder = async (req, res) => {
           newLadderDetails.lad_id,
           {},
           "Ladder Update",
-          2,
+          5,
           null,
           res
         );
