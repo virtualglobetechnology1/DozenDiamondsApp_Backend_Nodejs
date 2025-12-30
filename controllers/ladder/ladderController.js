@@ -125,7 +125,6 @@ const {
 } = require("../reuse/reuseable2Methods");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_stock } = require("../../models/stock/stockModel");
-const { handleWebsocket } = require("../websocket/websocketController");
 const { dd_recent_run } = require("../../models/recentRun/recentRunModel");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const {
@@ -3915,6 +3914,7 @@ const updateLadderTargetPrice = async (req, res) => {
     let type = "Ladder Update";
     let jsonData = {};
     jsonData.new_target_price = convertToCurrency(lad_target_price);
+    jsonData.initial_purchase_price = convertToCurrency(ladderDetails.lad_initial_buy_price);
     await create_user_activity(
       `${ladderDetails.lad_ticker} ${ladderDetails.lad_name} Target Price Updated`,
       id,
