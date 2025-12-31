@@ -126,7 +126,7 @@ const spiltOrderCheckForEachPosition = async (userId, ladderList, position) => {
                         cashNeeded: diffOldAndNewCashNeeded,
                     }
 
-                    const updatedAccountValues = await updateAccountValues(userId, updatedPosition, accountUpdateObj);
+                    const updatedAccountValues = await updateAccountValues(userId, accountUpdateObj);
                     for (const newLadder of newLadderList) {
                         try {
                             await createBuySellOrder(newLadder)
@@ -153,6 +153,8 @@ const spiltOrderCheckForEachPosition = async (userId, ladderList, position) => {
 
 
     } catch (error) {
+        console.log("ERROR", error);
+
         throw error;
     }
 }
@@ -323,7 +325,7 @@ const createNewLadder = async (modifiedLadderValues, ladderDetails, splitRatioQt
             lad_cash_needed: modifiedLadderValues.cn,
             lad_initial_buy_price: modifiedLadderValues.P01,
             target_price_multiplier: modifiedLadderValues.k,
-            lad_current_quantity: modifiedLadderValues.q,
+            lad_current_quantity: modifiedLadderValues.qNew,
             lad_initial_buy_executed: ladderDetails.lad_initial_buy_executed,
             lad_unsold_stock_cash_gain: ladderDetails.lad_unsold_stock_cash_gain,
             lad_recent_trade_id: ladderDetails.lad_recent_trade_id,
@@ -416,7 +418,8 @@ const updatePosition = async (position, splitRatioQty, positionObj) => {
 
 const updateAccountValues = async (userId, accountObj) => {
     try {
-        const account = dd_user_account_details.findOne({ where: { account_user_id: userId, account_trading_mode: "REAL", isAccountDetailsDeleted: false }, raw: true })
+        const account = await dd_user_account_details.findOne({ where: { account_user_id: userId, account_trading_mode: "REAL", isAccountDetailsDeleted: false }, raw: true })
+
         const updateAccountObj = {}
         updateAccountObj.account_extra_cash_generated = convertToCurrency(account.account_extra_cash_generated) - convertToCurrency(accountObj.extraCash);
         updateAccountObj.account_extra_cash_left = updateAccountObj.account_extra_cash_generated - convertToCurrency(account.account_cash_withdrawn);

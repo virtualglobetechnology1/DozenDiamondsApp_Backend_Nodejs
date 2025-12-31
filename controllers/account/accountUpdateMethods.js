@@ -1,7 +1,9 @@
+const { Op } = require("sequelize");
 const BrokerageCalculator = require("../../broker/brokerageCalculation");
 const {
   dd_ladders_implementation,
 } = require("../../models/ladder/ladderModels");
+const { dd_orders } = require("../../models/order/orderModel");
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
@@ -145,9 +147,27 @@ const updateAccountCalculatedValuesParameters = async (orderDetails, unsoldStock
 const updateAccountUnallocatedAndLadderCashAllocated = async (orderObject, cashGain, cashNeeded, ladder) => {
   try {
     const accountDetails = await dd_user_account_details.findOne({ where: { account_user_id: orderObject.order_user_id, account_trading_mode: orderObject.order_trading_mode, isAccountDetailsDeleted: false }, raw: true });
+    let updateCashGain = cashGain;
     if (accountDetails != null) {
+      const partialBuyOrder = await dd_orders.findOne({
+        where: {
+          previous_ladder_order_id: null,
+          order_ladder_id: orderObject.order_ladder_id,
+          order_id: { [Op.ne]: orderObject.order_id },
+          order_type: "BUY",
+          order_status: "CANCELED",
+          isDeletedOrders: false,
+        },
+        raw: true
+      });
+
+      if (partialBuyOrder) {
+        if (convertToUnits(partialBuyOrder.order_closed_units) > 0) {
+          updateCashGain += convertToCurrency(partialBuyOrder.order_cash_gain);
+        }
+      }
       const updateData = {};
-      const newLadderCashUnAllocated = convertToCurrency((convertToCurrency(ladder.lad_cash_assigned) + convertToCurrency(cashGain) - convertToCurrency(cashNeeded)).toFixed(4));
+      const newLadderCashUnAllocated = convertToCurrency((convertToCurrency(ladder.lad_cash_assigned) + convertToCurrency(updateCashGain) - convertToCurrency(cashNeeded)).toFixed(4));
       const newLadderCashAllocated = convertToCurrency((convertToCurrency(ladder.lad_cash_assigned) - newLadderCashUnAllocated).toFixed(4));
       const oldLadderCashAllocated = convertToCurrency(ladder.lad_cash_allocated);
       const diffOldAndNewCashAllocated = oldLadderCashAllocated - newLadderCashAllocated;
