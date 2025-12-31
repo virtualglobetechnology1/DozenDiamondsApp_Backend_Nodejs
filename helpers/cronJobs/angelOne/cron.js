@@ -88,6 +88,12 @@ module.exports = {
         async () => { await verifyOrderCancelledByBroker(); },
         { timezone: "Asia/Kolkata" }
       );
+
+      node_cron.schedule(
+        "00 20 * * *",  // Runs every day at 8:00 PM IST
+        async () => { await verifyOrderCancelledByBroker(); },
+        { timezone: "Asia/Kolkata" }
+      );
     } catch (err) {
       console.log("err in cronSchedulerToPlaceOrder", err);
     }
