@@ -243,8 +243,8 @@ const mapSharekhanOrderToAngelOneDTO = (order) => {
         fillid: "",
         filltime: "",
         parentorderid: "",
-        uniqueorderid: order.exchOrderId,
-        exchangeorderid: order.exchOrderId,
+        uniqueorderid: order.orderId,
+        exchangeorderid: order.orderId,
     };
 };
 
