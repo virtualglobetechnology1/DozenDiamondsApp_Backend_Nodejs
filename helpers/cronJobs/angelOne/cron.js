@@ -70,7 +70,7 @@ module.exports = {
       node_cron.schedule(
         "*/15 * * * *",  // Runs every 15 minutes
         async () => {
-          await cancelOpenOrderWhichIsNotPlacedByKoshApp();
+          // await cancelOpenOrderWhichIsNotPlacedByKoshApp();
           await verifyOrderBookOfAllUser();
         },
       );
@@ -85,6 +85,12 @@ module.exports = {
 
       node_cron.schedule(
         "00 18 * * *",  // Runs every day at 6:00 PM IST
+        async () => { await verifyOrderCancelledByBroker(); },
+        { timezone: "Asia/Kolkata" }
+      );
+
+      node_cron.schedule(
+        "00 20 * * *",  // Runs every day at 8:00 PM IST
         async () => { await verifyOrderCancelledByBroker(); },
         { timezone: "Asia/Kolkata" }
       );
