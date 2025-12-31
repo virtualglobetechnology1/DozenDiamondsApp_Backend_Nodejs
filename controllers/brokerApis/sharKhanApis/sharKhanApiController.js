@@ -41,6 +41,7 @@ const { convertToUnits } = require("../../reuse/conversion");
 const { BadRequestError, successResponse } = require("../../errorhandler/responseHandler");
 const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
 const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
+const { create_user_activity } = require("../../activity/activityMethods");
 
 // const {
 //     errorResponse,
@@ -556,7 +557,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
             const broker = await dd_broker.create({
                 broker_name: "SHAREKHAN",
                 reg_id: userId,
-                broker_api_credentials: { apiKey, secretKey, versionId, customerId, password, totpSecret },
+                broker_api_credentials: { apiKey, secretKey, versionId, customerId, password, totpSecret, loginId, state },
                 broker_other_details: sessionData,
                 broker_warning_status: "ACTIVE",
             });
@@ -568,7 +569,7 @@ const sharekhanCustomerLogin = async (req, res, next) => {
         } else {
             await dd_broker.update(
                 {
-                    broker_api_credentials: { apiKey, secretKey, versionId, customerId, password, totpSecret },
+                    broker_api_credentials: { apiKey, secretKey, versionId, customerId, password, totpSecret, loginId, state },
                     broker_other_details: sessionData,
                     broker_warning_status: "ACTIVE",
                 },
@@ -1506,6 +1507,13 @@ async function sharekhanAutoLogin(creds) {
         state
     } = creds;
     console.log("recived cred as ", creds)
+    if (!state) {
+        state = "12345";
+    }
+    if (!versionId) {
+        versionId = "1005"
+    }
+
     // STEP 1 → request token
     const { requestToken } = await getSharekhanRequestToken({
         apiKey,
@@ -1517,6 +1525,7 @@ async function sharekhanAutoLogin(creds) {
     });
     console.log("recived cred as ", creds)
     console.log("recived ", requestToken)
+
 
     // STEP 2 → decode / decrypt
     let decoded =
@@ -1593,6 +1602,7 @@ const checkSharekhanLoginForUsers = async () => {
                             broker_other_details: {
                                 ...broker.broker_other_details,
                                 accessToken: session.accessToken,
+                                customerProfileData: session.profile,
                                 customerId: session.customerId,
                                // tokenGeneratedAt: session.tokenGeneratedAt
                             },
@@ -1606,6 +1616,16 @@ const checkSharekhanLoginForUsers = async () => {
                         }
                     );
 
+                    await create_user_activity(
+                        `ShareKhan autologin  successful for user: ${userId}`,
+                        userId,
+                        {},
+                        'Login',
+                        1,
+                        null,
+                        "res"
+                    );
+
                     console.log("Sharekhan auto-login success:", userId);
                     break;
 
@@ -1617,6 +1637,18 @@ const checkSharekhanLoginForUsers = async () => {
 
                     if (count === 2) {
                         // optional: email / alert
+
+                        try {
+                            const { sendAngelAutoLoginFailedEmail } = require("../angelOneApis/angelOneApiFailureEmail");
+                            await sendAngelAutoLoginFailedEmail({
+                                userId: broker.reg_id,
+                                reason: "Invalid token",
+                                moreDescriptive: `${err.message}`,
+                                time: new Date(),
+                            });
+                        } catch (error) {
+
+                        }
                         console.log("Final failure for user:", userId);
                     }
 

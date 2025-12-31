@@ -660,6 +660,33 @@ const generateThreadId = () => {
   return threadId;
 }
 
+const calculateParametersFromOrderTradeList = (orderTradeList, logic) => {
+  let totalValue = 0;
+  for (const orderTrade of orderTradeList) {
+    totalValue += logic(orderTrade);
+  }
+  return totalValue;
+}
+
+const calculateCashGainUsingTrade = (orderTrade) => {
+  const tradeExecutionPrice = convertToCurrency(convertToCurrency((orderTrade.fillprice)).toFixed(2));
+  const tradeExecutedUnits = convertToUnits(orderTrade.fillsize);
+  const sign = orderTrade.transactiontype === "BUY" ? -1 : 1;
+
+  const tradeValue = sign * tradeExecutionPrice * tradeExecutedUnits;
+  return convertToCurrency(tradeValue.toFixed(2)); // ✅ 6994.80
+
+}
+
+const calculateTotalExecutedUnitsUsingTrade = (orderTrade) => {
+  const sign = orderTrade.transactiontype === "BUY" ? 1 : -1;
+  return sign * convertToUnits(orderTrade.fillsize);
+}
+
+const calculateExecutionPrice = (cashGain, closedUnits, type) => {
+  return convertToCurrency((- cashGain / closedUnits).toFixed(5));
+}
+
 
 module.exports = {
   calculateCashGain,
@@ -677,5 +704,9 @@ module.exports = {
   calculateAddCashToLadderValues,
   calculateModifyTargetLadderValues,
   calculateWithdrawCashFromLadderValues,
-  generateThreadId
+  generateThreadId,
+  calculateParametersFromOrderTradeList,
+  calculateCashGainUsingTrade,
+  calculateTotalExecutedUnitsUsingTrade,
+  calculateExecutionPrice
 };
