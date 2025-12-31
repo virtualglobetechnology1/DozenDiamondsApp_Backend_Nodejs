@@ -70,7 +70,7 @@ module.exports = {
       node_cron.schedule(
         "*/15 * * * *",  // Runs every 15 minutes
         async () => {
-          await cancelOpenOrderWhichIsNotPlacedByKoshApp();
+          // await cancelOpenOrderWhichIsNotPlacedByKoshApp();
           await verifyOrderBookOfAllUser();
         },
       );
