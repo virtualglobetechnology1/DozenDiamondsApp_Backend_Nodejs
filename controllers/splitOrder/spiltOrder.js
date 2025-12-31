@@ -578,7 +578,7 @@ const createBuySellOrder = async (newLadder) => {
                 ladderDetails.lad_position_id,
                 {},
                 "Ladder Update",
-                1,
+                5,
                 null,
                 ""
             );
