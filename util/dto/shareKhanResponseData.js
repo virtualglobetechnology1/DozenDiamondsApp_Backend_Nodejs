@@ -209,10 +209,10 @@ const mapSharekhanOrderToAngelOneDTO = (order) => {
     const totalQty = Number(order.orderQty || 0);
 
     return {
-        variety: NORMAL,
+        variety: "NORMAL",
         ordertype: order.priceType?.toUpperCase() || LIMIT,
-        producttype: INTRADAY, // or DELIVERY based on your logic
-        duration: DAY,
+        producttype: "INTRADAY", // or DELIVERY based on your logic
+        duration: "DAY",
         price: String(order.orderPrice || "0"),
         triggerprice: "0",
         quantity: String(totalQty),
@@ -221,8 +221,8 @@ const mapSharekhanOrderToAngelOneDTO = (order) => {
         stoploss: "0",
         trailingstoploss: "0",
         tradingsymbol: `${order.tradingSymbol}-EQ`,
-        transactiontype: order.buySell === "B" ? BUY : SELL,
-        exchange: order.exchange === "NC" ? NSE : order.exchange,
+        transactiontype: order.buySell === "B" ? "BUY" : "SELL",
+        exchange: order.exchange === "NC" ? "NSE" : "BSE",
         symboltoken: order.scripCode || null,
         instrumenttype: "",
         strikeprice: "-1",
