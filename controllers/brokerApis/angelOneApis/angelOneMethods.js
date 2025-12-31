@@ -1056,7 +1056,19 @@ const verifyOrderCancelledByBroker = async () => {
                     const user = { broker: "AngelOne", userId: user_id }
                     const traTradingService = await TradingService.create(user);
                     const orderBook = await traTradingService.getOrderBook(user_id);
-                    if (!orderBook?.data || !Array.isArray(orderBook.data)) continue;
+                    if (!orderBook?.data || !Array.isArray(orderBook.data)) {
+                        await create_user_activity(
+                            `${orderBook}`,
+                            user_id,
+                            null,
+                            {},
+                            "Calculate Details",
+                            2,
+                            null,
+                            "res"
+                        );
+                        continue;
+                    }
 
                     const cancelledSet = new Set();
                     const executedSet = new Set();
@@ -1086,6 +1098,15 @@ const verifyOrderCancelledByBroker = async () => {
                     }
                 }
             } catch (error) {
+                await create_user_activity(
+                    `Error occurred while cancel order at 6:00 pm : ${user_id}`,
+                    user_id,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
                 console.log("error in verifyOrderCancelledByBroker", error)
             }
         }
@@ -1096,11 +1117,24 @@ const verifyOrderCancelledByBroker = async () => {
 }
 
 const handleExecutionOrderForGoingToCancelOrder = async (order) => {
-    const { executeOrderForRealTrading } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
-    const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { raw: true })
-    const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
-    await handleCorrespondingOrderCancelStateForExecutedOrder(order);
-    await executeOrderForRealTrading(order, isInitialBuyExecuted, "", order.order_user_id, order.order_trading_mode);
+    try {
+        const { executeOrderForRealTrading } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
+        const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { raw: true })
+        const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
+        await handleCorrespondingOrderCancelStateForExecutedOrder(order);
+        await executeOrderForRealTrading(order, isInitialBuyExecuted, "", order.order_user_id, order.order_trading_mode);
+    } catch (error) {
+        await create_user_activity(
+            `Error occurred while executing order at 6:00 pm : ${order.order_user_id}`,
+            order.order_user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
+    }
+
 }
 
 const handleCorrespondingOrderCancelStateForExecutedOrder = async (order) => {
