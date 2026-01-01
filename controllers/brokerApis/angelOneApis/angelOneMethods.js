@@ -1526,8 +1526,9 @@ const checkAngelOneLoginForUsers = async () => {
                         await create_user_activity(
                             `Angelone autologin  successful for user: ${userId}`,
                             userId,
+                            null,
                             {},
-                            'Login',
+                            "Login",
                             1,
                             null,
                             "res"
