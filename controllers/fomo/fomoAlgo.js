@@ -115,6 +115,9 @@ const fomoInitialBuyCash = async (order, res) => {
           throw error;
         }
 
+        if (result.initialOrderExecuted == true) {
+          return;
+        }
 
         if (order.order_trading_mode != "REAL") {
           await cancelSimulatedOrder(order.order_id, res);
@@ -333,6 +336,12 @@ const fomoInitialBuyCashAlgo = async (
     const S = convertToCurrency(ladderParameters.lad_step_size);
 
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
+    if (orderDetails.order_status == "CLOSED") {
+      return {
+        initialOrderExecuted: true
+      }
+    }
+
     const user = { userId: orderDetails.order_user_id };
 
     if (orderDetails.order_trading_mode == "REAL") {
@@ -355,6 +364,13 @@ const fomoInitialBuyCashAlgo = async (
             );
           }
         }
+        else {
+          if (brokerOrderDetails?.status == "complete" || brokerOrderDetails?.orderstatus == "complete") {
+            return {
+              initialOrderExecuted: true
+            }
+          }
+        }
 
         const cancelOrderDetails = await traTradingService.getOrderDetails(orderDetails);
         if (cancelOrderDetails?.status == "cancelled" || cancelOrderDetails?.orderstatus == "cancelled") {
@@ -364,6 +380,14 @@ const fomoInitialBuyCashAlgo = async (
             isPartiallyExecuted = true;
           }
         }
+        else {
+          if (cancelOrderDetails?.status == "complete" || cancelOrderDetails?.orderstatus == "complete") {
+            return {
+              initialOrderExecuted: true
+            }
+          }
+        }
+
       } catch (error) {
         await create_user_activity(
           `Error occurred while cancelling fomo order: ${orderDetails.order_user_id}`,
@@ -402,6 +426,8 @@ const fomoInitialBuyCashAlgo = async (
       returnObject.buyQuantity = i;
       returnObject.newInitialBuyPrice = P01;
       returnObject.isPartiallyExecuted = isPartiallyExecuted;
+      returnObject.initialOrderExecuted = false;
+
     } else {
       const traTradingService = await TradingService.create(user);
       const tradeBook = await traTradingService.getTradeBook(orderDetails.order_id);
@@ -461,6 +487,7 @@ const fomoInitialBuyCashAlgo = async (
       returnObject.buyQuantity = _x2;
       returnObject.newInitialBuyPrice = P2;
       returnObject.isPartiallyExecuted = isPartiallyExecuted;
+      returnObject.initialOrderExecuted = false;
     }
 
     return returnObject;
