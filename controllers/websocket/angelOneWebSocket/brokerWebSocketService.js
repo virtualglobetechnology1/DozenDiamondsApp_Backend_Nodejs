@@ -16,6 +16,7 @@ const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtreme
 const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
 const { create_user_activity } = require('../../activity/activityMethods');
 const { addOrderInRedisOrderBook, removeOrderFromRedisOrderBook } = require('../../order/orderBookRedis');
+const { dd_registrations } = require('../../../util/associations');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
@@ -90,6 +91,14 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                     createOrderList.push(orderDetails);
                     const { sendOrderNotification } = require('./brokerWebSocketController');
                     await sendOrderNotification(orderObject, orderObject.order_user_id, "Order Created");
+                    if (isInitialBuy == true) {
+                        console.log("Adding order to queue for processing...");
+                        // await orderQueue.add(orderObject, { delay: 120000 });
+                        await orderQueue.add(orderObject, {
+                            delay: 1000 * 60 * FOMO_TIME_IN_MINUTES, // 5 min
+                            removeOnComplete: true,
+                        }); // 5 min delay
+                    }
                 } else if (placeOrderDetails.status == "rejected") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
@@ -98,22 +107,24 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                         createOrderList.push(orderDetails);
                     } else {
                         await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
+                        await sendOrderFailureMail(orderObject);
                         throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
                     }
                 }
+                else {
+                    if (response?.data?.uniqueorderid) {
+                        await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { broker_uid: response.data.uniqueorderid } });
+                    }
+                    await sendOrderFailureMail(orderObject);
+                }
             } else {
+                if (response?.data?.uniqueorderid) {
+                    await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { broker_uid: response.data.uniqueorderid } });
+                }
+                await sendOrderFailureMail(orderObject);
                 console.log("Error in createRealTradingOrder_____", response);
                 handleAngelOneErrorStatus(response);
                 // throw new InternalServerError(response.message, response.errorcode);
-            }
-
-            if (isInitialBuy == true) {
-                console.log("Adding order to queue for processing...");
-                // await orderQueue.add(orderObject, { delay: 120000 });
-                await orderQueue.add(orderObject, {
-                    delay: 1000 * 60 * FOMO_TIME_IN_MINUTES, // 5 min
-                    removeOnComplete: true,
-                }); // 5 min delay
             }
 
             await updateCountFieldsInAccountTbl(
@@ -134,7 +145,32 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
     }
 };
 
-
+const sendOrderFailureMail = async (orderObject) => {
+    try {
+        const { sendOrderCreationFailedEmail } = require('../../brokerApis/angelOneApis/angelOneApiFailureEmail');
+        const userDetails = await dd_registrations.findByPk(orderObject.order_user_id, { raw: true })
+        await sendOrderCreationFailedEmail({
+            userId: orderObject.order_user_id,
+            userName: userDetails.reg_username,
+            ladderId: orderObject.order_ladder_id,
+            stockName: orderObject.order_stock_name,
+            exchange: orderObject.order_exchange,
+            orderType: orderObject.order_type,
+            time: new Date(),
+        });
+    } catch (error) {
+        await create_user_activity(
+            `Error occurred while sending email for sendOrderFailureMail: ${orderObject.order_user_id}`,
+            orderObject.order_user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
+        console.log("Error in sending email messages for sendOrderFailureMail");
+    }
+}
 
 const startAngelOneSmartAPIWebsocketStreaming2POINT0 = async (jwtToken, feedToken, bseSecurityCodeList, nseSecurityCodeList) => {
     try {
