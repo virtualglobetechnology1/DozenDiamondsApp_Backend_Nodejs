@@ -1615,6 +1615,8 @@ const checkSharekhanLoginForUsers = async () => {
                             }
                         }
                     );
+                    const { shareKhanWebsocketOrderStatus } = require("../../websocket/shareKhanWebsocket/brokerWebSocketController");
+                    await shareKhanWebsocketOrderStatus(userId);
 
                     await create_user_activity(
                         `ShareKhan autologin  successful for user: ${userId}`,
