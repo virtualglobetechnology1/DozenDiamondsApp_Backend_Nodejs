@@ -93,6 +93,7 @@ const {
 } = require("../websocket/angelOneWebSocket/brokerWebSocketService.js");
 const { cashHoldingOrder } = require("./cashNeededholding.js");
 const { setAddCashValue, getAddCashValue, deleteAddCashValue, getWithdrawCashValue, deleteWithdrawCashValue, setWithdrawCashValue } = require("../../checkQueue.js");
+const { Stm } = require("../../util/strategies/Stm.js");
 
 const modifyLadder = async (ladderId, ladderUserId, ladderObject, res) => {
   try {
@@ -500,7 +501,8 @@ const executePartialBuyOrder = async (
     });
 
     const p = currentPrice;
-    const calculatedAddCashValues = calculateAddCashToLadderValues(cashAdded, p, ladderDetails);
+    const stm = new Stm();
+    const calculatedAddCashValues = stm.calculateAddCashToLadderValues(cashAdded, p, ladderDetails);
     console.log("calculatedAddCashValues", calculatedAddCashValues);
 
     if (ladderDetails.lad_initial_buy_executed != 1) {
