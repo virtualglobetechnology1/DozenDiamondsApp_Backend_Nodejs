@@ -164,7 +164,8 @@ const executePartialSellOrder = async (
     });
 
     const p = convertToCurrency(currentPrice);
-    const calculatedWithdrawCashValues = calculateWithdrawCashFromLadderValues(convertToCurrency(cashWithdrawn), p, ladderDetails);
+    const stm = new Stm();
+    const calculatedWithdrawCashValues = stm.calculateWithdrawCashFromLadderValues(convertToCurrency(cashWithdrawn), p, ladderDetails);
     console.log("calculatedWithdrawCashValues", calculatedWithdrawCashValues);
 
     if (ladderDetails.lad_initial_buy_executed != 1) {
