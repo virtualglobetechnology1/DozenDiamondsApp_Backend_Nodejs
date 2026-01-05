@@ -2561,12 +2561,6 @@ const updateLadderOrderSize = async (req, res) => {
     } = req.body;
     const { userId } = req;
     const id = userId;
-    const ladderObject = {
-      lad_step_size: lad_step_size,
-      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
-      lad_num_of_steps_above: lad_num_of_steps_above,
-      lad_num_of_steps_below: lad_num_of_steps_below,
-    };
 
     const ladder = await dd_ladders_implementation.findOne({
       where: {
@@ -2602,20 +2596,29 @@ const updateLadderOrderSize = async (req, res) => {
       }
     }
 
-    const p = ladder.lad_initial_buy_executed ? convertToCurrency(ladder.lad_last_trade_order_price) : convertToCurrency(ladder.lad_initial_buy_price);
-    const t = convertToCurrency(ladder.lad_target_price);
-    const d = convertToUnits(lad_default_buy_sell_quantity);
-    const s = convertToCurrency(lad_step_size);
-    const nb = convertToCurrency(p) / convertToCurrency(s);
-    const newT = t;
+    const ladderObject = {
+      lad_step_size: lad_step_size,
+      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
+      lad_num_of_steps_above: lad_num_of_steps_above,
+      lad_num_of_steps_below: lad_num_of_steps_below,
+    };
+
+    const stm = new Stm();
+    const calculatedValues = stm.modifyOrderSize(ladder, lad_default_buy_sell_quantity);
+    const p = convertToCurrency(calculatedValues.newInitialBuyPrice);
+    const d = convertToUnits(calculatedValues.newOrderSize);
+    const s = convertToCurrency(calculatedValues.newStepSize);
+    const nb = calculatedValues.newNumberOfStepsBelow;
+    const newT = convertToCurrency(ladder.lad_target_price);
     const k = convertToCurrency(newT) / convertToCurrency(p);
+    const fstb = calculatedValues.newFutureStockToBuy;
 
-    const app = p / 2;
-    const fstb = nb * d;
-
-    const cashNeededForCurrentOrder = app * fstb;
+    const cashNeededForCurrentOrder = calculatedValues.newCashNeeded;
     ladderObject.lad_cash_needed = cashNeededForCurrentOrder;
     ladderObject.future_stock_to_buy = fstb;
+    ladderObject.lad_step_size = s;
+    ladderObject.lad_num_of_steps_above = calculatedValues.newNumberOfStepsAbove;
+    ladderObject.lad_num_of_steps_below = calculatedValues.newNumberOfStepsBelow;
 
     const previousCashNeeded = convertToCurrency(ladder.lad_cash_needed);
     const differenceInPrevAndCurrentCashNeededOfALadder = cashNeededForCurrentOrder - previousCashNeeded;
