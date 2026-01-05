@@ -533,7 +533,6 @@ const calculateAddCashToLadderValues = (ca, p, ladder, executionPrice) => {
   const s = convertToCurrency(ladder.lad_step_size);
   const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
   const q = convertToUnits(ladder.lad_current_quantity);
-  const i = convertToUnits(ladder.lad_initial_buy_quantity);
   const x = (ca / p) * (2 * t - 2 * p) / (2 * t - p);
   const newX = Math.floor(x);
   const r = d / s;
@@ -573,7 +572,6 @@ const calculateWithdrawCashFromLadderValues = (ca, p, ladder, executionPrice) =>
   const s = convertToCurrency(ladder.lad_step_size);
   const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
   const q = convertToUnits(ladder.lad_current_quantity);
-  const i = convertToUnits(ladder.lad_initial_buy_quantity);
   p = convertToCurrency(p);
   const x = (ca / p) * (2 * t - 2 * p) / (2 * t - p);
   const newX = Math.floor(x);
