@@ -150,6 +150,7 @@ const { addOrderToGradedLogicQueue } = require("../gradedLogic/gradedLogicAlgo")
 const { getLatestStockPrice, getUserSimulatedPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods");
 const { realtimeStockQueue, setModifyTargetValue } = require("../../checkQueue");
 const { razorpayTransaction } = require("../../models/subscription/razorPayTransaction");
+const { Stm } = require("../../util/strategies/Stm");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -2991,13 +2992,6 @@ const updateLadderStepSize = async (req, res) => {
     } = req.body;
     const { id } = req.params;
 
-    const ladderObject = {
-      lad_step_size: convertToCurrency(lad_step_size),
-      lad_num_of_steps_above: lad_num_of_steps_above,
-      lad_num_of_steps_below: lad_num_of_steps_below,
-      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
-    };
-
     const ladder = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
@@ -3032,27 +3026,32 @@ const updateLadderStepSize = async (req, res) => {
       }
     }
 
-    const p = ladder.lad_initial_buy_executed ? convertToCurrency(ladder.lad_last_trade_order_price) : convertToCurrency(ladder.lad_initial_buy_price);
-    const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
-    const s = convertToCurrency(ladder.lad_step_size);
-    const t = convertToCurrency(ladder.lad_target_price);
-    const Na = (t - p) / s;
-    // const d = convertToUnits(lad_default_buy_sell_quantity);
-    // const s = convertToCurrency(lad_step_size);
-    const newD = convertToUnits(lad_default_buy_sell_quantity)
-    const newNa = Na * d / newD;
-    const newS = ladderObject.lad_step_size;
-    const newNb = p / newS;
-    const newT = t;
-    const app = p / 2;
-    const fstb = newD * newNb;
-    const CN = app * fstb;
+    const ladderObject = {
+      lad_step_size: convertToCurrency(lad_step_size),
+      lad_num_of_steps_above: lad_num_of_steps_above,
+      lad_num_of_steps_below: lad_num_of_steps_below,
+      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
+    };
+
+    const stm = new Stm();
+    const calculatedValues = stm.modifyStepSize(ladder, convertToCurrency(lad_step_size))
+    const p = convertToCurrency(calculatedValues.newInitialBuyPrice);
+    const newD = convertToUnits(calculatedValues.newOrderSize)
+    const newNa = calculatedValues.newNumberOfStepsAbove;
+    const newS = convertToCurrency(calculatedValues.newStepSize);
+    const newT = convertToCurrency(ladder.lad_target_price);
+    const fstb = calculatedValues.newFutureStockToBuy;
+    const CN = calculatedValues.newCashNeeded;
     const k = convertToCurrency(newT) / convertToCurrency(p);
-    const nb = p / s;
+    const nb = calculatedValues.newNumberOfStepsBelow;
 
     const cashNeededForCurrentOrder = CN;
     ladderObject.lad_cash_needed = cashNeededForCurrentOrder;
     ladderObject.future_stock_to_buy = fstb;
+    ladderObject.lad_default_buy_sell_quantity = newD;
+    ladderObject.lad_step_size = newS;
+    ladderObject.lad_num_of_steps_above = calculatedValues.newNumberOfStepsAbove;
+    ladderObject.lad_num_of_steps_below = calculatedValues.newNumberOfStepsBelow;
 
     const previousCashNeeded = convertToCurrency(ladder.lad_cash_needed);
     const differenceInPrevAndCurrentCashNeededOfALadder = cashNeededForCurrentOrder - previousCashNeeded;
@@ -3083,7 +3082,7 @@ const updateLadderStepSize = async (req, res) => {
       "lad_realized_profit": ladder.lad_realized_profit,
       "lad_initial_buy_quantity": convertToUnits(ladder.lad_current_quantity),
       "lad_default_buy_sell_quantity": convertToUnits(newD),
-      "lad_target_price": convertToCurrency(newT),
+      "lad_target_price": convertToCurrency(ladder.lad_target_price),
       "lad_minimum_price": 0,
       "lad_num_of_steps_above": newNa,
       "lad_num_of_steps_below": nb,
@@ -3208,14 +3207,14 @@ const updateLadderStepSize = async (req, res) => {
       const sellOrderData = {
         ...orderBaseData,
         order_type: "SELL",
-        order_units: -ladderDefaultBuySellQty,
+        order_units: -newD,
         order_open_price:
           convertToCurrency(p) + convertToCurrency(ladderStepSize),
       };
       const buyOrderData = {
         ...orderBaseData,
         order_type: "BUY",
-        order_units: ladderDefaultBuySellQty,
+        order_units: newD,
         order_open_price:
           convertToCurrency(p) - convertToCurrency(ladderStepSize),
       };
