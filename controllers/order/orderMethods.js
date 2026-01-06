@@ -6376,14 +6376,14 @@ const executeOrderForFomoBuySellOrder = async (
       const addCashKey = `addCash-${orderObject.order_ladder_id}`;
       const value = await getAddCashValue(addCashKey);
       await deleteAddCashValue(addCashKey);
-
-      const calculatedAddCashValues = calculateAddCashToLadderValues(convertToCurrency(value.cashAdded), orderObject.order_open_price, oldLadderDetails, convertToCurrency(brokerOrderDetails.executedPrice));
+      const stm = new Stm();
+      const calculatedAddCashValues = stm.calculateAddCashToLadderValues(convertToCurrency(value.cashAdded), orderObject.order_open_price, oldLadderDetails, convertToCurrency(brokerOrderDetails.executedPrice));
       const actualCashAdded = convertToCurrency(value.cashAdded) - convertToCurrency(calculatedAddCashValues.cashToBeReturned);
       
       calculatedAddCashValues.newCashAllocated = actualCashAdded + convertToCurrency(oldLadderDetails.lad_cash_allocated)
       calculatedAddCashValues.k = convertToCurrency(calculatedAddCashValues.newTargetPrice) / convertToCurrency(calculatedAddCashValues.newInitialBuyPrice);
       calculatedAddCashValues.na = convertToCurrency(calculatedAddCashValues.newNumberOfStepsAbove);
-      calculatedAddCashValues.nb = convertToCurrency(orderObject.order_open_price) / convertToCurrency(oldLadderDetails.lad_step_size);
+      calculatedAddCashValues.nb = convertToCurrency(calculatedAddCashValues.newNumberOfStepsBelow);
 
       const ladderDetails = await updateLadderDetailsForAddCashOrWithdrawCash(calculatedAddCashValues, oldLadderDetails);
 
@@ -6744,15 +6744,15 @@ const executeOrderForFomoBuySellOrder = async (
       const withdrawCashKey = `withdrawCash-${orderObject.order_ladder_id}`;
       const value = await getWithdrawCashValue(withdrawCashKey);
       await deleteWithdrawCashValue(withdrawCashKey);
-
-      const calculatedWithdrawCashValues = calculateWithdrawCashFromLadderValues(convertToCurrency(value.cashWithdraw), orderObject.order_open_price, oldLadderDetails, brokerOrderDetails.executedPrice);
+      const stm = new Stm();
+      const calculatedWithdrawCashValues = stm.calculateWithdrawCashFromLadderValues(convertToCurrency(value.cashWithdraw), orderObject.order_open_price, oldLadderDetails, brokerOrderDetails.executedPrice);
 
       const actualCashWithDrawn = convertToCurrency(value.cashWithdraw) - convertToCurrency(calculatedWithdrawCashValues.cashToBeReturned);
       
       calculatedWithdrawCashValues.newCashAllocated = actualCashWithDrawn + convertToCurrency(oldLadderDetails.lad_cash_allocated)
       calculatedWithdrawCashValues.k = convertToCurrency(calculatedWithdrawCashValues.newTargetPrice) / convertToCurrency(calculatedWithdrawCashValues.newInitialBuyPrice);
       calculatedWithdrawCashValues.na = convertToCurrency(calculatedWithdrawCashValues.newNumberOfStepsAbove);
-      calculatedWithdrawCashValues.nb = convertToCurrency(orderObject.order_open_price) / convertToCurrency(oldLadderDetails.lad_step_size);
+      calculatedWithdrawCashValues.nb = convertToCurrency(calculatedWithdrawCashValues.newNumberOfStepsBelow);
 
       const ladderDetails = await updateLadderDetailsForAddCashOrWithdrawCash(calculatedWithdrawCashValues, oldLadderDetails);
 
