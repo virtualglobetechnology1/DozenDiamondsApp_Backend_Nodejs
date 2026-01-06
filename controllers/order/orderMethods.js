@@ -136,6 +136,7 @@ const {
 const { getLatestStockPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods.js");
 const { dd_brokerage_and_taxes } = require("../../models/brokerageAndTaxes/brokerageAndTaxes.js");
 const { validateRealTimePriceSocketForRealTrading } = require("../websocket/angelOneWebSocket/brokerWebSocketMethods.js");
+const { Stm } = require("../../util/strategies/Stm.js");
 
 
 function adjustOrderPrice(orderObject) {
@@ -5689,7 +5690,8 @@ const handleExecutionOfModifyTargetOrder = async (
 
       const value = await getModifyTargetValue(modifyTargetKey);
       await deleteModifyTargetValue(modifyTargetKey);
-      const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(convertToCurrency(value.modifyTargetPrice), orderObject.order_open_price, oldLadderDetails);
+      const stm = new Stm();
+      const calculatedModifiedTargetValues = stm.calculateModifyTargetLadderValues(convertToCurrency(value.modifyTargetPrice), orderObject.order_open_price, oldLadderDetails)
       ladderDetails = await updateLadderDetailsForModifyTarget(calculatedModifiedTargetValues, oldLadderDetails);
 
       await create_user_activity(
@@ -6041,7 +6043,8 @@ const handleExecutionOfModifyTargetOrder = async (
       const modifyTargetKey = `modifyTarget-${oldLadderDetails.lad_id}`;
       const value = await getModifyTargetValue(modifyTargetKey);
       await deleteModifyTargetValue(modifyTargetKey);
-      const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(convertToCurrency(value.modifyTargetPrice), orderObject.order_open_price, oldLadderDetails);
+      const stm = new Stm();
+      const calculatedModifiedTargetValues = stm.calculateModifyTargetLadderValues(convertToCurrency(value.modifyTargetPrice), orderObject.order_open_price, oldLadderDetails);
       ladderDetails = await updateLadderDetailsForModifyTarget(calculatedModifiedTargetValues, oldLadderDetails);
 
       await create_user_activity(
@@ -6054,8 +6057,6 @@ const handleExecutionOfModifyTargetOrder = async (
         null,
         res
       );
-
-      ladderDetails = await dd_ladders_implementation.findByPk(ladderDetails.lad_id, { raw: true })
 
       let cashGain = 0;
       if (orderObject.order_trading_mode == "REAL") {
