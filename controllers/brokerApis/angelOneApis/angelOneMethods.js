@@ -1522,12 +1522,15 @@ const checkAngelOneLoginForUsers = async () => {
                                 where: { reg_id: userId, broker_name: "AngelOne" },
                             }
                         );
-                        
+                        const { angelOneWebsocketOrderStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
+                        await angelOneWebsocketOrderStatus(userId);
+
                         await create_user_activity(
                             `Angelone autologin  successful for user: ${userId}`,
                             userId,
+                            null,
                             {},
-                            'Login',
+                            "Login",
                             1,
                             null,
                             "res"
