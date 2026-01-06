@@ -416,7 +416,7 @@ class Stm {
 
         const Q = Q1 + Q2;
         const i = Q;
-        const p = convertToCurrency(toLadder.lad_last_trade_order_price);
+        const p = toLadder?.lad_last_trade_order_price ? convertToCurrency(toLadder.lad_last_trade_order_price) : convertToCurrency(toLadder.lad_initial_buy_price);
         const d = Math.floor((Q / (t1 - p)) / s1);
         const Na = Q / d;
         const s = (t1 - p) / Na;

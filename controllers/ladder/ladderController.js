@@ -3987,26 +3987,19 @@ const moveFundsToLadder = async (req, res) => {
     }
 
     if (toLadderDetails && fromLadderDetails) {
-      const toLadderCashNeeded = toLadderDetails.lad_cash_needed;
-      const fromLadderCashNeeded = fromLadderDetails.lad_cash_needed;
-
-      const newInitialBuyQty =
-        convertToUnits(toLadderDetails.lad_initial_buy_quantity) +
-        convertToUnits(fromLadderDetails.lad_initial_buy_quantity);
+      const stm = new Stm();
+      const calculatedValues = stm.moveFundsToLadder(fromLadderDetails, toLadderDetails);
 
       const t = convertToCurrency(toLadderDetails.lad_target_price);
-      const Q = convertToUnits(toLadderDetails.lad_current_quantity) +
-        convertToUnits(fromLadderDetails.lad_current_quantity);
-      const p = convertToCurrency(toLadderDetails.lad_last_trade_order_price);
-      const P01 = convertToCurrency(toLadderDetails.lad_initial_buy_price);
+      const Q = convertToUnits(calculatedValues.newCurrentQuantity);
+      const p = convertToCurrency(calculatedValues.newInitialBuyPrice);
+      const d = convertToUnits(calculatedValues.newOrderSize);
 
-      const d = Math.floor((Q / (t - p)) * convertToCurrency(toLadderDetails.lad_step_size))
-      const Na = Q / d;
-      const s = (t - p) / Na;
-      const Nb = p / s;
-      const fstb = Nb * d;
-      const app = p / 2;
-      const cn = app * fstb;
+      const Na = convertToCurrency(calculatedValues.newNumberOfStepsAbove);
+      const s = convertToCurrency(calculatedValues.newStepSize);
+      const Nb = convertToCurrency(calculatedValues.newNumberOfStepsBelow);
+      const fstb = convertToCurrency(calculatedValues.newFutureStockToBuy);
+      const cn =convertToCurrency(calculatedValues.newCashNeeded);
 
       const newCashAllocated = convertToCurrency(toLadderDetails.lad_cash_allocated) + convertToCurrency(fromLadderDetails.lad_cash_allocated);
 
