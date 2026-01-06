@@ -3489,7 +3489,8 @@ const updateLadderTargetPrice = async (req, res) => {
 
     currentPrice = convertToCurrency(currentPrice);
     const currentTime = new Date();
-    const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(lad_target_price, currentPrice, ladderDetails);
+    const stm = new Stm();
+    const calculatedModifiedTargetValues = stm.calculateModifyTargetLadderValues(lad_target_price, currentPrice, ladderDetails)
 
     const createLadderObject = {
       "lad_ticker_id": ladderDetails.lad_ticker_id,
