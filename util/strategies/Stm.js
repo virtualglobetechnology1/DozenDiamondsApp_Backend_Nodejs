@@ -354,8 +354,8 @@ class Stm {
             newTargetPrice: mt,
             newInitialBuyPrice: P01,
             newFutureStockToBuy: fstb,
-            newNumberOfStepsAbove: newNb,
-            newNumberOfStepsBelow: na,
+            newNumberOfStepsAbove: na,
+            newNumberOfStepsBelow: newNb,
             k: k
         }
     }
