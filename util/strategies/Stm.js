@@ -364,7 +364,7 @@ class Stm {
         const i1 = convertToUnits(ladder1.lad_initial_buy_quantity);
         const T1 = convertToCurrency(ladder1.lad_target_price);
         const P01 = convertToCurrency(ladder1.lad_initial_buy_price);
-        const P1 = convertToCurrency(ladder1.lad_last_trade_price);
+        const P1 = convertToCurrency(ladder1.lad_last_trade_order_price);
         const Q1 = convertToCurrency(ladder1.lad_current_quantity);
         const r1 = i1 / (T1 - P01);
         const Na1 = convertToUnits(ladder1.lad_num_of_steps_above);
@@ -372,7 +372,7 @@ class Stm {
         const i2 = convertToUnits(ladder2.lad_initial_buy_quantity);
         const T2 = convertToCurrency(ladder2.lad_target_price);
         const P02 = convertToCurrency(ladder2.lad_initial_buy_price);
-        const P2 = convertToCurrency(ladder2.lad_last_trade_price);
+        const P2 = convertToCurrency(ladder2.lad_last_trade_order_price);
         const Q2 = convertToUnits(ladder2.lad_current_quantity);
         const r2 = i2 / (T2 - P02);
         const Na2 = convertToUnits(ladder2.lad_num_of_steps_above);
