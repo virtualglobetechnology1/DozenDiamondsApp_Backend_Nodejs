@@ -675,13 +675,16 @@ const getImplementedLadders = async (req, res) => {
 
     console.log("here is the final Data: ", finalData);
 
-    return successResponse(res, 200, "Ladder fetched successfully", {
+    return res.status(200).json({
+      status: true,
+      message: "Ladder fetched successfully",
       data: finalData,
       pagination: {
         has_more: hasMore,
         next_cursor: nextCursor,
       },
     });
+
   } catch (error) {
     console.log(error);
     const userId = convertToUnits(req.params.id);
