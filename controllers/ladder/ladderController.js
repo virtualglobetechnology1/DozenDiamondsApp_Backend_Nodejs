@@ -1259,10 +1259,10 @@ const updateLadderImplementationAllLadderStatus = async (req, res) => {
 const softDeleteLadderApi = async (req, res) => {
   try {
     const userId = req.userId;
-    const { lad_id, minimumLimitPrice, timeInMinutes } = req.body;
-
-    if (convertToUnits(timeInMinutes) < 1 || convertToUnits(timeInMinutes) > 30) {
-      throw new BadRequestError("Time in minutes must be greater than 1 minute & less than 30 minutes.")
+    let { lad_id, minimumLimitPrice, timeInMinutes } = req.body;
+    minimumLimitPrice = convertToCurrency(minimumLimitPrice);
+    if (convertToUnits(timeInMinutes) < 5 || convertToUnits(timeInMinutes) > 30) {
+      throw new BadRequestError("Time in minutes must be greater than 1 minute & less than 30 minutes.");
     }
     const ladderDetails = await dd_ladders_implementation.findOne({
       where: {
@@ -1284,9 +1284,14 @@ const softDeleteLadderApi = async (req, res) => {
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
-      price = ltp_data.ltp;
+      price = convertToCurrency(ltp_data.ltp);
     } else {
       price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, userId);
+      price = convertToCurrency(price);
+    }
+
+    if (minimumLimitPrice >= price) {
+      throw new BadRequestError("Minimum limit price must be less that current market price.");
     }
 
     const recentRun = await dd_recent_run.findOne({
