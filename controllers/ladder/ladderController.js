@@ -1957,6 +1957,16 @@ const mergeLadders = async (req, res) => {
         lad_id: ladder_ids,
       },
     });
+
+    const ladder1 = fetchLadders[0];
+    const ladder2 = fetchLadders[1];
+
+    const isInitialBuyExecutedOfLadder1 = ladder1?.lad_initial_buy_executed ? false : true;
+    const isInitialBuyExecutedOfLadder2 = ladder2?.lad_initial_buy_executed ? false : true;
+    if (isInitialBuyExecutedOfLadder1 && isInitialBuyExecutedOfLadder2) {
+      throw new BadRequestError("Merge ladder can not be possible, because initial buy order of one of the ladder is not executed");
+    }
+
     const totalCashGain =
       (Number(fetchLadders[0]?.lad_cash_gain) || 0) +
       (Number(fetchLadders[1]?.lad_cash_gain) || 0);
@@ -2003,44 +2013,19 @@ const mergeLadders = async (req, res) => {
       }
     }
 
-    const ladder1 = fetchLadders[0];
-    const ladder2 = fetchLadders[1];
+    const stm = new Stm();
+    const calculateValues = stm.mergeTwoLadder(ladder1, ladder2);
+ 
+    const P3 = convertToCurrency(calculateValues.newLastTradePrice);
+    const T3 = convertToCurrency(calculateValues.newTargetPrice);
+    const P03 = convertToCurrency(calculateValues.newInitialBuyPrice);
+    const Na3 = convertToCurrency(calculateValues.newNumberOfStepsAbove);
+    const D3 = convertToUnits(calculateValues.newOrderSize);
+    const S3 = convertToCurrency(calculateValues.newStepSize);
+    const nb3 = convertToCurrency(calculateValues.newNumberOfStepsBelow);
 
-    const isInitialBuyExecutedOfLadder1 = ladder1?.lad_initial_buy_executed ? false : true;
-    const isInitialBuyExecutedOfLadder2 = ladder2?.lad_initial_buy_executed ? false : true;
-    if (isInitialBuyExecutedOfLadder1 && isInitialBuyExecutedOfLadder2) {
-      throw new BadRequestError("Merge ladder can not be possible, because initial buy order of one of the ladder is not executed");
-    }
-
-    const r1 = convertToUnits(ladder1.lad_initial_buy_quantity) / (convertToCurrency(ladder1.lad_target_price) - convertToCurrency(ladder1.lad_initial_buy_price))
-    const r2 = convertToUnits(ladder2.lad_initial_buy_quantity) / (convertToCurrency(ladder2.lad_target_price) - convertToCurrency(ladder2.lad_initial_buy_price))
-    const r3 = r1 + r2;
-    const P1 = convertToCurrency(ladder1.lad_last_trade_price);
-    const P2 = convertToCurrency(ladder2.lad_last_trade_price);
-    const P3 = convertToCurrency((((P1 * r1) + (P2 * r2)) / (r1 + r2)).toFixed(2));
-    const i3 = convertToUnits(ladder1.lad_initial_buy_quantity) + convertToUnits(ladder2.lad_initial_buy_quantity);
-    const Q3 = convertToUnits(ladder1.lad_current_quantity) + convertToUnits(ladder2.lad_current_quantity);
-    const T3 = P3 + (convertToUnits(Q3) / r3);
-    const P03 = T3 - (convertToUnits(i3) / r3);
-    const Na3 = (convertToCurrency(ladder1.lad_num_of_steps_above) + convertToCurrency(ladder2.lad_num_of_steps_above)) / 2;
-    const D3 = Math.round(i3 / Na3)
-    const S3 = D3 / r3;
-    const nb3 = P3 / S3;
-
-    console.log("P1__________", P1)
-    console.log("P2__________", P2)
-    console.log("P3__________", P3)
-    console.log("i3__________", i3)
-    console.log("Q3__________", Q3)
-    console.log("T3__________", T3)
-    console.log("P03__________", P03)
-    console.log("Na3__________", Na3)
-    console.log("D3__________", D3)
-    console.log("S3__________", S3)
-
-    const averagePurchasePrice = P3 / 2;
-    const newCurrentFutureStockToBuy = (nb3 * D3);
-    const cashNeededForCurrentOrder = newCurrentFutureStockToBuy * averagePurchasePrice;
+    const newCurrentFutureStockToBuy = convertToCurrency(calculateValues.newFutureStockToBuy);
+    const cashNeededForCurrentOrder = convertToCurrency(calculateValues.newCashNeeded);
 
     const oldCashNeededSum = convertToCurrency(ladder1.lad_cash_needed) + convertToCurrency(ladder2.lad_cash_needed);
     const differenceInPrevAndCurrentCashNeededOfALadder = cashNeededForCurrentOrder - oldCashNeededSum;
@@ -2056,6 +2041,7 @@ const mergeLadders = async (req, res) => {
     merge_ladder_data.lad_default_buy_sell_quantity = D3
     merge_ladder_data.lad_step_size = S3;
     merge_ladder_data.lad_num_of_steps_below = nb3;
+    merge_ladder_data.lad_num_of_steps_above = Na3;
     merge_ladder_data.lad_name = newLadderName;
     merge_ladder_data.lad_cash_needed = cashNeededForCurrentOrder;
     merge_ladder_data.lad_cash_gain = totalCashGain;
