@@ -129,93 +129,125 @@ const ZERODHA_HEADER = (api_key, access_token) => {
     }
 }
 
+
+
 const zerodhaPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
-        console.log("orderObject__", orderObject, placeOrderObject);
-        const requiredFields = ["tradingsymbol", "exchange", "transaction_type", "order_type", "quantity", "user_id", "Price", "trigger_price", "product", "disclosed_quantity", "validity"]
+        console.log("Zerodha Place Input:", placeOrderObject, "\nOrder DB Object:", orderObject);
 
-        const orderFields = Object.keys(placeOrderObject);
+        /* 1. Validate broker account */
+        const broker = await dd_broker.findOne({
+            where: {
+                reg_id: orderObject.order_user_id,
+                broker_name: "Zerodha"
+            },
+            raw: true
+        }); 
 
-        const variety = "regular";
-        const isValidated = requiredFields.every(order => orderFields.includes(order));
+        if (!broker) {
+            throw new NotFoundError("Zerodha account not found.");
+        }
+
+        /* 2. Required fields validation */
+        const requiredFields = [
+            "tradingsymbol",
+            "exchange",
+            "transaction_type",
+            "order_type",
+            "quantity",
+            "product",
+            "validity"
+        ];
+
+        const payloadKeys = Object.keys(placeOrderObject);
+        const isValidated = requiredFields.every(f => payloadKeys.includes(f));
 
         if (!isValidated) {
             throw new BadRequestError(
-                "Missing required parameters: transactiontype, ordertype, quantity, or tradingsymbol"
+                `Missing required parameters: ${requiredFields.join(", ")}`
             );
         }
 
-        const { tradingsymbol, exchange, transaction_type, order_type, quantity, user_id, Price, trigger_price, disclosed_quantity, validity, product } = placeOrderObject;
+        /* 3. Extract fields */
+        const {
+            tradingsymbol,
+            exchange,
+            transaction_type,
+            order_type,
+            quantity,
+            product,
+            price,
+            trigger_price,
+            disclosed_quantity,
+            validity
+        } = placeOrderObject;
 
-        const remoteOrderId = uid.rnd();
-        
-        
+        /* 4. Generate remote order id */
+        const remoteOrderId = crypto.randomUUID();
+
+        /* 5. Prepare Zerodha payload */
         const payload = {
-            tradingsymbol: tradingsymbol,
-            exchange: exchange,
-            transaction_type: transaction_type,
-            order_type: order_type,
-            quantity: quantity,
-            product: product,
-            price: Price,
-            trigger_price: trigger_price,
-            disclosed_quantity: disclosed_quantity,
-            validity: validity,
-            tag: remoteOrderId,
+            tradingsymbol,
+            exchange,
+            transaction_type,
+            order_type,
+            quantity,
+            product,
+            price: price || 0,
+            trigger_price: trigger_price || 0,
+            disclosed_quantity: disclosed_quantity || 0,
+            validity,
+            tag: remoteOrderId
+        };
+
+        console.log("Zerodha PLACE Payload:", payload);
+
+        /* 6. Get Kite instance */
+        const kc = await getKiteInstance(orderObject.order_user_id);
+
+        /* 7. Place order */
+        const response = await kc.placeOrder("regular", payload);
+
+        console.log("Zerodha PLACE Response:", response);
+
+        if (!response?.order_id) {
+            throw new BadRequestError("Zerodha order placement failed.");
         }
-        console.log(placeOrderObject,payload, "placeOrderObject")
 
-        const kc = await getKiteInstance(user_id);
+        /* 8. Save order in DB */
+        orderObject.broker_order_id = response.order_id;
+        orderObject.broker_uid = response.order_id;
+        orderObject.remote_order_id = remoteOrderId;
 
-        const response = await kc.placeOrder("amo", payload);
+        const order = await dd_orders.create(orderObject);
 
-        console.log("Order Response156: ", response);
+        /* 9. Set original order id */
+        if (!orderObject.order_original_id) {
+            await dd_orders.update(
+                { order_original_id: order.order_id },
+                { where: { order_id: order.order_id } }
+            );
+        }
 
-
-
-        const allOrders = await kc.getOrders()
-        const orderStatus = allOrders.find(o => o.order_id === response.order_id)
-        console.log("orderStatus176", orderStatus, orderStatus.status)
         return {
-            ...response,
-            remoteOrderId: remoteOrderId,
-            status:orderStatus.status
-        }
-
-        // if (orderStatus.status == "COMPLETE") {
-        //     const ladderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id)
-        //     const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
-        //     await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode)
-        // } else {
-        //     console.log("Order not executed, pushing to Redis...");
-
-        //     // const orderBook = "orderbook";
-        //     // const stockName = tradingsymbol;
-        //     // const upperCaseOrderType = transaction_type.toUpperCase();
-
-        //     // const orderKey = `${orderBook}:${stockName}:${exchange}:${upperCaseOrderType}`;
-        //     // const twoDigitPrice = convertToCurrency(parseFloat(Price).toFixed(2));
-
-        //     // const redisOutput = await redis.zadd(
-        //     //     orderKey,
-        //     //     twoDigitPrice,
-        //     //     order.order_id
-        //     // );
-
-        //     // console.log("Pushed to Redis:", redisOutput, orderKey);
-        //     return {
-        //         ...response,
-        //         remoteOrderId: remoteOrderId,
-        //         status: "PENDING"
-        //     };
-        // }
-
-
+            success: true,
+            message: "Zerodha Order Placed Successfully",
+            remoteOrderId,
+            brokerOrderId: response.order_id,
+            brokerResponse: response
+        };
 
     } catch (error) {
+        console.error("ZERODHA PLACE ORDER ERROR:", error?.message);
         throw error;
     }
-}
+};
+
+
+
+
+
+
 
 const zerodhaModifyOrder = async (modifyOrderObject, orderObject) => {
     try {
@@ -286,7 +318,10 @@ const zerodhaGetFundsAndMargin = async (userID) => {
         const kc = await getKiteInstance(userID);
         const response = await kc.getMargins();
         console.log("Zerodha Funds and Margin Response: ", response);
-        return response;
+        return {
+            ...response,
+            status: true
+        };
     } catch (error) {
         throw error;
     }

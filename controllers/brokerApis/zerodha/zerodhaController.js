@@ -1,7 +1,8 @@
 const { errorResponse, successResponse } = require("../../errorhandler/responseHandler");
 const { saveCredsToDB, generateLoginUrl, generateAccessToken, } = require("./zerodhaMethod");
 
-
+const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
+const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
 
 const { KiteConnect } = require("kiteconnect");
 // const { errorResponse } = require("../../errorhandler/responseHandler");
@@ -68,6 +69,47 @@ const zerodhaCustomerLogin = async (req, res) => {
             { broker_id },
             { where: { reg_id: userId } }
         );
+        
+
+        const cashInfo = await kc.getMargins();
+
+        console.log("balance from  zerodha ", cashInfo);
+
+
+        const currentCashBalance = cashInfo.equity?.available?.cash || 0 
+
+
+
+        if (cashInfo !== undefined) {
+            const recentRun = await dd_recent_run.findOne({
+                where: { user_id: userId, trading_mode: "REAL" },
+                raw: true,
+            });
+
+            const accountExists = await dd_user_account_details.findOne({
+                where: {
+                    account_user_id: userId,
+                    account_trading_mode: "REAL",
+                    isAccountDetailsDeleted: 0,
+                },
+                raw: true,
+            });
+
+            if (!accountExists) {
+                await dd_user_account_details.create({
+                    account_user_id: userId,
+                    account_funds_in_play: currentCashBalance,
+                    account_cash_left: currentCashBalance,
+                    account_cash_deposit: currentCashBalance,
+                    account_unallocated_cash: currentCashBalance,
+                    account_cash_for_new_ladders: currentCashBalance,
+                    account_trading_mode: "REAL",
+                    recent_run: recentRun?.recent_run_id,
+                });
+            }
+        }
+
+        // .available.cash
 
         // Step 6: Response
         // return res.status(200).json({
@@ -77,7 +119,7 @@ const zerodhaCustomerLogin = async (req, res) => {
         //     access_token: session.access_token,
         //     public_token: session.public_token
         // });
-       return successResponse(res, 200, "Success", { broker_name: "AngelOne" })
+       return successResponse(res, 200, "Success", { broker_name:"Zerodha" })
 
     } catch (error) {
         console.log("Error in login:", error);
