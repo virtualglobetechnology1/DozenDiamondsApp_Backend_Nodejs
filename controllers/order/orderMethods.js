@@ -3595,6 +3595,7 @@ const executePartialNoFollowUpOrderForRealTrading = async (
   userId
 ) => {
   try {
+    const stm = new Stm();
     if (
       brokerOrderDetails.status == "Executed" &&
       brokerOrderDetails.orderType == "SELL"
@@ -3650,13 +3651,14 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(
+      const currentFutureStockToBuy = stm.calculateFutureStockToBuy(
         order.price,
         ladderDetails.lad_default_buy_sell_quantity,
         ladderDetails.lad_step_size,
         order.units,
-        partialOrderDetails.order_ladder_id
+        ladderDetails.future_stock_to_buy,
       );
+
 
       await create_user_activity(
         `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
@@ -3669,21 +3671,18 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      const cashNeededForCurrentOrder =
-        await calculateNewCashNeededForCurrentOrder(
-          partialOrderDetails,
-          currentFutureStockToBuy,
-          false,
-          brokerOrderDetails.executedUnits
-        );
+      const cashNeededForCurrentOrder = stm.calculateCashNeededForCurrentOrder(
+        ladderDetails,
+        brokerOrderDetails.executedUnits,
+        currentFutureStockToBuy
+      );
 
-      const extraCashGenerated = await calculateNewExtraCashGenerated(
+      const extraCashGenerated = stm.calculateExtraCashGenerated(
+        ladderDetails.lad_cash_needed,
         cashGain,
-        partialOrderDetails.order_id,
-        partialOrderDetails.order_ladder_id,
-        res,
         cashNeededForCurrentOrder
       );
+
 
       await create_user_activity(
         `Extra cash generated for partial sell order ${order.id
@@ -3746,7 +3745,9 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         orderTradeData.trade_total_units, //total trade units
         orderTradeData.ot_order_closed_units,
         orderTradeData.ot_trade_units,
-        res
+        res,
+        false,
+        cashNeededForCurrentOrder
       );
 
       await updateBrokerageAndTaxesInOrder(brokerOrderDetails, partialOrderDetails.order_id, partialOrderDetails);
@@ -3804,7 +3805,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         partialOrderDetails.order_open_price,
         cashNeededForCurrentOrder,
         res,
-        brokerOrderDetails
+        brokerOrderDetails,
+        currentFutureStockToBuy
       );
 
       await updateLadderRelationParameters(
@@ -4039,12 +4041,12 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(
+      const currentFutureStockToBuy = stm.calculateFutureStockToBuy(
         order.price,
         ladderDetails.lad_default_buy_sell_quantity,
         ladderDetails.lad_step_size,
         order.units,
-        partialOrderDetails.order_ladder_id
+        ladderDetails.future_stock_to_buy,
       );
 
       await create_user_activity(
@@ -4058,13 +4060,11 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      const cashNeededForCurrentOrder =
-        await calculateNewCashNeededForCurrentOrder(
-          partialOrderDetails,
-          currentFutureStockToBuy,
-          false,
-          brokerOrderDetails.executedUnits
-        );
+      const cashNeededForCurrentOrder = stm.calculateCashNeededForCurrentOrder(
+        ladderDetails,
+        brokerOrderDetails.executedUnits,
+        currentFutureStockToBuy
+      );
 
       await create_user_activity(
         `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
@@ -4077,11 +4077,9 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         res
       );
 
-      const extraCashGenerated = await calculateNewExtraCashGenerated(
+      const extraCashGenerated = stm.calculateExtraCashGenerated(
+        ladderDetails.lad_cash_needed,
         cashGain,
-        partialOrderDetails.order_id,
-        partialOrderDetails.order_ladder_id,
-        res,
         cashNeededForCurrentOrder
       );
 
@@ -4129,7 +4127,9 @@ const executePartialNoFollowUpOrderForRealTrading = async (
         orderTradeData.trade_total_units, //total trade units
         orderTradeData.ot_order_closed_units,
         orderTradeData.ot_trade_units,
-        res
+        res,
+        false,
+        cashNeededForCurrentOrder
       );
 
       await updateBrokerageAndTaxesInOrder(brokerOrderDetails, partialOrderDetails.order_id, partialOrderDetails);
@@ -4187,7 +4187,8 @@ const executePartialNoFollowUpOrderForRealTrading = async (
           partialOrderDetails.order_open_price,
           cashNeededForCurrentOrder,
           res,
-          brokerOrderDetails
+          brokerOrderDetails,
+          currentFutureStockToBuy
         );
 
         await updateLadderRelationParameters(
@@ -4400,6 +4401,8 @@ const executePartialInitialBuyOrder = async (
   res = ""
 ) => {
   try {
+    const stm = new Stm();
+
     const userId = partialOrderDetails.order_user_id;
     let type = `BUY Trade Execute`;
     let jsonData = {};
@@ -4434,12 +4437,12 @@ const executePartialInitialBuyOrder = async (
       res
     );
 
-    const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(
+    const currentFutureStockToBuy = stm.calculateFutureStockToBuy(
       partialOrderDetails.order_open_price,
       ladderDetails.lad_default_buy_sell_quantity,
       ladderDetails.lad_step_size,
       partialOrderDetails.order_units,
-      partialOrderDetails.order_ladder_id,
+      ladderDetails.future_stock_to_buy,
       true
     );
 
@@ -4454,13 +4457,11 @@ const executePartialInitialBuyOrder = async (
       res
     );
 
-    const cashNeededForCurrentOrder =
-      await calculateNewCashNeededForCurrentOrder(
-        partialOrderDetails,
-        currentFutureStockToBuy,
-        false,
-        brokerOrderDetails.executedUnits
-      );
+    const cashNeededForCurrentOrder = stm.calculateCashNeededForCurrentOrder(
+      ladderDetails,
+      brokerOrderDetails.executedUnits,
+      currentFutureStockToBuy
+    );
 
     await create_user_activity(
       `Calculate cash needed for current order ${partialOrderDetails.order_id} : ${cashNeededForCurrentOrder}.`,
@@ -4520,7 +4521,8 @@ const executePartialInitialBuyOrder = async (
       orderTradeData.ot_order_closed_units,
       orderTradeData.ot_trade_units,
       res,
-      true
+      true,
+      cashNeededForCurrentOrder
     );
 
     await updateNumberOfTradesCountOfLadder(
@@ -4578,7 +4580,8 @@ const executePartialInitialBuyOrder = async (
         partialOrderDetails.order_open_price,
         cashNeededForCurrentOrder,
         res,
-        brokerOrderDetails
+        brokerOrderDetails,
+        currentFutureStockToBuy
       );
 
       await updateLadderRelationParameters(
