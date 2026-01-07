@@ -25,7 +25,6 @@ class Stm {
     };
 
     calculateCashNeededForCurrentOrder(
-        orderDetails,
         ladder,
         executedUnits,
         currentFutureStockToBuy

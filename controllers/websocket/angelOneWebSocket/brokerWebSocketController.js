@@ -44,7 +44,9 @@ const path = require("path");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { getLatestStockPrice } = require("../../stock/stockMethods");
 const moment = require("moment");
+const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
 const { dd_cron_logger } = require("../../../models/cronLogger/cronLogger");
+const { Stm } = require("../../../util/strategies/Stm");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -369,7 +371,7 @@ async function handleAngelOneOrderStatus(orderStatus, response, user_id) {
             default:
                 console.log("Unknown order status:", orderStatus, response);
                 break;
-        }
+        } 
     } catch (error) {
         throw error
     }
@@ -526,7 +528,7 @@ async function handleCompletedOrder(orderObject, ladderDetails, from, user_id) {
             `ThreadId generated for executed order status: ${threadId}`,
             user_id,
             null,
-            {orderObject},
+            { orderObject },
             "Logging calls",
             5,
             null,
@@ -567,32 +569,32 @@ async function handlePartialOrder(orderObject, ladderDetails) {
 }
 
 const sendOrderNotification = async (orderObject, userId, title) => {
-  try {
-    const fcmTokenDetails = await dd_fcm_token.findOne({
-      where: {
-        fcm_user_id: userId
-      },
-      order: [['created_at', 'DESC']],
-      raw: true,
-    });
+    try {
+        const fcmTokenDetails = await dd_fcm_token.findOne({
+            where: {
+                fcm_user_id: userId
+            },
+            order: [['created_at', 'DESC']],
+            raw: true,
+        });
 
-    if (!fcmTokenDetails?.fcm_token) {
-      console.warn(`No FCM token found for user ID: ${userId}`);
-      return;
+        if (!fcmTokenDetails?.fcm_token) {
+            console.warn(`No FCM token found for user ID: ${userId}`);
+            return;
+        }
+
+        const message = `Your ${orderObject.order_type} order for ${orderObject.order_stock_name} at ₹${orderObject.order_open_price} (${orderObject.order_units} units) has been executed on ${orderObject.order_exchange} under Ladder ${orderObject.order_ladder_name}. It was executed with Broker Order ID ${orderObject.broker_order_id}.`;
+
+        await sendPushNotification(
+            [fcmTokenDetails.fcm_token],
+            title,
+            message
+        );
+
+        console.log(`Push notification sent to user ID ${userId}`);
+    } catch (error) {
+        console.error(`Failed to send order execution notification:`, error);
     }
-
-    const message = `Your ${orderObject.order_type} order for ${orderObject.order_stock_name} at ₹${orderObject.order_open_price} (${orderObject.order_units} units) has been executed on ${orderObject.order_exchange} under Ladder ${orderObject.order_ladder_name}. It was executed with Broker Order ID ${orderObject.broker_order_id}.`;
-
-    await sendPushNotification(
-      [fcmTokenDetails.fcm_token],
-      title,
-      message
-    );
-
-    console.log(`Push notification sent to user ID ${userId}`);
-  } catch (error) {
-    console.error(`Failed to send order execution notification:`, error);
-  }
 };
 
 //central ...
@@ -621,6 +623,8 @@ const executeOrderForRealTrading = async (
             order_status: order_status,
             orderObject: orderObject,
         };
+
+        const stm = new Stm();
 
         console.log("orderObject in executeOrderForRealTrading", orderObject)
 
@@ -1111,7 +1115,7 @@ const executeOrderForRealTrading = async (
                         orderValidationDetails.tradesToSettle,
                         res,
                     );
-                    
+
                     for (const order of createOrderList) {
                         await reduceOrderExtremeOrderNotExecuted(order)
                     }
@@ -3019,7 +3023,11 @@ const handleExecutedOrdersOnRestart = async (user_id) => {
     try {
         if (user_id) {
             try {
-                const order_book_details = await angelOneOrderBookMethod(user_id);
+                const user = { userId: user_id };
+                const traTradingService = await TradingService.create(user);
+                const order_book_details = await traTradingService.getOrderBook(user_id);
+                console.log("order_book_details", order_book_details);
+
                 const db_open_order = await fetchUserNormalOpenOrder(user_id, "REAL");
 
                 const order_book_set = new Set();
