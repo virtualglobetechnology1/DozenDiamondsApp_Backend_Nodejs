@@ -590,18 +590,40 @@ const getImplementedLadders = async (req, res) => {
   try {
     const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
-    const ladderDetails = await dd_ladders_implementation.findAll({
+
+    const limit = Math.min(parseInt(req.query.limit) || 3, 10)
+    const fetchLimit = limit + 1
+    const cursor = req.query.cursor
+
+    const whereClause = {
+      lad_user_id: userId,
+      lad_deleted: 0,
+      lad_trading_mode: tradingMode,
+      isDeleteLadImp: false,
+    };
+
+    if (cursor) {
+      whereClause.lad_id = { [Op.lt]: cursor };
+    }
+
+    let ladderDetails = await dd_ladders_implementation.findAll({
       attributes: { exclude: ["lad_deleted", "updatedAt"] },
-      where: {
-        lad_user_id: userId,
-        lad_deleted: 0,
-        lad_trading_mode: tradingMode,
-        isDeleteLadImp: false,
-      },
+      where: whereClause,
+      order: [["lad_id", "DESC"]],
+      limit: fetchLimit,
       raw: true,
     });
-
+    console.log(`ladderDetails has ${ladderDetails.length}`);
     console.log("ladderDetails", ladderDetails);
+    let hasMore = false;
+    let nextCursor = null
+
+    if (ladderDetails.length > limit) {
+      hasMore = true
+      nextCursor = ladderDetails[limit - 1].lad_id
+      ladderDetails = ladderDetails.slice(0, limit);
+    }
+
 
     for (let ladder of ladderDetails) {
       const formatted = moment(ladder.createdAt).utc().format("YYYY-MM-DD[T]HH:mm:ss.SSS[Z]");
@@ -647,10 +669,22 @@ const getImplementedLadders = async (req, res) => {
       //   ladder.order_follow_up = "Buy&Sell";
       // }
     }
+
     const transformedData = await transformedLadderData(ladderDetails);
     const finalData = Object.values(transformedData);
+
     console.log("here is the final Data: ", finalData);
-    await successResponse(res, 200, "Ladder fetched successfully", finalData);
+
+    return res.status(200).json({
+      status: true,
+      message: "Ladder fetched successfully",
+      data: finalData,
+      pagination: {
+        has_more: hasMore,
+        next_cursor: nextCursor,
+      },
+    });
+
   } catch (error) {
     console.log(error);
     const userId = convertToUnits(req.params.id);
@@ -2379,7 +2413,7 @@ const reorderSelectedStocks = async (req, res) => {
         reordered_stocks_ids.map((ss_ticker_id, index) =>
           dd_selected_stocks.update(
             { sort_order: index + 1 },
-            { where: { ss_ticker_id ,ss_reg_id: userId, ss_removed: 0 ,isDeletedSelectedStocks:false , trading_mode:tradingMode }, transaction: t }
+            { where: { ss_ticker_id, ss_reg_id: userId, ss_removed: 0, isDeletedSelectedStocks: false, trading_mode: tradingMode }, transaction: t }
           )
         )
       );
