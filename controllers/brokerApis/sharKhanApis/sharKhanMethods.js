@@ -66,7 +66,7 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
 
         placeOrderObject.scripCode = securityCode;
         placeOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        placeOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        placeOrderObject.channelUser = broker?.broker_api_credentials?.loginId;
         placeOrderObject.tradingSymbol = orderObject?.order_stock_name;
         placeOrderObject.exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC";
 
@@ -209,7 +209,7 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
 
         modifyOrderObject.scripCode = securityCode;
         modifyOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        modifyOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        modifyOrderObject.channelUser = broker?.broker_api_credentials?.loginId;
         modifyOrderObject.tradingSymbol = orderObject?.order_stock_name;
 
 
@@ -654,7 +654,7 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
 
         modifyOrderObject.scripCode = securityCode;
         modifyOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        modifyOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        modifyOrderObject.channelUser = broker?.broker_api_credentials?.loginId;
         modifyOrderObject.tradingSymbol = orderObject?.order_stock_name;
 
         /* -------------------- VALIDATION -------------------- */
@@ -1002,7 +1002,7 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
 
         placeGTTOrderObject.scripCode = securityCode;
         placeGTTOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        placeGTTOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        placeGTTOrderObject.channelUser = broker?.broker_api_credentials?.loginId;
         placeGTTOrderObject.tradingSymbol = orderObject?.order_stock_name;
 
 
