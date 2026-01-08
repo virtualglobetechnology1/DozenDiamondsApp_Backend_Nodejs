@@ -7,8 +7,9 @@ const generateOtp = () => {
 }
 
 const startWebinarOtpCron = () => {
-  cron.schedule('0 8 * * 5', async () => {
-    const otp = generateOtp();
+  cron.schedule('0 6 * * 5', async () => {
+    const otp = "DD" + String(generateOtp());
+    
     try {
       await sequelizeInstance.transaction(async (t) => {
         await dd_sub_brokers.update({
@@ -30,3 +31,4 @@ const startWebinarOtpCron = () => {
 module.exports = {
   startWebinarOtpCron
 }
+// 0 8 * * 5
