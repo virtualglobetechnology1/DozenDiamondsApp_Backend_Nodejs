@@ -70,6 +70,7 @@ class ShareKhanBroker extends BrokerInterface {
             const response = await this.brokerMethods.sharekhanPlaceOrder(placeOrderObject, order)
             const formatResponse = sharekhanPlaceOrder(response)
             await handlePlaceOrderResponse(formatResponse, order);
+            return formatResponse;
         } catch (error) {
             throw error;
         }
