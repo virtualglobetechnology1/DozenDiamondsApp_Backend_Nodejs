@@ -31,4 +31,3 @@ const startWebinarOtpCron = () => {
 module.exports = {
   startWebinarOtpCron
 }
-// 0 8 * * 5
