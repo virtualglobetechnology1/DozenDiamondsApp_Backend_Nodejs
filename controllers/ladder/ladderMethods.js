@@ -1174,6 +1174,54 @@ const createNewLadderForRecreateLadder = async (ladderDetails) => {
   }
 }
 
+const createNewLadderForResetLadder = async (ladderDetails, ladderParameters, ladderName) => {
+  try {
+    console.log(ladderParameters.lad_initial_buy_price);
+    console.log("ladderParameters",ladderParameters);
+    
+    const ladderObj = {
+      lad_user_id: ladderDetails.lad_user_id,
+      lad_position_id: ladderDetails.lad_position_id,
+      lad_definition_id: ladderDetails.lad_definition_id,
+      lad_ticker: ladderDetails.lad_ticker,
+      lad_cash_allocated: ladderParameters.actualCashAllocated,
+      lad_name: ladderName,
+      lad_status: "ACTIVE",
+      lad_ticker_id: ladderDetails.lad_ticker_id,
+      lad_exchange: ladderDetails.lad_exchange,
+      lad_trading_mode: ladderDetails.lad_trading_mode,
+      lad_step_size: ladderParameters.stepSize,
+      lad_cash_gain: 0,
+      lad_cash_assigned: ladderParameters.cashAssigned,
+      lad_cash_left: 0,
+      lad_minimum_price: ladderDetails.lad_minimum_price,
+      lad_extra_cash_generated: 0,
+      lad_initial_buy_quantity: ladderParameters.initialBuyQuantity,
+      lad_default_buy_sell_quantity: ladderParameters.orderSize,
+      lad_target_price: ladderParameters.targetPrice,
+      lad_num_of_steps_above: ladderParameters.calculatedStepsAbove,
+      lad_num_of_steps_below: ladderParameters.numberOfStepsBelow,
+      lad_cash_needed: ladderParameters.cashNeeded,
+      lad_initial_buy_price: ladderParameters.initialBuyPrice,
+      target_price_multiplier: ladderParameters.targetPriceMultiplier,
+      lad_current_quantity: 0,
+      lad_initial_buy_executed: false,
+      lad_reinvest_extra_cash: ladderDetails.lad_reinvest_extra_cash,
+      lad_deleted: false,
+      continue_trading_after_hitting_target_price: ladderDetails.continue_trading_after_hitting_target_price,
+      recent_run: ladderDetails.recent_run,
+      lad_initial_order_executed_time: ladderDetails.lad_initial_order_executed_time,
+      total_tax_cost: ladderDetails.total_tax_cost,
+      actual_brokerage_cost: ladderDetails.actual_brokerage_cost,
+      lad_current_status: "CURRENT",
+    }
+    const newLadder = await dd_ladders_implementation.create(ladderObj);
+    return newLadder;
+  } catch (error) {
+    throw error;
+  }
+}
+
 const createNewInitialOrderObject = (ladder) => {
   let orderObject = {
     order_type: "BUY",
@@ -1355,5 +1403,6 @@ module.exports = {
   createOrderTradeObjectForInitialBuyOrder,
   findLastExecutedOrderOfLadder,
   createBuySellOrderForLadder,
-  recreateLadder
+  recreateLadder,
+  createNewLadderForResetLadder
 };                                                                                                                                                                                                         
