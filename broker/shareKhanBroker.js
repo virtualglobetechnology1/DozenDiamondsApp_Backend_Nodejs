@@ -65,10 +65,11 @@ class ShareKhanBroker extends BrokerInterface {
 
     async placeOrder(order, options = {}) {
         try {
+            const { handlePlaceOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
             const placeOrderObject = createPlaceOrderObject(order, options)
             const response = await this.brokerMethods.sharekhanPlaceOrder(placeOrderObject, order)
             const formatResponse = sharekhanPlaceOrder(response)
-            return formatResponse;
+            await handlePlaceOrderResponse(formatResponse, order);
         } catch (error) {
             throw error;
         }
@@ -104,9 +105,11 @@ class ShareKhanBroker extends BrokerInterface {
 
     async placeGttOrder(order, options) {
         try {
+            const { handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
             const gttOrderObject = createGttOrderObject(order, options = {})
             const response = await this.brokerMethods.sharekhanPlaceGTTOrder(gttOrderObject, order)
-            const formatResponse = gttPlaceOrderResponse(response)
+            const formatResponse = gttPlaceOrderResponse(response);
+            await handlePlaceGTTOrderResponse(formatResponse, order);
             return formatResponse;
         } catch (error) {
             throw error;

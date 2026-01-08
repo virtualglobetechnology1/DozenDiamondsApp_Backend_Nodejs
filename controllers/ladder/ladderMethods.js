@@ -947,7 +947,19 @@ const handleCancelOrderWhenActivateLadder = async (ladderDetails, ladderStatus) 
           const user = { broker: "AngelOne", userId: order.order_user_id };
           const traTradingService = await TradingService.create(user);
           if (order.broker_gtt_id) {
-            await traTradingService.placeGttOrder(order);
+            try {
+              await traTradingService.placeGttOrder(order);
+            } catch (error) {
+              await create_user_activity(
+                `Error occurred for user in angelOneWebsocketOrderStatus: ${order.order_user_id}`,
+                order.order_user_id,
+                null,
+                { error: error.message },
+                "Logging Bugs",
+                4,
+                null
+              );
+            }
           } else {
             await createRealTradingOrder(order);
           }

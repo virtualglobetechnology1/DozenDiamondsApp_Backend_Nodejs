@@ -157,18 +157,6 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
         console.log("📥 Sharekhan PLACE Response:", response.data);
 
         if (response?.data?.status == 200) {
-            orderObject.broker_order_id = response?.data?.data?.orderId || null;
-            orderObject.broker_uid = response?.data?.data?.orderId;
-
-            const order = await dd_orders.create(orderObject);
-
-            if (!orderObject.order_original_id) {
-                await dd_orders.update(
-                    { order_original_id: order.order_id },
-                    { where: { order_id: order.order_id } }
-                );
-            }
-
             return {
                 success: true,
                 message: "Sharekhan Order Placed Successfully ✅",
@@ -1094,16 +1082,6 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
 
         console.log("📥 Sharekhan GTT API Response:", response.data);
         // ✅ Update order DB object
-        orderObject.broker_gtt_id = response?.data?.orderId || null;
-
-        const order = await dd_orders.create(orderObject);
-
-        if (!orderObject.order_original_id) {
-            await dd_orders.update(
-                { order_original_id: order.order_id },
-                { where: { order_id: order.order_id } }
-            );
-        }
 
         return {
             success: true,
