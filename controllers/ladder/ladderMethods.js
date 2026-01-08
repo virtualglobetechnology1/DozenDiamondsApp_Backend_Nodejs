@@ -946,7 +946,7 @@ const handleCancelOrderWhenActivateLadder = async (ladderDetails, ladderStatus) 
         else if (tradingMode == "REAL") {
           const user = { broker: "AngelOne", userId: order.order_user_id };
           const traTradingService = await TradingService.create(user);
-          if (order.broker_gtt_id) {
+          if (order.broker_gtt_id || order.order_follow_up == "Cash_holding_order") {
             try {
               await traTradingService.placeGttOrder(order);
             } catch (error) {
