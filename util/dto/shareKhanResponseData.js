@@ -49,6 +49,7 @@ const parseOrderStatus = (status) => {
         case "InProcess": return "open";
         case "Pending": return "open";
         case "Open": return "open";
+        case "AfterHour": return "open";
         case "open": return "open";
         default: return "unknown";
     }
@@ -197,6 +198,8 @@ const mapSharekhanStatus = (status) => {
         case "Rejected":
             return "rejected";
         case "Open":
+            return "open";
+        case "AfterHour":
             return "open";
         default:
             return status.toLowerCase();
