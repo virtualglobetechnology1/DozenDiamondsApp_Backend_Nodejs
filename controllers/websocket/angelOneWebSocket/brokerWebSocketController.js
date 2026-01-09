@@ -3019,7 +3019,9 @@ const handleExecutedOrdersOnRestart = async (user_id) => {
     try {
         if (user_id) {
             try {
-                const order_book_details = await angelOneOrderBookMethod(user_id);
+                const user = {userId: user_id};
+                const traTradingService = await TradingService.create(user);
+                const order_book_details = await traTradingService.getOrderBook(user_id);
                 const db_open_order = await fetchUserNormalOpenOrder(user_id, "REAL");
 
                 const order_book_set = new Set();
