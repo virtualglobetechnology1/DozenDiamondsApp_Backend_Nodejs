@@ -98,4 +98,22 @@ const validateAfterHourParameter = () => {
     return afterHour;
 }
 
-module.exports = { validateFields, validatePassword, validateEmail, validatePhoneNumber, checkEmailAndPhoneExistence, handleError, validateAfterHourParameter }
+const validateInitialOrderCreationTime = () => {
+    const now = new Date();
+    const istTime = new Date(
+        now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
+    );
+
+    const hours = istTime.getHours();
+    const minutes = istTime.getMinutes();
+
+    // Block window: 15:30 to 18:15
+    const isBlockedTime =
+        (hours > 15 || (hours === 15 && minutes >= 30)) &&
+        (hours < 18 || (hours === 18 && minutes <= 15));
+
+    const isAllowed = isBlockedTime ? false : true;
+    return isAllowed;
+}
+
+module.exports = { validateFields, validatePassword, validateEmail, validatePhoneNumber, checkEmailAndPhoneExistence, handleError, validateAfterHourParameter, validateInitialOrderCreationTime }
