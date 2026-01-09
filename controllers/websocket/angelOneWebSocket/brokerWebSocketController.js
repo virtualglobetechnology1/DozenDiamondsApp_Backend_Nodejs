@@ -3468,6 +3468,137 @@ const validateUserCsdl_nsdl = async (ladder, broker) => {
     }
 }
 
+const getLadderWhoseOrderNotCreatedInOrderCreationTime = async () => {
+    const ladderList = await dd_ladders_implementation.findAll({
+        where: {
+            lad_status: "ACTIVE",
+            isDeleteLadImp: false,
+            lad_trading_mode: "REAL",
+            lad_initial_buy_executed: false,
+            lad_deleted: false,
+            lad_current_quantity: 0,
+            lad_current_status: "CURRENT",
+        },
+        raw: true
+    });
+
+    const filterLadderList = [];
+    for (const ladder of ladderList) {
+        const isInitialOrderExist = await dd_orders.findOne({
+            where: {
+                order_ladder_id: ladder.lad_id,
+                order_follow_up: { [Op.ne]: "Cash_holding_order" },
+                isDeletedOrders: false,
+            },
+            raw: true
+        });
+
+        const isValidOrder =
+            isInitialOrderExist &&
+            (
+                isInitialOrderExist.order_status === "OPEN" ||
+                isInitialOrderExist.order_status === "CLOSED" ||
+                (
+                    isInitialOrderExist.order_status === "CANCELED" &&
+                    isInitialOrderExist.order_cancelled_by_broker === "YES"
+                )
+            );
+
+        if (!isInitialOrderExist || !isValidOrder) {
+            filterLadderList.push(ladder);
+        }
+
+    }
+
+    return filterLadderList;
+}
+
+const recreateInitialOrderWhichIsNotCreatedInOrderCreationTime = async () => {
+    const ladderList = await getLadderWhoseOrderNotCreatedInOrderCreationTime();
+    for (const ladder of ladderList) {
+        const userId = ladder.lad_user_id;
+        try {
+            const openOrder = await dd_orders.findOne({
+                attributes: ["order_id"],
+                where: {
+                    order_type: "BUY",
+                    order_status: "OPEN",
+                    isDeletedOrders: false,
+                    order_ladder_id: ladder.lad_id,
+                    order_follow_up: { [Op.ne]: "Cash_holding_order" }
+                },
+                raw: true
+            });
+
+            if (openOrder) { // to make sure that if any initial fomo order exist
+                continue;
+            }
+
+            const orderObject = {
+                order_type: "BUY",
+                order_status: "OPEN",
+                order_ladder_name: ladder.lad_name,
+                order_user_id: ladder.lad_user_id,
+                order_position_id: null,
+                order_ladder_id: ladder.lad_id,
+                order_automated: 1,
+                order_open_price: ladder.lad_initial_buy_price,
+                order_trading_mode: ladder.lad_trading_mode,
+                order_units: ladder.lad_initial_buy_quantity,
+                order_closed_units: 0,
+                order_cash_gain: 0,
+                order_realized_profit: 0,
+                order_exchange: ladder.lad_exchange,
+                order_ticker_id: ladder.lad_ticker_id,
+                order_stock_name: ladder.lad_ticker,
+                isDeletedOrders: false,
+                cumulative_executed_orders: 0,
+                order_settled_trade_units: 0,
+                order_unsettled_trade_units: 0,
+                order_lad_unsold_stocks_cash_gain: 0.0,
+            };
+
+            const orderTradeObject = {
+                ot_order_type: "BUY",
+                ot_order_status: "OPEN",
+                ot_user_id: ladder.lad_user_id,
+                ot_position_id: null,
+                ot_ladder_id: ladder.lad_id,
+                ot_automated: 1,
+                ot_trade_execution_price: null,
+                ot_trading_mode: ladder.lad_trading_mode,
+                ot_trade_units: 0,
+                ot_order_units: ladder.lad_initial_buy_quantity,
+                ot_trade_order_units: ladder.lad_initial_buy_quantity,
+                ot_trade_buy_price: ladder.lad_initial_buy_price,
+                ot_order_closed_units: 0,
+                ot_cash_gain: 0,
+                ot_realized_profit: 0,
+                ot_exchange: ladder.lad_exchange,
+            };
+
+            let orderDetails = [];
+            const options = { isInitialBuy: true }
+            orderDetails = await createRealTradingOrder(orderObject, options);
+
+            if (orderDetails.createOrderList.length != 0) {
+                orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
+                //create entry in orders-trades tabel
+                await createOrderTrades(orderTradeObject, ladder.lad_trading_mode);
+            }
+        } catch (error) {
+            await create_user_activity(
+                `Error occurred for user in recreateInitialOrderWhichIsNotCreatedInOrderCreationTime: ${userId}`,
+                userId,
+                null,
+                { error: error.message },
+                "Logging Bugs",
+                4,
+                null
+            );
+        }
+    }
+}
 
 
 module.exports = {
@@ -3488,5 +3619,6 @@ module.exports = {
     executeOrderForRealTrading,
     cleanupUser,
     scheduleReconnect,
-    verifyUserCsdl_Nsdl
+    verifyUserCsdl_Nsdl,
+    recreateInitialOrderWhichIsNotCreatedInOrderCreationTime
 }
