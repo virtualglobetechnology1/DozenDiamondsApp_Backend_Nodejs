@@ -80,4 +80,22 @@ const handleError = (res, err) => {
     });
 };
 
-module.exports = { validateFields, validatePassword, validateEmail, validatePhoneNumber, checkEmailAndPhoneExistence, handleError }
+const validateAfterHourParameter = () => {
+    const now = new Date();
+    const istTime = new Date(
+        now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
+    );
+
+    const hours = istTime.getHours();
+    const minutes = istTime.getMinutes();
+
+    // Market hours: 09:15 to 15:30
+    const isMarketHours =
+        (hours > 9 || (hours === 9 && minutes >= 15)) &&
+        (hours < 15 || (hours === 15 && minutes <= 30));
+
+    const afterHour = isMarketHours ? false : true;
+    return afterHour;
+}
+
+module.exports = { validateFields, validatePassword, validateEmail, validatePhoneNumber, checkEmailAndPhoneExistence, handleError, validateAfterHourParameter }
