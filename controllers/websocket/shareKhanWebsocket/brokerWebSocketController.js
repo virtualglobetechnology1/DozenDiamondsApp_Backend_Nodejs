@@ -44,15 +44,11 @@ function sendAckRequest(CUSTOMER_ID, ws) {
 async function handleOrderAck(data, user_id) {
     if (data == "success ACK") {
         console.log("ACK got");
-
-        const { handleExecutedOrdersOnRestart, handleCompletedOrder } = require("../angelOneWebSocket/brokerWebSocketController");
+        const { handleExecutedOrdersOnRestart } = require("../angelOneWebSocket/brokerWebSocketController");
         await handleExecutedOrdersOnRestart(user_id);
-        return
-    }
-    const brokerOrderId = data?.SharekhanOrderID;
-    if (!brokerOrderId) {
         return;
     }
+    const { handleCompletedOrder } = require("../angelOneWebSocket/brokerWebSocketController");
     const orderObject = await fetchOrderDetailsByBrokerOrderId(brokerOrderId);
 
     if (!orderObject) {
