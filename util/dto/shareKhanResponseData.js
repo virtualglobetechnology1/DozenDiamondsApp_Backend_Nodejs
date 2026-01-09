@@ -47,6 +47,7 @@ const parseOrderStatus = (status) => {
         case "Cancelled": return "cancelled";
         case "Rejected": return "rejected";
         case "InProcess": return "open";
+        case "Expired": return "cancelled";
         case "Pending": return "open";
         case "Open": return "open";
         case "AfterHour": return "open";
@@ -189,23 +190,6 @@ const getOrderBookBookResponse = (response) => {
     })
 };
 
-const mapSharekhanStatus = (status) => {
-    switch (status) {
-        case "FullyExecuted":
-            return "complete";
-        case "Cancelled":
-            return "cancelled";
-        case "Rejected":
-            return "rejected";
-        case "Open":
-            return "open";
-        case "AfterHour":
-            return "open";
-        default:
-            return status.toLowerCase();
-    }
-};
-
 
 const mapSharekhanOrderToAngelOneDTO = (order) => {
     const filledQty = Number(order.execQty || 0);
@@ -238,8 +222,8 @@ const mapSharekhanOrderToAngelOneDTO = (order) => {
         unfilledshares: String(totalQty - filledQty),
         orderid: order.orderId,
         text: order.errorMsg || "",
-        status: mapSharekhanStatus(order.orderStatus),
-        orderstatus: mapSharekhanStatus(order.orderStatus),
+        status: parseOrderStatus(order.orderStatus),
+        orderstatus: parseOrderStatus(order.orderStatus),
         updatetime: order.lastModTime,
         exchtime: order.lastModTime,
         exchorderupdatetime: order.lastModTime,
