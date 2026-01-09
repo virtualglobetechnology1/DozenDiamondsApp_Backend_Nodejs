@@ -594,7 +594,7 @@ const getImplementedLadders = async (req, res) => {
     const userId = convertToUnits(req.userId);
     const tradingMode = req.current_trading_mode;
 
-    const limit = Math.min(parseInt(req.query.limit) || 3, 10)
+    const limit = Math.min(parseInt(req.query.limit) || 10, 10);
     const fetchLimit = limit + 1
     const cursor = req.query.cursor
 
@@ -4822,13 +4822,13 @@ const resetLadder = async (req, res) => {
         ladderDetails.lad_ticker_id
       );
       const newLadder = await createNewLadderForResetLadder(ladderDetails, ladderParameters, newLadderName);
-      console.log("newLadder",newLadder);
-      
+      console.log("newLadder", newLadder);
+
       let orderDetails = [];
       const orderObject = createNewInitialOrderObject(newLadder);
       orderDetails = await createOrder(orderObject, newLadder.lad_trading_mode, true);
-      console.log("orderDetails",orderDetails);
-      
+      console.log("orderDetails", orderDetails);
+
       const orderTradeObject = createOrderTradeObjectForInitialBuyOrder(newLadder);
       if (orderDetails.createOrderList.length > 0) {
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
@@ -5021,7 +5021,7 @@ const resetLadder = async (req, res) => {
     );
 
     const newLadder = await createNewLadderForResetLadder(ladderDetails, ladderParameters, newLadderName);
-    
+
     let orderDetails = [];
     const orderObject = createNewInitialOrderObject(newLadder);
     orderDetails = await createOrder(orderObject, newLadder.lad_trading_mode, true);
