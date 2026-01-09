@@ -3301,6 +3301,172 @@ const cancelOpenOrderWhichIsNotPlacedByKoshApp = async (userId) => {
     }
 }
 
+const verifyUserCsdl_Nsdl = async () => {
+    try {
+        const brokerDetails = await dd_broker.findAll({
+            where: { auth_status: { [Op.ne]: "authorized" } },
+            raw: true
+        });
+
+        for (const broker of brokerDetails) {
+            const userId = broker.reg_id;
+            try {
+                const fetchActiveLadder = await fetchOnlyActiveLadder(userId);
+                let activeLadder = {}
+                if (fetchActiveLadder.length > 0) {
+                    activeLadder = fetchActiveLadder[0];
+                }
+                if (activeLadder) {
+                    await validateUserCsdl_nsdl(activeLadder, broker);
+                }
+            } catch (error) {
+                await create_user_activity(
+                    `Error occur which cancelling csdl-nsdl order: ${userId}`,
+                    userId,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
+            }
+
+        }
+
+    } catch (error) {
+        console.log("Error occurred in verifyUserCsdl_Nsdl", error);
+    }
+
+}
+
+const fetchOnlyActiveLadder = async (userId) => {
+    const fetchActiveLadder = await dd_ladders_implementation.findAll({
+        where: {
+            lad_user_id: userId,
+            lad_status: "ACTIVE",
+            isDeleteLadImp: false,
+            lad_trading_mode: "REAL",
+            lad_initial_buy_executed: true,
+            lad_deleted: false,
+            lad_current_quantity: { [Op.gt]: 0 },
+            lad_current_status: "CURRENT",
+        },
+        raw: true
+    });
+
+    return fetchActiveLadder;
+}
+
+const validateUserCsdl_nsdl = async (ladder, broker) => {
+    try {
+        const userId = ladder.lad_user_id;
+        const user = { userId: userId };
+
+        if (broker?.auth_status === "authorized") {
+            console.log("Broker already authorized csdl-nsdl");
+            return;
+        }
+
+        if (broker?.auth_status === "in-process" || broker?.auth_status === "not_authorized") {
+            const traTradingService = await TradingService.create(user);
+
+            await dd_broker.update(
+                { auth_status: "in-process" },
+                { where: { reg_id: userId, broker_name: broker.broker_name } }
+            );
+
+            const ticker_id = ladder.lad_ticker_id;
+            let ltp_data = null;
+            try { ltp_data = await traTradingService.getMarketData(ticker_id) } catch (error) { throw error; }
+
+            const exchange = ladder.lad_exchange;
+            const stock = ladder.lad_ticker;
+            const sellOrderObject = {
+                order_type: "SELL",
+                order_status: "OPEN",
+                order_ladder_name: "",
+                order_user_id: userId,
+                order_position_id: null,
+                order_ladder_id: null,
+                order_automated: 1,
+                order_open_price: ltp_data.upperCircuit,
+                order_trading_mode: "REAL",
+                order_units: -1,
+                order_closed_units: 0,
+                order_cash_gain: 0,
+                order_realized_profit: 0,
+                order_exchange: exchange,
+                order_ticker_id: ticker_id,
+                order_stock_name: stock,
+                order_lad_unsold_stocks_cash_gain: "0",
+                isDeletedOrders: false,
+            };
+
+            let orderDetails = await createRealTradingOrder(sellOrderObject, {
+                productType: "INTRADAY",
+            });
+
+            const orderDetailsRes = await traTradingService.getOrderDetails({
+                broker_uid: orderDetails.createOrderList[0]?.broker_uid,
+            });
+
+            console.log("orderDetailsRes", orderDetailsRes)
+            if (
+                orderDetailsRes?.status === "open" ||
+                orderDetailsRes?.orderstatus === "open"
+            ) {
+                await dd_broker.update(
+                    { auth_status: "authorized" },
+                    { where: { reg_id: userId, broker_name: broker.broker_name }, raw: true }
+                );
+
+                if (orderDetails?.createOrderList.length > 0) {
+                    try {
+                        await cancelRealOrder(orderDetails.createOrderList[0]);
+                    } catch (error) {
+                        await create_user_activity(
+                            `Error occur which cancelling csdl-nsdl order: ${userId}`,
+                            userId,
+                            null,
+                            { error: error.message },
+                            "Logging Bugs",
+                            4,
+                            null
+                        );
+                    }
+                }
+
+                await create_user_activity(
+                    `${broker.broker_name} broker csdl-nsdl authorized successfully.`,
+                    userId,
+                    null,
+                    {},
+                    "Calculate Details",
+                    2,
+                    null
+                );
+
+            } else {
+                await dd_broker.update(
+                    { auth_status: "not_authorized" },
+                    { where: { reg_id: userId, broker_name: broker.broker_name }, raw: true }
+                );
+
+                await create_user_activity(
+                    `${broker.broker_name} broker csdl-nsdl not authorized.`,
+                    userId,
+                    null,
+                    {},
+                    "Calculate Details",
+                    2,
+                    null
+                );
+            }
+        }
+    } catch (error) {
+        throw error;
+    }
+}
 
 
 
@@ -3321,5 +3487,6 @@ module.exports = {
     sendOrderNotification,
     executeOrderForRealTrading,
     cleanupUser,
-    scheduleReconnect
+    scheduleReconnect,
+    verifyUserCsdl_Nsdl
 }
