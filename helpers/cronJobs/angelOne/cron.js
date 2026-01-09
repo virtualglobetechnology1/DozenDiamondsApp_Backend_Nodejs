@@ -1,5 +1,5 @@
 const node_cron = require("node-cron");
-const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp, validateUserCsdl_nsdl } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp, validateUserCsdl_nsdl, recreateInitialOrderWhichIsNotCreatedInOrderCreationTime } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers, fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable, fillDataInAngelOneUserRMSLimit } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { angelOneBrokerageCalculator } = require("../../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
@@ -128,7 +128,7 @@ module.exports = {
 
   cronScheduleToVerifyCsdlNsdl: async () => {
     try {
-      console.log("In cronSchedulerToVerifyOrderCancelByBroker scheduler");
+      console.log("In cronScheduleToVerifyCsdlNsdl scheduler");
 
       node_cron.schedule(
         "00 11 * * *",  // Runs every day at 11:00 PM IST
@@ -137,6 +137,20 @@ module.exports = {
       );
     } catch (err) {
       console.log("err in cronScheduleToVerifyCsdlNsdl", err);
+    }
+  },
+
+  cronScheduleToRecreatedNotCreatedInitialOrder: async () => {
+    try {
+      console.log("In cronScheduleToRecreatedNotCreatedInitialOrder scheduler");
+
+      node_cron.schedule(
+        "15 18 * * *",  // Runs every day at 6:15 PM IST
+        async () => { await recreateInitialOrderWhichIsNotCreatedInOrderCreationTime(); },
+        { timezone: "Asia/Kolkata" }
+      );
+    } catch (err) {
+      console.log("err in cronScheduleToRecreatedNotCreatedInitialOrder", err);
     }
   },
   
