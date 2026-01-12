@@ -8,7 +8,7 @@ const generateOtp = () => {
 
 const startWebinarOtpCron = () => {
   cron.schedule('0 6 * * 5', async () => {
-    const otp = "DD" + String(generateOtp());
+    const otp = String(generateOtp());
     
     try {
       await sequelizeInstance.transaction(async (t) => {
