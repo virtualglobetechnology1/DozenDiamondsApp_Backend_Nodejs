@@ -216,11 +216,6 @@ const shareKhanWebsocketOrderStatus = async (user_id) => {
                     console.log("response.data", response.data);
                     await handleOrderAck(response.data, ws.clientId);
                 }
-
-                // console.log("Received message:", response);
-                if (response["order-status"]) {
-                    await handleAngelOneOrderStatus(response["order-status"], response, ws.clientId);
-                }
             } catch (error) {
                 await create_user_activity(
                     `Error occurred for user while getting msg from share khan websocket: ${user_id}`,
