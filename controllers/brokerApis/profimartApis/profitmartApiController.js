@@ -5,6 +5,9 @@ const { authenticator } = require('otplib');
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_user_configurations } = require("../../../util/associations");
 
+const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
+const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
+
 const {
     PROFITMART_LOGIN_API,
     PROFITMART_USER_DETAILS_API,
@@ -27,6 +30,49 @@ const {
 } = require('./profitmartConstants.js');
 
 
+
+
+// const axios = require("axios");
+
+// const PROFITMART_LIMITS_API ="https://profitmax.profitmart.in/NorenWClientTP/Limits";
+
+
+
+
+const getProfitmartCash = async (token, clientCode) => {
+    try {
+        const jData = JSON.stringify({
+            uid: clientCode,
+            actid: clientCode
+        });
+
+        const payload = `jData=${jData}&jKey=${token}`;
+
+        const response = await axios.post(
+            "https://profitmax.profitmart.in/NorenWClientTP/Limits",
+            payload,
+            {
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                timeout: 10000
+            }
+        );
+
+        console.log("Profitmart Limits Response:", response.data);
+        return response.data;
+
+    } catch (error) {
+        console.error(
+            "Profitmart Limits Error:",
+            error.response?.data || error.message
+        );
+        return null;
+    }
+};
+
+
+
 const profitmartCustomerLogin = async (req, res) => {
     console.log("\n========== PROFITMART LOGIN FLOW START ==========\n");
 
@@ -37,6 +83,7 @@ const profitmartCustomerLogin = async (req, res) => {
         console.log("[STEP 1] Incoming Request Params:", { userId });
         console.log("[STEP 2] Incoming Request Body:", { userid, vc, imei });
 
+        // Validation
         if (!userid || !pwd || !totp_secret || !vc || !vendor_key || !imei) {
             console.warn("[VALIDATION ERROR] Missing required fields.");
             return res.status(400).json({
@@ -45,26 +92,24 @@ const profitmartCustomerLogin = async (req, res) => {
             });
         }
 
+        // Generate TOTP
         const totp = authenticator.generate(totp_secret);
         console.log("[STEP 3] Generated TOTP (factor2):", totp);
 
+        // Generate AppKey
         const appkey = crypto
             .createHash("sha256")
             .update(`${userid}|${vendor_key}`)
             .digest("hex");
 
-        // console.log("[STEP 3] Generated AppKey:", appkey);
-
+        // Hash password
         const hashedPassword = crypto
             .createHash("sha256")
             .update(pwd)
             .digest("hex");
-
         console.log("[STEP 4] Password Hashed.");
 
-        // const generatedTOTP = totp.generate(factor2);
-        // console.log("[STEP 5] Generated TOTP:", generatedTOTP);
-
+        // Prepare login payload
         const jData = {
             apkversion: apkversion || "1.0.0",
             uid: userid,
@@ -75,22 +120,19 @@ const profitmartCustomerLogin = async (req, res) => {
             imei,
             source: "API"
         };
-
         const payload = "jData=" + JSON.stringify(jData);
-
         console.log("[STEP 5] Final Payload:", payload);
 
+        // Send login request
         console.log("[STEP 6] Sending Login Request to PROFITMART API...");
         const response = await axios.post(PROFITMART_LOGIN_API, payload, {
             headers: { "Content-Type": "application/x-www-form-urlencoded" }
         });
 
-        console.log("Response is :", response.data);
-
-
         console.log("[STEP 7] Received Response:");
         console.log(JSON.stringify(response.data, null, 2));
 
+        // Successful login flow
         if (response?.data?.stat === "Ok") {
             console.log("[STEP 8] Login Successful → Updating Database...");
 
@@ -129,8 +171,42 @@ const profitmartCustomerLogin = async (req, res) => {
                 );
             }
 
-            console.log("\n========== PROFITMART LOGIN SUCCESS ==========\n");
+            // Fetch Profitmart cash balance
+            const profitLimit = await getProfitmartCash(response.data.susertoken, response.data.actid);
+            const currentCashBalance = profitLimit?.cash;
 
+            if (currentCashBalance !== undefined) {
+                const recentRun = await dd_recent_run.findOne({
+                    where: { user_id: userId, trading_mode: "REAL" },
+                    raw: true,
+                });
+
+                const accountExists = await dd_user_account_details.findOne({
+                    where: {
+                        account_user_id: userId,
+                        account_trading_mode: "REAL",
+                        isAccountDetailsDeleted: 0,
+                    },
+                    raw: true,
+                });
+
+                if (!accountExists) {
+                    await dd_user_account_details.create({
+                        account_user_id: userId,
+                        account_funds_in_play: currentCashBalance,
+                        account_cash_left: currentCashBalance,
+                        account_cash_deposit: currentCashBalance,
+                        account_unallocated_cash: currentCashBalance,
+                        account_cash_for_new_ladders: currentCashBalance,
+                        account_trading_mode: "REAL",
+                        recent_run: recentRun?.recent_run_id,
+                    });
+                } else {
+                    console.log("User account already exists.");
+                }
+            }
+
+            console.log("\n========== PROFITMART LOGIN SUCCESS ==========\n");
             return res.status(200).json({
                 status: true,
                 message: "Profitmart Login Successful",
@@ -138,6 +214,7 @@ const profitmartCustomerLogin = async (req, res) => {
             });
         }
 
+        // Login failed
         console.warn("[STEP 9] Login Failed:", response.data);
         return res.status(400).json({
             status: false,
