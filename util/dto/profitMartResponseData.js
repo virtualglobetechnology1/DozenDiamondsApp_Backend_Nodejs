@@ -36,7 +36,8 @@ const parseProfitmartOrderStatus = (status) => {
     switch (status) {
         case "COMPLETE": return "complete";
         case "CANCELLED": return "cancelled";
-        case "REJECTED": return "rejected";
+        case "REJECT": return "rejected";
+        case "PENDING": return "open";
         case "OPEN": return "open";
         default: return "unknown";
     }
@@ -138,17 +139,56 @@ const profitmartGetOrdersForDay = (response) => {
     });
 };
 
-const profitmartGetOrderHistoryById = (response) => {
+const PROFITMART_STATUS_PRIORITY = {
+    COMPLETE: 4,
+    CANCELLED: 4,
+    REJECTED: 4,
+    OPEN: 3,
+    PENDING: 2
+};
+
+const getPriorityOrderByOrderId = (orders, orderId) => {
+    const filtered = orders.filter(
+        o => o.norenordno == orderId
+    );
+
+    if (!filtered.length) return {};
+
+    return filtered.reduce((best, current) => {
+        const bestPriority =
+            PROFITMART_STATUS_PRIORITY[best.status] || 0;
+        const currentPriority =
+            PROFITMART_STATUS_PRIORITY[current.status] || 0;
+
+        return currentPriority > bestPriority ? current : best;
+    });
+};
+
+const profitmartGetOrderHistoryById = (response, orderId) => {
     const rows = response?.data || [];
     const first = rows[0] || {};
     const statusText = mapProfitmartInitialStatus(first?.stat);
     const success = isSuccess(response) && statusText === "SUCCESS";
-
+    const filteredOrder = getPriorityOrderByOrderId(rows, orderId);
     return angelOneOrderStatusDTO({
         status: success,
         message: statusText,
         errorcode: success ? "" : extractProfitmartError(first),
         data: success ? rows.map(mapProfitmartOrderToAngelOneDTO) : []
+    });
+};
+
+const profitmartGetOrderDetails = (response, orderId) => {
+    const rows = response?.data || [];
+    const first = rows[0] || {};
+    const statusText = mapProfitmartInitialStatus(first?.stat);
+    const success = isSuccess(response) && statusText === "SUCCESS";
+    const filteredOrder = getPriorityOrderByOrderId(rows, orderId);
+    return angelOneOrderStatusDTO({
+        status: success,
+        message: statusText,
+        errorcode: success ? "" : extractProfitmartError(first),
+        data: success ? mapProfitmartOrderToAngelOneDTO(filteredOrder) : {}
     });
 };
 
@@ -302,7 +342,7 @@ const profitmartGttCancelOrder = (response) => {
 /* ------------------------------- */
 
 const mapProfitmartOrderToAngelOneDTO = (order) => {
-    const filledQty = Number(order?.fillqty || 0);
+    const filledQty = Number(order?.fillshares || 0);
     const totalQty = Number(order?.qty || 0);
 
     return {
@@ -331,8 +371,8 @@ const mapProfitmartOrderToAngelOneDTO = (order) => {
 };
 
 const mapProfitmartTradeToAngelOneDTO = (trade) => {
-    const qty = convertToCurrency(trade?.qty || 0);
-    const price = convertToCurrency(trade?.prc || 0);
+    const qty = convertToCurrency(trade?.flqty || 0);
+    const price = convertToCurrency(trade?.flprc || 0);
 
     return {
         exchange: getProfitmartExchange(trade?.exch),
@@ -343,8 +383,8 @@ const mapProfitmartTradeToAngelOneDTO = (trade) => {
         fillprice: price.toFixed(2),
         fillsize: qty.toString(),
         orderid: trade?.norenordno,
-        fillid: trade?.tradeid,
-        filltime: trade?.exchtime
+        fillid: trade?.flid,
+        filltime: trade?.exch_tm
     };
 };
 
@@ -389,5 +429,6 @@ module.exports = {
     profitmartGetPortfolioDTO,
     profitmartGttPlaceOrder,
     profitmartGttModifyOrder,
-    profitmartGttCancelOrder
+    profitmartGttCancelOrder,
+    profitmartGetOrderDetails
 };

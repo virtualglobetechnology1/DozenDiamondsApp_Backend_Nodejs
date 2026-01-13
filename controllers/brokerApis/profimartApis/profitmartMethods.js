@@ -25,6 +25,7 @@ const { dd_orders } = require("../../../models/order/orderModel");
 const ShortUniqueId = require("short-unique-id");
 const { v4: uuidv4 } = require("uuid");
 const { getUserIdsWithOpenOrders, fetchUserNormalOpenOrder } = require("../angelOneApis/angelOneMethods");
+const { getLatestStockPrice } = require("../../stock/stockMethods");
 
 const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
 
@@ -184,7 +185,7 @@ const profitmartModifyOrder = async (modifyOrderObject, orderObject) => {
     }
 };
 
-const profitmartCancelOrder = async (orderid, userID, ticker_id) => {
+const profitmartCancelOrder = async (orderid, userID) => {
     try {
         const accessToken = await dd_broker.findOne({
             where: { reg_id: userID, broker_name: "PROFITMART" },
@@ -197,15 +198,6 @@ const profitmartCancelOrder = async (orderid, userID, ticker_id) => {
 
         const jKey = accessToken?.broker_other_details?.susertoken;
         const userid = accessToken?.broker_api_credentials?.userid;
-
-        const stockDetails = await dd_ticker_list.findOne({
-            where: { ticker_id },
-            raw: true
-        });
-
-        if (!stockDetails) {
-            throw new NotFoundError("Stock Not Found");
-        }
 
         const url = PROFITMART_CANCEL_ORDER_API;
         const headers = { headers: { "Content-Type": "application/x-www-form-urlencoded" } };
@@ -346,8 +338,11 @@ const getProfitmartCustomerGetAllHoldings = async (userId) => {
 
         const payload = `jData=${jData}&jKey=${jKeys}`;
         const response = await axios.post(url, payload, { headers });
-
-        console.log(response?.data, "800");
+        if (response?.stat == "Ok") {
+            return response
+        } else {
+            return response
+        }
     } catch (error) {
         throw error;
     }
@@ -388,6 +383,15 @@ const profitmartLimitsMethod = async (userID) => {
     }
 }
 
+const profitMartGetLatestPrice = async (tickerDetails) => {
+    // file in stockMethods
+    // getLatestStockPrice
+    const price = await getLatestStockPrice(tickerDetails);
+    return {
+        ltp: price
+    };
+}
+
 
 module.exports = {
     profitmartPlaceOrder,
@@ -397,5 +401,6 @@ module.exports = {
     profitmartTradeBookMethod,
     profitmartSingleOrderHistoryMethod,
     getProfitmartCustomerGetAllHoldings,
-    profitmartLimitsMethod
+    profitmartLimitsMethod,
+    profitMartGetLatestPrice
 }
