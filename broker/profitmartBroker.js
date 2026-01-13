@@ -1,7 +1,7 @@
 const { convertToUnits, convertToCurrency } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
-const { profitmartGetLimits, profitmartGetAllHoldingsDTO, profitmartGetHoldingsDTO, profitmartGttPlaceOrder, profitmartModifyOrder, profitmartCancelOrder, profitmartGetOrderHistoryById, profitmartGetOrderDetails, profitmartGetTradeReport, profitmartGetOrdersForDay } = require("../util/dto/profitMartResponseData");
+const { profitmartGetLimits, profitmartGetAllHoldingsDTO, profitmartGetHoldingsDTO, profitmartModifyOrder, profitmartCancelOrder, profitmartGetOrderDetails, profitmartGetTradeReport, profitmartGetOrdersForDay, profitmartPlaceOrder } = require("../util/dto/profitMartResponseData");
 
 class ProfitmartBroker extends BrokerInterface {
     constructor(userId) {
@@ -68,7 +68,9 @@ class ProfitmartBroker extends BrokerInterface {
         try {
             const placeOrderObject = createPlaceOrderObject(order, options)
             const response = await this.brokerMethods.profitmartPlaceOrder(placeOrderObject, order)
-            const formatResponse = profitmartGttPlaceOrder(response)
+            const formatResponse = profitmartPlaceOrder(response)
+            const { handlePlaceOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
+            await handlePlaceOrderResponse(formatResponse, order);
             return formatResponse;
         } catch (error) {
             throw error;

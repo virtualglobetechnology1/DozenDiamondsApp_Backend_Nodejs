@@ -94,14 +94,6 @@ const profitmartPlaceOrder = async (placeOrderObject, orderObject) => {
         const response = await axios.post(url, payload, headers);
 
         if (response?.data?.stat === "Ok") {
-            orderObject.broker_order_id = response?.data?.norenordno;
-            orderObject.broker_uid = remoteOrderId;
-
-            const order = await dd_orders.create(orderObject);
-            if (!orderObject.order_original_id) {
-                await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
-            }
-
             return {
                 ...response?.data,
                 remoteOrderId
