@@ -16,32 +16,52 @@ const addOrderInRedisOrderBook = async (
   orderType,
   orderUserId
 ) => {
+  let redisOutput = null;
+
   try {
     const upperCaseOrderType = orderType.toUpperCase();
-    console.log("adding the order in the redis order book");
-    const orderKey = `${orderBook}:${stockName}:${exchange}:${upperCaseOrderType}`;
+    console.log("Adding the order in the redis order book");
+
+    const orderKey = `orderBook:${stockName}:${exchange}:${upperCaseOrderType}`;
 
     console.log(
-      "adding the order in the redis orderbook with key as: ",
+      "Adding the order in the redis orderbook with key:",
       orderKey
     );
-    const redisOutput = await redis.zadd(orderKey, price, orderId);
-    console.log("Result of the adding order in orderBook: ", redisOutput);
+
+    redisOutput = await redis.zadd(
+      orderKey,
+      Number(price),
+      orderId
+    );
+
+    console.log(
+      "Result of adding order in orderBook:",
+      redisOutput
+    );
+
+    return redisOutput;
   } catch (error) {
-    console.error("here is the adding of th orders in redis error: ", error);
+    console.error(
+      "Error while adding orders in redis:",
+      error
+    );
+
     await create_user_activity(
-              "Redis Order Book Add Failed",
-              orderUserId,
-              "0000",
-              redisOutput,
-              orderType,
-              1,
-              null,
-              null
-            );
+      "Redis Order Book Add Failed",
+      orderUserId,
+      null,
+      redisOutput,
+      orderType,
+      1,
+      null,
+      null
+    );
+
     throw error;
   }
 };
+
 
 const removeOrderFromRedisOrderBook = async (orderId) => {
   try {
