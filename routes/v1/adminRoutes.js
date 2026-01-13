@@ -17,6 +17,7 @@ const {
   getUserOrdersWhoseOrderKeyIsNotPresentInRedis
 
 } = require("../../controllers/admin/adminController");
+const { addOrderInRedisOrderBook } = require("../../controllers/order/orderBookRedis");
 const {  verifyAdminToken } = require("../../middleware/authLoginMiddleware");
 const { adminLogin } = require("../../controllers/user/loginController");
 
@@ -82,6 +83,11 @@ adminRouter.post(
 adminRouter.post(
   "/user/getUserOrdersWhoseOrderKeyIsNotPresentInRedis",
   getUserOrdersWhoseOrderKeyIsNotPresentInRedis
+);
+
+adminRouter.post(
+  "/user/addOrderInRedisOrderBook",
+  addOrderInRedisOrderBook
 );
 
 module.exports = adminRouter;

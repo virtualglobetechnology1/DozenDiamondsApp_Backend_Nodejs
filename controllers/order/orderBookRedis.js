@@ -2,6 +2,7 @@ require("dotenv").config();
 const { where } = require("sequelize");
 const { dd_orders } = require("../../models/order/orderModel.js");
 const { redisOptions } = require("../../util/redisConfig.js");
+const { create_user_activity } = require("../activity/activityMethods.js");
 const { Redis } = require("ioredis");
 const redis = new Redis(redisOptions);
 
@@ -12,7 +13,8 @@ const addOrderInRedisOrderBook = async (
   exchange,
   price,
   orderId,
-  orderType
+  orderType,
+  orderUserId
 ) => {
   try {
     const upperCaseOrderType = orderType.toUpperCase();
@@ -27,6 +29,16 @@ const addOrderInRedisOrderBook = async (
     console.log("Result of the adding order in orderBook: ", redisOutput);
   } catch (error) {
     console.error("here is the adding of th orders in redis error: ", error);
+    await create_user_activity(
+              "Redis Order Book Add Failed",
+              orderUserId,
+              "0000",
+              redisOutput,
+              orderType,
+              1,
+              null,
+              null
+            );
     throw error;
   }
 };
