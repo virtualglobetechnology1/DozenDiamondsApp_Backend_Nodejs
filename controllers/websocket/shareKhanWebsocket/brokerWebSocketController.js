@@ -49,7 +49,7 @@ async function handleOrderAck(data, user_id) {
         return;
     }
     const { handleCompletedOrder } = require("../angelOneWebSocket/brokerWebSocketController");
-    const orderObject = await fetchOrderDetailsByBrokerOrderId(brokerOrderId);
+    const orderObject = await fetchOrderDetailsByBrokerOrderId(data.SharekhanOrderID);
 
     if (!orderObject) {
         return;
