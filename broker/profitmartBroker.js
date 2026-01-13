@@ -8,12 +8,11 @@ class ProfitmartBroker extends BrokerInterface {
         super();
         this.userId = userId;
         this.brokerMethods = require("../controllers/brokerApis/profimartApis/profitmartMethods")
-        // this.brokerWebSocketController = require("../controllers/websocket")
+        this.brokerWebSocketController = require("../controllers/websocket/profitMartWebsocket/brokerWebSocketController")
     }
 
     async webSocketOrderStatus(userId, options) {
-        // return await this.brokerWebSocketController.shareKhanWebsocketOrderStatus(userId)
-        return true
+        return await this.brokerWebSocketController.profitmartWebsocketOrderStatus(userId)
     }
 
     async verifyOrderBookofUser(userId) {
