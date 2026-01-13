@@ -275,7 +275,8 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
           orderDetails.order_exchange,
           orderDetails.order_open_price,
           orderDetails.order_id,
-          orderIsBuy ? "buy" : "sell"
+          orderIsBuy ? "buy" : "sell",
+          orderDetails.order_user_id
         );
       }
 
