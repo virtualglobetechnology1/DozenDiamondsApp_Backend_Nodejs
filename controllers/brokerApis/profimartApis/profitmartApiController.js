@@ -1,10 +1,11 @@
 const axios = require("axios");
 const crypto = require("crypto");
+// const { totp } = require("otplib");
+const { authenticator } = require('otplib');
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { dd_user_configurations } = require("../../../util/associations");
 
 const {
-    BASE_URL,
     PROFITMART_LOGIN_API,
     PROFITMART_USER_DETAILS_API,
     PROFITMART_CLIENT_DETAILS_API,
@@ -31,12 +32,12 @@ const profitmartCustomerLogin = async (req, res) => {
 
     try {
         const userId = req.params.id;
-        const { userid, pwd, factor2, vc, vendor_key, imei, apkversion } = req.body;
+        const { userid, pwd, totp_secret, vc, vendor_key, imei, apkversion } = req.body;
 
         console.log("[STEP 1] Incoming Request Params:", { userId });
-      //  console.log("[STEP 2] Incoming Request Body:", { userid, vc, imei });
+        console.log("[STEP 2] Incoming Request Body:", { userid, vc, imei });
 
-        if (!userid || !pwd || !factor2 || !vc || !vendor_key ) {
+        if (!userid || !pwd || !totp_secret || !vc || !vendor_key || !imei) {
             console.warn("[VALIDATION ERROR] Missing required fields.");
             return res.status(400).json({
                 status: false,
@@ -44,12 +45,15 @@ const profitmartCustomerLogin = async (req, res) => {
             });
         }
 
+        const totp = authenticator.generate(totp_secret);
+        console.log("[STEP 3] Generated TOTP (factor2):", totp);
+
         const appkey = crypto
             .createHash("sha256")
             .update(`${userid}|${vendor_key}`)
             .digest("hex");
 
-        console.log("[STEP 3] Generated AppKey:", appkey);
+        // console.log("[STEP 3] Generated AppKey:", appkey);
 
         const hashedPassword = crypto
             .createHash("sha256")
@@ -58,14 +62,17 @@ const profitmartCustomerLogin = async (req, res) => {
 
         console.log("[STEP 4] Password Hashed.");
 
+        // const generatedTOTP = totp.generate(factor2);
+        // console.log("[STEP 5] Generated TOTP:", generatedTOTP);
+
         const jData = {
             apkversion: apkversion || "1.0.0",
             uid: userid,
             pwd: hashedPassword,
-            factor2,
+            factor2: totp,
             vc,
             appkey,
-            imei:"10100386",
+            imei,
             source: "API"
         };
 
@@ -77,6 +84,9 @@ const profitmartCustomerLogin = async (req, res) => {
         const response = await axios.post(PROFITMART_LOGIN_API, payload, {
             headers: { "Content-Type": "application/x-www-form-urlencoded" }
         });
+
+        console.log("Response is :", response.data);
+
 
         console.log("[STEP 7] Received Response:");
         console.log(JSON.stringify(response.data, null, 2));
@@ -166,7 +176,7 @@ const getProfitmartPlaceOrder = async (req, res) => {
             trantype,
             prctyp,
             ret,
-            ticker_id,
+            // ticker_id,
         } = req.body;
         console.log("Request Body:", req.body);
 
@@ -179,7 +189,7 @@ const getProfitmartPlaceOrder = async (req, res) => {
             "trantype",
             "prctyp",
             "ret",
-            "ticker_id",
+            // "ticker_id",
         ];
 
         for (const field of requiredFields) {
@@ -189,38 +199,39 @@ const getProfitmartPlaceOrder = async (req, res) => {
             }
         }
 
-        console.log("Fetching broker details for PROFITMART...");
-        const accessToken = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "PROFITMART" },
-            raw: true,
-        });
+        // console.log("Fetching broker details for PROFITMART...");
+        // const accessToken = await dd_broker.findOne({
+        //     where: { reg_id: userID, broker_name: "PROFITMART" },
+        //     raw: true,
+        // });
 
-        if (!accessToken) {
-            console.error("Profitmart account not found for user:", userID);
-            throw new NotFoundError("Profitmart account not found.");
-        }
+        // if (!accessToken) {
+        //     console.error("Profitmart account not found for user:", userID);
+        //     throw new NotFoundError("Profitmart account not found.");
+        // }
 
-        const jKey = accessToken?.broker_other_details?.susertoken;
-        const userid = accessToken?.broker_api_credentials?.userid;
-        const actid = accessToken?.broker_other_details?.actid;
-
+        // const jKey = accessToken?.broker_other_details?.susertoken;
+        // const userid = accessToken?.broker_api_credentials?.userid;
+        // const actid = accessToken?.broker_other_details?.actid;
+        const jKey = "c4ad5321e30f25e1d425274aeaee9bab54a796bf79bdf778b986134fbc99c3b9"
         console.log("Profitmart Broker Credentials:", {
-            userid,
-            actid,
-            jKey: jKey ? "Available" : "Missing",
+            userid: 10100386,
+            actid: 10100386,
+            jKey: "c4ad5321e30f25e1d425274aeaee9bab54a796bf79bdf778b986134fbc99c3b9"
+            // jKey: jKey ? "Available" : "Missing",
         });
 
-        console.log("Fetching stock details for ticker_id:", ticker_id);
-        const stockDetails = await dd_ticker_list.findOne({
-            where: { ticker_id },
-            raw: true,
-        });
+        // console.log("Fetching stock details for ticker_id:", ticker_id);
+        // const stockDetails = await dd_ticker_list.findOne({
+        //     where: { ticker_id },
+        //     raw: true,
+        // });
 
-        if (!stockDetails) {
-            console.error("Stock not found for ticker_id:", ticker_id);
-        }
+        // if (!stockDetails) {
+        //     console.error("Stock not found for ticker_id:", ticker_id);
+        // }
 
-        console.log("Stock Details Found:", stockDetails);
+        // console.log("Stock Details Found:", stockDetails);
 
         const encodedSym = encodeURIComponent(tsym);
         console.log("Formatted (Encoded) Symbol:", encodedSym);
@@ -229,8 +240,10 @@ const getProfitmartPlaceOrder = async (req, res) => {
         console.log("Generated Remote Order ID:", remoteOrderId);
 
         const jData = JSON.stringify({
-            uid: String(userid),
-            actid: String(actid),
+            uid: String(10100386),
+            // uid: String(userid),
+            actid: String(10100386),
+            // actid: String(actid),
             exch: String(exch),
             tsym: String(encodedSym),
             qty: String(qty),
@@ -380,24 +393,26 @@ const getProfitmartCancelOrder = async (req, res) => {
             throw new BadRequestError("Missing required parameter: orderid");
         }
 
-        const accessToken = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "PROFITMART" },
-            raw: true,
-        });
+        // const accessToken = await dd_broker.findOne({
+        //     where: { reg_id: userID, broker_name: "PROFITMART" },
+        //     raw: true,
+        // });
 
-        if (!accessToken) {
-            throw new BadRequestError("Profitmart account not found for this user");
-        }
+        // if (!accessToken) {
+        //     throw new BadRequestError("Profitmart account not found for this user");
+        // }
 
-        const jKeys = accessToken?.broker_other_details?.susertoken;
-        const userid = accessToken?.broker_api_credentials?.userid;
+        const jKey = "c4ad5321e30f25e1d425274aeaee9bab54a796bf79bdf778b986134fbc99c3b9"
+        const userid = 10100386
+        // const jKeys = accessToken?.broker_other_details?.susertoken;
+        // const userid = accessToken?.broker_api_credentials?.userid;
 
         const jData = JSON.stringify({
-            norenordno: orderid,
-            uid: userid,
+            norenordno: String(orderid),
+            uid: String(userid),
         });
 
-        const payload = `jData=${jData}&jKey=${jKeys}`;
+        const payload = `jData=${jData}&jKey=${jKey}`;
 
         const response = await axios.post(
             PROFITMART_CANCEL_ORDER_API,
@@ -428,17 +443,19 @@ const getProfitmartOrderBook = async (req, res) => {
 
         const userID = req.params.id;
 
-        const accessToken = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "PROFITMART" },
-            raw: true,
-        });
+        // const accessToken = await dd_broker.findOne({
+        //     where: { reg_id: userID, broker_name: "PROFITMART" },
+        //     raw: true,
+        // });
 
-        if (!accessToken) {
-            throw new NotFoundError("Profitmart account not found.");
-        }
+        // if (!accessToken) {
+        //     throw new NotFoundError("Profitmart account not found.");
+        // }
 
-        const jKey = accessToken?.broker_other_details?.susertoken;
-        const userid = accessToken?.broker_api_credentials?.userid;
+        // const jKey = accessToken?.broker_other_details?.susertoken;
+        // const userid = accessToken?.broker_api_credentials?.userid;
+        const jKey = "c4ad5321e30f25e1d425274aeaee9bab54a796bf79bdf778b986134fbc99c3b9"
+        const userid = "10100386"
 
         if (!jKey || !userid) {
             throw new BadRequestError("Missing Profitmart credentials or session token");
@@ -450,6 +467,9 @@ const getProfitmartOrderBook = async (req, res) => {
         const response = await axios.post(PROFITMART_ORDER_BOOK_API, payload, {
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
         });
+
+        console.log("Response is:", response.data);
+
 
         if (response?.data?.stat?.toLowerCase() === "ok") {
             return res.status(200).send({
@@ -481,26 +501,29 @@ const getProfitmartTradeBook = async (req, res) => {
 
         const userID = req.params.id;
 
-        const accessToken = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "PROFITMART" },
-            raw: true,
-        });
+        // const accessToken = await dd_broker.findOne({
+        //     where: { reg_id: userID, broker_name: "PROFITMART" },
+        //     raw: true,
+        // });
 
-        if (!accessToken) {
-            throw new NotFoundError("Profitmart account not found.");
-        }
+        // if (!accessToken) {
+        //     throw new NotFoundError("Profitmart account not found.");
+        // }
 
-        const jKey = accessToken?.broker_other_details?.susertoken;
-        const userid = accessToken?.broker_api_credentials?.userid;
-        const actid = accessToken?.broker_other_details?.actid;
+        // const jKey = accessToken?.broker_other_details?.susertoken;
+        // const userid = accessToken?.broker_api_credentials?.userid;
+        // const actid = accessToken?.broker_other_details?.actid;
 
-        if (!jKey || !userid || !actid) {
-            throw new BadRequestError("Missing Profitmart credentials or session token");
-        }
+        // if (!jKey || !userid || !actid) {
+        //     throw new BadRequestError("Missing Profitmart credentials or session token");
+        // }
 
+        const jKey = "c4ad5321e30f25e1d425274aeaee9bab54a796bf79bdf778b986134fbc99c3b9"
         const jData = JSON.stringify({
-            uid: String(userid),
-            actid: String(actid),
+            uid: String(10100386),
+            actid: String(10100386),
+            // uid: String(userid),
+            // actid: String(actid),
         });
 
         const payload = `jData=${jData}&jKey=${jKey}`;
@@ -508,6 +531,9 @@ const getProfitmartTradeBook = async (req, res) => {
         const response = await axios.post(PROFITMART_TRADE_BOOK_API, payload, {
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
         });
+
+        console.log("Response is:", response.data.emsg);
+
 
         if (response?.data?.stat?.toLowerCase() === "ok") {
             return res.status(200).send({
@@ -540,17 +566,20 @@ const getProfitmartSingleOrderHistory = async (req, res) => {
         const userID = req.params.id;
         const { norenordno } = req.body;
 
-        const accessToken = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "PROFITMART" },
-            raw: true,
-        });
 
-        if (!accessToken) {
-            throw new NotFoundError("Profitmart account not found.");
-        }
+        // const accessToken = await dd_broker.findOne({
+        //     where: { reg_id: userID, broker_name: "PROFITMART" },
+        //     raw: true,
+        // });
 
-        const jKey = accessToken?.broker_other_details?.susertoken;
-        const userid = accessToken?.broker_api_credentials?.userid;
+        // if (!accessToken) {
+        //     throw new NotFoundError("Profitmart account not found.");
+        // }
+
+        // const jKey = accessToken?.broker_other_details?.susertoken;
+        // const userid = accessToken?.broker_api_credentials?.userid;
+        const jKey = "c4ad5321e30f25e1d425274aeaee9bab54a796bf79bdf778b986134fbc99c3b9"
+        const userid = "10100386"
 
         if (!jKey || !userid || !norenordno) {
             throw new BadRequestError("Missing Profitmart credentials or order number");
@@ -598,18 +627,23 @@ const getProfitmartHoldings = async (req, res) => {
         const userID = req.params.id;
         const { prd } = req.body;
 
-        const accessToken = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "PROFITMART" },
-            raw: true,
-        });
+        // const accessToken = await dd_broker.findOne({
+        //     where: { reg_id: userID, broker_name: "PROFITMART" },
+        //     raw: true,
+        // });
 
-        if (!accessToken) {
-            throw new NotFoundError("Profitmart account not found.");
-        }
+        // if (!accessToken) {
+        //     throw new NotFoundError("Profitmart account not found.");
+        // }
 
-        const jKey = accessToken?.broker_other_details?.susertoken;
-        const userid = accessToken?.broker_api_credentials?.userid;
-        const actid = accessToken?.broker_api_credentials?.actid;
+        // const jKey = accessToken?.broker_other_details?.susertoken;
+        // const userid = accessToken?.broker_api_credentials?.userid;
+        // const actid = accessToken?.broker_api_credentials?.actid;
+
+        const jKey = "c4ad5321e30f25e1d425274aeaee9bab54a796bf79bdf778b986134fbc99c3b9"
+        const userid = "10100386"
+        const actid = "10100386"
+
 
         if (!jKey || !userid || !actid || !prd) {
             throw new BadRequestError("Missing Profitmart credentials or required fields");
@@ -626,6 +660,7 @@ const getProfitmartHoldings = async (req, res) => {
         const response = await axios.post(PROFITMART_HOLDINGS_API, payload, {
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
         });
+
 
         if (response?.data?.stat?.toLowerCase() === "ok") {
             return res.status(200).send({
@@ -658,24 +693,26 @@ const getProfitmartLimits = async (req, res) => {
         const userID = req.params.id;
         const { prd, s_prdt_ali, seg, exch } = req.body;
 
-        const accessToken = await dd_broker.findOne({
-            where: { reg_id: userID, broker_name: "PROFITMART" },
-            raw: true,
-        });
+        // const accessToken = await dd_broker.findOne({
+        //     where: { reg_id: userID, broker_name: "PROFITMART" },
+        //     raw: true,
+        // });
 
-        if (!accessToken) {
-            throw new NotFoundError("Profitmart account not found.");
-        }
+        // if (!accessToken) {
+        //     throw new NotFoundError("Profitmart account not found.");
+        // }
 
-        const jKey = accessToken?.broker_other_details?.susertoken;
-        const userid = accessToken?.broker_api_credentials?.userid;
-        const actid = accessToken?.broker_api_credentials?.actid;
+        // const jKey = accessToken?.broker_other_details?.susertoken;
+        // const userid = accessToken?.broker_api_credentials?.userid;
+        // const actid = accessToken?.broker_api_credentials?.actid;
 
-        if (!jKey || !userid || !actid) {
-            throw new BadRequestError("Missing Profitmart credentials or required fields");
-        }
+        // if (!jKey || !userid || !actid) {
+        //     throw new BadRequestError("Missing Profitmart credentials or required fields");
+        // }
 
         const jData = JSON.stringify({
+            uid: String(10100386),
+            actid: String(10100386),
             uid: String(userid),
             actid: String(actid),
             ...(prd ? { prd: String(prd) } : {}),
@@ -684,11 +721,18 @@ const getProfitmartLimits = async (req, res) => {
             ...(exch ? { exch: String(exch) } : {}),
         });
 
+        const jKey = "d9d9cc0a1021dfdd74c86d7c39bf57a05736be708c9d2b343cbb66a2b354ef85e"
+        // const payload = `jData=${jData}&jKey=${jKey}`;
         const payload = `jData=${jData}&jKey=${jKey}`;
+
+        console.log("payload Data:", payload);
 
         const response = await axios.post(PROFITMART_LIMITS_API, payload, {
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
         });
+        // const response = await axios.post("https://profitmax.profitmart.in/NorenWClientTP/Limits", payload, {
+        //     headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        // });
 
         if (response?.data?.stat?.toLowerCase() === "ok") {
             return res.status(200).send({
@@ -710,12 +754,13 @@ const getProfitmartLimits = async (req, res) => {
             });
         }
     } catch (error) {
+        console.log("Error", error);
+
         return errorResponse(res, error, req.url);
     }
 };
 
 
-//   iske liye methods 
 const getProfitmartBrokerageCalculator = async (req, res) => {
     try {
         console.log("ProfitMart Brokerage Calculator API Called");

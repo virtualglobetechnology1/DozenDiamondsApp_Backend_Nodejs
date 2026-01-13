@@ -20,7 +20,7 @@ const {
     PROFITMART_LIMITS_API,
     PROFITMART_SUB_LIMITS_API,
     PROFITMART_MAX_PAYOUT_API
-} = require("./profitmartApiConstant");
+} = require("./profitmartConstants");
 const { dd_orders } = require("../../../models/order/orderModel");
 const ShortUniqueId = require("short-unique-id");
 const { v4: uuidv4 } = require("uuid");
@@ -112,6 +112,7 @@ const profitmartPlaceOrder = async (placeOrderObject, orderObject) => {
         throw error;
     }
 };
+
 
 const profitmartModifyOrder = async (modifyOrderObject, orderObject) => {
     try {
