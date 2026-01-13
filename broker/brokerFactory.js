@@ -1,5 +1,6 @@
 const AngelOneBroker = require("./angelOneBroker");
 const PanchPaisaBroker = require("./panchPaisaBroker");
+const ProfitmartBroker = require("./profitmartBroker");
 const ShareKhanBroker = require("./shareKhanBroker");
 const ShoonyaBroker=require("./shoonyaBroker");
 const { ZerodhaBroker } = require("./zerodhaBroker");
@@ -16,6 +17,8 @@ class BrokerFactory {
         return new ShareKhanBroker(userId);
       case "Zerodha":
         return new ZerodhaBroker(userId); 
+      case "PROFITMART":
+        return new ProfitmartBroker(userId); 
       default:
         throw new Error("Broker not supported");
     }

@@ -20,11 +20,12 @@ const {
     PROFITMART_LIMITS_API,
     PROFITMART_SUB_LIMITS_API,
     PROFITMART_MAX_PAYOUT_API
-} = require("./profitmartApiConstant");
+} = require("./profitmartConstants");
 const { dd_orders } = require("../../../models/order/orderModel");
 const ShortUniqueId = require("short-unique-id");
 const { v4: uuidv4 } = require("uuid");
 const { getUserIdsWithOpenOrders, fetchUserNormalOpenOrder } = require("../angelOneApis/angelOneMethods");
+const { getLatestStockPrice } = require("../../stock/stockMethods");
 
 const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
 
@@ -93,14 +94,6 @@ const profitmartPlaceOrder = async (placeOrderObject, orderObject) => {
         const response = await axios.post(url, payload, headers);
 
         if (response?.data?.stat === "Ok") {
-            orderObject.broker_order_id = response?.data?.norenordno;
-            orderObject.broker_uid = remoteOrderId;
-
-            const order = await dd_orders.create(orderObject);
-            if (!orderObject.order_original_id) {
-                await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
-            }
-
             return {
                 ...response?.data,
                 remoteOrderId
@@ -112,6 +105,7 @@ const profitmartPlaceOrder = async (placeOrderObject, orderObject) => {
         throw error;
     }
 };
+
 
 const profitmartModifyOrder = async (modifyOrderObject, orderObject) => {
     try {
@@ -183,7 +177,7 @@ const profitmartModifyOrder = async (modifyOrderObject, orderObject) => {
     }
 };
 
-const profitmartCancelOrder = async (orderid, userID, ticker_id) => {
+const profitmartCancelOrder = async (orderid, userID) => {
     try {
         const accessToken = await dd_broker.findOne({
             where: { reg_id: userID, broker_name: "PROFITMART" },
@@ -196,15 +190,6 @@ const profitmartCancelOrder = async (orderid, userID, ticker_id) => {
 
         const jKey = accessToken?.broker_other_details?.susertoken;
         const userid = accessToken?.broker_api_credentials?.userid;
-
-        const stockDetails = await dd_ticker_list.findOne({
-            where: { ticker_id },
-            raw: true
-        });
-
-        if (!stockDetails) {
-            throw new NotFoundError("Stock Not Found");
-        }
 
         const url = PROFITMART_CANCEL_ORDER_API;
         const headers = { headers: { "Content-Type": "application/x-www-form-urlencoded" } };
@@ -332,7 +317,7 @@ const getProfitmartCustomerGetAllHoldings = async (userId) => {
 
         const uid = real_trading_users?.broker_api_credentials?.userid;
         const jKeys = real_trading_users?.broker_other_details?.susertoken;
-        const actid = real_trading_users?.broker_api_credentials?.actid;
+        const actid = real_trading_users?.broker_other_details?.actid;
 
         const url = PROFITMART_HOLDINGS_API;
         const headers = { "Content-Type": "application/x-www-form-urlencoded" };
@@ -345,8 +330,11 @@ const getProfitmartCustomerGetAllHoldings = async (userId) => {
 
         const payload = `jData=${jData}&jKey=${jKeys}`;
         const response = await axios.post(url, payload, { headers });
-
-        console.log(response?.data, "800");
+        if (response?.status == "200") {
+            return response
+        } else {
+            return response
+        }
     } catch (error) {
         throw error;
     }
@@ -376,14 +364,66 @@ const profitmartLimitsMethod = async (userID) => {
 
         const payload = `jData=${jData}&jKey=${jKeys}`
         const response = await axios.post(url, payload, { headers })
-        console.log(response, "response")
-        if (response?.stat == "Ok") {
+        if (response?.data?.stat == "Ok") {
             return response
         } else {
             return response
         }
     } catch (error) {
         throw error
+    }
+}
+
+const profitMartGetLatestPrice = async (tickerDetails) => {
+    // file in stockMethods
+    // getLatestStockPrice
+    const price = await getLatestStockPrice(tickerDetails);
+    return {
+        ltp: price
+    };
+}
+
+const profitmartCustomerProfileData = async (userId) => {
+    try {
+        const customerProfileData = {
+            userId: null,
+            state: "",
+            fullName: "",
+            token: "",
+            customerId: "",
+            loginId: "",
+            exchanges: [],
+            btplusServiceEnabled: false,
+            broker: "PROFITMART"
+        }
+
+        const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "PROFITMART" } });
+
+        if (brokerDetails) {
+            const customerData = brokerDetails?.broker_other_details?.customerProfileData;
+            if (customerData) {
+                customerProfileData.userId = customerData.uid || "";
+                customerProfileData.state = ""; // Not provided by Profitmart
+                customerProfileData.fullName = customerData.uname || "";
+                customerProfileData.token = customerData.susertoken || "";
+                customerProfileData.customerId = customerData.actid || "";
+                customerProfileData.loginId = customerData.uid || "";
+                customerProfileData.email = customerData.email || "";
+                customerProfileData.mobileno = customerData.m_num || "";
+                customerProfileData.exchanges = Array.isArray(customerData.exarr) ? customerData.exarr : [];
+                customerProfileData.btplusServiceEnabled = false; // Not available
+                customerProfileData.broker = customerData.brkname || "";
+            }
+        }
+
+        return {
+            status: 200,
+            data: customerProfileData
+        }
+
+    } catch (error) {
+        throw error;
+
     }
 }
 
@@ -396,5 +436,7 @@ module.exports = {
     profitmartTradeBookMethod,
     profitmartSingleOrderHistoryMethod,
     getProfitmartCustomerGetAllHoldings,
-    profitmartLimitsMethod
+    profitmartLimitsMethod,
+    profitMartGetLatestPrice,
+    profitmartCustomerProfileData
 }
