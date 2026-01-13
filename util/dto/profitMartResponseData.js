@@ -327,19 +327,37 @@ const profitmartGetHoldingsDTO = (response, ltpMap = {}) => {
 };
 
 const profitmartGetPortfolioDTO = (response) => {
-    const data = response?.data || {};
-    const statusText = mapProfitmartInitialStatus(data?.stat);
-    const success = isSuccess(response) && statusText === "SUCCESS";
+    const data = response.data || {};
+    const statusText = "SUCCESS";
+    const success = isSuccess(response);
 
+    console.log("data____",data);
+    
+    console.log(angelOnePortfolioDTO({
+        status: success,
+        message: statusText,
+        errorcode: success ? "" : extractProfitmartError(data),
+        data: {
+            clientcode: data?.userId,
+            name: data?.fullName,
+            email: data.email,
+            mobileno: data.mobileno,
+            exchanges: (data?.exchanges || []).map(e => e.toLowerCase()),
+            products: [],
+            lastlogintime: "",
+            broker: "PROFITMART"
+        }
+    }));
+    
     return angelOnePortfolioDTO({
         status: success,
         message: statusText,
         errorcode: success ? "" : extractProfitmartError(data),
         data: {
-            clientcode: data?.clientid,
-            name: data?.name,
-            email: "",
-            mobileno: "",
+            clientcode: data?.userId,
+            name: data?.fullName,
+            email: data.email,
+            mobileno: data.mobileno,
             exchanges: (data?.exchanges || []).map(e => e.toLowerCase()),
             products: [],
             lastlogintime: "",

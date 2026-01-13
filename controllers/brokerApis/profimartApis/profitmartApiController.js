@@ -149,7 +149,8 @@ const profitmartCustomerLogin = async (req, res) => {
                     broker_api_credentials: { userid, vc, vendor_key, appkey, imei, totp_secret },
                     broker_other_details: {
                         susertoken: response.data.susertoken,
-                        actid: response.data.actid
+                        actid: response.data.actid,
+                        customerProfileData: response.data
                     }
                 });
 
@@ -164,7 +165,8 @@ const profitmartCustomerLogin = async (req, res) => {
                         broker_api_credentials: { userid, vc, vendor_key, appkey, imei, totp_secret },
                         broker_other_details: {
                             susertoken: response.data.susertoken,
-                            actid: response.data.actid
+                            actid: response.data.actid,
+                            customerProfileData: response.data
                         }
                     },
                     { where: { reg_id: userId, broker_name: "PROFITMART" } }

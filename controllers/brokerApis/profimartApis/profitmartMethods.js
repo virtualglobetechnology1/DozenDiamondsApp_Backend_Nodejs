@@ -383,6 +383,50 @@ const profitMartGetLatestPrice = async (tickerDetails) => {
     };
 }
 
+const profitmartCustomerProfileData = async (userId) => {
+    try {
+        const customerProfileData = {
+            userId: null,
+            state: "",
+            fullName: "",
+            token: "",
+            customerId: "",
+            loginId: "",
+            exchanges: [],
+            btplusServiceEnabled: false,
+            broker: "PROFITMART"
+        }
+
+        const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "PROFITMART" } });
+
+        if (brokerDetails) {
+            const customerData = brokerDetails?.broker_other_details?.customerProfileData;
+            if (customerData) {
+                customerProfileData.userId = customerData.uid || "";
+                customerProfileData.state = ""; // Not provided by Profitmart
+                customerProfileData.fullName = customerData.uname || "";
+                customerProfileData.token = customerData.susertoken || "";
+                customerProfileData.customerId = customerData.actid || "";
+                customerProfileData.loginId = customerData.uid || "";
+                customerProfileData.email = customerData.email || "";
+                customerProfileData.mobileno = customerData.m_num || "";
+                customerProfileData.exchanges = Array.isArray(customerData.exarr) ? customerData.exarr : [];
+                customerProfileData.btplusServiceEnabled = false; // Not available
+                customerProfileData.broker = customerData.brkname || "";
+            }
+        }
+
+        return {
+            status: 200,
+            data: customerProfileData
+        }
+
+    } catch (error) {
+        throw error;
+
+    }
+}
+
 
 module.exports = {
     profitmartPlaceOrder,
@@ -393,5 +437,6 @@ module.exports = {
     profitmartSingleOrderHistoryMethod,
     getProfitmartCustomerGetAllHoldings,
     profitmartLimitsMethod,
-    profitMartGetLatestPrice
+    profitMartGetLatestPrice,
+    profitmartCustomerProfileData
 }

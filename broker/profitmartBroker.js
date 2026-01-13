@@ -1,7 +1,7 @@
 const { convertToUnits, convertToCurrency } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
-const { profitmartGetLimits, profitmartGetAllHoldingsDTO, profitmartGetHoldingsDTO, profitmartModifyOrder, profitmartCancelOrder, profitmartGetOrderDetails, profitmartGetTradeReport, profitmartGetOrdersForDay, profitmartPlaceOrder } = require("../util/dto/profitMartResponseData");
+const { profitmartGetLimits, profitmartGetAllHoldingsDTO, profitmartGetHoldingsDTO, profitmartModifyOrder, profitmartCancelOrder, profitmartGetOrderDetails, profitmartGetTradeReport, profitmartGetOrdersForDay, profitmartPlaceOrder, profitmartGetPortfolioDTO } = require("../util/dto/profitMartResponseData");
 
 class ProfitmartBroker extends BrokerInterface {
     constructor(userId) {
@@ -56,9 +56,9 @@ class ProfitmartBroker extends BrokerInterface {
 
     async getCustomerProfileData() {
         try {
-            // const response = await this.brokerMethods.getShareKhanCustomerProfileData(this.userId);
-            // const formatResponse = sharekhanGetPortfolioDTO(response);
-            // return formatResponse;
+            const response = await this.brokerMethods.profitmartCustomerProfileData(this.userId);
+            const formatResponse = profitmartGetPortfolioDTO(response);
+            return formatResponse;
         } catch (error) {
             throw error;
         }
