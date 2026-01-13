@@ -84,7 +84,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                             orderObject.order_exchange,
                             orderObject.order_open_price,
                             orderObject.order_id,
-                            orderObject.order_type
+                            orderObject.order_type,
+                            orderObject.order_user_id
                         );
                     }
 

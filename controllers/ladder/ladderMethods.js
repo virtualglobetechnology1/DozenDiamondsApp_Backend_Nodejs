@@ -944,7 +944,8 @@ const handleCancelOrderWhenActivateLadder = async (ladderDetails, ladderStatus) 
             order.order_exchange,
             order.order_open_price,
             order.order_id,
-            order.order_type
+            order.order_type,
+            order.order_user_id
           );
         }
         else if (tradingMode == "REAL") {
