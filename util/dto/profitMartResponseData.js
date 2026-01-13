@@ -215,35 +215,83 @@ const profitmartGetLimits = (response) => {
     const statusText = mapProfitmartInitialStatus(data?.stat);
     const success = isSuccess(response) && statusText === "SUCCESS";
 
+    if (!success) {
+        return angelOneFundAndMarginDTO({
+            status: false,
+            message: statusText,
+            errorcode: extractProfitmartError(data),
+            data: {
+                net: "0.00",
+                availablecash: "0.00",
+                availableintradaypayin: "0.00",
+                availablelimitmargin: "0.00",
+                collateral: "0.00",
+                m2munrealized: "0.00",
+                m2mrealized: "0.00",
+                utiliseddebits: "0.00",
+                utilisedspan: "0.00",
+                utilisedoptionpremium: "0.00",
+                utilisedholdingsales: "0.00",
+                utilisedexposure: "0.00",
+                utilisedturnover: "0.00",
+                utilisedpayout: "0.00"
+            }
+        });
+    }   
+    
+    const cash = convertToCurrency(data.cash || 0);
+    const blockedAmount = convertToCurrency(data.blk_amt || 0);
+
     return angelOneFundAndMarginDTO({
-        status: success,
+        status: true,
         message: statusText,
-        errorcode: success ? "" : extractProfitmartError(data),
-        data: success ? data : {}
-    });
+        errorcode: "",
+        data: {
+            net: cash.toFixed(2),
+            availablecash: (cash - blockedAmount).toFixed(2),
+            availableintradaypayin: convertToCurrency(data.daycash || 0).toFixed(2),
+            availablelimitmargin: convertToCurrency(data.turnoverlmt || 0).toFixed(2),
+            collateral: convertToCurrency(data.brkcollamt || 0).toFixed(2),
+
+            // Not provided by Profitmart in this API
+            m2munrealized: "0.00",
+            m2mrealized: "0.00",
+
+            utiliseddebits: blockedAmount.toFixed(2),
+            utilisedspan: "0.00",
+            utilisedoptionpremium: "0.00",
+            utilisedholdingsales: "0.00",
+            utilisedexposure: "0.00",
+            utilisedturnover: "0.00",
+            utilisedpayout: convertToCurrency(data.payout || 0).toFixed(2)
+        }
+    })
+    
 };
 
 /* ------------------------------- */
 /* Holdings / Portfolio */
 /* ------------------------------- */
 
-const profitmartGetAllHoldingsDTO = (response) => {
-    const rows = response?.data || [];
-    const first = rows[0] || {};
-    const statusText = mapProfitmartInitialStatus(first?.stat);
-    const success = isSuccess(response) && statusText === "SUCCESS";
+const profitmartGetAllHoldingsDTO = (response, ltpMap = {}) => {
+    const rows = Array.isArray(response?.data) ? response.data : [];
 
-    const holdings = success ? rows.map(mapProfitmartHoldingToAngelOneDTO) : [];
+    // Profitmart: empty array = SUCCESS
+    const success = isSuccess(response);
+
+    const holdings = success
+        ? rows.map(h => mapProfitmartHoldingToAngelOneDTO(h, ltpMap))
+        : [];
 
     return angelOneGetAllHoldingsDTO({
         status: success,
-        message: statusText,
-        errorcode: success ? "" : extractProfitmartError(first),
+        message: success ? "SUCCESS" : "FAILED",
+        errorcode: success ? "" : extractProfitmartError(rows[0]),
         data: {
             holdings,
             totalholding: {
-                totalholdingvalue: holdings.reduce((s, h) => s + h.quantity * h.averageprice, 0),
-                totalinvvalue: holdings.reduce((s, h) => s + h.quantity * h.averageprice, 0),
+                totalholdingvalue: 0,
+                totalinvvalue: 0,
                 totalprofitandloss: 0,
                 totalpnlpercentage: 0
             }
@@ -251,17 +299,30 @@ const profitmartGetAllHoldingsDTO = (response) => {
     });
 };
 
-const profitmartGetHoldingsDTO = (response) => {
-    const rows = response?.data || [];
-    const first = rows[0] || {};
-    const statusText = mapProfitmartInitialStatus(first?.stat);
-    const success = isSuccess(response) && statusText === "SUCCESS";
+
+
+const profitmartGetHoldingsDTO = (response, ltpMap = {}) => {
+    const rows = Array.isArray(response?.data) ? response.data : [];
+
+    // Profitmart rule:
+    // [] OR [{ stat: "Ok" }] => SUCCESS
+    const success = isSuccess(response) &&
+        (rows.length === 0 || rows.some(r => r?.stat === "Ok"));
+
+    const data = success
+        ? rows.map(h =>
+            mapProfitmartHoldingToAngelOneDTO(
+                h,
+                ltpMap[h?.exch_tsym?.[0]?.token]
+            )
+        )
+        : [];
 
     return angelOneGetHoldingsDTO({
         status: success,
-        message: statusText,
-        errorcode: success ? "" : extractProfitmartError(first),
-        data: success ? rows.map(mapProfitmartHoldingToAngelOneDTO) : []
+        message: success ? "SUCCESS" : "FAILED",
+        errorcode: success ? "" : extractProfitmartError(rows[0]),
+        data
     });
 };
 
@@ -388,27 +449,39 @@ const mapProfitmartTradeToAngelOneDTO = (trade) => {
     };
 };
 
-const mapProfitmartHoldingToAngelOneDTO = (h) => {
-    const qty = Number(h?.qty || 0);
-    const avg = Number(h?.avgprc || 0);
+const mapProfitmartHoldingToAngelOneDTO = (h, ltpMap = {}) => {
+    const scrip = h?.exch_tsym?.[0] || {};
+
+    const qty = convertToCurrency(h?.holdqty || 0);
+    const usedQty = convertToCurrency(h?.usedqty || 0);
+    const avg = convertToCurrency(h?.upldprc || 0);
+
+    const ltp = convertToCurrency(ltpMap?.[scrip.token]?.ltp || 0);
+    const close = convertToCurrency(ltpMap?.[scrip.token]?.close || 0);
+
+    const invValue = qty * avg;
+    const curValue = qty * ltp;
+    const pnl = ltp ? curValue - invValue : 0;
+    const pnlPct = invValue ? (pnl / invValue) * 100 : 0;
 
     return {
-        tradingsymbol: h?.tsym,
-        exchange: getProfitmartExchange(h?.exch),
+        tradingsymbol: scrip.tsym,
+        exchange: getProfitmartExchange(scrip.exch),
         isin: "",
         t1quantity: 0,
-        realisedquantity: qty,
+        realisedquantity: qty - usedQty,
         quantity: qty,
-        authorisedquantity: 0,
+        authorisedquantity: usedQty,
         product: "DELIVERY",
-        collateralquantity: 0,
+        collateralquantity: convertToCurrency(h?.colqty || 0),
+        collateraltype: null,
         haircut: 0,
-        averageprice: avg,
-        ltp: 0,
-        symboltoken: "",
-        close: 0,
-        profitandloss: 0,
-        pnlpercentage: 0
+        averageprice: convertToCurrency(avg.toFixed(2)),
+        ltp: convertToCurrency(ltp.toFixed(2)),
+        symboltoken: scrip.token,
+        close: convertToCurrency(close.toFixed(2)),
+        profitandloss: convertToCurrency(pnl.toFixed(2)),
+        pnlpercentage: convertToCurrency(pnlPct.toFixed(2))
     };
 };
 

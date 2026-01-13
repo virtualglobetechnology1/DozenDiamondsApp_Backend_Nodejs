@@ -325,7 +325,7 @@ const getProfitmartCustomerGetAllHoldings = async (userId) => {
 
         const uid = real_trading_users?.broker_api_credentials?.userid;
         const jKeys = real_trading_users?.broker_other_details?.susertoken;
-        const actid = real_trading_users?.broker_api_credentials?.actid;
+        const actid = real_trading_users?.broker_other_details?.actid;
 
         const url = PROFITMART_HOLDINGS_API;
         const headers = { "Content-Type": "application/x-www-form-urlencoded" };
@@ -338,7 +338,7 @@ const getProfitmartCustomerGetAllHoldings = async (userId) => {
 
         const payload = `jData=${jData}&jKey=${jKeys}`;
         const response = await axios.post(url, payload, { headers });
-        if (response?.stat == "Ok") {
+        if (response?.status == "200") {
             return response
         } else {
             return response
@@ -372,8 +372,7 @@ const profitmartLimitsMethod = async (userID) => {
 
         const payload = `jData=${jData}&jKey=${jKeys}`
         const response = await axios.post(url, payload, { headers })
-        console.log(response, "response")
-        if (response?.stat == "Ok") {
+        if (response?.data?.stat == "Ok") {
             return response
         } else {
             return response

@@ -146,7 +146,7 @@ const profitmartCustomerLogin = async (req, res) => {
                 const brokerDetail = await dd_broker.create({
                     broker_name: "PROFITMART",
                     reg_id: userId,
-                    broker_api_credentials: { userid, vc, vendor_key, appkey, imei },
+                    broker_api_credentials: { userid, vc, vendor_key, appkey, imei, totp_secret },
                     broker_other_details: {
                         susertoken: response.data.susertoken,
                         actid: response.data.actid
@@ -161,7 +161,7 @@ const profitmartCustomerLogin = async (req, res) => {
                 console.log("[DB UPDATE] Updating existing Broker record...");
                 await dd_broker.update(
                     {
-                        broker_api_credentials: { userid, vc, vendor_key, appkey, imei },
+                        broker_api_credentials: { userid, vc, vendor_key, appkey, imei, totp_secret },
                         broker_other_details: {
                             susertoken: response.data.susertoken,
                             actid: response.data.actid
