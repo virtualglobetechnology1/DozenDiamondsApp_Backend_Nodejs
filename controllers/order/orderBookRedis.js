@@ -29,16 +29,19 @@ const addOrderInRedisOrderBook = async (
     console.log("Result of the adding order in orderBook: ", redisOutput);
   } catch (error) {
     console.error("here is the adding of th orders in redis error: ", error);
-    await create_user_activity(
-              "Redis Order Book Add Failed",
-              orderUserId,
-              "0000",
-              redisOutput,
-              orderType,
-              1,
-              null,
-              null
-            );
+    try {
+      await create_user_activity(
+        `Redis Order Book Add Failed: ${orderUserId}`,
+        orderUserId,
+        null,
+        { error: error.message },
+        "Logging Bugs",
+        4,
+        null
+      );
+    } catch (error) {
+      console.log("error");
+    }
     throw error;
   }
 };
