@@ -38,7 +38,7 @@ const { SHAREKHAN_LOGIN_PAGE_URL,
     SHAREKHAN_FUNDS_API
 } = require("./shareKhanConstant");
 const { convertToUnits } = require("../../reuse/conversion");
-const { BadRequestError, successResponse } = require("../../errorhandler/responseHandler");
+const { BadRequestError, successResponse, errorResponse } = require("../../errorhandler/responseHandler");
 const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
 const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../../activity/activityMethods");
@@ -1146,90 +1146,59 @@ const sharekhanCancelOrder = async (req, res) => {
         console.log("\n===== SHAREKHAN CANCEL ORDER API CALLED =====\n");
 
         const userID = req.params.id;
+        const orderId = req.body.orderid;
 
-        const {
-            orderId,
-            customerId,
-            scripCode,
-            tradingSymbol,
-            exchange,
-            transactionType,
-            quantity,
-            disclosedQty,
-            executedQty,
-            price,
-            triggerPrice,
-            rmsCode,
-            afterHour,
-            orderType,
-            channelUser,
-            validity,
-            productType
-        } = req.body;
+        console.log("🟡 SHAREKHAN CANCEL ORDER CALLED", { orderId, userID });
 
-        // ----------- Basic Validation -----------
-        if (!orderId || !customerId || !scripCode) {
-            throw new BadRequestError("Missing required parameters for cancel order");
+        /* -------------------- VALIDATION -------------------- */
+        if (!orderId) {
+            throw new BadRequestError("Missing required parameter: orderId");
         }
 
-        // ----------- Fetch Broker Account -----------
+        if (!userID) {
+            throw new BadRequestError("Missing required parameter: userID");
+        }
+
+        /* -------------------- FETCH BROKER -------------------- */
         const broker = await dd_broker.findOne({
             where: { reg_id: userID, broker_name: "SHAREKHAN" },
-            raw: true,
+            raw: true
         });
 
         if (!broker) {
-            throw new BadRequestError("Sharekhan account not found for this user");
+            throw new NotFoundError("Sharekhan account not found for this user");
         }
 
         const accessToken = broker?.broker_other_details?.accessToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+
         if (!accessToken) {
-            throw new BadRequestError("Missing Sharekhan access token");
+            throw new BadRequestError(
+                "Sharekhan access token missing. Please login again."
+            );
         }
 
-        // ----------- API URL -----------
-        const url = `${SHAREKHAN_CANCEL_ORDER_API}`;
+        const url = `${SHAREKHAN_CANCEL_ORDER_BY_ID_API}/${orderId}`;
 
-        // ----------- Request Body as per documentation -----------
-        const payload = {
-            orderId,
-            customerId,
-            scripCode,
-            tradingSymbol,
-            exchange,
-            transactionType,
-            quantity,
-            disclosedQty,
-            executedQty,
-            price,
-            triggerPrice,
-            rmsCode,
-            afterHour,
-            orderType,
-            channelUser,
-            validity,
-            requestType: "CANCEL",
-            productType
-        };
-
-        console.log("Sharekhan Cancel Order Payload:", payload);
-
-        // ----------- API Call -----------
-        const response = await axios.post(url, payload, {
+        const response = await axios.get(url, {
             headers: {
                 "Content-Type": "application/json",
                 "access-token": accessToken,
-                "api-key": apiKey
+                "api-key": apiKey,
             },
         });
 
-        console.log("Sharekhan Cancel Response:", response.data);
+        console.log("response________", response.data);
+
+
+        /* -------------------- RESPONSE HANDLING -------------------- */
+        console.log("📥 SHAREKHAN CANCEL RESPONSE:", response.data);
 
         // ----------- Success Logic -----------
         if (response?.data?.status === 200) {
             return res.status(200).send({
                 success: true,
-                message: "Order cancelled successfully",
+                message: "Order cancelled successfully ✅",
                 data: response.data,
             });
         }
@@ -1237,7 +1206,7 @@ const sharekhanCancelOrder = async (req, res) => {
         return errorResponse(res, 400, "Sharekhan cancel order failed", response.data);
 
     } catch (error) {
-        console.error("Error in sharekhanCancelOrder:", error.response?.data || error.message);
+        console.error("Error in sharekhanCancelOrder:", error);
         return errorResponse(res, 500, "Internal Server Error", error.response?.data || error.message);
     }
 };
@@ -1258,6 +1227,7 @@ const sharekhanGetOrdersForDay = async (req, res) => {
 
         const accessToken = broker?.broker_other_details?.accessToken;
         const customerId = broker?.broker_api_credentials?.customerId;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
 
         if (!customerId) {
             throw new BadRequestError("Customer ID not found for this Sharekhan account");
@@ -1273,7 +1243,10 @@ const sharekhanGetOrdersForDay = async (req, res) => {
             },
         });
 
-        if (response?.data?.status === 200 && Array.isArray(response?.data?.data)) {
+        if (response?.data?.status === 200) {
+            if (!Array.isArray(response?.data?.data)) {
+                response.data.data = []
+            }
             return res.status(200).send({
                 success: true,
                 message: "Order history retrieved successfully",

@@ -22,7 +22,8 @@ const updateLadderStatusParameters = async (
   ladderLastTradeOrderPrice,
   ladderCashNeeded,
   res,
-  brokerOrderDetails
+  brokerOrderDetails,
+  currentFutureStockToBuy
 ) => {
   try {
     // console.log(ladderId, ladderCashGain, ladderLastTradePrice, ladderCurrentQty, ladderInitialBuyExecuted, ladderLastTradeOrderPrice)
@@ -66,6 +67,9 @@ const updateLadderStatusParameters = async (
     }
     if (ladderCashNeeded !== null && ladderCashNeeded !== undefined) {
       updateData.lad_cash_needed = ladderCashNeeded;
+    }
+    if (currentFutureStockToBuy !== null && currentFutureStockToBuy !== undefined) {
+      updateData.future_stock_to_buy = currentFutureStockToBuy;
     }
     console.log("ladderId", ladderId);
 

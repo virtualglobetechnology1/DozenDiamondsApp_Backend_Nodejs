@@ -28,6 +28,7 @@ const {
     PROFITMART_SUB_LIMITS_API,
     PROFITMART_MAX_PAYOUT_API
 } = require('./profitmartConstants.js');
+const { errorResponse } = require("../../errorhandler/responseHandler.js");
 
 
 
@@ -518,37 +519,23 @@ const getProfitmartCancelOrder = async (req, res) => {
 
 const getProfitmartOrderBook = async (req, res) => {
     try {
-        console.log("PROFITMART ORDER BOOK API CALLED");
-
-        const userID = req.params.id;
-
-        // const accessToken = await dd_broker.findOne({
-        //     where: { reg_id: userID, broker_name: "PROFITMART" },
-        //     raw: true,
-        // });
-
-        // if (!accessToken) {
-        //     throw new NotFoundError("Profitmart account not found.");
-        // }
-
-        // const jKey = accessToken?.broker_other_details?.susertoken;
-        // const userid = accessToken?.broker_api_credentials?.userid;
-        const jKey = "c4ad5321e30f25e1d425274aeaee9bab54a796bf79bdf778b986134fbc99c3b9"
-        const userid = "10100386"
-
-        if (!jKey || !userid) {
-            throw new BadRequestError("Missing Profitmart credentials or session token");
-        }
-
-        const jData = JSON.stringify({ uid: String(userid) });
-        const payload = `jData=${jData}&jKey=${jKey}`;
-
-        const response = await axios.post(PROFITMART_ORDER_BOOK_API, payload, {
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        const userId = req.params.id;
+        const accessToken = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "PROFITMART" },
+            raw: true
         });
 
-        console.log("Response is:", response.data);
+        const uid = accessToken?.broker_api_credentials?.userid;
+        const jKey = accessToken?.broker_other_details?.susertoken;
+        const url = PROFITMART_ORDER_BOOK_API;
+        const headers = { "Content-Type": "application/x-www-form-urlencoded" };
 
+        const jData = JSON.stringify({ uid });
+        const payload = `jData=${jData}&jKey=${jKey}`;
+
+        const response = await axios.post(url, payload, { headers });
+
+        console.log("response", response?.data);
 
         if (response?.data?.stat?.toLowerCase() === "ok") {
             return res.status(200).send({
