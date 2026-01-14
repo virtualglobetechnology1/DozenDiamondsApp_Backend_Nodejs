@@ -66,7 +66,7 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
 
         placeOrderObject.scripCode = securityCode;
         placeOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        placeOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        placeOrderObject.channelUser = broker?.broker_api_credentials?.loginId;
         placeOrderObject.tradingSymbol = orderObject?.order_stock_name;
         placeOrderObject.exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC";
 
@@ -157,18 +157,6 @@ const sharekhanPlaceOrder = async (placeOrderObject, orderObject) => {
         console.log("📥 Sharekhan PLACE Response:", response.data);
 
         if (response?.data?.status == 200) {
-            orderObject.broker_order_id = response?.data?.data?.orderId || null;
-            orderObject.broker_uid = response?.data?.data?.orderId;
-
-            const order = await dd_orders.create(orderObject);
-
-            if (!orderObject.order_original_id) {
-                await dd_orders.update(
-                    { order_original_id: order.order_id },
-                    { where: { order_id: order.order_id } }
-                );
-            }
-
             return {
                 success: true,
                 message: "Sharekhan Order Placed Successfully ✅",
@@ -209,7 +197,7 @@ const sharekhanModifyOrder2 = async (modifyOrderObject, orderObject) => {
 
         modifyOrderObject.scripCode = securityCode;
         modifyOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        modifyOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        modifyOrderObject.channelUser = broker?.broker_api_credentials?.loginId;
         modifyOrderObject.tradingSymbol = orderObject?.order_stock_name;
 
 
@@ -654,7 +642,7 @@ const sharekhanModifyOrder = async (modifyOrderObject, orderObject) => {
 
         modifyOrderObject.scripCode = securityCode;
         modifyOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        modifyOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        modifyOrderObject.channelUser = broker?.broker_api_credentials?.loginId;
         modifyOrderObject.tradingSymbol = orderObject?.order_stock_name;
 
         /* -------------------- VALIDATION -------------------- */
@@ -1002,7 +990,7 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
 
         placeGTTOrderObject.scripCode = securityCode;
         placeGTTOrderObject.customerId = broker?.broker_api_credentials?.customerId;
-        placeGTTOrderObject.channelUser = broker?.broker_api_credentials?.customerId;
+        placeGTTOrderObject.channelUser = broker?.broker_api_credentials?.loginId;
         placeGTTOrderObject.tradingSymbol = orderObject?.order_stock_name;
 
 
@@ -1094,16 +1082,6 @@ const sharekhanPlaceGTTOrder = async (placeGTTOrderObject, orderObject) => {
 
         console.log("📥 Sharekhan GTT API Response:", response.data);
         // ✅ Update order DB object
-        orderObject.broker_gtt_id = response?.data?.orderId || null;
-
-        const order = await dd_orders.create(orderObject);
-
-        if (!orderObject.order_original_id) {
-            await dd_orders.update(
-                { order_original_id: order.order_id },
-                { where: { order_id: order.order_id } }
-            );
-        }
 
         return {
             success: true,

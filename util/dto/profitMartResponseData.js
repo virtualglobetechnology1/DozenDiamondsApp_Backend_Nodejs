@@ -37,6 +37,7 @@ const parseProfitmartOrderStatus = (status) => {
         case "COMPLETE": return "complete";
         case "CANCELLED": return "cancelled";
         case "REJECTED": return "rejected";
+        case "PENDING": return "open";
         case "OPEN": return "open";
         default: return "unknown";
     }
@@ -134,21 +135,60 @@ const profitmartGetOrdersForDay = (response) => {
         status: success,
         message: statusText,
         errorcode: success ? "" : extractProfitmartError(first),
-        data: success ? rows.map(mapProfitmartOrderToAngelOneDTO) : []
+        data: success ? rows.map(mapProfitmartOrderBookToAngelOneDTO) : []
     });
 };
 
-const profitmartGetOrderHistoryById = (response) => {
+const PROFITMART_STATUS_PRIORITY = {
+    COMPLETE: 4,
+    CANCELLED: 4,
+    REJECTED: 4,
+    OPEN: 3,
+    PENDING: 2
+};
+
+const getPriorityOrderByOrderId = (orders, orderId) => {
+    const filtered = orders.filter(
+        o => o.norenordno == orderId
+    );
+
+    if (!filtered.length) return {};
+
+    return filtered.reduce((best, current) => {
+        const bestPriority =
+            PROFITMART_STATUS_PRIORITY[best.status] || 0;
+        const currentPriority =
+            PROFITMART_STATUS_PRIORITY[current.status] || 0;
+
+        return currentPriority > bestPriority ? current : best;
+    });
+};
+
+const profitmartGetOrderHistoryById = (response, orderId) => {
     const rows = response?.data || [];
     const first = rows[0] || {};
     const statusText = mapProfitmartInitialStatus(first?.stat);
     const success = isSuccess(response) && statusText === "SUCCESS";
-
+    const filteredOrder = getPriorityOrderByOrderId(rows, orderId);
     return angelOneOrderStatusDTO({
         status: success,
         message: statusText,
         errorcode: success ? "" : extractProfitmartError(first),
         data: success ? rows.map(mapProfitmartOrderToAngelOneDTO) : []
+    });
+};
+
+const profitmartGetOrderDetails = (response, orderId) => {
+    const rows = response?.data || [];
+    const first = rows[0] || {};
+    const statusText = mapProfitmartInitialStatus(first?.stat);
+    const success = isSuccess(response) && statusText === "SUCCESS";
+    const filteredOrder = getPriorityOrderByOrderId(rows, orderId);
+    return angelOneOrderStatusDTO({
+        status: success,
+        message: statusText,
+        errorcode: success ? "" : extractProfitmartError(first),
+        data: success ? mapProfitmartOrderToAngelOneDTO(filteredOrder) : {}
     });
 };
 
@@ -175,35 +215,83 @@ const profitmartGetLimits = (response) => {
     const statusText = mapProfitmartInitialStatus(data?.stat);
     const success = isSuccess(response) && statusText === "SUCCESS";
 
+    if (!success) {
+        return angelOneFundAndMarginDTO({
+            status: false,
+            message: statusText,
+            errorcode: extractProfitmartError(data),
+            data: {
+                net: "0.00",
+                availablecash: "0.00",
+                availableintradaypayin: "0.00",
+                availablelimitmargin: "0.00",
+                collateral: "0.00",
+                m2munrealized: "0.00",
+                m2mrealized: "0.00",
+                utiliseddebits: "0.00",
+                utilisedspan: "0.00",
+                utilisedoptionpremium: "0.00",
+                utilisedholdingsales: "0.00",
+                utilisedexposure: "0.00",
+                utilisedturnover: "0.00",
+                utilisedpayout: "0.00"
+            }
+        });
+    }   
+    
+    const cash = convertToCurrency(data.cash || 0);
+    const blockedAmount = convertToCurrency(data.blk_amt || 0);
+
     return angelOneFundAndMarginDTO({
-        status: success,
+        status: true,
         message: statusText,
-        errorcode: success ? "" : extractProfitmartError(data),
-        data: success ? data : {}
-    });
+        errorcode: "",
+        data: {
+            net: cash.toFixed(2),
+            availablecash: (cash - blockedAmount).toFixed(2),
+            availableintradaypayin: convertToCurrency(data.daycash || 0).toFixed(2),
+            availablelimitmargin: convertToCurrency(data.turnoverlmt || 0).toFixed(2),
+            collateral: convertToCurrency(data.brkcollamt || 0).toFixed(2),
+
+            // Not provided by Profitmart in this API
+            m2munrealized: "0.00",
+            m2mrealized: "0.00",
+
+            utiliseddebits: blockedAmount.toFixed(2),
+            utilisedspan: "0.00",
+            utilisedoptionpremium: "0.00",
+            utilisedholdingsales: "0.00",
+            utilisedexposure: "0.00",
+            utilisedturnover: "0.00",
+            utilisedpayout: convertToCurrency(data.payout || 0).toFixed(2)
+        }
+    })
+    
 };
 
 /* ------------------------------- */
 /* Holdings / Portfolio */
 /* ------------------------------- */
 
-const profitmartGetAllHoldingsDTO = (response) => {
-    const rows = response?.data || [];
-    const first = rows[0] || {};
-    const statusText = mapProfitmartInitialStatus(first?.stat);
-    const success = isSuccess(response) && statusText === "SUCCESS";
+const profitmartGetAllHoldingsDTO = (response, ltpMap = {}) => {
+    const rows = Array.isArray(response?.data) ? response.data : [];
 
-    const holdings = success ? rows.map(mapProfitmartHoldingToAngelOneDTO) : [];
+    // Profitmart: empty array = SUCCESS
+    const success = isSuccess(response);
+
+    const holdings = success
+        ? rows.map(h => mapProfitmartHoldingToAngelOneDTO(h, ltpMap))
+        : [];
 
     return angelOneGetAllHoldingsDTO({
         status: success,
-        message: statusText,
-        errorcode: success ? "" : extractProfitmartError(first),
+        message: success ? "SUCCESS" : "FAILED",
+        errorcode: success ? "" : extractProfitmartError(rows[0]),
         data: {
             holdings,
             totalholding: {
-                totalholdingvalue: holdings.reduce((s, h) => s + h.quantity * h.averageprice, 0),
-                totalinvvalue: holdings.reduce((s, h) => s + h.quantity * h.averageprice, 0),
+                totalholdingvalue: 0,
+                totalinvvalue: 0,
                 totalprofitandloss: 0,
                 totalpnlpercentage: 0
             }
@@ -211,34 +299,63 @@ const profitmartGetAllHoldingsDTO = (response) => {
     });
 };
 
-const profitmartGetHoldingsDTO = (response) => {
-    const rows = response?.data || [];
-    const first = rows[0] || {};
-    const statusText = mapProfitmartInitialStatus(first?.stat);
-    const success = isSuccess(response) && statusText === "SUCCESS";
+
+
+const profitmartGetHoldingsDTO = (response, ltpMap = {}) => {
+    const rows = Array.isArray(response?.data) ? response.data : [];
+
+    // Profitmart rule:
+    // [] OR [{ stat: "Ok" }] => SUCCESS
+    const success = isSuccess(response) &&
+        (rows.length === 0 || rows.some(r => r?.stat === "Ok"));
+
+    const data = success
+        ? rows.map(h =>
+            mapProfitmartHoldingToAngelOneDTO(
+                h,
+                ltpMap[h?.exch_tsym?.[0]?.token]
+            )
+        )
+        : [];
 
     return angelOneGetHoldingsDTO({
         status: success,
-        message: statusText,
-        errorcode: success ? "" : extractProfitmartError(first),
-        data: success ? rows.map(mapProfitmartHoldingToAngelOneDTO) : []
+        message: success ? "SUCCESS" : "FAILED",
+        errorcode: success ? "" : extractProfitmartError(rows[0]),
+        data
     });
 };
 
 const profitmartGetPortfolioDTO = (response) => {
-    const data = response?.data || {};
-    const statusText = mapProfitmartInitialStatus(data?.stat);
-    const success = isSuccess(response) && statusText === "SUCCESS";
+    const data = response.data || {};
+    const statusText = "SUCCESS";
+    const success = isSuccess(response);
 
+    console.log(angelOnePortfolioDTO({
+        status: success,
+        message: statusText,
+        errorcode: success ? "" : extractProfitmartError(data),
+        data: {
+            clientcode: data?.userId,
+            name: data?.fullName,
+            email: data.email,
+            mobileno: data.mobileno,
+            exchanges: (data?.exchanges || []).map(e => e.toLowerCase()),
+            products: [],
+            lastlogintime: "",
+            broker: "PROFITMART"
+        }
+    }));
+    
     return angelOnePortfolioDTO({
         status: success,
         message: statusText,
         errorcode: success ? "" : extractProfitmartError(data),
         data: {
-            clientcode: data?.clientid,
-            name: data?.name,
-            email: "",
-            mobileno: "",
+            clientcode: data?.userId,
+            name: data?.fullName,
+            email: data.email,
+            mobileno: data.mobileno,
             exchanges: (data?.exchanges || []).map(e => e.toLowerCase()),
             products: [],
             lastlogintime: "",
@@ -302,7 +419,7 @@ const profitmartGttCancelOrder = (response) => {
 /* ------------------------------- */
 
 const mapProfitmartOrderToAngelOneDTO = (order) => {
-    const filledQty = Number(order?.fillqty || 0);
+    const filledQty = Number(order?.fillshares || 0);
     const totalQty = Number(order?.qty || 0);
 
     return {
@@ -330,9 +447,58 @@ const mapProfitmartOrderToAngelOneDTO = (order) => {
     };
 };
 
+const parseProfitmartOrderStatusForOrderBook = (status) => {
+    if (!status) return "unknown";
+    status = status.toUpperCase();
+    switch (status) {
+        case "COMPLETE":
+            return "complete";
+        case "CANCELLED":
+            return "cancelled";
+        case "REJECT":
+        case "REJECTED":
+            return "rejected";
+        case "PENDING":
+        case "OPEN":
+            return "open";
+        default:
+            return "unknown";
+    }
+};
+
+
+const mapProfitmartOrderBookToAngelOneDTO = (order) => {
+    const filledQty = Number(order?.fillshares || 0);
+    const totalQty = Number(order?.qty || 0);
+
+    return {
+        variety: "NORMAL",
+        ordertype: order?.prctyp || "",
+        producttype: getProfitmartProductType(order?.prd),
+        duration: "DAY",
+        price: String(order?.prc || "0"),
+        triggerprice: String(order?.trgprc || "0"),
+        quantity: String(totalQty),
+        disclosedquantity: "0",
+        tradingsymbol: order?.tsym,
+        transactiontype: order?.trantype === "B" ? "BUY" : "SELL",
+        exchange: getProfitmartExchange(order?.exch),
+        symboltoken: order?.token,
+        averageprice: String(order?.avgprc || "0"),
+        filledshares: String(filledQty),
+        unfilledshares: String(totalQty - filledQty),
+        orderid: order?.norenordno,
+        status: parseProfitmartOrderStatusForOrderBook(order?.status),
+        orderstatus: parseProfitmartOrderStatusForOrderBook(order?.status),
+        updatetime: order?.updtime,
+        exchtime: order?.exchtime,
+        uniqueorderid: order?.norenordno
+    };
+};
+
 const mapProfitmartTradeToAngelOneDTO = (trade) => {
-    const qty = convertToCurrency(trade?.qty || 0);
-    const price = convertToCurrency(trade?.prc || 0);
+    const qty = convertToCurrency(trade?.flqty || 0);
+    const price = convertToCurrency(trade?.flprc || 0);
 
     return {
         exchange: getProfitmartExchange(trade?.exch),
@@ -343,32 +509,44 @@ const mapProfitmartTradeToAngelOneDTO = (trade) => {
         fillprice: price.toFixed(2),
         fillsize: qty.toString(),
         orderid: trade?.norenordno,
-        fillid: trade?.tradeid,
-        filltime: trade?.exchtime
+        fillid: trade?.flid,
+        filltime: trade?.exch_tm
     };
 };
 
-const mapProfitmartHoldingToAngelOneDTO = (h) => {
-    const qty = Number(h?.qty || 0);
-    const avg = Number(h?.avgprc || 0);
+const mapProfitmartHoldingToAngelOneDTO = (h, ltpMap = {}) => {
+    const scrip = h?.exch_tsym?.[0] || {};
+
+    const qty = convertToCurrency(h?.holdqty || 0);
+    const usedQty = convertToCurrency(h?.usedqty || 0);
+    const avg = convertToCurrency(h?.upldprc || 0);
+
+    const ltp = convertToCurrency(ltpMap?.[scrip.token]?.ltp || 0);
+    const close = convertToCurrency(ltpMap?.[scrip.token]?.close || 0);
+
+    const invValue = qty * avg;
+    const curValue = qty * ltp;
+    const pnl = ltp ? curValue - invValue : 0;
+    const pnlPct = invValue ? (pnl / invValue) * 100 : 0;
 
     return {
-        tradingsymbol: h?.tsym,
-        exchange: getProfitmartExchange(h?.exch),
+        tradingsymbol: scrip.tsym,
+        exchange: getProfitmartExchange(scrip.exch),
         isin: "",
         t1quantity: 0,
-        realisedquantity: qty,
+        realisedquantity: qty - usedQty,
         quantity: qty,
-        authorisedquantity: 0,
+        authorisedquantity: usedQty,
         product: "DELIVERY",
-        collateralquantity: 0,
+        collateralquantity: convertToCurrency(h?.colqty || 0),
+        collateraltype: null,
         haircut: 0,
-        averageprice: avg,
-        ltp: 0,
-        symboltoken: "",
-        close: 0,
-        profitandloss: 0,
-        pnlpercentage: 0
+        averageprice: convertToCurrency(avg.toFixed(2)),
+        ltp: convertToCurrency(ltp.toFixed(2)),
+        symboltoken: scrip.token,
+        close: convertToCurrency(close.toFixed(2)),
+        profitandloss: convertToCurrency(pnl.toFixed(2)),
+        pnlpercentage: convertToCurrency(pnlPct.toFixed(2))
     };
 };
 
@@ -389,5 +567,6 @@ module.exports = {
     profitmartGetPortfolioDTO,
     profitmartGttPlaceOrder,
     profitmartGttModifyOrder,
-    profitmartGttCancelOrder
+    profitmartGttCancelOrder,
+    profitmartGetOrderDetails
 };

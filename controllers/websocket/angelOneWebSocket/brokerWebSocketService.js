@@ -84,7 +84,8 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                             orderObject.order_exchange,
                             orderObject.order_open_price,
                             orderObject.order_id,
-                            orderObject.order_type
+                            orderObject.order_type,
+                            orderObject.order_user_id
                         );
                     }
 
@@ -103,7 +104,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
                     // If reason is ckt limit
-                    if (placeOrderDetails.text.includes("circuit limit")) {
+                    if (placeOrderDetails?.text?.includes("circuit limit")) {
                         createOrderList.push(orderDetails);
                     } else {
                         await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
