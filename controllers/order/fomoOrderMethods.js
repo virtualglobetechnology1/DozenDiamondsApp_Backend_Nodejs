@@ -1576,19 +1576,24 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         res
       );
 
-      const newOpenOrderDetails = {
-        sellPrice:
-          convertToCurrency(ladderStepSize) +
-          convertToCurrency(orderObject.order_open_price),
-        buyPrice:
-          convertToCurrency(orderObject.order_open_price) -
-          convertToCurrency(ladderStepSize),
-        buyQty: convertToUnits(ladderDefaultBuySellQty),
-        sellQty: convertToUnits(ladderDefaultBuySellQty),
-      };
+      const result = stm.checkWithPrice(
+        convertToCurrency(brokerOrderDetails.executedPrice),
+        ladderQuantity,
+        null,
+        convertToCurrency(orderObject.order_open_price),
+        null,
+        convertToUnits(orderObject.order_units),
+        convertToCurrency(ladderStepSize),
+        convertToUnits(ladderDefaultBuySellQty)
+      );
+
+      const limitOrderBuyPrice = result[2];
+      const limitOrderBuyQty = result[3];
+      const limitOrderSellPrice = result[0];
+      const limitOrderSellQty = result[1];
 
       await create_user_activity(
-        `Validating new limit orders: \nBuy Price: ${newOpenOrderDetails.buyPrice} and Buy Quantity: ${newOpenOrderDetails.buyQty}, \nSell Price: ${newOpenOrderDetails.sellPrice} and Sell Quantity: ${newOpenOrderDetails.sellQty}`,
+        `Validating new limit orders: \nBuy Price: ${result[2]} and Buy Quantity: ${result[3]}, \nSell Price: ${result[0]} and Sell Quantity: ${result[1]}`,
         order.userId,
         ladderDetails.lad_id,
         {},
@@ -1601,10 +1606,10 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       const orderValidationDetails = await handleLimitOrdersValidations(
         orderObject.order_id,
         orderObject.order_user_id,
-        newOpenOrderDetails.buyPrice,
-        newOpenOrderDetails.buyQty,
-        newOpenOrderDetails.sellPrice,
-        newOpenOrderDetails.sellQty,
+        limitOrderBuyPrice,
+        limitOrderBuyQty,
+        limitOrderSellPrice,
+        limitOrderSellQty,
         res
       );
 
@@ -1612,10 +1617,10 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         orderObject.order_id,
         orderObject.order_user_id,
         createdTradeDetails.data.trade_id,
-        newOpenOrderDetails.buyPrice,
-        newOpenOrderDetails.buyQty,
-        newOpenOrderDetails.sellPrice,
-        newOpenOrderDetails.sellQty,
+        limitOrderBuyPrice,
+        limitOrderBuyQty,
+        limitOrderSellPrice,
+        limitOrderSellQty,
         orderValidationDetails.tradesToSettle,
         res
       );
@@ -1976,19 +1981,28 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         res
       );
 
-      const newOpenOrderDetails = {
-        sellPrice:
-          convertToCurrency(ladderStepSize) +
-          convertToCurrency(orderObject.order_open_price),
-        buyPrice:
-          convertToCurrency(orderObject.order_open_price) -
-          convertToCurrency(ladderStepSize),
-        buyQty: convertToUnits(ladderDefaultBuySellQty),
-        sellQty: convertToUnits(ladderDefaultBuySellQty),
-      };
+      const ladderQuantity = await fetchLadderQuantity(
+        orderObject.order_ladder_id
+      );
+
+      const result = stm.checkWithPrice(
+        convertToCurrency(brokerOrderDetails.executedPrice),
+        ladderQuantity,
+        convertToCurrency(orderObject.order_open_price),
+        null,
+        Math.abs(convertToUnits(orderObject.order_units)),
+        null,
+        convertToCurrency(ladderStepSize),
+        convertToUnits(ladderDefaultBuySellQty)
+      );
+
+      const limitOrderBuyPrice = result[2];
+      const limitOrderBuyQty = result[3];
+      const limitOrderSellPrice = result[0];
+      const limitOrderSellQty = result[1];
 
       await create_user_activity(
-        `Validating new limit orders: \nBuy Price: ${newOpenOrderDetails.buyPrice} and Buy Quantity: ${newOpenOrderDetails.buyQty}, \nSell Price: ${newOpenOrderDetails.sellPrice} and Sell Quantity: ${newOpenOrderDetails.sellQty}`,
+        `Validating new limit orders: \nBuy Price: ${result[2]} and Buy Quantity: ${result[3]}, \nSell Price: ${result[0]} and Sell Quantity: ${result[1]}`,
         order.userId,
         ladderDetails.lad_id,
         {},
@@ -2001,10 +2015,10 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
       const orderValidationDetails = await handleLimitOrdersValidations(
         orderObject.order_id,
         orderObject.order_user_id,
-        newOpenOrderDetails.buyPrice,
-        newOpenOrderDetails.buyQty,
-        newOpenOrderDetails.sellPrice,
-        newOpenOrderDetails.sellQty,
+        limitOrderBuyPrice,
+        limitOrderBuyQty,
+        limitOrderSellPrice,
+        limitOrderSellQty,
         res
       );
 
@@ -2012,10 +2026,10 @@ const executeOrderForFomoBuySellOrderRealTrading = async (
         orderObject.order_id,
         orderObject.order_user_id,
         previousTradeId,
-        newOpenOrderDetails.buyPrice,
-        newOpenOrderDetails.buyQty,
-        newOpenOrderDetails.sellPrice,
-        newOpenOrderDetails.sellQty,
+        limitOrderBuyPrice,
+        limitOrderBuyQty,
+        limitOrderSellPrice,
+        limitOrderSellQty,
         orderValidationDetails.tradesToSettle,
         res
       );
