@@ -695,10 +695,11 @@ const closePosition = async (req, res) => {
 const ClosePositions = async (req, res) => {
   try {
     const userId = convertToUnits(req.userId);
-    const { postnId, minimumLimitPrice, timeInMinutes } = req.body;
+    let { postnId, minimumLimitPrice, timeInMinutes } = req.body;
+    minimumLimitPrice = convertToCurrency(minimumLimitPrice);
 
-    if (convertToUnits(timeInMinutes) < 1 || convertToUnits(timeInMinutes) > 30){
-      throw new BadRequestError("Time in minutes must be greater than 1 min & less than 30 minutes.")
+    if (convertToUnits(timeInMinutes) < 5 || convertToUnits(timeInMinutes) > 30) {
+      throw new BadRequestError("Time in minutes must be greater than 5 min & less than 30 minutes.")
     }
 
     const laders = await dd_ladders_implementation.findAll({
@@ -724,14 +725,20 @@ const ClosePositions = async (req, res) => {
       const ltp_data = await traTradingService.getLatestPrice(
         laders[0].lad_ticker_id
       );
-      price = ltp_data.ltp;
+      price = convertToCurrency(ltp_data.ltp);
     }
     else if (tradingMode === "REALTIME-PAPER") {
       const tickerDetails = { tickerId: laders[0].lad_ticker_id, ticker: laders[0].lad_ticker, exchange: laders[0].lad_exchange }
       price = await getLatestStockPrice(tickerDetails);
+      price = convertToCurrency(price);
     }
     else if (tradingMode === "SIMULATION-PAPER") {
       price = await getUserSimulatedPrice(laders[0].lad_ticker_id, userId);
+      price = convertToCurrency(price);
+    }
+
+    if (minimumLimitPrice >= price) {
+      throw new BadRequestError("Minimum limit price must be less that current market price.");
     }
 
     // calculate total unsold stocks
