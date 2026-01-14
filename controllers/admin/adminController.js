@@ -52,6 +52,9 @@ const { findPreviousTradeId } = require("../trade/tradeMethods.js");
 const { system_constants } = require("../../models/system/systemConstants.js");
 const { dd_ticker_list } = require("../../models/symbolModels/symbolModel.js");
 const { isOrderAlreadyExistInRedis } = require("../order/orderBookRedis.js");
+const { redisOptions } = require("../../util/redisConfig.js");
+const { Redis } = require("ioredis");
+const redis = new Redis(redisOptions);
 
 
 const backupTableById = async (req, res) => {
@@ -1645,6 +1648,36 @@ const getUserOrdersWhoseOrderKeyIsNotPresentInRedis = async (req, res) => {
   }
 }
 
+
+const addOrderIdInRedisOrderApi = async (req, res) => {
+  const orderBook = "orderBook";
+  try {
+    const { order_stock_name, order_exchange, order_open_price, order_id, orderType } = req.body;
+    const upperCaseOrderType = orderType.toUpperCase();
+   
+    const orderKey = `${orderBook}:${order_stock_name}:${order_exchange}:${upperCaseOrderType}`;
+    console.log(
+      "adding the order in the redis orderbook with key as: ",
+      orderKey
+    );
+    const redisOutput = await redis.zadd(orderKey, order_open_price, order_id);
+     return successResponse(res, 200, "Order added to Redis OrderBook", {
+      orderKey,
+      order_id,
+      order_open_price,
+      added: redisOutput === 1
+    });
+  } catch (error) {
+    console.error("here is the adding of th orders in redis error: ", error);
+   return errorResponse(
+      res,
+      error,
+      req.url
+    );
+  }
+};
+
+
 module.exports = {
   addDDPIReferenceStock,
   getDDPIReferenceStock,
@@ -1657,5 +1690,6 @@ module.exports = {
   getUserActivityByLadIdAndDate,
   executeRealTradingOrderFromTheCodeStuck,
   unverifyEmailAndMobileOfAUsers,
-  getUserOrdersWhoseOrderKeyIsNotPresentInRedis
+  getUserOrdersWhoseOrderKeyIsNotPresentInRedis,
+  addOrderIdInRedisOrderApi
 };
