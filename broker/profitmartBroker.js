@@ -254,14 +254,14 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
         "userID": orderObject.order_user_id
     }
 
-    if (orderType == "LIMIT") {
+    if (orderType == "LMT") {
         placeOrderObject.prc = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
     return placeOrderObject;
 }
 
 const createModifyOrderObject = (orderObject, options = {}, orderResponse) => {
-    const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
+    const orderType = options?.orderType === "MARKET" ? "MKT" : "LMT";
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
 
     const modifyOrderObject = {
@@ -277,7 +277,7 @@ const createModifyOrderObject = (orderObject, options = {}, orderResponse) => {
         "userID": orderObject.order_user_id
     }
 
-    if (orderType == "LIMIT") {
+    if (orderType == "LMT") {
         modifyOrderObject.prc = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
         modifyOrderObject.trgprc = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
@@ -313,7 +313,7 @@ const createGttOrderObject = (orderObject, options = {}) => {
 }
 
 const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
-    const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
+    const orderType = options?.orderType === "MARKET" ? "MKT" : "LMT";
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
 
     const modifyOrderObject = {
@@ -336,7 +336,7 @@ const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
         "gtdd": getDateAfterDays(179)
     }
 
-    if (orderType == "LIMIT") {
+    if (orderType == "LMT") {
         modifyOrderObject.price = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
     return modifyOrderObject
