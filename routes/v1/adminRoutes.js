@@ -13,9 +13,11 @@ const {
   updateDDPIReferenceStock,
   getDDPIReferenceStock,
   addDDPIReferenceStock,
-  unverifyEmailAndMobileOfAUsers
+  unverifyEmailAndMobileOfAUsers,
+  getUserOrdersWhoseOrderKeyIsNotPresentInRedis
 
 } = require("../../controllers/admin/adminController");
+const { addOrderInRedisOrderBook } = require("../../controllers/order/orderBookRedis");
 const {  verifyAdminToken } = require("../../middleware/authLoginMiddleware");
 const { adminLogin } = require("../../controllers/user/loginController");
 
@@ -76,6 +78,16 @@ adminRouter.post(
 adminRouter.post(
   "/createLadderForWrongOrder",
   createAnotherLadderForWronglyCreatedInitialOrder
+);
+
+adminRouter.post(
+  "/user/getUserOrdersWhoseOrderKeyIsNotPresentInRedis",
+  getUserOrdersWhoseOrderKeyIsNotPresentInRedis
+);
+
+adminRouter.post(
+  "/user/addOrderInRedisOrderBook",
+  addOrderInRedisOrderBook
 );
 
 module.exports = adminRouter;

@@ -1131,17 +1131,15 @@ const callToRemoveOrdersCreatedByExecutingSameOrderMultipleTimes = async () => {
   }
 };
 
-// setTimeout(() => {
-//   callToRemoveOrdersCreatedByExecutingSameOrderMultipleTimes()
-// }, 2000)
-
 const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (
-  lad_id = 4391
+  lad_id = 4389
 ) => {
+  console.log("in removeOrdersCreatedByExecutingSameOrderMultipleTimes");
+
   const orderList = await dd_orders.findAll({
     where: {
       order_ladder_id: lad_id,
-      // isDeletedOrders: false,
+      isDeletedOrders: false,
       order_follow_up: "Buy&Sell",
     },
     raw: true,
@@ -1164,7 +1162,7 @@ const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (
         where: {
           // order_id: { [Op.ne]: order.order_id },
           previous_ladder_order_id: order.order_id,
-          // isDeletedOrders: false,
+          isDeletedOrders: false,
           order_follow_up: "Buy&Sell",
         },
         raw: true,
@@ -1209,7 +1207,7 @@ const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (
         order_id: {
           [Op.gte]: order.order_id,
         },
-        // isDeletedOrders: false,
+        isDeletedOrders: false,
         order_follow_up: "Buy&Sell",
       },
       raw: true,
@@ -1272,7 +1270,7 @@ const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (
             { [Op.notIn]: [...ordersNotToDelete] },
           ],
         },
-        // isDeletedOrders: false,
+        isDeletedOrders: false,
         order_follow_up: "Buy&Sell",
       },
       raw: true,
@@ -1291,9 +1289,20 @@ const removeOrdersCreatedByExecutingSameOrderMultipleTimes = async (
   }
 };
 
-// setTimeout(() => {
-//   removeOrdersCreatedByExecutingSameOrderMultipleTimes()
-// }, 2000)
+const cancelOpenOrderReal = async (orderId = 197914) => {
+  try {
+    const orderToCancel = await dd_orders.findByPk(orderId, { raw: true });
+    if (orderToCancel.broker_gtt_id) {
+      await cancelGTTRealOrder(orderToCancel);
+    } else {
+      await cancelRealOrder(orderToCancel);
+    }
+
+    console.log("ORDER cancelled");
+  } catch (error) {
+    console.log("error in cancel order", error);
+  }
+}
 
 const findNext2Order = async (
   orderList,

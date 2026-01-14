@@ -1524,6 +1524,7 @@ const checkAngelOneLoginForUsers = async () => {
                         );
                         const { angelOneWebsocketOrderStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
                         await angelOneWebsocketOrderStatus(userId);
+
                         await create_user_activity(
                             `Angelone autologin  successful for user: ${userId}`,
                             userId,

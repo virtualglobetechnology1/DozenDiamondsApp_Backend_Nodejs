@@ -65,9 +65,11 @@ class ShareKhanBroker extends BrokerInterface {
 
     async placeOrder(order, options = {}) {
         try {
+            const { handlePlaceOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
             const placeOrderObject = createPlaceOrderObject(order, options)
             const response = await this.brokerMethods.sharekhanPlaceOrder(placeOrderObject, order)
             const formatResponse = sharekhanPlaceOrder(response)
+            await handlePlaceOrderResponse(formatResponse, order);
             return formatResponse;
         } catch (error) {
             throw error;
@@ -104,9 +106,11 @@ class ShareKhanBroker extends BrokerInterface {
 
     async placeGttOrder(order, options) {
         try {
+            const { handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
             const gttOrderObject = createGttOrderObject(order, options = {})
             const response = await this.brokerMethods.sharekhanPlaceGTTOrder(gttOrderObject, order)
-            const formatResponse = gttPlaceOrderResponse(response)
+            const formatResponse = gttPlaceOrderResponse(response);
+            await handlePlaceGTTOrderResponse(formatResponse, order);
             return formatResponse;
         } catch (error) {
             throw error;
@@ -241,6 +245,7 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
     const newUnits = orderUnits - closeUnits;
 
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
+    const afterHour = validateAfterHourParameter();
 
     const placeOrderObject = {
         "transactionType": transactionType,
@@ -248,7 +253,7 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
         "disclosedQty": 0,
         "triggerPrice": "0",
         "rmsCode": "ANY",
-        "afterHour": "N",
+        "afterHour": afterHour,
         "orderType": "NORMAL",
         "validity": "GFD",
         "requestType": "NEW",
@@ -262,9 +267,11 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
     return placeOrderObject;
 }
 
+
 const createModifyOrderObject = (orderObject, options = {}, orderResponse) => {
     const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
+    const afterHour = validateAfterHourParameter();
 
     const modifyOrderObject = {
         "orderId": orderObject?.broker_order_id,
@@ -276,7 +283,7 @@ const createModifyOrderObject = (orderObject, options = {}, orderResponse) => {
         "disclosedQty": 0,
         "triggerPrice": "0",
         "rmsCode": orderResponse?.rmsCode || "ANY",
-        "afterHour": "N",
+        "afterHour": afterHour,
         "orderType": "NORMAL",
         "validity": "GFD",
         "exchange": orderObject.order_exchange == "NSE" ? "NC" : "BC",
@@ -297,7 +304,7 @@ const createGttOrderObject = (orderObject, options = {}) => {
     const newUnits = orderUnits - closeUnits;
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
     const exchange = orderObject.order_exchange == "NSE" ? "NC" : "BC"
-
+    const afterHour = validateAfterHourParameter();
 
     return {
         "transactionType": transactionType,
@@ -305,7 +312,7 @@ const createGttOrderObject = (orderObject, options = {}) => {
         "disclosedQty": 0,
         "triggerPrice": "0",
         "rmsCode": "ANY",
-        "afterHour": "N",
+        "afterHour": afterHour,
         "orderType": "NORMAL",
         "validity": "MyGTD",
         "requestType": "NEW",
@@ -316,12 +323,13 @@ const createGttOrderObject = (orderObject, options = {}) => {
         "gtdd": getDateAfterDays(179)
 
     }
-    
+
 }
 
 const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
     const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
+    const afterHour = validateAfterHourParameter();
 
     const modifyOrderObject = {
         "orderId": orderObject?.broker_order_id,
@@ -333,7 +341,7 @@ const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
         "disclosedQty": 0,
         "triggerPrice": "0",
         "rmsCode": orderResponse?.rmsCode || "ANY",
-        "afterHour": "N",
+        "afterHour": afterHour,
         "orderType": "NORMAL",
         "validity": "MyGTD",
         "exchange": orderObject.order_exchange == "NSE" ? "NC" : "BC",
@@ -366,6 +374,25 @@ function getDateAfterDays(days) {
   const yyyy = date.getFullYear();
 
   return `${dd}/${mm}/${yyyy}`;
+}
+
+
+const validateAfterHourParameter = () => {
+    const now = new Date();
+    const istTime = new Date(
+        now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
+    );
+
+    const hours = istTime.getHours();
+    const minutes = istTime.getMinutes();
+
+    // Market hours: 09:15 to 15:30
+    const isMarketHours =
+        (hours > 9 || (hours === 9 && minutes >= 15)) &&
+        (hours < 15 || (hours === 15 && minutes <= 30));
+
+    const afterHour = isMarketHours ? "N" : "Y";
+    return afterHour;
 }
 
 

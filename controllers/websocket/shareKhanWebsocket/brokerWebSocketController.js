@@ -44,16 +44,12 @@ function sendAckRequest(CUSTOMER_ID, ws) {
 async function handleOrderAck(data, user_id) {
     if (data == "success ACK") {
         console.log("ACK got");
-
-        const { handleExecutedOrdersOnRestart, handleCompletedOrder } = require("../angelOneWebSocket/brokerWebSocketController");
+        const { handleExecutedOrdersOnRestart } = require("../angelOneWebSocket/brokerWebSocketController");
         await handleExecutedOrdersOnRestart(user_id);
-        return
-    }
-    const brokerOrderId = data?.SharekhanOrderID;
-    if (!brokerOrderId) {
         return;
     }
-    const orderObject = await fetchOrderDetailsByBrokerOrderId(brokerOrderId);
+    const { handleCompletedOrder } = require("../angelOneWebSocket/brokerWebSocketController");
+    const orderObject = await fetchOrderDetailsByBrokerOrderId(data.SharekhanOrderID);
 
     if (!orderObject) {
         return;
@@ -219,11 +215,6 @@ const shareKhanWebsocketOrderStatus = async (user_id) => {
                     console.log("response____", response);
                     console.log("response.data", response.data);
                     await handleOrderAck(response.data, ws.clientId);
-                }
-
-                // console.log("Received message:", response);
-                if (response["order-status"]) {
-                    await handleAngelOneOrderStatus(response["order-status"], response, ws.clientId);
                 }
             } catch (error) {
                 await create_user_activity(

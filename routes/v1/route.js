@@ -1,6 +1,4 @@
-// /src/routes/v1/index.js
 const express = require("express");
-const positionRoutes = require("./positionRoutes");
 const selectedStockRouter = require("./selectedStocksRouter");
 
 const ladderRouter = require("./ladderRoutes");
@@ -27,16 +25,15 @@ const sharkhanRouter = require("./sharkhanRoutes.js");
 const shoonyaRouter = require("./shoonyaRoutes.js")
 const profitMartRouter=require("./profitmartRoutes.js")
 const analyticsRoutes = require("./analyticsRoutes.js");
-const websocketRouter = require("./websocketRoutes.js");
 const smcRouter = require("./smcRoutes.js");
 const fivePaisaRouter = require("./5paisaRoutes.js");
 const applicationTestViaCronRouter = require("./applicationTestViaCronRoutes.js");
 const angelOneRouter = require("./angelOneRoutes.js");
 const subBrokerRouter = require("./subBrokerRoutes.js");
-const { watch } = require("fs");
 const watchListRouter = require("./watchListRoutes.js");
 const userStockInUsedRouter = require("./userStockInUsedRoutes.js");
 const latestPriceRouter = require("./latestPriceRoutes.js");
+const priorBuyRouter = require("./priorBuyRoutes.js");
 const cron = require("../cron/cronRoutes.js");
 const appConfigRouter = require("./appConfigRoutes.js");
 const { brokerAgentRouter } = require("../brokerAgent/brokerAgentRoutes.js");
@@ -53,7 +50,6 @@ const { isAuthenticated } = require("../../controllers/authentication.js");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware.js");
 const contactSupportRouter = require("./contactSupportRoutes.js");
 const { getRazorpayPlans, initiateRazorpayOrder, verifyRazorpayPayment } = require("../../controllers/subscription/subscription.js");
-const subscriptionRoutes = require("./subscriptionRoutes.js");
 const { reminderRouter } = require("./reminderRoutes.js");
 const zerodhaRouter = require("./zerodhaRoutes.js");
 
@@ -99,8 +95,6 @@ router.use("/", appConfigRouter);
 //analytics routers
 router.use("/", analyticsRoutes); //here is the code
 
-//websocket routers
-router.use("/", websocketRouter);
 
 //application test crons
 router.use("/cron", applicationTestViaCronRouter);
@@ -121,6 +115,7 @@ router.use("/", searchRouter);
 router.use("/", adminRouter);
 // contains verification token
 router.use("/user", verifyUserToken, isAuthenticated);
+router.use("/user/priorBuy",priorBuyRouter)
 router.use("/", reminderRouter)
 router.use("/", contactSupportRouter);
 router.use("/", userSettingRouter);
@@ -131,13 +126,11 @@ router.use("/", ladderRouter);
 router.use("/", selectedStockRouter);
 router.use("/", userStockInUsedRouter);
 router.use("/", watchListRouter);
-router.use("/", subscriptionRoutes);
 router.get("/user/subscription/plans", getRazorpayPlans);
 router.post("/user/subscription/create-order", initiateRazorpayOrder);
 router.post("/user/subscription/verify-payment", verifyRazorpayPayment);
 
 
-// https://dqwh49qv-3000.inc1.devtunnels.ms/api/v1/user/subscription/plans
 router.use("/", latestPriceRouter);
 
 router.use("/", orderRouter);
