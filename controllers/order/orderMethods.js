@@ -5219,6 +5219,7 @@ const handleExecutionOfReduceTradeOrder = async (
   userId,
   res
 ) => {
+  const stm = new Stm();
   let type = `SELL Trade Execute`;
   let jsonData = {};
 
@@ -5269,43 +5270,6 @@ const handleExecutionOfReduceTradeOrder = async (
 
   await create_user_activity(
     `Calculate cash gain for current order ${order.id} : ${cashGain}.`,
-    order.userId,
-    orderObject.order_ladder_id,
-    {},
-    "Calculate Details",
-    2,
-    null,
-    res
-  );
-
-  const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(
-    order.price,
-    ladderDetails.lad_default_buy_sell_quantity,
-    ladderDetails.lad_step_size,
-    order.units,
-    orderObject.order_ladder_id
-  );
-
-  await create_user_activity(
-    `calculated futureStockToBuy: ${currentFutureStockToBuy} for order: ${order.id}`,
-    order.userId,
-    orderObject.order_ladder_id,
-    {},
-    "Calculate Details",
-    2,
-    null,
-    res
-  );
-
-  const cashNeededForCurrentOrder = await calculateNewCashNeededForCurrentOrder(
-    orderObject,
-    currentFutureStockToBuy,
-    false,
-    brokerOrderDetails.executedUnits
-  );
-
-  await create_user_activity(
-    `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
     order.userId,
     orderObject.order_ladder_id,
     {},
@@ -5379,7 +5343,8 @@ const handleExecutionOfReduceTradeOrder = async (
     orderTradeData.trade_total_units, //unsettedUnits
     orderTradeData.ot_order_closed_units,
     orderTradeData.ot_trade_units,
-    res
+    res,
+    false,
   );
 
   await updateBrokerageAndTaxesInOrder(brokerOrderDetails, orderObject.order_id, orderObject);
@@ -5454,12 +5419,13 @@ const handleExecutionOfReduceTradeOrder = async (
       res
     );
 
-    const currentFutureStockToBuy = await calculateFutureStockToBuyAndUpdate(
+
+    const currentFutureStockToBuy = stm.calculateFutureStockToBuy(
       order.price,
       ladderDetails.lad_default_buy_sell_quantity,
       ladderDetails.lad_step_size,
       order.units,
-      orderObject.order_ladder_id
+      ladderDetails.future_stock_to_buy,
     );
 
     await create_user_activity(
@@ -5473,13 +5439,11 @@ const handleExecutionOfReduceTradeOrder = async (
       res
     );
 
-    const cashNeededForCurrentOrder =
-      await calculateNewCashNeededForCurrentOrder(
-        orderObject,
-        currentFutureStockToBuy,
-        false,
-        brokerOrderDetails.executedUnits
-      );
+    const cashNeededForCurrentOrder = stm.calculateCashNeededForCurrentOrder(
+      ladderDetails,
+      brokerOrderDetails.executedUnits,
+      currentFutureStockToBuy
+    );
 
     await create_user_activity(
       `Calculate cash needed for current order ${order.id} : ${cashNeededForCurrentOrder}.`,
@@ -5545,7 +5509,9 @@ const handleExecutionOfReduceTradeOrder = async (
       orderTradeData.trade_total_units, //unsettedUnits
       orderTradeData.ot_order_closed_units,
       orderTradeData.ot_trade_units,
-      res
+      res,
+      false,
+      cashNeededForCurrentOrder
     );
     await updateNumberOfTradesCountOfLadder(orderObject.order_ladder_id);
     await updateOrderPerformanceParameters(
@@ -5585,7 +5551,8 @@ const handleExecutionOfReduceTradeOrder = async (
       orderObject.order_open_price,
       cashNeededForCurrentOrder,
       res,
-      brokerOrderDetails
+      brokerOrderDetails,
+      currentFutureStockToBuy
     );
 
     await updateLadderRelationParameters(
@@ -8172,6 +8139,7 @@ const executeOrderForSimulation = async (
               previous_ladder_order_id: orderObject.previous_ladder_order_id,
               order_status: "OPEN",
               order_id: { [Op.ne]: orderObject.order_id },
+              isDeletedOrders: false
             },
             raw: true,
           });
@@ -8347,7 +8315,6 @@ const executeOrderForSimulation = async (
             ladderDetails.lad_step_size,
             order.units,
             ladderDetails.future_stock_to_buy,
-            isInitialBuy
           );
 
           await create_user_activity(
@@ -8614,6 +8581,7 @@ const executeOrderForSimulation = async (
               previous_ladder_order_id: orderObject.previous_ladder_order_id,
               order_status: "OPEN",
               order_id: { [Op.ne]: orderObject.order_id },
+              isDeletedOrders: false
             },
             raw: true,
           });
@@ -8772,6 +8740,7 @@ const executeOrderForSimulation = async (
             previous_ladder_order_id: orderObject.previous_ladder_order_id,
             order_status: "OPEN",
             order_id: { [Op.ne]: orderObject.order_id },
+            isDeletedOrders: false
           },
           attributes: ["order_id"],
           raw: true,
@@ -9038,6 +9007,7 @@ const executeOrderForSimulation = async (
                 previous_ladder_order_id: orderObject.previous_ladder_order_id,
                 order_status: "OPEN",
                 order_id: { [Op.ne]: orderObject.order_id },
+                isDeletedOrders: false
               },
               raw: true,
             });
