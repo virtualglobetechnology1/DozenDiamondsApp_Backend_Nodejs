@@ -1078,7 +1078,8 @@ const checkProfitmartLoginForUsers = async () => {
                             }
                         }
                     );
-
+                    const { profitmartWebsocketOrderStatus } = require("../../websocket/profitMartWebsocket/brokerWebSocketController.js");
+                    await profitmartWebsocketOrderStatus(userId);
                     await create_user_activity(
                         `Profitmart auto-login successful for user: ${userId}`,
                         userId,
@@ -1096,6 +1097,15 @@ const checkProfitmartLoginForUsers = async () => {
                     console.log(
                         `Profitmart login failed (${count + 1}) for user ${userId}:`,
                         err.message
+                    );
+                    await create_user_activity(
+                        `Error occured in autologin profitmart: ${userId}`,
+                        userId,
+                        null,
+                        { error: err.message },
+                        "Logging Bugs",
+                        4,
+                        null
                     );
 
                     if (count === 2) {

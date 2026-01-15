@@ -2,7 +2,7 @@ const { WebSocket } = require("ws");
 const { dd_broker } = require("../../../models/broker/brokerModel");
 const { TOTP } = require("totp-generator");
 const { BadRequestError } = require("../../errorhandler/responseHandler");
-const { dd_orders } = require("../../../models/order/orderModel");
+const { dd_orders, dd_premarket_orders } = require("../../../models/order/orderModel");
 const { updateOrderStatusParameters, updateNumberOfTradesCountOfLadder, updateOrderPerformanceParameters, updateLadderRecentOrderAndPrevNextParameters, updateCumulativeExtraCashGenerated, handleLimitOrders, fetchAllOpenOrderOfByLadId, handleExecutionOfReduceTradeOrder, handleExecutionOfReplicateTradeOrder, executePartialNoFollowUpOrderForRealTrading, executeClosePositionSellOrderForRealTrading, executeDeleteLadderSellOrderForRealTrading, cancelRealOrder, cancelGTTRealOrder, createBuyOrderTradeRelation, updateBuyOrderTradeRelation, createSellOrderTradeRelation, updateSellOrderTradeRelation, handleExecutionOfModifyTargetOrder, updateBrokerageAndTaxesInOrder,
     // cancelPartialExecutedOrderForRealTrading
 } = require("../../order/orderMethods");
@@ -3620,6 +3620,92 @@ const recreateInitialOrderWhichIsNotCreatedInOrderCreationTime = async () => {
         }
     }
 }
+const recreatePremarketOrder = async () => {
+    try {
+        const premarketOrderList = await dd_premarket_orders.findAll({ where: { isCreated: false }, raw: true });
+        for (const order of premarketOrderList) {
+            const userId = order.order_user_id;
+            try {
+                const orderObject = order.orderInfo;
+                const options = order?.options || {};
+                delete orderObject.options;
+
+                const ladderDetails = await dd_ladders_implementation.findByPk(orderObject.order_ladder_id, { raw: true });
+                let previousTradeId = null;
+                if (ladderDetails) {
+                    const previousTrade = await dd_trades.findOne({
+                        where: {
+                            trade_user_id: orderObject.order_user_id,
+                            trade_ladder_id: ladderDetails.lad_id,
+                            trade_status: "UNSETTLED",
+                            trade_type: "BUY",
+                        },
+                        raw: true,
+                        order: [["trade_id", "DESC"]],
+                    });
+
+                    previousTradeId = previousTrade?.trade_id || null;
+                }
+
+                const orderDetails = await createRealTradingOrder(orderObject, options);
+
+                if (orderDetails?.createOrderList?.length > 0) {
+                    const checkOrderTrade = await dd_orders_trades.findOne({
+                        where: {
+                            ot_order_id: orderDetails?.createOrderList[0].order_id,
+                        }
+                    });
+                    if (!checkOrderTrade) {
+                        console.log("In creating orderTrade");
+                        if (orderObject.order_type == "BUY") {
+                            console.log("IN buy order trade relation");
+                            if (ladderDetails.lad_initial_buy_executed) {
+                                await createBuyOrderTradeRelation(orderDetails, ladderDetails, previousTradeId);
+                            } else {
+                                const { createOrderTradeObjectForInitialBuyOrder } = require("../../ladder/ladderMethods");
+                                const orderTradeObject = createOrderTradeObjectForInitialBuyOrder(ladderDetails);
+                                if (orderDetails.createOrderList.length > 0) {
+                                    orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
+                                    await createOrderTrades(orderTradeObject, ladderDetails.lad_trading_mode, "");
+                                }
+                            }
+                        } else {
+                            await createSellOrderTradeRelation(orderDetails, ladderDetails, previousTradeId);
+                        }
+                    }
+                }
+
+                // Mark order as created
+                await dd_premarket_orders.update(
+                    { isCreated: true },
+                    { where: { id: order.id } }
+                );
+            } catch (error) {
+                try {
+                    await dd_premarket_orders.update(
+                        { isCreated: true },
+                        { where: { id: order.id } }
+                    );
+                    await create_user_activity(
+                        `Error occurred for user in recreatePremarketOrder: ${userId}`,
+                        userId,
+                        null,
+                        { error: error.message },
+                        "Logging Bugs",
+                        4,
+                        null
+                    );
+                } catch (error) {
+                    console.log("error in catch black", error.message);
+                    
+                }
+            }
+        }
+    } catch (error) {
+        console.log("Error happened in recreatePremarketOrder", error?.message);
+
+    }
+}
 
 
 module.exports = {
@@ -3641,5 +3727,6 @@ module.exports = {
     cleanupUser,
     scheduleReconnect,
     verifyUserCsdl_Nsdl,
-    recreateInitialOrderWhichIsNotCreatedInOrderCreationTime
+    recreateInitialOrderWhichIsNotCreatedInOrderCreationTime,
+    recreatePremarketOrder
 }
