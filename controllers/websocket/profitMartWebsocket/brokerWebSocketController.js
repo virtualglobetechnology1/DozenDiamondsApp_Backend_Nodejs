@@ -112,9 +112,17 @@ const profitmartWebsocketOrderStatus = async (user_id) => {
             delete userSocketConnecting[user_id];
 
             try {
+                // 🔔 SUBSCRIBE TO ORDER UPDATES (MANDATORY)
+                const orderSubscribePayload = {
+                    t: "om",
+                    uid: uid,
+                    actid: actid
+                };
+
+                ws.send(JSON.stringify(orderSubscribePayload));
                 const threadId = generateThreadId();
                 await create_user_activity(
-                    `Profitmart WS connected. ThreadId: ${threadId}`,
+                    `Profitmart WS connected & order subscribed. ThreadId: ${threadId}`,
                     user_id,
                     null,
                     {},
@@ -128,20 +136,44 @@ const profitmartWebsocketOrderStatus = async (user_id) => {
         });
 
         ws.on("message", async (data) => {
-            let msg;
             try {
-                msg = JSON.parse(data.toString());
-            } catch {
-                return;
-            }
+                let msg;
+                try {
+                    msg = JSON.parse(data.toString());
+                } catch {
+                    return;
+                }
 
-            if (msg.t === "om") {
-                await handleOrderUpdate(msg, ws.clientId);
+                if (msg.t === "om") {
+                    await handleOrderUpdate(msg, ws.clientId);
+                }
+
+            } catch (error) {
+                await create_user_activity(
+                    `Error occurred for user while getting msg from profitmart websocket: ${user_id}`,
+                    user_id,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
             }
         });
 
-        ws.on("error", () => {
+        ws.on("error", async (error) => {
             ws.closedByUser = true;
+            const userId = ws.clientId || user_id;
+            const errorMessage = error?.message;
+            await create_user_activity(
+                `Error occurred for user in Profitmart websocket: ${userId}`,
+                userId,
+                null,
+                { error: errorMessage },
+                "Logging Bugs",
+                4,
+                null
+            );
         });
 
         ws.on("close", () => {
@@ -157,10 +189,23 @@ const profitmartWebsocketOrderStatus = async (user_id) => {
         });
 
     } catch (error) {
+        const ws = userSockets[user_id];
+        if (ws) {
+            ws.closedByUser = true;
+        }
         const { cleanupUser } =
             require("../angelOneWebSocket/brokerWebSocketController");
 
         cleanupUser(user_id);
+        await create_user_activity(
+            `Error occurred for user while connecting Profitmart websocket: ${user_id}`,
+            user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
         throw error;
     }
 };

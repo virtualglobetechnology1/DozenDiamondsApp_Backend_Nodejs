@@ -1,6 +1,6 @@
 const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
-const { dd_orders } = require('../../../models/order/orderModel');
+const { dd_orders, dd_premarket_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
 const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder, adjustOrderPrice, validateRealTimePriceSocketForRealTrading } = require('./brokerWebSocketMethods');
 const { convertToCurrency, convertToUnits } = require('../../reuse/conversion');
@@ -17,16 +17,23 @@ const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesM
 const { create_user_activity } = require('../../activity/activityMethods');
 const { addOrderInRedisOrderBook, removeOrderFromRedisOrderBook } = require('../../order/orderBookRedis');
 const { dd_registrations } = require('../../../util/associations');
+const { validatePremarketTime } = require('../../../helpers/validators');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
-
-//  
-
-
-
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
+        const isPremarketTime = validatePremarketTime();
+
+        if (isPremarketTime) {
+            await handlePremarketOrder(orderObject, options);
+            return {
+                status: true,
+                duplicateOrderList: [],
+                createOrderList: [],
+            };
+        }
+
         let isInitialBuy = false;
         if (options.isInitialBuy && options.isInitialBuy == true) {
             isInitialBuy = options.isInitialBuy;
@@ -145,6 +152,12 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
         // return { status: false, message: "Error", error: error };
     }
 };
+
+const handlePremarketOrder = async (orderObject, options) => {
+    orderObject.options = options;
+    const premarketOrderObject = { orderInfo: orderObject }
+    await dd_premarket_orders.create(premarketOrderObject);
+}
 
 const sendOrderFailureMail = async (orderObject) => {
     try {

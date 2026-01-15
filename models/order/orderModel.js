@@ -267,6 +267,33 @@ const dd_orders = sequelizeInstance.define(
     collate: "utf8mb4_0900_ai_ci",
   }
 );
+
+const dd_premarket_orders = sequelizeInstance.define(
+  "dd_premarket_orders",
+  {
+    id: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      autoIncrement: true,
+      primaryKey: true,
+    },
+    orderInfo: {
+      type: DataTypes.JSON,
+      allowNull: true
+    },
+    isCreated: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+  },
+  {
+    tableName: "dd_premarket_orders",
+    timestamps: true,
+    charset: "utf8mb4",
+    collate: "utf8mb4_0900_ai_ci",
+  }
+);
+
 const dd_orders_auxiliary = sequelizeInstance.define(
   "dd_orders_auxiliary",
   {
@@ -390,4 +417,4 @@ dd_orders.belongsTo(dd_ladders_implementation, {
 });
 dd_orders.belongsTo(dd_ticker_list, { foreignKey: "order_ticker_id" });
 
-module.exports = { dd_orders, dd_orders_auxiliary };
+module.exports = { dd_orders, dd_orders_auxiliary, dd_premarket_orders };

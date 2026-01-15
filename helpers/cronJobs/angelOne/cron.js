@@ -1,5 +1,5 @@
 const node_cron = require("node-cron");
-const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp, validateUserCsdl_nsdl, recreateInitialOrderWhichIsNotCreatedInOrderCreationTime } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp, validateUserCsdl_nsdl, recreateInitialOrderWhichIsNotCreatedInOrderCreationTime, recreatePremarketOrder } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
 const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers, fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable, fillDataInAngelOneUserRMSLimit } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { angelOneBrokerageCalculator } = require("../../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
@@ -151,6 +151,19 @@ module.exports = {
       );
     } catch (err) {
       console.log("err in cronScheduleToRecreatedNotCreatedInitialOrder", err);
+    }
+  },
+  cronScheduleToRecreatePremarketOrder: async () => {
+    try {
+      console.log("In cronScheduleToRecreatePremarketOrder scheduler");
+
+      node_cron.schedule(
+        "16 9 * * *",  // Runs every day at 9:16 PM IST
+        async () => { await recreatePremarketOrder(); },
+        { timezone: "Asia/Kolkata" }
+      );
+    } catch (err) {
+      console.log("err in cronScheduleToRecreatePremarketOrder", err);
     }
   },
   
