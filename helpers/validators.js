@@ -116,4 +116,20 @@ const validateInitialOrderCreationTime = () => {
     return isAllowed;
 }
 
-module.exports = { validateFields, validatePassword, validateEmail, validatePhoneNumber, checkEmailAndPhoneExistence, handleError, validateAfterHourParameter, validateInitialOrderCreationTime }
+const validatePremarketTime = () => {
+    const now = new Date();
+    const istTime = new Date(
+        now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
+    );
+
+    const hours = istTime.getHours();
+    const minutes = istTime.getMinutes();
+
+    // Premarket window: 9:00 to 9:15
+    const isPremarket = hours === 9 && minutes >= 0 && minutes <= 15;
+
+    return isPremarket;
+};
+
+
+module.exports = { validateFields, validatePassword, validateEmail, validatePhoneNumber, checkEmailAndPhoneExistence, handleError, validateAfterHourParameter, validateInitialOrderCreationTime, validatePremarketTime }
