@@ -133,11 +133,22 @@ const realTradingBroker = async (order) => {
 
         if (orderTradeList.length == 0 || closedPrice == 0 || closedUnits == 0) {
             closedUnits = executedUnits;
-            executedPrice = executedPrice;
+            closedPrice = executedPrice;
             cashGain = -executedUnits * executedPrice;
         }
+
+
         console.log("cashGain, closedUnits, closedPrice, orderTradeList", cashGain, closedUnits, closedPrice, orderTradeList);
 
+        await create_user_activity(
+            `Calculate cashGain, closedUnits, closedPrice for orderId: ${orderObject.order_id} = ${cashGain}, ${closedUnits}, ${closedPrice}.`,
+            userId,
+            orderObject.order_ladder_id || null,
+            {},
+            "Calculate Details",
+            2,
+            null,
+        );
         return {
             executedUnits: closedUnits,
             executedPrice: closedPrice,
