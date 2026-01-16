@@ -2,6 +2,7 @@ const { convertToUnits, convertToCurrency } = require("../controllers/reuse/conv
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 const { profitmartGetLimits, profitmartGetAllHoldingsDTO, profitmartGetHoldingsDTO, profitmartModifyOrder, profitmartCancelOrder, profitmartGetOrderDetails, profitmartGetTradeReport, profitmartGetOrdersForDay, profitmartPlaceOrder, profitmartGetPortfolioDTO } = require("../util/dto/profitMartResponseData");
+const { validateAfterHourParameter } = require("../helpers/validators");
 
 class ProfitmartBroker extends BrokerInterface {
     constructor(userId) {
@@ -239,6 +240,7 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
     const orderUnits = Math.abs(convertToUnits(orderObject.order_units));
     const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units));
     const newUnits = orderUnits - closeUnits;
+    const isAfterMarket = validateAfterHourParameter();
 
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
     const placeOrderObject = {
@@ -255,6 +257,9 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
     }
 
     if (orderType == "LMT") {
+        if(isAfterMarket){
+            placeOrderObject.amo = "Yes";
+        }
         placeOrderObject.prc = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
     return placeOrderObject;
