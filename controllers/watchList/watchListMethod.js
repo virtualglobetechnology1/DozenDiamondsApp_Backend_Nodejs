@@ -117,11 +117,6 @@ const incrementWatchListCount = async (
       });
     }
 
-    await updatePrevClosePriceInDDStockTbl(
-      stockDetails.ticker_security_code,
-      stockDetails.ticker_exchange
-    );
-
     console.log(
       ` Watchlist count for ticker ${tickerName} updated successfully!`
     );
