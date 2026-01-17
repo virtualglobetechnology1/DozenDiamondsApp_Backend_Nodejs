@@ -335,10 +335,6 @@ const implementTheLadder = async (req, res, next) => {
       transaction,
     });
 
-    await updatePrevClosePriceInDDStockTbl(
-      stockDetails.ticker_security_code,
-      stockExchange
-    );
 
     await updateCountFieldsInAccountTbl(userId, tradingMode, transaction);
 
