@@ -1676,6 +1676,49 @@ const addOrderIdInRedisOrderApi = async (req, res) => {
     );
   }
 };
+const getOrderPriceFromRedisOrderBook = async (req, res) => {
+  const orderBook = "orderbook";
+
+  try {
+    const orderId = req.body.order_id;
+
+    const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
+    if (!orderDetails) {
+      return successResponse(res, 404, "Order not found in DB", {
+        orderId,
+        found: false
+      });
+    }
+
+    const upperCaseOrderType = String(orderDetails.order_type).toUpperCase();
+
+    const orderKey = `${orderBook}:${orderDetails.order_stock_name}:${orderDetails.order_exchange}:${upperCaseOrderType}`;
+
+    console.log("fetching order price from redis with key:", orderKey);
+
+    // ZSCORE → fetch price using order_id
+    const orderPrice = await redis.zscore(orderKey, orderId);
+
+    if (orderPrice === null) {
+      return successResponse(res, 200, "Order not found in Redis OrderBook", {
+        orderKey,
+        orderId,
+        found: false
+      });
+    }
+
+    return successResponse(res, 200, "Order price fetched successfully", {
+      orderKey,
+      orderId,
+      order_price: convertToCurrency(orderPrice),
+      found: true
+    });
+
+  } catch (error) {
+    console.error("error while fetching order price from redis:", error);
+    return errorResponse(res, error, req.url);
+  }
+};
 
 
 module.exports = {
@@ -1691,5 +1734,6 @@ module.exports = {
   executeRealTradingOrderFromTheCodeStuck,
   unverifyEmailAndMobileOfAUsers,
   getUserOrdersWhoseOrderKeyIsNotPresentInRedis,
-  addOrderIdInRedisOrderApi
+  addOrderIdInRedisOrderApi,
+  getOrderPriceFromRedisOrderBook
 };

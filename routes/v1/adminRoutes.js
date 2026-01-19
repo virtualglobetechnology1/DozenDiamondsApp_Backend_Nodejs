@@ -13,7 +13,8 @@ const {
   addDDPIReferenceStock,
   unverifyEmailAndMobileOfAUsers,
   getUserOrdersWhoseOrderKeyIsNotPresentInRedis,
-  addOrderIdInRedisOrderApi
+  addOrderIdInRedisOrderApi,
+  getOrderPriceFromRedisOrderBook
 
 } = require("../../controllers/admin/adminController");
 
@@ -87,6 +88,11 @@ adminRouter.post(
 adminRouter.post(
   "/user/addOrderInRedisOrderBook",
    addOrderIdInRedisOrderApi
+);
+
+adminRouter.post(
+  "/user/getOrderPriceFromRedisOrderBook",
+  getOrderPriceFromRedisOrderBook
 );
 
 module.exports = adminRouter;
