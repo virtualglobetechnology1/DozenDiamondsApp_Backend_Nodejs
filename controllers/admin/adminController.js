@@ -1650,7 +1650,7 @@ const getUserOrdersWhoseOrderKeyIsNotPresentInRedis = async (req, res) => {
 
 
 const addOrderIdInRedisOrderApi = async (req, res) => {
-  const orderBook = "orderBook";
+  const orderBook = "orderbook";
   try {
     const { order_stock_name, order_exchange, order_open_price, order_id, orderType } = req.body;
     const upperCaseOrderType = orderType.toUpperCase();
