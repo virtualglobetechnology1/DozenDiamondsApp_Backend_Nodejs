@@ -1690,7 +1690,7 @@ const getOrderPriceFromRedisOrderBook = async (req, res) => {
       });
     }
 
-    const upperCaseOrderType = String(orderDetails.order_type).toUpperCase();
+    const upperCaseOrderType = orderDetails.order_type.toUpperCase();
 
     const orderKey = `${orderBook}:${orderDetails.order_stock_name}:${orderDetails.order_exchange}:${upperCaseOrderType}`;
 
