@@ -70,7 +70,7 @@ const removeOrderFromRedisOrderBook = async (orderId) => {
 
 const isOrderAlreadyExistInRedis = async (orderType, stockName, exchange, orderId) => {
   const upperCaseOrderType = orderType.toUpperCase();
-  const orderKey = `${"orderBook"}:${stockName}:${exchange}:${upperCaseOrderType}`;
+  const orderKey = `${"orderbook"}:${stockName}:${exchange}:${upperCaseOrderType}`;
   const isExist = await redis.zrank(orderKey, orderId);
   if (isExist !== null) {
     return true;
