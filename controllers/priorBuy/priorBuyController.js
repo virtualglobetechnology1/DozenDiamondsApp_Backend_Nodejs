@@ -115,8 +115,7 @@ const getHoldingsOfAStock = async (req, res) => {
     }
 
     let data = await fetchHoldings(token, apiKey);
-    console.log("here is the data:",data);
-    if (!data.status && (data.errorcode === "AG8001" || data.errorcode === "AG8004")) {
+    if (!data.success && (data.errorCode == "AG8001" || data.errorCode == "AG8004")) {
       console.log("JWT Token expired. Refreshing...");
       token = await performLoginAndRefreshToken(userBrokerDetails);
       data = await fetchHoldings(token, apiKey);
