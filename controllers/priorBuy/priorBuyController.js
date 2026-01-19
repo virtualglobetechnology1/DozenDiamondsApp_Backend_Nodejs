@@ -17,18 +17,26 @@ const fetchHoldings = async (token, apiKey) => {
 
 const performLoginAndRefreshToken = async (userBrokerDetails) => {
   const { broker_api_credentials } = userBrokerDetails.dataValues;
+
+  if (!broker_api_credentials?.qr_key) {
+    return res.status(400).json({
+      status: false,
+      message: "Please integrate your Angel One account again to get access to prior buy.",
+    });
+  }
+
   const totp = TOTP.generate(broker_api_credentials.qr_key).otp;
 
-   const loginHeaders = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'X-UserType': 'USER',
-      'X-SourceID': 'WEB',
-      'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-      'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-      'X-MACAddress': 'MAC_ADDRESS',
-      'X-PrivateKey':broker_api_credentials.api_key
-   }
+  const loginHeaders = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+    "X-UserType": "USER",
+    "X-SourceID": "WEB",
+    "X-ClientLocalIP": "CLIENT_LOCAL_IP",
+    "X-ClientPublicIP": "CLIENT_PUBLIC_IP",
+    "X-MACAddress": "MAC_ADDRESS",
+    "X-PrivateKey": broker_api_credentials.api_key,
+  };
 
   const loginBody = {
     clientcode: broker_api_credentials.client_code,
@@ -52,10 +60,12 @@ const performLoginAndRefreshToken = async (userBrokerDetails) => {
     ...(userBrokerDetails.broker_other_details || {}),
     jwtToken: loginData.data.jwtToken,
   };
+
   await userBrokerDetails.save();
 
   return loginData.data.jwtToken;
 };
+
 
 const findStockHolding = (holdingsData, stockName, exchange) => {
   const targetSymbol = `${stockName}-EQ`;
