@@ -22,7 +22,7 @@ const performLoginAndRefreshToken = async (userBrokerDetails) => {
   if (!broker_api_credentials?.qr_key) {
     throw new BrokerIntegrationError(
       "Please integrate your Angel One account again to get access to prior buy.",
-      400
+      200
     );
   }
 
