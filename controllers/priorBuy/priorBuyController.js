@@ -1,3 +1,4 @@
+const { BrokerIntegrationError } = require("../../errors/broker-integration-error");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const {
   ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL,
@@ -19,10 +20,10 @@ const performLoginAndRefreshToken = async (userBrokerDetails) => {
   const { broker_api_credentials } = userBrokerDetails.dataValues;
 
   if (!broker_api_credentials?.qr_key) {
-    return res.status(400).json({
-      status: false,
-      message: "Please integrate your Angel One account again to get access to prior buy.",
-    });
+    throw new BrokerIntegrationError(
+      "Please integrate your Angel One account again to get access to prior buy.",
+      400
+    );
   }
 
   const totp = TOTP.generate(broker_api_credentials.qr_key).otp;
@@ -161,6 +162,13 @@ const getHoldingsOfAStock = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in getHoldingsOfAStock:", error);
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        status: false,
+        message: error.message,
+      });
+    }
 
     return res.status(500).json({
       status: false,
