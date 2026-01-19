@@ -19,7 +19,10 @@ const performLoginAndRefreshToken = async (userBrokerDetails) => {
   const { broker_api_credentials } = userBrokerDetails.dataValues;
 
   if (!broker_api_credentials?.qr_key) {
-    throw new Error("Missing TOTP secret (qr_key)");
+    return res.status(400).json({
+      status: false,
+      message: "Please integrate your Angel One account again to get access to prior buy.",
+    });
   }
 
   const totp = TOTP.generate(broker_api_credentials.qr_key).otp;
