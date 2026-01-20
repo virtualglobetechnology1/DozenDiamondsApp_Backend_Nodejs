@@ -6,6 +6,9 @@ const {
   dd_registrations,
   dd_user_configurations,
 } = require("../../util/associations.js");
+
+const { toWhatsAppJid } = require("../../util/whatsapp.helper.js");
+
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel.js");
@@ -63,6 +66,8 @@ const { convertPositionAngelOneCustomerPortfolio } = require("../brokerApis/ange
 
 const { default: Redis } = require("ioredis");
 const { redisOptions } = require("../../util/redisConfig");
+const { sendWhatsAppMessage } = require("../../services/whatsappMessage.js");
+
 const { error } = require("winston");
 
 
@@ -201,6 +206,21 @@ const registerWebUser = async (req, res) => {
 
     await transaction.commit();
 
+      /* Send WhatsApp message */
+        if (reg_mobile) {
+        console.log("processing whatssapp message")
+        const jid = toWhatsAppJid(reg_mobile);
+
+        process.nextTick(() => {
+        sendWhatsAppMessage({
+        jid,
+        message: `Welcome ${reg_username}! 🎉
+        Your registration is successful on Dozen Diamonds.`,
+        });
+        });
+      }
+      /* Send WhatsApp message */
+
     return successResponse(
       res,
       201,
@@ -223,6 +243,8 @@ const registerUser = async (req, res) => {
   });
   try {
     performance.mark("start");
+
+    console.log("step 1");
 
     const { firstName, lastName, password, emailId, mobileNo, fcm_token, country, state,city } =
       req.body;
@@ -281,6 +303,8 @@ const registerUser = async (req, res) => {
 
     const userName = `${firstName.trim()} ${lastName.trim()}`;
 
+    console.log("step 2",userName);
+
     const checkEmailExistence = await dd_registrations.findOne({
       attributes: ["reg_id"],
       where: {
@@ -311,6 +335,7 @@ const registerUser = async (req, res) => {
         { where: { reg_id: userIdPK }, transaction }
       );
       await transaction.commit();
+
       return successResponse(
         res,
         201,
@@ -345,10 +370,13 @@ const registerUser = async (req, res) => {
       { transaction }
     );
 
+    console.log("step 3",userRegistered);
+
     if (fcm_token) {
       await upsertFcmToken(userRegistered.reg_id, fcm_token, transaction);
     }
 
+    console.log("step 4",userRegistered);
     const userIdPK = userRegistered.reg_id;
     let encryptedPassword = "";
     const canBeUsedWithConcatenationLogic = userIdPK >= 5150;
@@ -408,10 +436,21 @@ const registerUser = async (req, res) => {
 
     await transaction.commit();
 
+    console.log("step 5");
+
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
     const duration = performance.getEntriesByName("registerUser")[0].duration;
     performanceLogger.info(`registerUser took ${duration}ms`);
+
+      const normalizedMobile = String(mobileNo).replace(/\D/g, "");
+      await sendWhatsAppMessage({
+      jid:`${normalizedMobile}@s.whatsapp.net`,
+      message: `Hi ${userName}!
+      You have Registered successfully to Dozen Diamonds.`,
+      });
+
+    console.log("step 6","final reach");
 
     return successResponse(res, 201, "User has been successfully registered.");
   } catch (err) {
@@ -470,6 +509,18 @@ const loginWebUser = async (req, res) => {
         )
       );
     }
+
+      if (user?.reg_mobile) {
+      // const jid = toWhatsAppJid(user.reg_mobile);
+      const mobileNo = user.reg_mobile;
+      console.log("processing whatssapp message")
+      const jid = `91${mobileNo}@s.whatsapp.net`;
+      await sendWhatsAppMessage({
+      jid,
+      message: `Hi ${user.reg_username}! 👋
+      You have logged in successfully to Dozen Diamonds.`,
+      });
+      }
 
     return successResponse(res, 200, "User has been logged in successfully.", {
       reg_id: user.reg_id,
@@ -714,6 +765,21 @@ const userLogin = async (req, res) => {
 
     performanceLogger.info(`registerUser took ${duration}ms`);
     // <-- Commit only at the end after all actions
+
+     console.log("testedusermobile",user.reg_mobile)
+
+     if (user?.reg_mobile) {
+      // const jid = toWhatsAppJid(user.reg_mobile);
+      const normalizedMobile = String(user.reg_mobile).replace(/\D/g, "");
+      const jid = `${normalizedMobile}@s.whatsapp.net`;
+      await sendWhatsAppMessage({
+      jid,
+      message: `Hi ${user.reg_username}!
+      You have logged in successfully to Dozen Diamonds.`,
+      });
+    }
+
+    console.log("final reach here");
 
     return successResponse(res, 200, "User has been logged in successfully.", {
       reg_id: user.reg_id,
