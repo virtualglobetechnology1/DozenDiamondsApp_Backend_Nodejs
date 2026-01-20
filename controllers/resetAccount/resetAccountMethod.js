@@ -407,8 +407,9 @@ function calculateLadderParameters(ladderDetails, currentPrice) {
   );
   console.log("Step Multiplier:", stepMultipler);
 
-  const noOfStepsBelowAtThesePrice =
-    ladderDetails.lad_num_of_steps_below + stepMultipler;
+  const noOfStepsBelowAtThesePrice = convertToCurrency(currentPrice) / convertToCurrency(stepSize)
+  // const noOfStepsBelowAtThesePrice = 
+  //   ladderDetails.lad_num_of_steps_below + stepMultipler;
   console.log("No of Steps Below at This Price:", noOfStepsBelowAtThesePrice);
 
   const cashNeededAtThesePrice =
