@@ -6,6 +6,7 @@ const {
 } = require("../brokerApis/angelOneApis/angelOneApiConstant");
 const { ANGEL_ONE_HEADER } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { TOTP } = require("totp-generator");
+const { errorResponse } = require("../errorhandler/responseHandler");
 
 const fetchHoldings = async (token, apiKey) => {
   const headers = ANGEL_ONE_HEADER(token, apiKey);
@@ -97,14 +98,14 @@ const getHoldingsOfAStock = async (req, res) => {
     });
 
     if (!broker) {
-      return res.status(404).json({
+      return res.status(200).json({
         status: false,
         message: "Broker integration not found for this user",
       });
     }
 
     if (broker.broker_name !== "AngelOne") {
-      return res.status(400).json({
+      return res.status(200).json({
         status: false,
         message: "This feature is currently supported only for Angel One",
       });
@@ -163,17 +164,8 @@ const getHoldingsOfAStock = async (req, res) => {
   } catch (error) {
     console.error("Error in getHoldingsOfAStock:", error);
 
-    if (error.statusCode) {
-      return res.status(error.statusCode).json({
-        status: false,
-        message: error.message,
-      });
-    }
+    return await errorResponse(res, error, req.url);
 
-    return res.status(500).json({
-      status: false,
-      message: "Internal server error. Please try again later.",
-    });
   }
 };
 
