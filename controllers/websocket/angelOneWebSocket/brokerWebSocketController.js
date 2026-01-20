@@ -1326,7 +1326,8 @@ const executeOrderForRealTrading = async (
                         orderObject.order_open_price,
                         cashNeededForCurrentOrder,
                         res,
-                        brokerOrderDetails
+                        brokerOrderDetails,
+                        currentFutureStockToBuy
                     );
 
                     await updateLadderRelationParameters(
