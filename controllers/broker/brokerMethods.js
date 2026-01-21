@@ -101,7 +101,7 @@ const realTradingBroker = async (order) => {
         } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }
-        executedPrice = orderDetailsRes.averageprice;
+        executedPrice = convertToCurrency(orderDetailsRes.averageprice);
         const tradeBook = await traTradingService.getTradeBook(orderObject.order_id);
         let orderTradeList = [];
         if (Array.isArray(tradeBook?.data)) {
@@ -127,14 +127,30 @@ const realTradingBroker = async (order) => {
             // totalOtherCharges += convertToCurrency(otherCharges);
         }
 
-        const cashGain = calculateParametersFromOrderTradeList(orderTradeList, calculateCashGainUsingTrade);
-        const closedUnits = calculateParametersFromOrderTradeList(orderTradeList, calculateTotalExecutedUnitsUsingTrade);
-        const closedPrice = calculateExecutionPrice(cashGain, closedUnits, orderType);
+        let cashGain = calculateParametersFromOrderTradeList(orderTradeList, calculateCashGainUsingTrade);
+        let closedUnits = calculateParametersFromOrderTradeList(orderTradeList, calculateTotalExecutedUnitsUsingTrade);
+        let closedPrice = calculateExecutionPrice(cashGain, closedUnits, orderType);
+
+        if (orderTradeList.length == 0 || closedPrice == 0 || closedUnits == 0) {
+            closedUnits = executedUnits;
+            closedPrice = executedPrice;
+            cashGain = -executedUnits * executedPrice;
+        }
+
 
         console.log("cashGain, closedUnits, closedPrice, orderTradeList", cashGain, closedUnits, closedPrice, orderTradeList);
 
+        await create_user_activity(
+            `Calculate cashGain, closedUnits, closedPrice for orderId: ${orderObject.order_id} = ${cashGain}, ${closedUnits}, ${closedPrice}.`,
+            userId,
+            orderObject.order_ladder_id || null,
+            {},
+            "Calculate Details",
+            2,
+            null,
+        );
         return {
-            executedUnits : closedUnits,
+            executedUnits: closedUnits,
             executedPrice: closedPrice,
             orderType,
             status,

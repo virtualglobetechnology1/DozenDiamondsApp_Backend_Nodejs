@@ -1,9 +1,9 @@
+const BrokerageCalculator = require("../../broker/brokerageCalculation");
 const { convertToCurrency, convertToUnits } = require("../../controllers/reuse/conversion");
 
 class Stm {
     // total 14 functions
     constructor(broker) {
-        super(broker);
     }
 
     calculateFutureStockToBuy(
@@ -25,7 +25,6 @@ class Stm {
     };
 
     calculateCashNeededForCurrentOrder(
-        orderDetails,
         ladder,
         executedUnits,
         currentFutureStockToBuy
@@ -65,8 +64,8 @@ class Stm {
         const brokerage = calculator.calculationBrokerage(units, price);
         const taxes = calculator.taxCalculation(units, price, brokerage, isBuy);
 
-        const updatedExtraCash = convertToCurrency(extraCash) - (brokerage + taxes)
-
+        const updatedExtraCash = convertToCurrency(extraCash) - (brokerage + taxes);
+        return updatedExtraCash;
     }
 
     checkWithPrice(
@@ -79,52 +78,80 @@ class Stm {
         ladderStepSize,
         ladderQuantity
     ) {
-        if (lctSellPrice == null) {
-            const gap = lctBuyPrice - lctActualPrice;
-            const numSteps = Math.floor(gap / ladderStepSize);
-            if (numSteps >= 1) {
-                lctSellPrice = lctBuyPrice + ladderStepSize;
-                lctSellQuantity = ladderQuantity;
-                lctBuyPrice = lctBuyPrice - numSteps * ladderStepSize;
-                lctBuyQuantity = numSteps * ladderQuantity;
-            } else {
-                lctSellPrice = lctBuyPrice + ladderStepSize;
-                lctSellQuantity = ladderQuantity;
-                lctBuyPrice = lctBuyPrice - (numSteps + 1) * ladderStepSize;
-                lctBuyQuantity = (numSteps + 1) * ladderQuantity;
-            }
-            const valuesChanged = true;
-            return [
-                lctSellPrice,
-                lctSellQuantity,
-                lctBuyPrice,
-                lctBuyQuantity,
-                valuesChanged,
-            ];
-        }
-        let valuesChanged = false;
-        const gap = lctSellPrice - lctBuyPrice;
-        const numsteps = Math.round(gap / ladderStepSize);
-        const buygap = lctActualPrice - lctBuyPrice;
-        const sellgap = lctSellPrice - lctActualPrice;
-        const bnsteps = Math.floor(buygap / ladderStepSize);
-        const snsteps = Math.floor(sellgap / ladderStepSize);
-
-        if (lctSellPrice <= lctActualPrice || lctActualPrice <= lctBuyPrice) {
-            const lctBuyOrSell = lctSellPrice <= lctActualPrice ? "Sell" : "Buy";
-            [lctSellPrice, lctSellQuantity, lctBuyPrice, lctBuyQuantity] =
-                this.checkWithExecutedOrder(
-                    lctBuyOrSell,
-                    lctActualPrice,
-                    lctActualQuantity,
+        try {
+            if (lctSellPrice == null) {
+                const gap = lctBuyPrice - lctActualPrice;
+                const numSteps = Math.floor(gap / ladderStepSize);
+                if (numSteps >= 1) {
+                    lctSellPrice = lctBuyPrice + ladderStepSize;
+                    lctSellQuantity = ladderQuantity;
+                    lctBuyPrice = lctBuyPrice - numSteps * ladderStepSize;
+                    lctBuyQuantity = numSteps * ladderQuantity;
+                } else {
+                    lctSellPrice = lctBuyPrice + ladderStepSize;
+                    lctSellQuantity = ladderQuantity;
+                    lctBuyPrice = lctBuyPrice - (numSteps + 1) * ladderStepSize;
+                    lctBuyQuantity = (numSteps + 1) * ladderQuantity;
+                }
+                const valuesChanged = true;
+                return [
                     lctSellPrice,
-                    lctBuyPrice,
                     lctSellQuantity,
+                    lctBuyPrice,
                     lctBuyQuantity,
-                    ladderStepSize,
-                    ladderQuantity
-                );
-            valuesChanged = true;
+                    valuesChanged,
+                ];
+            }
+            let valuesChanged = false;
+            const gap = lctSellPrice - lctBuyPrice;
+            const numsteps = Math.round(gap / ladderStepSize);
+            const buygap = lctActualPrice - lctBuyPrice;
+            const sellgap = lctSellPrice - lctActualPrice;
+            const bnsteps = Math.floor(buygap / ladderStepSize);
+            const snsteps = Math.floor(sellgap / ladderStepSize);
+
+            if (lctSellPrice <= lctActualPrice || lctActualPrice <= lctBuyPrice) {
+                const lctBuyOrSell = lctSellPrice <= lctActualPrice ? "Sell" : "Buy";
+                [lctSellPrice, lctSellQuantity, lctBuyPrice, lctBuyQuantity] =
+                    this.checkWithExecutedOrder(
+                        lctBuyOrSell,
+                        lctActualPrice,
+                        lctActualQuantity,
+                        lctSellPrice,
+                        lctBuyPrice,
+                        lctSellQuantity,
+                        lctBuyQuantity,
+                        ladderStepSize,
+                        ladderQuantity
+                    );
+                valuesChanged = true;
+                return [
+                    lctSellPrice,
+                    lctSellQuantity,
+                    lctBuyPrice,
+                    lctBuyQuantity,
+                    valuesChanged,
+                ];
+            }
+
+            if (numsteps > 2) {
+                if (bnsteps > 0 && lctBuyQuantity > ladderQuantity) {
+                    const bctsteps = Math.ceil(lctBuyQuantity / ladderQuantity);
+                    const finbsteps = Math.min(bnsteps, bctsteps - 1);
+                    lctBuyPrice += finbsteps * ladderStepSize;
+                    lctBuyQuantity -= ladderQuantity * finbsteps;
+                    if (finbsteps > 0) valuesChanged = true;
+                }
+
+                if (snsteps > 0 && lctSellQuantity > ladderQuantity) {
+                    const sctsteps = Math.ceil(lctSellQuantity / ladderQuantity);
+                    const finssteps = Math.min(snsteps, sctsteps - 1);
+                    lctSellPrice -= finssteps * ladderStepSize;
+                    lctSellQuantity -= ladderQuantity * finssteps;
+                    if (finssteps > 0) valuesChanged = true;
+                }
+            }
+
             return [
                 lctSellPrice,
                 lctSellQuantity,
@@ -132,33 +159,10 @@ class Stm {
                 lctBuyQuantity,
                 valuesChanged,
             ];
+        } catch (error) {
+            throw error;
         }
 
-        if (numsteps > 2) {
-            if (bnsteps > 0 && lctBuyQuantity > ladderQuantity) {
-                const bctsteps = Math.ceil(lctBuyQuantity / ladderQuantity);
-                const finbsteps = Math.min(bnsteps, bctsteps - 1);
-                lctBuyPrice += finbsteps * ladderStepSize;
-                lctBuyQuantity -= ladderQuantity * finbsteps;
-                if (finbsteps > 0) valuesChanged = true;
-            }
-
-            if (snsteps > 0 && lctSellQuantity > ladderQuantity) {
-                const sctsteps = Math.ceil(lctSellQuantity / ladderQuantity);
-                const finssteps = Math.min(snsteps, sctsteps - 1);
-                lctSellPrice -= finssteps * ladderStepSize;
-                lctSellQuantity -= ladderQuantity * finssteps;
-                if (finssteps > 0) valuesChanged = true;
-            }
-        }
-
-        return [
-            lctSellPrice,
-            lctSellQuantity,
-            lctBuyPrice,
-            lctBuyQuantity,
-            valuesChanged,
-        ];
     }
 
     checkWithExecutedOrder(
@@ -272,7 +276,7 @@ class Stm {
         }
     }
 
-    calculateWithdrawCashFromLadderValues = (ca, p, ladder, executionPrice) => {
+    calculateWithdrawCashFromLadderValues(ca, p, ladder, executionPrice) {
         p = convertToCurrency(p);
         executionPrice = executionPrice ? convertToCurrency(executionPrice) : p;
         const t = convertToCurrency(ladder.lad_target_price);
@@ -354,8 +358,8 @@ class Stm {
             newTargetPrice: mt,
             newInitialBuyPrice: P01,
             newFutureStockToBuy: fstb,
-            newNumberOfStepsAbove: newNb,
-            newNumberOfStepsBelow: na,
+            newNumberOfStepsAbove: na,
+            newNumberOfStepsBelow: newNb,
             k: k
         }
     }
@@ -364,7 +368,7 @@ class Stm {
         const i1 = convertToUnits(ladder1.lad_initial_buy_quantity);
         const T1 = convertToCurrency(ladder1.lad_target_price);
         const P01 = convertToCurrency(ladder1.lad_initial_buy_price);
-        const P1 = convertToCurrency(ladder1.lad_last_trade_price);
+        const P1 = convertToCurrency(ladder1.lad_last_trade_order_price);
         const Q1 = convertToCurrency(ladder1.lad_current_quantity);
         const r1 = i1 / (T1 - P01);
         const Na1 = convertToUnits(ladder1.lad_num_of_steps_above);
@@ -372,7 +376,7 @@ class Stm {
         const i2 = convertToUnits(ladder2.lad_initial_buy_quantity);
         const T2 = convertToCurrency(ladder2.lad_target_price);
         const P02 = convertToCurrency(ladder2.lad_initial_buy_price);
-        const P2 = convertToCurrency(ladder2.lad_last_trade_price);
+        const P2 = convertToCurrency(ladder2.lad_last_trade_order_price);
         const Q2 = convertToUnits(ladder2.lad_current_quantity);
         const r2 = i2 / (T2 - P02);
         const Na2 = convertToUnits(ladder2.lad_num_of_steps_above);
@@ -416,7 +420,7 @@ class Stm {
 
         const Q = Q1 + Q2;
         const i = Q;
-        const p = convertToCurrency(toLadder.lad_last_trade_order_price);
+        const p = toLadder?.lad_last_trade_order_price ? convertToCurrency(toLadder.lad_last_trade_order_price) : convertToCurrency(toLadder.lad_initial_buy_price);
         const d = Math.floor((Q / (t1 - p)) / s1);
         const Na = Q / d;
         const s = (t1 - p) / Na;
@@ -447,9 +451,10 @@ class Stm {
         const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
         const s = convertToCurrency(ladder.lad_step_size);
         const q = convertToUnits(ladder.lad_current_quantity);
+        const T = convertToCurrency(ladder.lad_target_price);
         const Na = q / d;
 
-        const d1 = ceil(ms * d / s)
+        const d1 = Math.ceil(ms * d / s)
         const na1 = Na * d / d1;
         const s1 = (T - p) / na1;
         const nb1 = p / s1;
@@ -476,6 +481,7 @@ class Stm {
         const p = ladder.lad_initial_buy_executed ? convertToCurrency(ladder.lad_last_trade_order_price) : convertToCurrency(ladder.lad_initial_buy_price);
         const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
         const q = convertToUnits(ladder.lad_current_quantity);
+        const T = convertToCurrency(ladder.lad_target_price);
         const Na = q / newD;
 
         const newNa = Na * d / newD;
@@ -499,41 +505,65 @@ class Stm {
         }
     }
 
-    fomoInitialBuyCashAlgo(
-        orderId,
-        newInitialBuyPrice,
-        targetPrice,
-        stepSize,
-        cashAllocated
-    ) {
-        const k = targetPrice / newInitialBuyPrice;
+    calculateValuesForFomoInitialBuyOrder(ladder, P2) {
+        const C = convertToCurrency(ladder.lad_cash_assigned);
+        P2 = convertToCurrency(P2);
+        const T = convertToCurrency(ladder.lad_target_price);
+        const S = convertToCurrency(ladder.lad_step_size);
 
-        const initialBuyCash = (cashAllocated * (2 * k - 2)) / (2 * k - 1);
-        const initialBuyQuantity = Math.floor(initialBuyCash / newInitialBuyPrice);
-        const actualBuyCash = initialBuyQuantity * newInitialBuyPrice;
-
-        let orderSize = Math.floor(
-            initialBuyQuantity / ((targetPrice - newInitialBuyPrice) / stepSize)
-        );
-
-        if (orderSize <= 0) {
-            orderSize = 1;
-            stepSize = ((targetPrice - newInitialBuyPrice) * orderSize) / initialBuyQuantity;
-        }
-
-        const newCashNeeded =
-            (Math.pow(convertToCurrency(newInitialBuyPrice), 2) * orderSize) / convertToCurrency(stepSize) / 2;
+        const X = Math.floor((C / P2) * ((2 * T - 2 * P2) / (2 * T - P2)));
+        const R = (C / P2) * (2 / (2 * T - P2));
+        const D = Math.floor(R * S);
+        const i = X;
+        const nb = P2 / S;
+        const na = (T - P2) / S;
+        const k = T / P2;
 
         return {
-            k,
-            initialBuyCash,
-            initialBuyQuantity,
-            actualBuyCash,
-            orderSize,
-            newInitialBuyPrice,
-            stepSize,
-            newCashNeeded
-        };
+            newInitialBuyPrice: P2,
+            newInitialBuyQuantity: i,
+            newBuyQuantity: i,
+            newOrderSize: D,
+            newTargetPriceMultiplier: k,
+            newNumberOfStepsAbove: na,
+            newNumberOfStepsBelow: nb,
+        }
+    }
+
+    calculateValuesForFomoPartialInitialBuyOrder(ladder, x1, P2) {
+        const C = convertToCurrency(ladder.lad_cash_assigned);
+        const P1 = convertToCurrency(ladder.lad_initial_buy_price);
+        P2 = convertToCurrency(P2);
+        const T = convertToCurrency(ladder.lad_target_price);
+        const S = convertToCurrency(ladder.lad_step_size);
+
+        x1 = convertToUnits(x1); // initially partial executed units
+        const a = (x1 * (P1 - P2)) - (2 * C);
+        const b = (x1 * (P2 - P1) * 2 * T) + (2 * C * (T + P2));
+        const c = - 2 * T * C * P2;
+        const b_square = b * b;
+        const b_square_minus_4_ac = b_square - (4 * a * c);
+        const root_of_b_square_minus_4_ac = Math.sqrt(b_square_minus_4_ac);
+        const P = (-b + root_of_b_square_minus_4_ac) / (2 * a);
+        const x2 = Math.floor(x1 * (P - P1) / (P2 - P));
+        let R = (x1 + x2) / (T - P);
+        const D = Math.floor(R * S);
+        R = D / S;
+        const _x2 = Math.floor(x2 - R * (P2 - P));
+        const i = x1 + x2;
+        const nb = P2 / S;
+        const na = (T - P2) / S;
+        const k = T / P;
+
+        return {
+            newInitialBuyPrice: P,
+            newInitialBuyQuantity: i,
+            newBuyQuantity: _x2,
+            newOrderSize: D,
+            newTargetPriceMultiplier: k,
+            newNumberOfStepsAbove: na,
+            newNumberOfStepsBelow: nb,
+        }
     }
 
 }
