@@ -67,6 +67,7 @@ const { convertPositionAngelOneCustomerPortfolio } = require("../brokerApis/ange
 const { default: Redis } = require("ioredis");
 const { redisOptions } = require("../../util/redisConfig");
 const { sendWhatsAppMessage } = require("../../services/whatsappMessage.js");
+const { groupWhatsAppMessage } = require("../../services/groupWhatsappMessage.js");
 
 const { error } = require("winston");
 
@@ -207,7 +208,7 @@ const registerWebUser = async (req, res) => {
     await transaction.commit();
 
       /* Send WhatsApp message */
-        if (reg_mobile) {
+      if (reg_mobile) {
       const normalizedMobile = String(reg_mobile).replace(/\D/g, "");
       await sendWhatsAppMessage({
       jid:`${normalizedMobile}@s.whatsapp.net`,
@@ -442,6 +443,10 @@ const registerUser = async (req, res) => {
       jid:`${normalizedMobile}@s.whatsapp.net`,
       message: `Hi ${userName}!
       You have Registered successfully to Dozen Diamonds.`,
+      });
+      await groupWhatsAppMessage({
+        username: userName,
+        message: `${userName} has Registered successfully to Dozen Diamonds.`,
       });
 
     console.log("step 6","final reach",normalizedMobile);

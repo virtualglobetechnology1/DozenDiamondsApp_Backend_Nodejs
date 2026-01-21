@@ -1,4 +1,5 @@
 const { dd_orders } = require("../../models/order/orderModel");
+const {dd_registrations} = require("../../models/user/registrationModel");
 const {
   dd_orders_trades,
 } = require("../../models/ordersTrades/ordersTradesModel");
@@ -136,7 +137,8 @@ const {
 const { getLatestStockPrice, getCurrentPriceBasedOnTradingMode } = require("../stock/stockMethods.js");
 const { dd_brokerage_and_taxes } = require("../../models/brokerageAndTaxes/brokerageAndTaxes.js");
 const { validateRealTimePriceSocketForRealTrading } = require("../websocket/angelOneWebSocket/brokerWebSocketMethods.js");
-
+const { sendWhatsAppMessage } = require("../../services/whatsappMessage.js");
+const { groupWhatsAppMessage } = require("../../services/groupWhatsappMessage.js");
 
 function adjustOrderPrice(orderObject) {
   const orderPrice = convertToCurrency(orderObject.order_open_price);
@@ -299,6 +301,30 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
           "Order Created",
           `${orderDetails.dataValues.order_type} ${orderDetails.dataValues.order_units} shares of ${orderDetails.dataValues.order_stock_name} at ₹${orderDetails.dataValues.order_open_price} on ${orderDetails.dataValues.order_exchange}.`
         );
+
+        //call userDetail for sending whatssapp message
+     
+        try {
+     const user = await dd_registrations.findOne({
+      where: { reg_id: orderObject?.order_user_id },
+      raw: true,
+      });
+
+      const normalizedMobile = String(user?.reg_mobile).replace(/\D/g, "");
+            await sendWhatsAppMessage({
+            jid:`${normalizedMobile}@s.whatsapp.net`,
+            message: `Hi ${user?.reg_username}!
+            You order created for ${orderDetails.dataValues.order_stock_name}.`,
+            });
+            await groupWhatsAppMessage({
+              username: user?.reg_username,
+              message: `${user?.reg_username} has order created for ${orderDetails.dataValues.order_stock_name}.`,
+      });
+        } catch (error) {
+          console.log("Error in sending WhatsApp message:", error);
+        }
+
+
       }
 
       orderObject.order_id = orderDetails.dataValues.order_id;
@@ -325,6 +351,8 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
         orderObject.order_user_id,
         tradingMode
       );
+
+      
 
       return {
         status: true,
