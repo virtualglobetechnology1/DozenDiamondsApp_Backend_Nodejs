@@ -208,16 +208,12 @@ const registerWebUser = async (req, res) => {
 
       /* Send WhatsApp message */
         if (reg_mobile) {
-        console.log("processing whatssapp message")
-        const jid = toWhatsAppJid(reg_mobile);
-
-        process.nextTick(() => {
-        sendWhatsAppMessage({
-        jid,
-        message: `Welcome ${reg_username}! 🎉
-        Your registration is successful on Dozen Diamonds.`,
-        });
-        });
+      const normalizedMobile = String(reg_mobile).replace(/\D/g, "");
+      await sendWhatsAppMessage({
+      jid:`${normalizedMobile}@s.whatsapp.net`,
+      message: `Hi ${reg_username}!
+      You have Registered successfully to Dozen Diamonds.`,
+      });
       }
       /* Send WhatsApp message */
 
@@ -435,13 +431,11 @@ const registerUser = async (req, res) => {
     await dd_user_configurations.create({ reg_id: userIdPK }, { transaction });
 
     await transaction.commit();
-
-    console.log("step 5");
-
     performance.mark("end");
     performance.measure("registerUser", "start", "end");
     const duration = performance.getEntriesByName("registerUser")[0].duration;
     performanceLogger.info(`registerUser took ${duration}ms`);
+
 
       const normalizedMobile = String(mobileNo).replace(/\D/g, "");
       await sendWhatsAppMessage({
@@ -450,7 +444,7 @@ const registerUser = async (req, res) => {
       You have Registered successfully to Dozen Diamonds.`,
       });
 
-    console.log("step 6","final reach");
+    console.log("step 6","final reach",normalizedMobile);
 
     return successResponse(res, 201, "User has been successfully registered.");
   } catch (err) {
@@ -511,16 +505,13 @@ const loginWebUser = async (req, res) => {
     }
 
       if (user?.reg_mobile) {
-      // const jid = toWhatsAppJid(user.reg_mobile);
-      const mobileNo = user.reg_mobile;
-      console.log("processing whatssapp message")
-      const jid = `91${mobileNo}@s.whatsapp.net`;
+      const normalizedMobile = String(user.reg_mobile).replace(/\D/g, "");
       await sendWhatsAppMessage({
-      jid,
-      message: `Hi ${user.reg_username}! 👋
-      You have logged in successfully to Dozen Diamonds.`,
-      });
-      }
+      jid:`${normalizedMobile}@s.whatsapp.net`,
+      message: `Hi ${user.reg_username}!
+      You have LoggedIn successfully to Dozen Diamonds.`,
+    });
+    }
 
     return successResponse(res, 200, "User has been logged in successfully.", {
       reg_id: user.reg_id,
