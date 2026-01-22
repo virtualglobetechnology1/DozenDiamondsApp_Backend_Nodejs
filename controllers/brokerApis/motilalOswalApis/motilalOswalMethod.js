@@ -15,6 +15,7 @@ const {
     MO_ORDER_DETAIL_API,
     MO_TRADE_DETAIL_API,
     MO_HOLDING_API,
+    MO_MARGIN_DETAIL_API,
 } = require("./motilalOswalApiConstant");
 const { getLatestStockPrice } = require("../../stock/stockMethods");
 const { ANGEL_ONE_LIVE_MARKET_DATA_URL } = require("../angelOneApis/angelOneApiConstant");
@@ -52,23 +53,27 @@ const motilalPlaceOrder = async (placeOrderObject, orderObject) => {
 
         const requiredFields = [
             "exchange",
-            "symboltoken",
             "buyorsell",
             "producttype",
             "orderduration",
             "price",
             "quantityinlot",
             "amoorder",
-            "userID",
-            "ticker_id"
         ];
 
         const orderFields = Object.keys(placeOrderObject);
         const isValidated = requiredFields.every(f => orderFields.includes(f));
 
+        const stockDetails = await dd_ticker_list.findOne({
+            where: { ticker_id: orderObject.order_ticker_id },
+            raw: true,
+        });
+
+        placeOrderObject.symboltoken = Number(stockDetails?.ticker_security_code);
+
         if (!isValidated) {
             throw new BadRequestError(
-                "Missing required parameters: exchange, symboltoken, buyorsell, producttype, orderduration, price, quantityinlot, amoorder, userID, ticker_id"
+                "Missing required parameters: exchange, symboltoken, buyorsell, producttype, orderduration, price, quantityinlot, amoorder"
             );
         }
 
@@ -88,13 +93,12 @@ const motilalPlaceOrder = async (placeOrderObject, orderObject) => {
             algoid,
             tag,
             participantcode,
-            userID,
-            ticker_id
         } = placeOrderObject;
 
 
         console.log("[STEP] Fetching Motilal Auth Token...");
-
+        const userID = orderObject.order_user_id;
+        
         const broker = await dd_broker.findOne({
             where: { reg_id: userID, broker_name: "MOTILAL" },
             raw: true
@@ -112,20 +116,10 @@ const motilalPlaceOrder = async (placeOrderObject, orderObject) => {
 
         console.log("AuthToken:", AuthToken);
 
-
-        const stockDetails = await dd_ticker_list.findOne({
-            where: { ticker_id: ticker_id },
-            raw: true
-        });
-
-        if (!stockDetails) {
-            throw new NotFoundError("Stock Not Found");
-        }
-
         const remoteOrderId = uid();
 
         const payload = {
-            clientcode: placeOrderObject.clientcode || "",
+            clientcode: broker.broker_api_credentials.userid || "",
             exchange,
             symboltoken,
             buyorsell,
@@ -139,7 +133,7 @@ const motilalPlaceOrder = async (placeOrderObject, orderObject) => {
             amoorder,
             algoid: algoid || "",
             goodtilldate: goodtilldate || "",
-            tag: tag || remoteOrderId,
+            tag: remoteOrderId || "limord",
             participantcode: participantcode || ""
         };
 
@@ -158,25 +152,9 @@ const motilalPlaceOrder = async (placeOrderObject, orderObject) => {
 
 
         if (response?.data?.status === "SUCCESS") {
-            orderObject.broker_order_id = response?.data?.data?.orderid;
-            orderObject.broker_uid = remoteOrderId;
-
-            const order = await dd_orders.create(orderObject);
-
-            if (!orderObject.order_original_id) {
-                await dd_orders.update(
-                    { order_original_id: order.order_id },
-                    { where: { order_id: order.order_id } }
-                );
-            }
-
-            return {
-                ...response?.data,
-                remoteOrderId
-            };
+            return response;
         }
-
-        return response.data;
+        return response;
 
     } catch (error) {
         console.error("\n========== ERROR IN MOTILAL PLACE ORDER ==========");

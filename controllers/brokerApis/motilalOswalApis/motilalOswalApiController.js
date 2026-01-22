@@ -3,8 +3,6 @@ const crypto = require("crypto");
 const { authenticator } = require('otplib');
 const uid = require("rand-token").uid;
 const { dd_broker } = require("../../../models/broker/brokerModel");
-const { dd_user_configurations } = require("../../../util/associations");
-const { convertToUnits } = require("../helpers/unitConverter");
 
 const {
     MO_LOGIN_API,
@@ -27,7 +25,10 @@ const {
     BadRequestError,
     InternalServerError,
     NotFoundError,
-} = require("../../errorhandler/responseHandler")
+} = require("../../errorhandler/responseHandler");
+const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
+const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
+const { dd_user_configurations } = require("../../../util/associations");
 
 const headers = {
     Accept: "application/json",
@@ -115,34 +116,28 @@ const motilalOswalCustomerLogin = async (req, res) => {
         if (!existingBroker) {
             console.log("[DB INSERT] Creating new broker record");
 
-            await dd_broker.create({
+            const broker = await dd_broker.create({
                 broker_name: "MOTILAL",
                 reg_id: Number(userId),
-                broker_api_credentials: {
-                    userid,
-                    apiKey,
-                    twoFA,
-                    totp
-                },
-                broker_other_details: {
-                    AuthToken
-                }
+                broker_api_credentials: { userid, apiKey, twoFA, totp },
+                broker_other_details: { AuthToken },
+                broker_warning_status: "ACTIVE",
+
             });
+
+            await dd_user_configurations.update(
+                { broker_id: broker.dataValues.broker_id },
+                { where: { reg_id: userId } }
+            );
 
         } else {
             console.log("[DB UPDATE] Updating existing broker record");
 
             await dd_broker.update(
                 {
-                    broker_api_credentials: {
-                        userid,
-                        apiKey,
-                        twoFA,
-                        totp
-                    },
-                    broker_other_details: {
-                        AuthToken
-                    }
+                    broker_api_credentials: { userid, apiKey, twoFA, totp },
+                    broker_other_details: { AuthToken },
+                    broker_warning_status: "ACTIVE",
                 },
                 {
                     where: {
@@ -155,6 +150,40 @@ const motilalOswalCustomerLogin = async (req, res) => {
 
         // console.log("[STEP 8] DB Saved Successfully");
         console.log("\n========== MOTILAL LOGIN SUCCESS ==========\n");
+        const currentCashBalance = 1000;
+
+        if (currentCashBalance !== undefined) {
+            const recentRun = await dd_recent_run.findOne({
+                where: { user_id: userId, trading_mode: "REAL" },
+                raw: true,
+            });
+
+            const accountExists = await dd_user_account_details.findOne({
+                where: {
+                    account_user_id: userId,
+                    account_trading_mode: "REAL",
+                    isAccountDetailsDeleted: 0,
+                },
+                raw: true,
+            });
+
+            if (!accountExists) {
+                await dd_user_account_details.create({
+                    account_user_id: userId,
+                    account_funds_in_play: currentCashBalance,
+                    account_cash_left: currentCashBalance,
+                    account_cash_deposit: currentCashBalance,
+                    account_unallocated_cash: currentCashBalance,
+                    account_cash_for_new_ladders: currentCashBalance,
+                    account_trading_mode: "REAL",
+                    recent_run: recentRun?.recent_run_id,
+                });
+            } else {
+                // const { motilalWebsocketOrderStatus } = require("../../websocket/motilalOswalWebsocket/brokerWebSocketController");
+                // await motilalWebsocketOrderStatus(userId);
+            }
+        }
+
 
         return res.status(200).json({
             status: true,

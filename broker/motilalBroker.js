@@ -77,9 +77,11 @@ class MotilalBroker extends BrokerInterface {
 
     async placeOrder(order, options = {}) {
         try {
+            const { handlePlaceOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
             const placeOrderObject = createMotilalPlaceOrderObject(order, options);
             const response = await this.brokerMethods.motilalPlaceOrder(placeOrderObject, order);
             const formatResponse = motilalPlaceOrderDTO(response);
+            await handlePlaceOrderResponse(formatResponse, order);
             return formatResponse;
         } catch (error) {
             throw error;
@@ -189,10 +191,9 @@ const createMotilalPlaceOrderObject = (orderObject, options = {}) => {
     const placeOrderObject = {
         clientcode: options?.clientCode || "",               // Dealer only
         exchange: orderObject.order_exchange || "NSE",
-        symboltoken: Number(orderObject.order_symbol_token),
         buyorsell: transactionType,
         ordertype: orderType,
-        producttype: orderObject.order_product_type || "Normal",
+        producttype: "DELIVERY",
         orderduration: "DAY",
         price: orderType === "LIMIT"
             ? Number(convertToCurrency(orderObject.order_open_price))

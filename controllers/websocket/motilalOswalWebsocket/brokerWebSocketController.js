@@ -81,10 +81,11 @@ const motilalWebsocketOrderStatus = async (user_id) => {
             raw: true
         });
 
-        const clientid = broker?.broker_api_credentials?.clientid;
-        const authtoken = broker?.broker_api_credentials?.authtoken;
-        const apikey = broker?.broker_api_credentials?.apikey;
-
+        const clientid = broker?.broker_api_credentials?.userid;
+        const authtoken = broker?.broker_other_details?.AuthToken;
+        const apikey = broker?.broker_api_credentials?.apiKey;
+        console.log("clientid,authtoken,apikey",clientid,authtoken,apikey);
+        
         if (!clientid || !authtoken || !apikey) {
             delete userSocketConnecting[user_id];
             throw new BadRequestError("Motilal auth details missing");
