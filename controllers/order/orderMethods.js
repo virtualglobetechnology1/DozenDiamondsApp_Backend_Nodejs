@@ -315,12 +315,11 @@ const createOrder = async (orderObject, tradingMode, isInitialBuy = false) => {
       const normalizedMobile = String(user?.reg_mobile).replace(/\D/g, "");
             await sendWhatsAppMessage({
             jid:`${normalizedMobile}@s.whatsapp.net`,
-            message: `Hi ${user?.reg_username}!
-            You order created for ${orderDetails.dataValues.order_stock_name}.`,
+            message: `Hi ${user?.reg_username} Your order created for ${orderDetails.dataValues.order_type} ${orderDetails.dataValues.order_units} shares of ${orderDetails.dataValues.order_stock_name} at ₹${orderDetails.dataValues.order_open_price} on ${orderDetails.dataValues.order_exchange}.`,
             });
             await groupWhatsAppMessage({
               username: user?.reg_username,
-              message: `${user?.reg_username} has order created for ${orderDetails.dataValues.order_stock_name}.`,
+              message: `${user?.reg_username} has order created for ${orderDetails.dataValues.order_type} ${orderDetails.dataValues.order_units} shares of ${orderDetails.dataValues.order_stock_name} at ₹${orderDetails.dataValues.order_open_price} on ${orderDetails.dataValues.order_exchange}.`,
       });
         } catch (error) {
           console.log("Error in sending WhatsApp message:", error);
