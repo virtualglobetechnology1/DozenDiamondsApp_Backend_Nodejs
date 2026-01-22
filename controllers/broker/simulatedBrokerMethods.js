@@ -73,16 +73,24 @@ const simulatedBroker = async (order) => {
             where: { reg_id: userId },
             raw: true,
             });
-            const normalizedMobile = String(user?.reg_mobile).replace(/\D/g, "");
-                  await sendWhatsAppMessage({
-                  jid:`${normalizedMobile}@s.whatsapp.net`,
-                  message: `Hi ${user?.reg_username}!
-                  You order created for ${stockDetails.ticker_name} (${stockDetails.ticker_exchange}).`,
-                  });
-                  await groupWhatsAppMessage({
-                    username: user?.reg_username,
-                    message: `${user?.reg_username} has created order for ${stockDetails.ticker_name} (${stockDetails.ticker_exchange}).`,
-            });
+  const normalizedMobile = String(user?.reg_mobile).replace(/\D/g, "");
+        await sendWhatsAppMessage({
+        jid:`${normalizedMobile}@s.whatsapp.net`,
+        message: `Hi ${user?.reg_username}
+        Your order executed for ${stockDetails.ticker_name} (${stockDetails.ticker_exchange}).
+        Executed Price: ${executedPrice}
+        Executed Units: ${executedUnits}
+        Order Type: ${orderType}
+        `,
+        });
+        await groupWhatsAppMessage({
+          username: user?.reg_username,
+          message: `${user?.reg_username}'s order executed for ${stockDetails.ticker_name} (${stockDetails.ticker_exchange}).
+          Executed Price: ${executedPrice}
+          Executed Units: ${executedUnits}
+          Order Type: ${orderType}
+          `,
+      });
         
       } catch (error) {
         

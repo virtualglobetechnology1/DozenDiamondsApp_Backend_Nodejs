@@ -437,17 +437,21 @@ const registerUser = async (req, res) => {
     const duration = performance.getEntriesByName("registerUser")[0].duration;
     performanceLogger.info(`registerUser took ${duration}ms`);
 
-
+    try {
       const normalizedMobile = String(mobileNo).replace(/\D/g, "");
       await sendWhatsAppMessage({
       jid:`${normalizedMobile}@s.whatsapp.net`,
-      message: `Hi ${userName}!
-      You have Registered successfully to Dozen Diamonds.`,
+      message: `Hi ${userName} You have Registered successfully to Dozen Diamonds.`,
+      
       });
       await groupWhatsAppMessage({
         username: userName,
         message: `${userName} has Registered successfully to Dozen Diamonds.`,
       });
+    } catch (error) {
+      console.log("Error in sending WhatsApp message:", error);
+    }
+      
 
     console.log("step 6","final reach",normalizedMobile);
 
@@ -509,7 +513,7 @@ const loginWebUser = async (req, res) => {
       );
     }
 
-      if (user?.reg_mobile) {
+    if (user?.reg_mobile) {
       const normalizedMobile = String(user.reg_mobile).replace(/\D/g, "");
       await sendWhatsAppMessage({
       jid:`${normalizedMobile}@s.whatsapp.net`,
