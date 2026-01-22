@@ -19,8 +19,8 @@ class MotilalBroker extends BrokerInterface {
     constructor(userId) {
         super();
         this.userId = userId;
-        this.brokerMethods = require("../controllers/brokerApis/motilalApis/motilalMethods");
-        this.brokerWebSocketController = require("../controllers/websocket/motilalWebSocket/brokerWebSocketController");
+        this.brokerMethods = require("../controllers/brokerApis/motilalOswalApis/motilalOswalMethod");
+        this.brokerWebSocketController = require("../controllers/websocket/motilalOswalWebsocket/brokerWebSocketController");
     }
 
     async webSocketOrderStatus(userId, options) {
@@ -182,12 +182,8 @@ class MotilalBroker extends BrokerInterface {
 
 // Helpers for Motilal Orders
 const createMotilalPlaceOrderObject = (orderObject, options = {}) => {
-    const orderType =
-        options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
-
-    const transactionType =
-        orderObject.order_type === "BUY" ? "BUY" : "SELL";
-
+    const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
+    const transactionType = orderObject.order_type === "BUY" ? "BUY" : "SELL";
     const isAfterMarket = validateAfterHourParameter();
 
     const placeOrderObject = {

@@ -16,6 +16,8 @@ const {
     MO_TRADE_DETAIL_API,
     MO_HOLDING_API,
 } = require("./motilalOswalApiConstant");
+const { getLatestStockPrice } = require("../../stock/stockMethods");
+const { ANGEL_ONE_LIVE_MARKET_DATA_URL } = require("../angelOneApis/angelOneApiConstant");
 
 
 const headers = {
@@ -1312,7 +1314,47 @@ const motilalGetMarginDetail = async (userID, clientcode = "") => {
 };
 
 
+const motilalGetLatestPrice = async (tickerDetails) => {
+    // file in stockMethods
+    // getLatestStockPrice
+    const price = await getLatestStockPrice(tickerDetails);
+    return {
+        ltp: price
+    };
+}
 
+const getMotilalLiveMarketData = async (req_body, user_id) => {
+    try {
+        const { getAngelOneSmartApiToken } = require("../angelOneApis/angelOneMethods");
+        const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
+        const { mode, exchangeTokens } = req_body;
+        const tokenDetails = await getAngelOneSmartApiToken();
+        const url = ANGEL_ONE_LIVE_MARKET_DATA_URL;
+        const headers = tokenDetails?.angelOneHeader;
+
+        const requestBody = {
+            mode: mode,
+            exchangeTokens: exchangeTokens
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+
+        const responseData = await response.json();
+        if (responseData.status) {
+            return responseData.data.fetched[0];
+        } else {
+            handleAngelOneErrorStatus(responseData);
+        }
+    } catch (error) {
+        throw error;
+    }
+}
 
 
 module.exports = {
@@ -1328,5 +1370,7 @@ module.exports = {
     motilalPlaceGTTOrder,
     motilalModifyGTTOrder,
     motilalCancelGttOrder,
-    motilalGetMarginDetail
+    motilalGetMarginDetail,
+    motilalGetLatestPrice,
+    getMotilalLiveMarketData
 }
