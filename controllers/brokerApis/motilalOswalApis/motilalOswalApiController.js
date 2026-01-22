@@ -3,6 +3,11 @@ const crypto = require("crypto");
 const { authenticator } = require('otplib');
 const uid = require("rand-token").uid;
 const { dd_broker } = require("../../../models/broker/brokerModel");
+const { dd_user_configurations } = require("../../../util/associations");
+
+const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
+const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
+const { create_user_activity } = require("../../activity/activityMethods");
 
 const {
     MO_LOGIN_API,
@@ -26,9 +31,6 @@ const {
     InternalServerError,
     NotFoundError,
 } = require("../../errorhandler/responseHandler");
-const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
-const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
-const { dd_user_configurations } = require("../../../util/associations");
 
 const headers = {
     Accept: "application/json",
@@ -150,7 +152,28 @@ const motilalOswalCustomerLogin = async (req, res) => {
 
         // console.log("[STEP 8] DB Saved Successfully");
         console.log("\n========== MOTILAL LOGIN SUCCESS ==========\n");
-        const currentCashBalance = 1000;
+
+        /* ===============================
+                   STEP 5 → FETCH FUNDS
+        =============================== */
+
+        const MO_MARGIN_DETAIL_API_URL = MO_MARGIN_DETAIL_API + `/${"NC"}/${userid}`;
+
+        const fundsResponse = await axios.get(MO_MARGIN_DETAIL_API_URL, {
+            headers: {
+                ...headers,
+                Authorization: AuthToken,
+            },
+        });
+
+        const currentCashBalance = fundsResponse?.data?.data?.amount;
+
+        console.log("Motilal Available Margin:", currentCashBalance);
+
+
+        /* ===============================
+           STEP 6 → ALLOCATE CASH
+        =============================== */
 
         if (currentCashBalance !== undefined) {
             const recentRun = await dd_recent_run.findOne({
@@ -1688,9 +1711,126 @@ const motilalMarginDetailF = async (req, res) => {
     }
 };
 
+const checkMotilalLoginForUsers = async () => {
+
+    try {
+        const allBroker = await dd_broker.findAll({
+            where: { broker_name: "MOTILAL" },
+            raw: true
+        });
+
+        for (const broker of allBroker) {
+            const userId = broker.reg_id;
+            const creds = broker.broker_api_credentials;
+
+            if (!creds) {
+                console.log("Missing Motilal creds:", userId);
+                continue;
+            }
+
+            const {
+                userid,
+                password,
+                apiKey,
+                totp_secret
+            } = creds;
+
+            if (!userid || !password || !apiKey || !totp_secret) {
+                console.log("Incomplete Motilal creds for user:", userId);
+                continue;
+            }
+
+            let count = 0;
+
+            while (count < 3) {
+                try {
+                    const totp = authenticator.generate(totp_secret);
+
+                    const payload = {
+                        userid,
+                        password,
+                        apiKey,
+                        twoFA: totp
+                    };
+
+                    const response = await axios.post(
+                        MO_LOGIN_API,
+                        payload,
+                        { headers },
+                    );
+
+                    if (response?.data?.status !== "SUCCESS") {
+                        throw new Error(response?.data?.message || "Motilal login failed");
+                    }
+
+                    await dd_broker.update(
+                        {
+                            broker_other_details: {
+                                ...broker.broker_other_details,
+                                AuthToken: response.data.AuthToken
+                            },
+                            broker_warning_status: "ACTIVE"
+                        },
+                        {
+                            where: {
+                                reg_id: userId,
+                                broker_name: "MOTILAL"
+                            }
+                        }
+                    );
+
+                    const { motilalWebsocketOrderStatus } =
+                        require("../../websocket/motilalOswalWebsocket/brokerWebSocketController");
+
+                    await motilalWebsocketOrderStatus(userId);
+
+                    await create_user_activity(
+                        `Motilal auto-login successful for user: ${userId}`,
+                        userId,
+                        {},
+                        "Login",
+                        1,
+                        null,
+                        "res"
+                    );
+
+                    console.log("Motilal auto-login success:", userId);
+                    break;
+
+                } catch (err) {
+                    console.log(
+                        `Motilal login failed (${count + 1}) for user ${userId}:`,
+                        err.message
+                    );
+
+                    await create_user_activity(
+                        `Error occurred in Motilal auto-login: ${userId}`,
+                        userId,
+                        null,
+                        { error: err.message },
+                        "Logging Bugs",
+                        4,
+                        null
+                    );
+
+                    if (count === 2) {
+                        console.log("Final Motilal failure for user:", userId);
+                    }
+
+                    count++;
+                }
+            }
+        }
+    } catch (err) {
+        console.log("Outer Motilal auto-login error:", err.message);
+    }
+};
+
+
 
 module.exports = {
     // motilalCustomerLogin,
+    checkMotilalLoginForUsers,
     motilalOswalCustomerLogin,
     motilalPlaceOrder,
     motilalModifyOrder,

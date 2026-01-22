@@ -84,8 +84,8 @@ const motilalWebsocketOrderStatus = async (user_id) => {
         const clientid = broker?.broker_api_credentials?.userid;
         const authtoken = broker?.broker_other_details?.AuthToken;
         const apikey = broker?.broker_api_credentials?.apiKey;
-        console.log("clientid,authtoken,apikey",clientid,authtoken,apikey);
-        
+        console.log("clientid,authtoken,apikey", clientid, authtoken, apikey);
+
         if (!clientid || !authtoken || !apikey) {
             delete userSocketConnecting[user_id];
             throw new BadRequestError("Motilal auth details missing");
@@ -102,20 +102,29 @@ const motilalWebsocketOrderStatus = async (user_id) => {
         /* -----------------------
            HEARTBEAT
         ----------------------- */
-        ws.__heartbeatInterval = setInterval(() => {
-            if (ws.readyState !== WebSocket.OPEN) return;
+
+        const heartbeat = () => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
             if (!ws.isAlive) {
-                ws.terminate();
+                // Didn't receive pong from last ping → terminate and reconnect
+                console.warn(`No pong from user ${user_id}. Terminating socket.`);
+                ws.terminatedByHeartbeat = true;
+                ws.terminate(); // will trigger 'close' → scheduleReconnect
                 return;
             }
 
-            ws.isAlive = false;
-            ws.send(JSON.stringify({
-                clientid,
-                action: "heartbeat"
-            }));
-        }, HEARTBEAT_INTERVAL);
+            ws.isAlive = false; // will be set true on pong
+            ws.ping(); // send ping
+        };
+
+        ws.__heartbeatInterval = setInterval(heartbeat, HEARTBEAT_INTERVAL);
+
+        ws.on('pong', () => {
+            ws.isAlive = true; // pong received → socket alive
+        });
+
+
 
         ws.on("open", async () => {
             delete userSocketConnecting[user_id];
@@ -139,67 +148,112 @@ const motilalWebsocketOrderStatus = async (user_id) => {
                     null,
                     threadId
                 );
-            } catch { }
+            } catch (error) {
+                console.log("Activity log failed:", error.message);
+            }
         });
 
         ws.on("message", async (data) => {
             let msg;
             try {
-                msg = JSON.parse(data.toString());
-            } catch {
-                return;
-            }
+                try {
+                    msg = JSON.parse(data.toString());
+                } catch {
+                    return;
+                }
 
-            /* -----------------------
-               SUBSCRIBE ONCE
-            ----------------------- */
-            if (
-                !ws.isSubscribed &&
-                (msg.type === "auth" || msg.message?.includes("Auth"))
-            ) {
-                ws.send(JSON.stringify({
-                    clientid,
-                    action: "TradeSubscribe"
-                }));
+                /* -----------------------
+                   SUBSCRIBE ONCE
+                ----------------------- */
+                if (
+                    !ws.isSubscribed &&
+                    (msg.type === "auth" || msg.message?.includes("Auth"))
+                ) {
+                    ws.send(JSON.stringify({
+                        clientid,
+                        action: "TradeSubscribe"
+                    }));
 
-                ws.send(JSON.stringify({
-                    clientid,
-                    action: "OrderSubscribe"
-                }));
+                    ws.send(JSON.stringify({
+                        clientid,
+                        action: "OrderSubscribe"
+                    }));
 
-                ws.isSubscribed = true;
-                console.log("Trade & Order subscribed ONCE");
-            }
+                    ws.isSubscribed = true;
+                    console.log("Trade & Order subscribed ONCE");
+                }
 
-            /* -----------------------
-               ORDER UPDATES
-            ----------------------- */
-            if (msg.type === "order" || msg.orderstatus) {
-                await handleOrderUpdate(msg, ws.clientId);
+                /* -----------------------
+                   ORDER UPDATES
+                ----------------------- */
+                if (msg.type === "order" || msg.orderstatus) {
+                    await handleOrderUpdate(msg, ws.clientId);
+                }
+            } catch (error) {
+                await create_user_activity(
+                    `Error occurred for user while getting msg from motilal websocket: ${user_id}`,
+                    user_id,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
             }
         });
 
-        ws.on("error", () => {
-            ws.closedByUser = true;
+        ws.on("error", async (error) => {
+            try {
+                const userId = ws.clientId || user_id;
+                const errorMessage = error.message;
+                ws.closedByUser = true;
+                await create_user_activity(
+                    `Error occurred for user in motilal websocket: ${userId}`,
+                    userId,
+                    null,
+                    { error: errorMessage },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
+            } catch (err) {
+                console.log(err);
+            }
         });
 
         ws.on("close", () => {
             const { cleanupUser, scheduleReconnect } =
                 require("../angelOneWebSocket/brokerWebSocketController");
 
+            const user_id = ws.clientId;
+
             clearInterval(ws.__heartbeatInterval);
             cleanupUser(user_id);
 
-            if (!ws.closedByUser) {
-                scheduleReconnect(user_id);
+            console.warn(`WebSocket connection closed for user ${user_id}. Removing from active sockets.`);
+            if (ws.closedByUser === true) {
+                console.warn("Closed intentionally, not reconnecting.");
+                return;
             }
+            scheduleReconnect(user_id);
         });
 
     } catch (error) {
-        const { cleanupUser } =
-            require("../angelOneWebSocket/brokerWebSocketController");
-
+        const { cleanupUser } = require("../angelOneWebSocket/brokerWebSocketController");
+        const ws = userSockets[user_id];
+        if (ws) {
+            ws.closedByUser = true;
+        }
         cleanupUser(user_id);
+        await create_user_activity(
+            `Error occurred for user while connecting ShareKhan websocket: ${user_id}`,
+            user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
         throw error;
     }
 };
