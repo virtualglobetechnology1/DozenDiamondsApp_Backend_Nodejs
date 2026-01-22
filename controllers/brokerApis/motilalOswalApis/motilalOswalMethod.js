@@ -16,6 +16,7 @@ const {
     MO_TRADE_DETAIL_API,
     MO_HOLDING_API,
     MO_MARGIN_DETAIL_API,
+    MO_LTP_API
 } = require("./motilalOswalApiConstant");
 const { getLatestStockPrice } = require("../../stock/stockMethods");
 const { ANGEL_ONE_LIVE_MARKET_DATA_URL } = require("../angelOneApis/angelOneApiConstant");
@@ -98,7 +99,7 @@ const motilalPlaceOrder = async (placeOrderObject, orderObject) => {
 
         console.log("[STEP] Fetching Motilal Auth Token...");
         const userID = orderObject.order_user_id;
-        
+
         const broker = await dd_broker.findOne({
             where: { reg_id: userID, broker_name: "MOTILAL" },
             raw: true
@@ -1334,6 +1335,106 @@ const getMotilalLiveMarketData = async (req_body, user_id) => {
     }
 }
 
+const motilalGetLTP = async (userID, exchange, scripcode, clientcode = "") => {
+    try {
+        console.log("\n========== MOTILAL LTP (PRICE) ==========\n");
+
+        // -------------------------------
+        // Validations
+        // -------------------------------
+        if (!userID) {
+            throw new BadRequestError("userID is required");
+        }
+
+        if (!exchange) {
+            throw new BadRequestError("exchange is required");
+        }
+
+        if (!scripcode) {
+            throw new BadRequestError("scripcode is required");
+        }
+
+        // -------------------------------
+        // Fetch broker details
+        // -------------------------------
+        const broker = await dd_broker.findOne({
+            where: { reg_id: userID, broker_name: "MOTILAL" },
+            raw: true
+        });
+
+        if (!broker) {
+            throw new BadRequestError("Motilal account not found for this user");
+        }
+
+        const AuthToken = broker?.broker_other_details?.AuthToken;
+
+        if (!AuthToken) {
+            throw new BadRequestError("AuthToken missing. Please login again.");
+        }
+
+        console.log("AuthToken:", AuthToken);
+
+        // -------------------------------
+        // Payload (clientcode only for dealer)
+        // -------------------------------
+        const payload = {
+            exchange,
+            scripcode
+        };
+
+        if (clientcode) {
+            payload.clientcode = clientcode;
+        }
+
+        console.log("[STEP] Final LTP Payload:");
+        console.log(payload);
+
+        // -------------------------------
+        // API Call
+        // -------------------------------
+        const response = await axios.post(MO_LTP_API, payload, {
+            headers: {
+                ...headers,
+                Authorization: AuthToken
+            }
+        });
+
+        console.log("[API RESPONSE]");
+        console.log(response.data);
+
+        // -------------------------------
+        // Success case
+        // -------------------------------
+        if (response?.data?.status === "SUCCESS") {
+            return {
+                success: true,
+                message: "LTP Data Fetched Successfully",
+                data: response.data
+            };
+        }
+
+        // -------------------------------
+        // Failure case
+        // -------------------------------
+        return {
+            success: false,
+            message: response?.data?.message || "Failed to fetch LTP data",
+            data: response?.data
+        };
+
+    } catch (error) {
+        console.error("\n========== ERROR IN MOTILAL LTP ==========");
+        console.error(error.message);
+
+        if (error.response) {
+            console.error("Motilal API Error Response:", error.response.data);
+        }
+
+        throw error;
+    }
+};
+
+
 
 module.exports = {
     motilalPlaceOrder,
@@ -1350,5 +1451,6 @@ module.exports = {
     motilalCancelGttOrder,
     motilalGetMarginDetail,
     motilalGetLatestPrice,
-    getMotilalLiveMarketData
+    getMotilalLiveMarketData,
+    motilalGetLTP
 }

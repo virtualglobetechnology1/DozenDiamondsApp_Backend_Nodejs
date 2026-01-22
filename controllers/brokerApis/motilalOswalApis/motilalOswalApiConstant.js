@@ -18,6 +18,9 @@ const MO_MARGIN_DETAIL_API = `${BASE_URL}/rest/report/v1/getreportmargindetail`
 
 const MO_HOLDING_API = `${BASE_URL}/rest/report/v1/getdpholding`;
 
+const MO_LTP_API = `${BASE_URL}/rest/report/v1/getltpdata`;
+
+
 
 module.exports = {
 
@@ -35,4 +38,5 @@ module.exports = {
     MO_TRADE_DETAIL_API,
     MO_MARGIN_DETAIL_API,
     MO_HOLDING_API,
+    MO_LTP_API
 };

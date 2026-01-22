@@ -133,16 +133,26 @@ class MotilalBroker extends BrokerInterface {
                 where: { ticker_id },
                 raw: true
             });
-            const tickerDetails = {
-                tickerId: ticker_id,
-                ticker: stockDetails.ticker,
-                exchange: stockDetails?.ticker_exchange
-            };
-            return await this.brokerMethods.motilalGetLatestPrice(tickerDetails);
+
+            if (!stockDetails) {
+                throw new BadRequestError("Ticker not found");
+            }
+
+            const exchange = stockDetails.ticker_exchange;
+            const scripcode = stockDetails.ticker_security_code;
+
+
+            return await this.brokerMethods.motilalGetLTP(
+                this.userID,
+                exchange,
+                scripcode
+            );
+
         } catch (error) {
             throw error;
         }
     }
+
 
     async getTradeBook(orderId) {
         try {

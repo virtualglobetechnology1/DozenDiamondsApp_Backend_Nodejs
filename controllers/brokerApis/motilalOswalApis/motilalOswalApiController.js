@@ -20,7 +20,8 @@ const {
     MO_ORDER_DETAIL_API,
     MO_TRADE_DETAIL_API,
     MO_HOLDING_API,
-    MO_MARGIN_DETAIL_API
+    MO_MARGIN_DETAIL_API,
+    MO_LTP_API
 } = require("./motilalOswalApiConstant");
 
 
