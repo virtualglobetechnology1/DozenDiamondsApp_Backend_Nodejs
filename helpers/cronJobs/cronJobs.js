@@ -1,5 +1,6 @@
 const { cronToUpdateStockList } = require("../../services/updateStockList/updateAll");
 const { cronSchedulerToPlaceOrder, cronSchedulerToGetNewTokenAngelOne, cronSchedulerToVerifyOrderCancelByBroker, cronSchedulerToVerifyRangeOfStock, cronSchedulerToReplaceAmoOrderId, cronSchedulerRunsEvery15Minutes, cronSchedulerToGetAngelOneRawOrderBook, cronScheduleToVerifyCsdlNsdl, cronScheduleToRecreatedNotCreatedInitialOrder, cronScheduleToRecreatePremarketOrder } = require("./angelOne/cron");
+const { cronSchedulerToGetNewTokenForBroker } = require("./autoLogin/autoLoginBrokerCrons");
 const { cronSchedulerToGetNewTokenShoonya, cronSchedulerToGetNewTokenSharekhan, cronSchedulerToGetNewTokenProfitmart } = require("./shoonya/cron");
 // cronSchedulerToGetNewTokenShoonya
 const cronJobs = async () => {
@@ -13,6 +14,7 @@ const cronJobs = async () => {
     await cronSchedulerToGetNewTokenShoonya();
     await cronSchedulerToGetNewTokenSharekhan();  
     await cronSchedulerToGetNewTokenProfitmart();
+    await cronSchedulerToGetNewTokenForBroker();
     // await cro
     // await cronSchedulerToVerifyRangeOfStock();
     await cronScheduleToVerifyCsdlNsdl()
