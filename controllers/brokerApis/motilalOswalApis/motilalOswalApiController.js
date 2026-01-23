@@ -1770,7 +1770,6 @@ const checkMotilalLoginForUsers = async () => {
                                 ...broker.broker_other_details,
                                 AuthToken: response.data.AuthToken
                             },
-                            broker_warning_status: "ACTIVE"
                         },
                         {
                             where: {

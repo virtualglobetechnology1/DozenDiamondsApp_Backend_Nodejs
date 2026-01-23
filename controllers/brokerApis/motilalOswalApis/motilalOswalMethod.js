@@ -25,7 +25,6 @@ const { ANGEL_ONE_LIVE_MARKET_DATA_URL } = require("../angelOneApis/angelOneApiC
 const headers = {
     Accept: "application/json",
     "User-Agent": "MOSL/V.1.1.0",
-    ApiKey: "NNL3BgLFSlrh23MG",
     ClientLocalIp: "1.2.3.4",
     ClientPublicIp: "1.2.3.4",
     MacAddress: "00:00:00:00:00:00",
@@ -110,6 +109,8 @@ const motilalPlaceOrder = async (placeOrderObject, orderObject) => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken not found. Please login again.");
@@ -219,6 +220,8 @@ const motilalModifyOrder = async (modifyOrderObject, orderObject) => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
@@ -307,7 +310,9 @@ const motilalCancelOrder = async (uniqueorderid, userID, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
-
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
+        
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
         }
@@ -376,6 +381,8 @@ const motilalOrderBook = async (userID, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
@@ -452,6 +459,8 @@ const motilalTradeBook = async (userID, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
@@ -539,6 +548,8 @@ const motilalOrderDetail = async (userID, uniqueorderid, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
@@ -629,6 +640,8 @@ const motilalTradeDetail = async (userID, uniqueorderid, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
@@ -717,6 +730,8 @@ const motilalDPHolding = async (userID, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
@@ -806,6 +821,8 @@ const motilalGetProfile = async (userID, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
@@ -930,6 +947,8 @@ const motilalPlaceGTTOrder = async (placeOrderObject, orderObject) => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken not found. Please login again.");
@@ -1059,6 +1078,8 @@ const motilalModifyGTTOrder = async (modifyOrderObject, orderObject) => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken not found. Please login again.");
@@ -1152,6 +1173,8 @@ const motilalCancelGttOrder = async (cancelOrderObject, orderObject) => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken not found. Please login again.");
@@ -1220,6 +1243,8 @@ const motilalGetMarginDetail = async (userID, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
@@ -1367,6 +1392,8 @@ const motilalGetLTP = async (userID, exchange, scripcode, clientcode = "") => {
         }
 
         const AuthToken = broker?.broker_other_details?.AuthToken;
+        const apiKey = broker?.broker_api_credentials?.apiKey;
+        headers.ApiKey = apiKey;
 
         if (!AuthToken) {
             throw new BadRequestError("AuthToken missing. Please login again.");
