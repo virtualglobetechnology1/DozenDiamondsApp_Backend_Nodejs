@@ -246,7 +246,7 @@ const motilalWebsocketOrderStatus = async (user_id) => {
         }
         cleanupUser(user_id);
         await create_user_activity(
-            `Error occurred for user while connecting ShareKhan websocket: ${user_id}`,
+            `Error occurred for user while connecting Motilal websocket: ${user_id}`,
             user_id,
             null,
             { error: error.message },
