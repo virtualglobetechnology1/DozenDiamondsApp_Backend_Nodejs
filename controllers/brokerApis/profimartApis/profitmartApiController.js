@@ -8,7 +8,7 @@ const { dd_user_configurations } = require("../../../util/associations");
 const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
 const { dd_recent_run } = require("../../../models/recentRun/recentRunModel");
 const { create_user_activity } = require("../../activity/activityMethods");
-
+//
 const {
     PROFITMART_LOGIN_API,
     PROFITMART_USER_DETAILS_API,
@@ -148,7 +148,7 @@ const profitmartCustomerLogin = async (req, res) => {
                 const brokerDetail = await dd_broker.create({
                     broker_name: "PROFITMART",
                     reg_id: userId,
-                    broker_api_credentials: { userid, vc, vendor_key, appkey, imei,totp_secret,pwd},
+                    broker_api_credentials: { userid, vc, vendor_key, appkey, imei, totp_secret, pwd },
                     broker_other_details: {
                         susertoken: response.data.susertoken,
                         actid: response.data.actid,
@@ -164,7 +164,7 @@ const profitmartCustomerLogin = async (req, res) => {
                 console.log("[DB UPDATE] Updating existing Broker record...");
                 await dd_broker.update(
                     {
-                        broker_api_credentials: { userid, vc, vendor_key, appkey, imei,totp_secret,pwd },
+                        broker_api_credentials: { userid, vc, vendor_key, appkey, imei, totp_secret, pwd },
                         broker_other_details: {
                             susertoken: response.data.susertoken,
                             actid: response.data.actid,

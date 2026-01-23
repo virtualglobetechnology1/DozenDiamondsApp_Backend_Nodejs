@@ -1,3 +1,4 @@
+const { BrokerIntegrationError } = require("../../errors/broker-integration-error");
 const { dd_broker } = require("../../models/broker/brokerModel");
 const {
   ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL,
@@ -5,6 +6,7 @@ const {
 } = require("../brokerApis/angelOneApis/angelOneApiConstant");
 const { ANGEL_ONE_HEADER } = require("../brokerApis/angelOneApis/angelOneMethods");
 const { TOTP } = require("totp-generator");
+const { errorResponse } = require("../errorhandler/responseHandler");
 
 const fetchHoldings = async (token, apiKey) => {
   const headers = ANGEL_ONE_HEADER(token, apiKey);
@@ -17,18 +19,26 @@ const fetchHoldings = async (token, apiKey) => {
 
 const performLoginAndRefreshToken = async (userBrokerDetails) => {
   const { broker_api_credentials } = userBrokerDetails.dataValues;
+
+  if (!broker_api_credentials?.qr_key) {
+    throw new BrokerIntegrationError(
+      "Please integrate your Angel One account again to get access to prior buy.",
+      200
+    );
+  }
+
   const totp = TOTP.generate(broker_api_credentials.qr_key).otp;
 
-   const loginHeaders = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'X-UserType': 'USER',
-      'X-SourceID': 'WEB',
-      'X-ClientLocalIP': 'CLIENT_LOCAL_IP',
-      'X-ClientPublicIP': 'CLIENT_PUBLIC_IP',
-      'X-MACAddress': 'MAC_ADDRESS',
-      'X-PrivateKey':broker_api_credentials.api_key
-   }
+  const loginHeaders = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+    "X-UserType": "USER",
+    "X-SourceID": "WEB",
+    "X-ClientLocalIP": "CLIENT_LOCAL_IP",
+    "X-ClientPublicIP": "CLIENT_PUBLIC_IP",
+    "X-MACAddress": "MAC_ADDRESS",
+    "X-PrivateKey": broker_api_credentials.api_key,
+  };
 
   const loginBody = {
     clientcode: broker_api_credentials.client_code,
@@ -52,10 +62,12 @@ const performLoginAndRefreshToken = async (userBrokerDetails) => {
     ...(userBrokerDetails.broker_other_details || {}),
     jwtToken: loginData.data.jwtToken,
   };
+
   await userBrokerDetails.save();
 
   return loginData.data.jwtToken;
 };
+
 
 const findStockHolding = (holdingsData, stockName, exchange) => {
   const targetSymbol = `${stockName}-EQ`;
@@ -86,14 +98,14 @@ const getHoldingsOfAStock = async (req, res) => {
     });
 
     if (!broker) {
-      return res.status(404).json({
+      return res.status(200).json({
         status: false,
         message: "Broker integration not found for this user",
       });
     }
 
     if (broker.broker_name !== "AngelOne") {
-      return res.status(400).json({
+      return res.status(200).json({
         status: false,
         message: "This feature is currently supported only for Angel One",
       });
@@ -115,8 +127,7 @@ const getHoldingsOfAStock = async (req, res) => {
     }
 
     let data = await fetchHoldings(token, apiKey);
-    console.log("here is the data:",data);
-    if (!data.status && (data.errorcode === "AG8001" || data.errorcode === "AG8004")) {
+    if (!data.success && (data.errorCode == "AG8001" || data.errorCode == "AG8004")) {
       console.log("JWT Token expired. Refreshing...");
       token = await performLoginAndRefreshToken(userBrokerDetails);
       data = await fetchHoldings(token, apiKey);
@@ -153,10 +164,8 @@ const getHoldingsOfAStock = async (req, res) => {
   } catch (error) {
     console.error("Error in getHoldingsOfAStock:", error);
 
-    return res.status(500).json({
-      status: false,
-      message: "Internal server error. Please try again later.",
-    });
+    return await errorResponse(res, error, req.url);
+
   }
 };
 

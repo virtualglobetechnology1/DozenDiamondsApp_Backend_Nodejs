@@ -52,6 +52,7 @@ const contactSupportRouter = require("./contactSupportRoutes.js");
 const { getRazorpayPlans, initiateRazorpayOrder, verifyRazorpayPayment } = require("../../controllers/subscription/subscription.js");
 const { reminderRouter } = require("./reminderRoutes.js");
 const zerodhaRouter = require("./zerodhaRoutes.js");
+const motilalOswalRouter = require("./motilalOswalRoutes.js");
 
 const router = express.Router();
 router.use("/", historicalDataRoutes);
@@ -73,6 +74,7 @@ router.use("/", kotakNeoRouter);
 router.use("/", dhanHqRouter);
 router.use("/", iciciBreezeRouter);
 router.use("/", sharkhanRouter);
+router.use("/", motilalOswalRouter);
 router.use("/", smcRouter);
 router.use("/", fivePaisaRouter);
 router.use("/", cron);
