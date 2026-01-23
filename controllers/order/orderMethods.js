@@ -9523,7 +9523,10 @@ const cancelRealOrder = async (orderToCancel) => {
             orderToCancel
           );
           console.log(cancelOrderResponse, "cancelOrderResponse8142")
-          if (cancelOrderResponse.status == true) {
+          const orderStatusResponse = await traTradingService.getOrderDetails(
+            orderToCancel
+          );
+          if (cancelOrderResponse.status == true && (orderStatusResponse?.orderstatus == "cancelled" || orderStatusResponse?.status == "cancelled")) {
             await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
           }
         }
@@ -9533,7 +9536,10 @@ const cancelRealOrder = async (orderToCancel) => {
             orderToCancel
           );
           console.log(cancelOrderResponse, "cancelOrderResponse8142")
-          if (cancelOrderResponse.status == true) {
+          const orderStatusResponse = await traTradingService.getOrderDetails(
+            orderToCancel
+          );
+          if (cancelOrderResponse.status == true && (orderStatusResponse?.orderstatus == "cancelled" || orderStatusResponse?.status == "cancelled")) {
             await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
           }
         }

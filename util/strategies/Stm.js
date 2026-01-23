@@ -481,8 +481,9 @@ class Stm {
         const p = ladder.lad_initial_buy_executed ? convertToCurrency(ladder.lad_last_trade_order_price) : convertToCurrency(ladder.lad_initial_buy_price);
         const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
         const q = convertToUnits(ladder.lad_current_quantity);
+        const s = convertToCurrency(ladder.lad_step_size);
         const T = convertToCurrency(ladder.lad_target_price);
-        const Na = q / newD;
+        const Na = (T - p) / s;
 
         const newNa = Na * d / newD;
         const newS = (T - p) / newNa;
