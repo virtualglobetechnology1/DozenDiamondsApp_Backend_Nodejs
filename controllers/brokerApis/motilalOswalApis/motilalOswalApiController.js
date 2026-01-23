@@ -114,7 +114,7 @@ const motilalOswalCustomerLogin = async (req, res) => {
             const broker = await dd_broker.create({
                 broker_name: "MOTILAL",
                 reg_id: Number(userId),
-                broker_api_credentials: { userid, apiKey, twoFA, totp, totp_secret },
+                broker_api_credentials: { userid, password, apiKey, twoFA, totp, totp_secret },
                 broker_other_details: { AuthToken },
                 broker_warning_status: "ACTIVE",
 
@@ -129,7 +129,7 @@ const motilalOswalCustomerLogin = async (req, res) => {
             console.log("[DB UPDATE] Updating existing broker record");
             await dd_broker.update(
                 {
-                    broker_api_credentials: { userid, apiKey, twoFA, totp, totp_secret },
+                    broker_api_credentials: { userid, password, apiKey, twoFA, totp, totp_secret },
                     broker_other_details: { AuthToken },
                     broker_warning_status: "ACTIVE",
                 },
@@ -1718,7 +1718,8 @@ const checkMotilalLoginForUsers = async () => {
                 userid,
                 password,
                 apiKey,
-                totp_secret
+                totp_secret,
+                twoFA
             } = creds;
 
             if (!userid || !password || !apiKey || !totp_secret) {
@@ -1731,12 +1732,16 @@ const checkMotilalLoginForUsers = async () => {
             while (count < 3) {
                 try {
                     const totp = authenticator.generate(totp_secret);
+                    const hashPass = crypto
+                        .createHash("sha256")
+                        .update(password + apiKey)
+                        .digest("hex");
 
                     const payload = {
                         userid,
-                        password,
-                        apiKey,
-                        twoFA: totp
+                        password: hashPass,
+                        "2FA": twoFA,
+                        totp: totp
                     };
 
                     const response = await axios.post(
