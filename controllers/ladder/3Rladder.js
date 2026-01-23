@@ -5,8 +5,9 @@ const { dd_trades } = require("../../models/trade/tradeModels");
 const { Stm } = require("../../util/strategies/Stm");
 const { successResponse, errorResponse, BadRequestError, NotFoundError } = require("../errorhandler/responseHandler");
 const { convertToUnits, convertToCurrency } = require("../reuse/conversion");
-const { handleLimitOrders, cancelRealOrder, cancelGTTRealOrder, cancelSimulatedOrder } = require("../order/orderMethods");
+const { handleLimitOrders, cancelRealOrder, cancelGTTRealOrder, cancelSimulatedOrder, createBuyOrderTradeRelation, createSellOrderTradeRelation } = require("../order/orderMethods");
 const { handleLimitOrdersValidations } = require("../order/orderValidationMethods");
+const { dd_ticker_list } = require("../../models/symbolModels/symbolModel");
 
 const getLadderConfigFromDB = async (ladderId, userId) => {
     const ladderConfig = await dd_ladders_implementation.findByPk(ladderId, { attributes: ["lad_step_size", "lad_default_buy_sell_quantity", "lad_initial_buy_quantity", "lad_current_quantity"] });
@@ -40,9 +41,7 @@ const restoreLadder = async (req, res) => {
                 { where: { order_id: order.order_id } }
             );
 
-
             // here cancel orders in broker as well
-
         }
         // create new orders based on the ladder configuration
         const lastClosedOrder = await dd_orders.findOne({
@@ -66,7 +65,7 @@ const restoreLadder = async (req, res) => {
             order_units: defaultQuantity
         };
         await dd_orders.bulkCreate([buyOrders, sellOrders]);
-        await successResponse(res,200, 'Ladder restored successfully', {});
+        await successResponse(res, 200, 'Ladder restored successfully', {});
     } catch (error) {
         console.error('Error restoring ladder:', error);
         await errorResponse(res, 'Internal server error', req.url);
@@ -77,7 +76,17 @@ const reconcileLadder = async (req, res) => {
     try {
         console.log("Reconcile Ladder Called");
         const { ladder_id } = req.body;
-        const { userId } = req;
+        if (!ladder_id) {
+            throw new BadRequestError("ladder_id is required");
+        }
+
+        const ladder = await dd_ladders_implementation.findByPk(ladder_id, { raw: true });
+        if (!ladder) {
+            throw new NotFoundError("ladder not found");
+        }
+        if(ladder.lad_trading_mode == "REAL"){
+            await syncOrderBookWithDDOrders()
+        }
 
         successResponse(res, 200, 'Ladder reconciled successfully', {});
     } catch (error) {
@@ -263,6 +272,149 @@ const getBuySellOrderPriceAndUnits = async (ladder, lastExecutedOrder) => {
         sellPrice, sellQty, buyPrice, buyQty
     }
 }
+const syncOrderBookWithDDOrders = async (ladder) => {
+    const userId = ladder.lad_user_id;
+    const user = { userId: userId };
+    const TradingService = require("../../broker/tradingService");
+    const traTradingService = await TradingService.create(user);
+    const orderBookDetails = await traTradingService.getOrderBook(userId);
+
+    const orderBook = filterOrderBookBasedOnSymbolToken(orderBookDetails, ladder);
+    if (!orderBook?.data && !Array.isArray(orderBook?.data)) return;
+
+    const orderList = await dd_orders.findAll({
+        where: {
+            order_ladder_id: ladder.lad_id,
+            order_status: { [Op.ne]: "CANCELLED_BY_BROKER" },
+            order_follow_up: { [Op.ne]: "Cash_holding_order" },
+            order_cancelled_by_broker: "NO",
+            isDeletedOrders: false,
+        }
+    });
+
+    const orderSet = new Set();
+    const openOrderSet = new Set();
+    const executedOrderSet = new Set();
+    for (const order of orderList) {
+        orderSet.add(String(order.broker_uid));
+    }
+
+    for (const ob of orderBook.data) {
+        if (ob.status == "complete" || ob.orderstatus == "complete") {
+            if (!orderSet.has(String(ob.uniqueorderid))) {
+                executedOrderSet.add(ob.uniqueorderid);
+            }
+        }
+        else if (ob.status == "open" || ob.orderstatus == "open") {
+            if (!orderSet.has(String(ob.uniqueorderid))) {
+                openOrderSet.add(ob.uniqueorderid);
+            }
+        }
+    }
+
+    for (const ob of openOrderSet) {
+        const orderParameter = {
+            order_open_price: price,
+            order_units: ob.transactiontype == "BUY" ? convertToUnits(ob.quantity) : -convertToUnits(ob.quantity)
+        }
+        const orderObject = createOrderObject(ladder, ob.transactiontype, orderParameter);
+        const previousTradeId = await getPreviousTradeId(ladder.lad_id);
+        if (orderObject.order_type == "BUY") {
+            const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+            const orderDetails = createRealTradingOrder(orderObject);
+            await createBuyOrderTradeRelation(orderDetails, ladder, previousTradeId);
+        } else {
+            const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+            const orderDetails = createRealTradingOrder(orderObject);
+            await createSellOrderTradeRelation(orderDetails, ladder, previousTradeId);
+        }
+    }
+    for (const ob of executedOrderSet) {
+        const orderParameter = {
+            order_open_price: price,
+            order_units: ob.transactiontype == "BUY" ? convertToUnits(ob.quantity) : -convertToUnits(ob.quantity)
+        }
+        const orderObject = createOrderObject(ladder, ob.transactiontype, orderParameter);
+        const previousTradeId = await getPreviousTradeId(ladder.lad_id);
+        if (orderObject.order_type == "BUY") {
+            const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+            const orderDetails = createRealTradingOrder(orderObject);
+            await createBuyOrderTradeRelation(orderDetails, ladder, previousTradeId);
+        } else {
+            const { createRealTradingOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketService");
+            const orderDetails = createRealTradingOrder(orderObject);
+            await createSellOrderTradeRelation(orderDetails, ladder, previousTradeId);
+        }
+    }
+}
+
+const filterOrderBookBasedOnSymbolToken = async (orderBookDetails, ladder) => {
+    const stockDetails = await dd_ticker_list.findOne({
+        where: { ticker_id: ladder.lad_ticker_id },
+        raw: true,
+    });
+
+    if (!stockDetails || !Array.isArray(orderBookDetails?.data)) return [];
+    return orderBookDetails.data.filter(
+        ob => String(ob.symboltoken) === String(stockDetails.ticker_security_code)
+    );
+}
+
+const createOrderObject = (ladder, order_type, orderDetails) => {
+    let orderObject = {}
+    if (order_type == "BUY") {
+        orderObject = {
+            order_type: "BUY",
+            order_status: "OPEN",
+            order_ladder_name: ladder.lad_name,
+            order_user_id: ladder.lad_user_id,
+            order_position_id: ladder.lad_position_id,
+            order_ladder_id: ladder.lad_id,
+            order_automated: 1,
+            order_open_price: orderDetails.order_open_price,
+            order_trading_mode: ladder.lad_trading_mode,
+            order_units: orderDetails.order_units,
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: ladder.lad_exchange,
+            order_ticker_id: ladder.lad_ticker_id,
+            order_stock_name: ladder.lad_ticker,
+            previous_ladder_order_id: ladder.lad_recent_order_id || null,
+            cumulative_executed_orders: 0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+        };
+    } else {
+        orderObject = {
+            order_type: "SELL",
+            order_status: "OPEN",
+            order_ladder_name: ladder.lad_name,
+            order_user_id: ladder.lad_user_id,
+            order_position_id: ladder.lad_position_id,
+            order_ladder_id: ladder.lad_id,
+            order_automated: 1,
+            order_open_price: orderDetails.order_open_price,
+            order_trading_mode: ladder.lad_trading_mode,
+            order_units: orderDetails.order_units,
+            order_closed_units: 0,
+            order_cash_gain: 0,
+            order_realized_profit: 0,
+            order_exchange: ladder.lad_exchange,
+            order_ticker_id: ladder.lad_ticker_id,
+            order_stock_name: ladder.lad_ticker,
+            previous_ladder_order_id: ladder.lad_recent_order_id || null,
+            cumulative_executed_orders: 0,
+            order_settled_trade_units: 0,
+            order_unsettled_trade_units: 0,
+            order_lad_unsold_stocks_cash_gain: 0.0,
+        };
+    }
+
+    return orderObject;
+}
+
 
 module.exports = {
     restoreLadder,
