@@ -181,6 +181,9 @@ const motilalWebsocketOrderStatus = async (user_id) => {
 
                     ws.isSubscribed = true;
                     console.log("Trade & Order subscribed ONCE");
+                    const { handleExecutedOrdersOnRestart } = require("../angelOneWebSocket/brokerWebSocketController");
+                    await handleExecutedOrdersOnRestart(user_id);
+                    return;
                 }
 
                 /* -----------------------

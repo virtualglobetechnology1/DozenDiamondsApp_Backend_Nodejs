@@ -93,17 +93,6 @@ const motilalOswalCustomerLogin = async (req, res) => {
 
         const response = await axios.post(MO_LOGIN_API, payload, { headers });
 
-        console.log("[STEP 6] Motilal Response:", response.data);
-
-        if (response?.data?.status !== "SUCCESS") {
-            console.warn("[LOGIN FAILED]", response.data);
-            return res.status(400).json({
-                status: false,
-                message: response.data.message || "Motilal Login Failed",
-                data: response.data
-            });
-        }
-
         console.log("[STEP 7] Login Successful, Saving to DB");
 
         const AuthToken = response.data.AuthToken;
@@ -116,13 +105,16 @@ const motilalOswalCustomerLogin = async (req, res) => {
             raw: true
         });
 
+        console.log("existingBroker", existingBroker);
+
+
         if (!existingBroker) {
             console.log("[DB INSERT] Creating new broker record");
 
             const broker = await dd_broker.create({
                 broker_name: "MOTILAL",
                 reg_id: Number(userId),
-                broker_api_credentials: { userid, apiKey, twoFA, totp },
+                broker_api_credentials: { userid, apiKey, twoFA, totp, totp_secret },
                 broker_other_details: { AuthToken },
                 broker_warning_status: "ACTIVE",
 
@@ -135,10 +127,9 @@ const motilalOswalCustomerLogin = async (req, res) => {
 
         } else {
             console.log("[DB UPDATE] Updating existing broker record");
-
             await dd_broker.update(
                 {
-                    broker_api_credentials: { userid, apiKey, twoFA, totp },
+                    broker_api_credentials: { userid, apiKey, twoFA, totp, totp_secret },
                     broker_other_details: { AuthToken },
                     broker_warning_status: "ACTIVE",
                 },
@@ -158,19 +149,13 @@ const motilalOswalCustomerLogin = async (req, res) => {
                    STEP 5 → FETCH FUNDS
         =============================== */
 
-        const MO_MARGIN_DETAIL_API_URL = MO_MARGIN_DETAIL_API + `/${"NC"}/${userid}`;
+        const user = { userId: userId };
+        const TradingService = require("../../../broker/tradingService");
+        const traTradingService = await TradingService.create(user);
+        const fundsResponse = await traTradingService.getFundsAndMargin();
 
-        const fundsResponse = await axios.get(MO_MARGIN_DETAIL_API_URL, {
-            headers: {
-                ...headers,
-                Authorization: AuthToken,
-            },
-        });
-
-        const currentCashBalance = fundsResponse?.data?.data?.amount;
-
+        const currentCashBalance = fundsResponse?.availablecash;
         console.log("Motilal Available Margin:", currentCashBalance);
-
 
         /* ===============================
            STEP 6 → ALLOCATE CASH
@@ -203,8 +188,8 @@ const motilalOswalCustomerLogin = async (req, res) => {
                     recent_run: recentRun?.recent_run_id,
                 });
             } else {
-                // const { motilalWebsocketOrderStatus } = require("../../websocket/motilalOswalWebsocket/brokerWebSocketController");
-                // await motilalWebsocketOrderStatus(userId);
+                const { motilalWebsocketOrderStatus } = require("../../websocket/motilalOswalWebsocket/brokerWebSocketController");
+                await motilalWebsocketOrderStatus(userId);
             }
         }
 

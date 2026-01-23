@@ -1276,8 +1276,6 @@ const motilalGetMarginDetail = async (userID, clientcode = "") => {
         });
 
         console.log("[API RESPONSE]");
-        console.log(JSON.stringify(response.data, null, 2));
-
         // --------------------------------------------
         // SUCCESS CASE
         // --------------------------------------------

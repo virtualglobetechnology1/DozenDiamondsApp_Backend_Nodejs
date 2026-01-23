@@ -143,7 +143,7 @@ class MotilalBroker extends BrokerInterface {
 
 
             return await this.brokerMethods.motilalGetLTP(
-                this.userID,
+                this.userId,
                 exchange,
                 scripcode
             );

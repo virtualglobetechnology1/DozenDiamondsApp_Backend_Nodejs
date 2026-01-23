@@ -332,6 +332,7 @@ const mapMotilalOrderBookToAngelOneDTO = (o = {}) => {
     const filledQty = Number(o?.totalqtytraded || 0);
 
     return {
+        symboltoken: o?.symboltoken,
         orderid: o?.orderid || "",
         uniqueorderid: o?.uniqueorderid || "",
         tradingsymbol: o?.symbol || "",
@@ -348,23 +349,38 @@ const mapMotilalOrderBookToAngelOneDTO = (o = {}) => {
     };
 };
 
+const mapMotilalTradeToAngelOneDTO = (t = {}) => {
 
-const mapMotilalTradeToAngelOneDTO = (t = {}) => ({
-    exchange: t?.exchange || "",
-    tradingsymbol: t?.symbol || "",
-    symboltoken: String(t?.symboltoken || ""),
-    transactiontype: getTransactionType(t?.buyorsell),
-    producttype: getMotilalProductType(t?.producttype),
-    tradeprice: String(t?.tradeprice || "0"),
-    tradequantity: String(t?.tradeqty || "0"),
-    tradevalue: String(t?.tradevalue || "0"),
-    orderid: t?.orderid || "",
-    uniqueorderid: t?.uniqueorderid || "",
-    tradetime: t?.tradetime || ""
-});
+    console.log("TT__________",t);
+    
+    return ({
+        exchange: t.exchange || "NSE",
+        producttype:
+            t.producttype === "NORMAL" ? "DELIVERY" : t.producttype,
+        tradingsymbol: t.symbol
+            ? `${t.symbol}-EQ`
+            : "",
+        instrumenttype: t.instrumenttype || "",
+        symbolgroup: t.series || "EQ",
+        strikeprice: String(t.strikeprice ?? -1),
+        optiontype: t.optiontype === "XX" ? "" : t.optiontype,
+        expirydate: t.expirydate || "",
+        marketlot: String(t.lotsize ?? 1),
+        precision: String(t.precision ?? 2),
+        multiplier: String(t.multiplier ?? -1),
+        tradevalue: t.tradevalue,
+        transactiontype:
+            t.buyorsell?.toUpperCase() === "SELL" ? "SELL" : "BUY",
+        fillprice: t.tradeprice,
+        fillsize: String(t.tradeqty),
+        orderid: t.uniqueorderid,
+        fillid: t.tradeno || "",
+        filltime: "00:00:00",
+    })
+};
 
 const mapMotilalOrderToAngelOneDTO = (o = {}) => ({
-    orderid: o?.orderid || "",
+    orderid: o?.uniqueorderid || "",
     uniqueorderid: o?.uniqueorderid || "",
     exchange: o?.exchange || "",
     tradingsymbol: o?.symbol || "",
