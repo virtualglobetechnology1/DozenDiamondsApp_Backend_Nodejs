@@ -2675,7 +2675,7 @@ const updateLadderOrderSize = async (req, res) => {
       "lad_default_buy_sell_quantity": convertToUnits(d),
       "lad_target_price": convertToCurrency(newT),
       "lad_minimum_price": 0,
-      "lad_num_of_steps_above": convertToCurrency(lad_num_of_steps_above),
+      "lad_num_of_steps_above": convertToCurrency(ladderObject.lad_num_of_steps_above),
       "lad_num_of_steps_below": nb,
       "lad_step_size": convertToCurrency(s),
       "lad_cash_needed": convertToCurrency(cashNeededForCurrentOrder),
