@@ -35,4 +35,50 @@ async function sendSMS(recipientPhone, messageText) {
     throw error;
   }
 }
-module.exports = {  sendSMS}
+
+async function sendSmsMsg19(recipientPhone, otp) {
+  try {
+    const AUTH_KEY = '487927Aq8GbMiCjF5696f65f4P1';
+    const TEMPLATE_ID = '6971c1d58b642b0109018f56';
+
+    // ✅ Proper phone cleanup (same logic as other function)
+    const cleanedPhone = recipientPhone.replace(/[^0-9]/g, "");
+
+    const payload = {
+      template_id: TEMPLATE_ID,
+      short_url: "0",
+      realTimeResponse: "1",
+      recipients: [
+        {
+          mobiles: cleanedPhone,
+          var: otp
+        }
+      ]
+    };
+
+    const response = await axios.post(
+      "https://control.msg91.com/api/v5/flow",
+      payload,
+      {
+        headers: {
+          authkey: AUTH_KEY,
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        timeout: 10000
+      }
+    );
+
+    console.log("✅ MSG91 SMS sent:", response.data);
+    return response.data;
+
+  } catch (error) {
+    console.error(
+      "❌ MSG91 SMS Error:",
+      error.response?.data || error.message
+    );
+    throw error;
+  }
+}
+
+module.exports = { sendSMS, sendSmsMsg19 }
