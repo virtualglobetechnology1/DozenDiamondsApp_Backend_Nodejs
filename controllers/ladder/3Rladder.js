@@ -20,51 +20,18 @@ const getLadderConfigFromDB = async (ladderId, userId) => {
 const restoreLadder = async (req, res) => {
     try {
         const { ladder_id } = req.body;
-        const { userId } = req;
         // fetch ladder configuration from database
-        if (ladder_id === undefined) {
-            return errorResponse(res, 'Ladder ID is required', req.url);
+        if (!ladder_id) {
+            throw new BadRequestError("ladder_id is required");
         }
-        const ladderConfig = await getLadderConfigFromDB(ladder_id, userId);
 
-        // ladder configuration parameters
-        const stepSize = ladderConfig.lad_step_size;
-        const defaultQuantity = ladderConfig.lad_default_buy_sell_quantity;
-        const initialBuyQuantity = ladderConfig.lad_initial_buy_quantity;
-        const currentQuantity = ladderConfig.lad_current_quantity;
+        const ladder = await dd_ladders_implementation.findByPk(ladder_id, { raw: true });
+        const tradingMode = ladder.lad_trading_mode;
 
-        const allOpenOrders = await dd_orders.findAll({ attributes: ["order_id"], where: { order_ladder_id: ladder_id, order_status: 'open', isDeletedOrders: 0 } });
-        // delete all the orders associated with the ladder
-        for (const order of allOpenOrders) {
-            const cancelOrders = await dd_orders.update(
-                { order_status: 'CANCELED' },
-                { where: { order_id: order.order_id } }
-            );
-
-            // here cancel orders in broker as well
+        if (tradingMode == "REALTIME-PAPER" || tradingMode == "REAL") {
+            const ladderList = await allLadderUsingDefinitionId(ladder.lad_definition_id);
+            await generateCorrectiveOrderParameters(ladderList)
         }
-        // create new orders based on the ladder configuration
-        const lastClosedOrder = await dd_orders.findOne({
-            attributes: ["order_open_price"],
-            where: { order_ladder_id: ladder_id, order_status: 'CLOSED' },
-            order: [['order_id', 'DESC']],
-            raw: true
-        });
-        const buyOrders = {
-            order_open_price: lastClosedOrder ? (parseFloat(lastClosedOrder.order_open_price) - stepSize) : 100.00,
-            order_type: 'BUY',
-            order_status: 'OPEN',
-            order_user_id: userId,
-            order_units: defaultQuantity
-        };
-        const sellOrders = {
-            order_open_price: lastClosedOrder ? (parseFloat(lastClosedOrder.order_open_price) + stepSize) : 100.00,
-            order_type: 'SELL',
-            order_status: 'OPEN',
-            order_user_id: userId,
-            order_units: defaultQuantity
-        };
-        await dd_orders.bulkCreate([buyOrders, sellOrders]);
         await successResponse(res, 200, 'Ladder restored successfully', {});
     } catch (error) {
         console.error('Error restoring ladder:', error);
@@ -84,7 +51,7 @@ const reconcileLadder = async (req, res) => {
         if (!ladder) {
             throw new NotFoundError("ladder not found");
         }
-        if(ladder.lad_trading_mode == "REAL"){
+        if (ladder.lad_trading_mode == "REAL") {
             await syncOrderBookWithDDOrders()
         }
 
@@ -415,7 +382,103 @@ const createOrderObject = (ladder, order_type, orderDetails) => {
     return orderObject;
 }
 
+const allLadderUsingDefinitionId = async (definitionId) => {
+    const ladder = await dd_ladders_implementation.findAll({
+        where: {
+            lad_definition_id: definitionId,
+            isDeleteLadImp: false
+        },
+        raw: true
+    });
+    return ladder;
+}
 
+const generateCorrectiveOrderParameters = async (ladderList) => {
+    let ladderIdx = -1;
+    let expectedStockOwned = 0;
+    let expectedCashLeft = 0;
+    let expectedStockBought = 0;
+    let prevOrderPrice = null;
+    let currQty = 0;
+    let ladderCashLeft = 0;
+    let cumulativeCashGain = 0;
+    for (const ladder of ladderList) {
+        let isSplitOrder = false;
+        let orderIdx = -1;
+        const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
+        const s = convertToCurrency(ladder.lad_step_size);
+        const r = d / s;
+        const i = convertToUnits(ladder.lad_initial_buy_quantity);
+        const orderList = await dd_orders.findAll({
+            where: {
+                order_ladder_id: ladder.lad_id,
+                order_status: "CLOSED",
+                isDeletedOrders: false,
+            },
+            raw: true
+        });
+
+
+        if (orderList.length > 0 && i !== currQty && ladderIdx !== -1) {
+            const followUp = (orderList[0]?.order_follow_up || "").trim();
+
+            isSplitOrder = ![
+                "ADD_CASH",
+                "WITHDRAW_CASH",
+                "MODIFY_TARGET"
+            ].includes(followUp);
+
+            if (isSplitOrder) {
+                const ratio = i / currQty; // 1000/500 = 2
+                expectedStockOwned = expectedStockOwned * ratio;
+                const orderPrice = prevOrderPrice / ratio;
+                prevOrderPrice = orderPrice;
+                // console.log("i, currQty, expectedStockOwned, orderPrice, prevOrderPrice, ratio",i, currQty, expectedStockOwned, orderPrice, prevOrderPrice, ratio);
+            }
+        }
+
+        for (const order of orderList) {
+            ladderIdx++;
+            orderIdx++;
+            currQty += convertToUnits(order.order_units);
+            cumulativeCashGain += order.order_cash_gain;
+            const diffBtwnPrice = convertToCurrency(order.order_open_price) - (prevOrderPrice || 0);
+            if (ladderIdx == 0) {
+                expectedStockBought = convertToCurrency(order.order_units);
+                expectedStockOwned += expectedStockBought;
+                prevOrderPrice = convertToCurrency(order.order_open_price);
+                expectedCashLeft = convertToCurrency(ladder.lad_cash_allocated) - convertToCurrency(order.order_open_price) * expectedStockBought;
+                ladderCashLeft = convertToCurrency(ladder.lad_cash_allocated) - convertToCurrency(order.order_open_price) * convertToUnits(order.order_units);
+
+            }
+            else if (order.order_follow_up == "MODIFY_TARGET" || order.order_follow_up == "ADD_CASH" || order.order_follow_up == "WITHDRAW_CASH") {
+                expectedStockBought = convertToUnits(order.order_units);
+                expectedStockOwned += expectedStockBought;
+                prevOrderPrice = convertToCurrency(order.order_open_price);
+                expectedCashLeft = convertToCurrency(expectedCashLeft) - convertToCurrency(order.order_open_price) * expectedStockBought;
+                ladderCashLeft = convertToCurrency(ladderCashLeft) - convertToCurrency(order.order_open_price) * convertToUnits(order.order_units);
+            }
+            else {
+                // console.log(convertToCurrency(order.order_open_price), (prevOrderPrice || 0), diffBtwnPrice, r);
+                expectedStockBought = -diffBtwnPrice * r;
+                expectedStockOwned += expectedStockBought;
+                prevOrderPrice = convertToCurrency(order.order_open_price);
+                expectedCashLeft = convertToCurrency(expectedCashLeft) - convertToCurrency(order.order_open_price) * expectedStockBought;
+                ladderCashLeft = convertToCurrency(ladderCashLeft) - convertToCurrency(order.order_open_price) * convertToUnits(order.order_units);
+
+            }
+
+            console.log("expectedStockBought expectedStockOwned expectedCashLeft ladderCashLeft", expectedStockBought, expectedStockOwned, expectedCashLeft, ladderCashLeft);
+        }
+
+    }
+
+    const stockToBuy = expectedStockOwned - currQty;
+    const cashGainNeeded = expectedCashLeft - ladderCashLeft;
+    const priceToExecuteOrder = -(cashGainNeeded / stockToBuy);
+
+    console.log("stockToBuy,cashGainNeeded, priceToExecuteOrder", stockToBuy, cashGainNeeded, priceToExecuteOrder);
+}
 module.exports = {
     restoreLadder,
     reconcileLadder,
