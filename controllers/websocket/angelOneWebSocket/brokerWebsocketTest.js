@@ -323,3 +323,41 @@ module.exports = {
 //     // await storeWebSocketResponseInWebSocketOrderStatusFile();
 
 // })
+
+// zerodha webhook response
+const payload =  {
+  user_id: 'ZAK096',
+  unfilled_quantity: 0,
+  app_id: 208790,
+  checksum: '92b308701461e53e6329daae2d703e92a6cb974475087b6c54627c602ed9bdfe',
+  placed_by: 'ZAK096',
+  order_id: '260130190968377',
+  exchange_order_id: '1100000060781427',
+  parent_order_id: null,
+  status: 'COMPLETE',
+  status_message: null,
+  status_message_raw: null,
+  order_timestamp: '2026-01-30 12:19:01',
+  exchange_update_timestamp: '2026-01-30 12:19:01',
+  exchange_timestamp: '2026-01-30 12:19:01',
+  variety: 'regular',
+  exchange: 'NSE',
+  tradingsymbol: 'IDEA',
+  instrument_token: 3677697,
+  order_type: 'MARKET',
+  transaction_type: 'BUY',
+  validity: 'DAY',
+  product: 'MIS',
+  quantity: 1,
+  disclosed_quantity: 0,
+  price: 0,
+  trigger_price: 0,
+  average_price: 11.22,
+  filled_quantity: 1,
+  pending_quantity: 0,
+  cancelled_quantity: 0,
+  market_protection: 0,
+  meta: {},
+  tag: null,
+  guid: '208790XUF1lEWgAFmIK'
+}
