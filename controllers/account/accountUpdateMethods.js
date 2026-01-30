@@ -173,7 +173,7 @@ const updateAccountUnallocatedAndLadderCashAllocated = async (orderObject, cashG
       const diffOldAndNewCashAllocated = oldLadderCashAllocated - newLadderCashAllocated;
 
       await dd_ladders_implementation.update({ lad_cash_allocated: newLadderCashAllocated }, { where: { lad_id: ladder.lad_id } })
-
+      ladder.lad_cash_allocated = newLadderCashAllocated;
       updateData.account_unallocated_cash = convertToCurrency((convertToCurrency(accountDetails.account_unallocated_cash) + diffOldAndNewCashAllocated).toFixed(4));
       updateData.account_cash_for_new_ladders = convertToCurrency((convertToCurrency(accountDetails.account_cash_for_new_ladders) + diffOldAndNewCashAllocated).toFixed(4));
       await dd_user_account_details.update(updateData, { where: { account_id: accountDetails.account_id } })

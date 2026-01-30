@@ -536,15 +536,13 @@ const getProfitmartOrderBook = async (req, res) => {
 
         const response = await axios.post(url, payload, { headers });
 
-        console.log("response", response?.data);
-
-        if (response?.data?.stat?.toLowerCase() === "ok") {
+        if (Array.isArray(response?.data)) {
             return res.status(200).send({
                 success: true,
                 message: "Order Book fetched successfully",
                 data: response.data,
             });
-        } else if (response?.data?.emsg && response.data.emsg.includes("no data")) {
+        } else if (!Array.isArray(response?.data) && response.data.emsg.includes("no data")) {
             return res.status(200).send({
                 success: true,
                 message: "No Orders Found",

@@ -3014,6 +3014,8 @@ const initializeSocketsForOpenOrdersAndPriceForCircuitLimit = async () => {
         if (userIds.length > 0) {
             for (const user_id of userIds) {
                 try {
+                    const user = { userId: user_id };
+                    const traTradingService = await TradingService.create(user);
                     await traTradingService.webSocketOrderStatus(user_id);
                 } catch (error) {
                     await create_user_activity(
