@@ -7,7 +7,10 @@ class ZerodhaBroker extends BrokerInterface {
         super();
         this.userId = userId;
         this.brokerMethods = require("../controllers/brokerApis/zerodha/zerodhaMethod");
-        //this.brokerWebSocketController = require("../controllers/websocket/zerodhaWebsocket/brokerWebSocketController");
+    }
+
+    async webSocketOrderStatus(userId, options) {
+        return true;
     }
 
     async placeOrder(order, options = {}) {

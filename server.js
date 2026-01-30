@@ -146,6 +146,7 @@ const BrokerFactory = require("./broker/brokerFactory");
 const { razorpayWebhook } = require("./controllers/subscription/subscription");
 const { startEnqueuer } = require("./services/reminder/reminderEnqueuer");
 const { startWebinarOtpCron } = require("./helpers/cronJobs/webinarOtpCron");
+const zerodhaRouter = require("./routes/v1/zerodhaRoutes");
 
 
 function validateWebhookSignature(payload, signature, secret) {
@@ -279,6 +280,8 @@ app.use("/", (req, res, next) => {
   console.log("Request URL:", req.url);
   next();
 });
+
+app.use("/", zerodhaRouter);
 app.use("/api/v1", router);
 
 app.use("/user", userRoute);
