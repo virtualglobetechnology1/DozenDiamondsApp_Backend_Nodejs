@@ -1470,7 +1470,7 @@ const sharekhanGetHoldings = async (req, res) => {
 
 
 async function sharekhanAutoLogin(creds) {
-    const {
+    let {
         apiKey,
         loginId,
         password,
