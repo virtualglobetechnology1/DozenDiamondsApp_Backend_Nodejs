@@ -10,6 +10,8 @@ class ZerodhaBroker extends BrokerInterface {
     }
 
     async webSocketOrderStatus(userId, options) {
+        const { handleExecutedOrdersOnRestart } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+        await handleExecutedOrdersOnRestart(userId);
         return true;
     }
 
