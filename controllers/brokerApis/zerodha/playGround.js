@@ -1,19 +1,16 @@
 const crypto = require("crypto");
+const { KiteConnect } = require("kiteconnect");
 
-// Mock Kite instance
-const getKiteInstance = async (user_id) => {
-    return {
-        placeOrder: async (type, payload) => {
-            console.log("Mock placeOrder called with:", type, payload);
-            return {
-                order_id: "MOCK12345",
-                status: "success"
-            };
-        }
-    };
-};
 
-// The function from your code (without DB)
+async function getKiteInstance() {
+    const kc = new KiteConnect({
+        api_key: "n9z5cfu75yw85kiv"
+    });
+    kc.setAccessToken("UWQ9BcflPtXMErriWD3YdjNnZ5jPiHuK");
+    return kc;
+}
+
+// Zerodha Place Order Function
 const zerodhaPlaceOrder = async (placeOrderObject) => {
     try {
         console.log("Zerodha Place Input:", placeOrderObject);
@@ -28,13 +25,12 @@ const zerodhaPlaceOrder = async (placeOrderObject) => {
             "validity"
         ];
 
-        const payloadKeys = Object.keys(placeOrderObject);
-        const isValidated = requiredFields.every(f => payloadKeys.includes(f));
+        const isValidated = requiredFields.every(f =>
+            Object.keys(placeOrderObject).includes(f)
+        );
 
         if (!isValidated) {
-            throw new Error(
-                `Missing required parameters: ${requiredFields.join(", ")}`
-            );
+            throw new Error("Missing required parameters");
         }
 
         const {
@@ -45,39 +41,38 @@ const zerodhaPlaceOrder = async (placeOrderObject) => {
             quantity,
             product,
             price,
-            trigger_price,
-            disclosed_quantity,
-            validity,
-            user_id
+            validity
         } = placeOrderObject;
 
-        const remoteOrderId = crypto.randomUUID();
 
+        // const remoteOrderId = crypto.randomUUID().slice(0, 20);
+
+        // Build payload
         const payload = {
-            tradingsymbol,
+            tradingsymbol: tradingsymbol.toUpperCase(),
             exchange,
             transaction_type,
             order_type,
             quantity,
             product,
-            price: price || 0,
-            trigger_price: trigger_price || 0,
-            disclosed_quantity: disclosed_quantity || 0,
             validity,
-            tag: remoteOrderId
+            // tag: remoteOrderId
         };
+
+        // Add price only if not MARKET
+        if (order_type !== "MARKET") {
+            payload.price = price;
+        }
 
         console.log("Zerodha PLACE Payload:", payload);
 
-        const kc = await getKiteInstance(user_id);
+        // Get Kite instance
+        const kc = await getKiteInstance();
 
+        // Place order
         const response = await kc.placeOrder("regular", payload);
 
         console.log("Zerodha PLACE Response:", response);
-
-        if (!response?.order_id) {
-            throw new Error("Zerodha order placement failed.");
-        }
 
         return {
             success: true,
@@ -88,25 +83,117 @@ const zerodhaPlaceOrder = async (placeOrderObject) => {
         };
 
     } catch (error) {
-        console.error("ZERODHA PLACE ORDER ERROR:", error?.message);
-        throw error;
+        console.error("ZERODHA PLACE ORDER ERROR:", error.message);
+        return {
+            success: false,
+            message: error.message
+        };
     }
 };
 
-// --- Test ---
-(async () => {
-    const testOrder = {
-        user_id: ZAK096,             // Needed for getKiteInstance
-        tradingsymbol: "IdEA",
-        exchange: "NSE",
-        transaction_type: "BUY",
-        order_type: "MARKET",
-        quantity: 1,
-        product: "MIS",
-        validity: "DAY",
-        // price: 2500
-    };
+const zerodhaGetFundsAndMargin = async (userID) => {
+    try {
+        const kc = await getKiteInstance(userID);
+        const response = await kc.getMargins();
+        console.log("Zerodha Funds and Margin Response: ", response);
+        return {
+            ...response,
+            status: true
+        };
+    } catch (error) {
+        throw error;
+    }
+}
 
-    const result = await zerodhaPlaceOrder(testOrder);
-    console.log("Test Result:", result);
-})();
+const getCustomerProfile = async (userID) => {
+    try {
+        const kc = await getKiteInstance(userID);
+        const profile = await kc.getProfile();
+        return profile
+    } catch (error) {
+        throw error;
+    }
+}
+
+const getZerodhaCustomerPortflioGetAllHoldings = async (userId) => {
+    try {
+        const kc = await getKiteInstance(userId);
+        const holding = await kc.getHoldings();
+        console.log("Zerodha Holdings Response: ", holding);
+        return holding;
+
+    } catch (error) {
+        throw error;
+    }
+}
+
+const getZerodhaOrderBook = async (userId) => {
+    try {
+        const kc = await getKiteInstance(userId);
+        const orderBook = await kc.getOrders();
+        console.log("Zerodha Order Book Response: ", orderBook);
+        return orderBook;
+    } catch (error) {
+        throw error;
+    }
+}
+
+
+(async () => {
+    const userID = "ZAK096"
+    const result = await getZerodhaOrderBook(userID)
+
+    console.log("orderBook response:", result);
+
+})()
+
+
+// Holdings Data
+
+// (async () => {
+//     const userID = "ZAK096"
+//     const result = await getZerodhaCustomerPortflioGetAllHoldings(userID);
+
+//     console.log("Holdings Data:", result)
+// })()
+
+
+
+// customer Profile Data
+
+// (async () => {
+//     const userID = "ZAK096"
+//     const result = await getCustomerProfile(userID);
+
+//     console.log("Profile data:", result);
+
+// })()
+
+// Funds
+
+// (async () => {
+//     const userID = "ZAK096"
+//     const result = await zerodhaGetFundsAndMargin(userID)
+
+//     console.log("Funds result:", result)
+// })();
+
+
+// Place Order
+
+// (async () => {
+//     const testOrder = {
+//         tradingsymbol: "IDEA",
+//         exchange: "NSE",
+//         transaction_type: "BUY",
+//         order_type: "MARKET",
+//         quantity: 1,
+//         product: "MIS",
+//         validity: "DAY"
+//     };
+
+//     const result = await zerodhaPlaceOrder(testOrder);
+//     console.log("Test Result:", result);
+// })();
+
+
