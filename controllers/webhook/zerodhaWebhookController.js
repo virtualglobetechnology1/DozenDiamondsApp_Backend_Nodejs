@@ -1,8 +1,6 @@
 const crypto = require("crypto");
-const {
-    fetchOrderDetailsByBrokerOrderId,
-    fetchLadderDetails
-} = require("../websocket/angelOneWebSocket/brokerWebSocketMethods");
+const { dd_broker } = require("../../models/broker/brokerModel");
+const { create_user_activity } = require("../activity/activityMethods");
 
 /* =======================
    MAP ZERODHA ORDER STATE
@@ -24,43 +22,50 @@ function mapZerodhaOrderState(status) {
 /* =======================
    HANDLE ZERODHA ORDER ACK
 ======================= */
-async function handleZerodhaOrderAck(data, user_id) {
-    console.log("data, user_id",data, user_id);
-    
-    if (!data?.order_id) return;
+async function handleZerodhaOrderAck(data, orderObject) {
+    try {
+        if (!data?.order_id) return;
 
-    const orderObject = await fetchOrderDetailsByBrokerOrderId(
-        data.order_id
-    );
+        if (!orderObject) return;
 
-    if (!orderObject) return;
+        const { fetchLadderDetails } = require("../websocket/angelOneWebSocket/brokerWebSocketMethods");
 
-    const ladderDetails = await fetchLadderDetails(
-        orderObject.order_ladder_id
-    );
+        const ladderDetails = await fetchLadderDetails(
+            orderObject.order_ladder_id
+        );
 
-    const mappedState = mapZerodhaOrderState(data.status);
+        const mappedState = mapZerodhaOrderState(data.status);
 
-    switch (mappedState) {
-        case "COMPLETE": {
-            const { handleCompletedOrder } = require(
-                "../websocket/angelOneWebSocket/brokerWebSocketController"
-            );
-            
-            await handleCompletedOrder(
-                orderObject,
-                ladderDetails,
-                "postback",
-                orderObject.order_user_id
-            );
-            break;
+        switch (mappedState) {
+            case "COMPLETE": {
+                const { handleCompletedOrder } = require("../websocket/angelOneWebSocket/brokerWebSocketController");
+
+                await handleCompletedOrder(
+                    orderObject,
+                    ladderDetails,
+                    "postback",
+                    orderObject.order_user_id
+                );
+                break;
+            }
+
+            case "CANCELLED":
+            case "REJECTED":
+                // optional cleanup
+                break;
         }
-
-        case "CANCELLED":
-        case "REJECTED":
-            // optional cleanup
-            break;
+    } catch (error) {
+        await create_user_activity(
+            `Error occurred for user in webhook: ${orderObject.order_user_id}`,
+            orderObject.order_user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
     }
+
 }
 
 /* =======================
@@ -70,11 +75,21 @@ const zerodhaPostbackHandler = async (req, res) => {
     try {
         console.log("CALLING zerodhaPostbackHandler");
         const payload = req.body;
-        console.log("payload",payload);
+        console.log("payload", payload);
 
         if (!payload?.order_id || !payload?.checksum) {
             return res.status(400).send("Invalid payload");
         }
+        const { fetchOrderDetailsByBrokerOrderId } = require("../websocket/angelOneWebSocket/brokerWebSocketMethods");
+        const orderObject = await fetchOrderDetailsByBrokerOrderId(
+            payload.order_id
+        );
+
+        if (!orderObject) return res.status(200).send("OK");
+
+        const broker = await dd_broker.findOne({ where: { reg_id: orderObject.order_user_id, broker_name: "Zerodha" }, raw: true })
+        const apiSecret = broker?.broker_api_credentials?.api_secret;
+        if (!apiSecret) return res.status(200).send("OK");
 
         /* ---------- CHECKSUM VERIFICATION ---------- */
         const expectedChecksum = crypto
@@ -82,7 +97,7 @@ const zerodhaPostbackHandler = async (req, res) => {
             .update(
                 payload.order_id +
                 payload.order_timestamp +
-                "njm45lgdomef8nmbsdzimt6faynalael"
+                apiSecret
             )
             .digest("hex");
 
@@ -94,7 +109,7 @@ const zerodhaPostbackHandler = async (req, res) => {
         /* ---------- PROCESS ORDER ---------- */
         await handleZerodhaOrderAck(
             payload,
-            payload.user_id
+            orderObject
         );
 
         return res.status(200).send("OK");
