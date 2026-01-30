@@ -36,6 +36,8 @@ const parseMotilalOrderStatus = (status = "") => {
             return "complete";
         case "CANCELLED":
             return "cancelled";
+        case "CANCEL":
+            return "cancelled";
         case "REJECTED":
         case "ERROR":
             return "rejected";
