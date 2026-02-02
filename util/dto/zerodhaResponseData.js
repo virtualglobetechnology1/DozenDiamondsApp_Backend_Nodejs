@@ -6,14 +6,16 @@ const {
     angelOneOrderBookDTO,
     angelOneTradeBookDTO,
     angelOneGetHoldingsDTO,
-    angelOnePortfolioDTO
+    angelOnePortfolioDTO,
+    angelOneFundAndMarginDTO,
+    angelOneOrderStatusDTO
 } = require("./baseResponseData");
 
 /* ---------------------------------- */
 /* Helpers */
 /* ---------------------------------- */
 
-const isSuccess = (response) => response?.status === "success";
+const isSuccess = (response) => response ? true : false;
 
 const parseZerodhaOrderStatus = (status = "") => {
     switch (status.toUpperCase()) {
@@ -63,13 +65,14 @@ const getZerodhaExchange = (exchange) => {
 /* ---------------------------------- */
 
 const zerodhaPlaceOrderResponseDTO = (response, script = "UNKNOWN") => {
-    const data = response?.data || {};
+    const data = response || {};
     const initialStatus = mapZerodhaInitialStatus(data?.status);
-    const success = isSuccess(response) && initialStatus !== "REJECTED";
+    const success = isSuccess(response);
+    console.log("response", response);
 
     return angelOnePlaceOrderDTO({
         status: success,
-        message: initialStatus,
+        message: data ? "SUCCESS" : "FAILED",
         errorcode: success ? "" : "ZRD_ERR",
         data: {
             script,
@@ -80,7 +83,7 @@ const zerodhaPlaceOrderResponseDTO = (response, script = "UNKNOWN") => {
 };
 
 const zerodhaModifyOrderResponseDTO = (response, orderid = "") => {
-    const data = response?.data || {};
+    const data = response || {};
     const initialStatus = mapZerodhaInitialStatus(data?.status);
     const success = isSuccess(response) && initialStatus !== "REJECTED";
     const finalOrderId = orderid || data?.order_id || "";
@@ -96,12 +99,46 @@ const zerodhaModifyOrderResponseDTO = (response, orderid = "") => {
     });
 };
 
-const zerodhaCancelOrderResponseDTO = (response, orderid = "") => {
-    const data = response?.data || {};
-    const initialStatus = mapZerodhaInitialStatus(data?.status);
-    const success = isSuccess(response) && initialStatus === "CANCELLED";
-    const finalOrderId = orderid || data?.order_id || "";
 
+const zerodhaGetOrderDetailsResponseDTO = (response, orderid = "") => {
+    const data = response || {};
+    const status = data ? true : false;
+
+    return angelOneOrderStatusDTO({
+        status,
+        message: status ? "SUCCESS" : response?.brokerResponse?.data?.message || "Failed to fetch order status",
+        errorcode: status ? "" : response?.brokerResponse?.data?.errormsg || "ORDER_STATUS_EXCEPTION",
+        data: status ? {
+            variety: "",
+            ordertype: "",
+            producttype: "",
+            duration: "",
+            price: response?.price,
+            triggerprice: 0,
+            quantity: String(response?.quantity),
+            disclosedquantity: "0",
+            tradingsymbol: response?.tradingsymbol,
+            exchange: response?.exchange == "NSE" ? "NSE" : "BSE",
+            symboltoken: String(response?.instrument_token),
+            averageprice: response?.average_price,
+            filledshares: String(response?.filled_quantity),
+            unfilledshares: String(response?.pending_quantity),
+            orderid: String(response?.order_id),
+            text: response?.errormsg || "",
+            status: parseZerodhaOrderStatus(response?.status),
+            orderstatus: parseZerodhaOrderStatus(response?.status),
+            exchtime: (response?.exchange_timestamp),
+            updatetime: (response?.exchange_update_timestamp),
+            uniqueorderid: response?.order_id
+        } : {}
+    });
+};
+
+const zerodhaCancelOrderResponseDTO = (response, orderid = "") => {
+    const data = response ? response : {};
+    const success = response ? true : false;
+    const initialStatus = mapZerodhaInitialStatus(data?.status);
+    const finalOrderId = orderid || data?.order_id || "";
     return angelOneCancelOrderDTO({
         status: success,
         message: initialStatus,
@@ -118,8 +155,8 @@ const zerodhaCancelOrderResponseDTO = (response, orderid = "") => {
 /* ---------------------------------- */
 
 const zerodhaGetOrdersBookResponseDTO = (response) => {
-    const rows = Array.isArray(response?.data) ? response.data : [];
-    const success = isSuccess(response);
+    const rows = Array.isArray(response) ? response : [];
+    const success = Array.isArray(response) ? true : false;
 
     return angelOneOrderBookDTO({
         status: success,
@@ -130,8 +167,8 @@ const zerodhaGetOrdersBookResponseDTO = (response) => {
 };
 
 const zerodhaGetTradeBookResponseDTO = (response) => {
-    const rows = Array.isArray(response?.data) ? response.data : [];
-    const success = isSuccess(response);
+    const rows = Array.isArray(response) ? response : [];
+    const success = Array.isArray(response) ? true : false;
 
     return angelOneTradeBookDTO({
         status: success,
@@ -146,8 +183,8 @@ const zerodhaGetTradeBookResponseDTO = (response) => {
 /* ---------------------------------- */
 
 const zerodhaGetHoldingsResponseDTO = (response, ltpMap = {}) => {
-    const rows = Array.isArray(response?.data) ? response.data : [];
-    const success = isSuccess(response);
+    const rows = Array.isArray(response) ? response : [];
+    const success = Array.isArray(response) ? true : false;
 
     return angelOneGetHoldingsDTO({
         status: success,
@@ -171,7 +208,7 @@ const zerodhaGetProfileResponseDTO = (response) => {
         status: success,
         message: success ? "SUCCESS" : "FAILED",
         errorcode: success ? "" : "ZRD_PROFILE_ERR",
-        data: mapZerodhaProfileToAngelOneDTO(response?.data?.data || {})
+        data: mapZerodhaProfileToAngelOneDTO(response || {})
     });
 };
 
@@ -179,15 +216,13 @@ const zerodhaGetProfileResponseDTO = (response) => {
 
 const zerodhaGetFundAndMarginResponseDTO = (response) => {
     const status = isSuccess(response);
-    const equity = response?.data?.equity || {};
+    const equity = response?.equity || {};
 
     return angelOneFundAndMarginDTO({
         status,
         message: status ? "SUCCESS" : "REJECTED",
         errorcode: status ? "" : "ZRD_FUND_ERR",
         data: {
-            status: status,
-
             net: equity?.net?.toString() ?? "0",
 
             availablecash: equity?.available?.live_balance?.toString() ?? "0",
@@ -264,7 +299,7 @@ const mapZerodhaOrderToAngelOneDTO = (o = {}) => {
         filledshares: String(filledQty),
         unfilledshares: String(Math.max(totalQty - filledQty, 0)),
         status: parseZerodhaOrderStatus(o?.status),
-        ordertime: o?.order_timestamp || ""
+        ordertime: o?.order_timestamp || "",
     };
 };
 
@@ -295,5 +330,6 @@ module.exports = {
     zerodhaGetTradeBookResponseDTO,
     zerodhaGetHoldingsResponseDTO,
     zerodhaGetProfileResponseDTO,
-    zerodhaGetFundAndMarginResponseDTO
+    zerodhaGetFundAndMarginResponseDTO,
+    zerodhaGetOrderDetailsResponseDTO
 };

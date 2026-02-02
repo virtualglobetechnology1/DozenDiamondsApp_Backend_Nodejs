@@ -10,7 +10,8 @@ const {
     zerodhaGetTradeBookResponseDTO,
     zerodhaGetHoldingsResponseDTO,
     zerodhaGetProfileResponseDTO,
-    zerodhaGetFundAndMarginResponseDTO
+    zerodhaGetFundAndMarginResponseDTO,
+    zerodhaGetOrderDetailsResponseDTO
 
 } = require("../util/dto/zerodhaResponseData");
 
@@ -28,9 +29,6 @@ class ZerodhaBroker extends BrokerInterface {
         return true;
     }
 
-    async webSocketOrderStatus(userId, options) {
-        return await this.brokerWebSocketController.zerodhaWebsocketOrderStatus(userId);
-    }
 
     async verifyOrderBookofUser(userId) {
         return true;
@@ -53,7 +51,17 @@ class ZerodhaBroker extends BrokerInterface {
 
     async getCustomerPortfolioGetAllHoldings() {
         try {
-            const response = await this.brokerMethods.getZerodhaCustomerGetAllHoldings(this.userId);
+            const response = await this.brokerMethods.getZerodhaCustomerPortflioGetAllHoldings(this.userId);
+            const formatResponse = zerodhaGetHoldingsResponseDTO(response);
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    async getCustomerPortfolioGetHoldings() {
+        try {
+            const response = await this.brokerMethods.getZerodhaCustomerPortflioGetAllHoldings(this.userId);
             const formatResponse = zerodhaGetHoldingsResponseDTO(response);
             return formatResponse;
         } catch (error) {
@@ -76,8 +84,7 @@ class ZerodhaBroker extends BrokerInterface {
             const placeOrderObject = createPlaceOrderObject(order, options);
             const response = await this.brokerMethods.zerodhaPlaceOrder(placeOrderObject, order);
             const formatResponse = zerodhaPlaceOrderResponseDTO(response);
-
-            const { handlePlaceOrderResponse } = require("../controllers/websocket/zerodhaWebSocket/brokerWebSocketMethods");
+            const { handlePlaceOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
             await handlePlaceOrderResponse(formatResponse, order);
             return formatResponse;
         } catch (error) {
@@ -101,7 +108,7 @@ class ZerodhaBroker extends BrokerInterface {
         try {
             const order_id = orderToCancel.broker_order_id;
             const cancelOrderResponse = await this.brokerMethods.zerodhaCancelOrder(order_id, this.userId);
-            const formatResponse = zerodhaCancelOrderResponseDTO(cancelOrderResponse);
+            const formatResponse = zerodhaCancelOrderResponseDTO(cancelOrderResponse, order_id);
             return formatResponse;
         } catch (error) {
             throw error;
@@ -112,12 +119,14 @@ class ZerodhaBroker extends BrokerInterface {
         try {
             const uniqueOrderId = orderDetails.broker_uid;
             const exchange = orderDetails?.order_exchange;
-            const orderStatusResponse = await this.brokerMethods.zerodhaSingleOrderHistoryMethod(
+            const api_order_book_details = await this.brokerMethods.getZerodhaOrderBook(this.userId);
+
+            const orderStatusResponse = await this.brokerMethods.getZerodhaOrderDetails(
                 this.userId,
                 uniqueOrderId,
-                exchange
+                api_order_book_details
             );
-            const formatResponse = zerodhaGetOrderDetails(orderStatusResponse, uniqueOrderId);
+            const formatResponse = zerodhaGetOrderDetailsResponseDTO(orderStatusResponse, uniqueOrderId);
             return formatResponse?.data;
         } catch (error) {
             throw error;
@@ -161,6 +170,82 @@ class ZerodhaBroker extends BrokerInterface {
             throw error;
         }
     }
+
+    async getMarketData(ticker_id) {
+        try {
+            console.log("here is the ticker_id of the marketData", ticker_id);
+            const stockDetails = await dd_ticker_list.findOne({
+                where: { ticker_id: ticker_id },
+                raw: true,
+            });
+            const { ticker_exchange: exchange, ticker_security_code: symboltoken } =
+                stockDetails;
+            const req_body = {
+                mode: "FULL",
+                exchangeTokens: {
+                    [exchange]: [symboltoken],
+                },
+            };
+            return await this.brokerMethods.getZerodhaLiveMarketData(req_body, this.userId);
+        } catch (error) {
+            throw error;
+        }
+    }
+    // pending
+    async placeGttOrder(order, options) {
+        // try {
+        //     const { handlePlaceGTTOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
+        //     const gttOrderObject = createGttOrderObject(order, options = {})
+        //     const response = await this.brokerMethods.sharekhanPlaceGTTOrder(gttOrderObject, order)
+        //     const formatResponse = gttPlaceOrderResponse(response);
+        //     await handlePlaceGTTOrderResponse(formatResponse, order);
+        //     return formatResponse;
+        // } catch (error) {
+        //     throw error;
+        // }
+    }
+    // pending
+    async modifyGttOrder(order, options) {
+        // try {
+        //     const orderDetailsResponse = await this.getGttOrderDetails(order);
+        //     const gttOrderObject = modifyGttOrderObject(order, options = {}, orderDetailsResponse)
+        //     const response = await this.brokerMethods.sharekhanModifyGTTOrder(gttOrderObject, order)
+        //     const formatResponse = gttPlaceOrderResponse(response)
+        //     return formatResponse;
+
+        //     // not done
+        // } catch (error) {
+        //     throw error;
+        // }
+    }
+
+    // pending
+    async cancelGttOrder(orderToCancel) {
+        // try {
+        //     const ruleDetailsObj = cancelGttOrderObject(orderToCancel);
+        //     const cancelGttOrderResponse = this.brokerMethods.sharekhanCancelOrderByOrderId(ruleDetailsObj.broker_gtt_id, ruleDetailsObj.order_user_id)
+        //     const formatResponse = gttCancelOrderResponse(cancelGttOrderResponse);
+        //     return formatResponse;
+        // } catch (error) {
+        //     throw error;
+        // }
+    }
+    // pending
+    async getGttOrderDetails(orderDetails) {
+        // try {
+        //     console.log("orderDetails", orderDetails)
+        //     const gtt_order_id = orderDetails.broker_gtt_id;
+        //     const rule_details_res = await this.brokerMethods.shareKhanGetOrderById(
+        //         this.userId,
+        //         gtt_order_id
+        //     )
+        //     const formatResponse = gttGetOrderResponse(rule_details_res)
+        //     return formatResponse;
+        // } catch (error) {
+        //     throw error;
+        // }
+    }
+
 }
 
 // -------------------------

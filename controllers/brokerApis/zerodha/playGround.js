@@ -119,9 +119,7 @@ const getZerodhaCustomerPortflioGetAllHoldings = async (userId) => {
     try {
         const kc = await getKiteInstance(userId);
         const holding = await kc.getHoldings();
-        console.log("Zerodha Holdings Response: ", holding);
         return holding;
-
     } catch (error) {
         throw error;
     }
@@ -137,15 +135,6 @@ const getZerodhaOrderBook = async (userId) => {
         throw error;
     }
 }
-
-
-(async () => {
-    const userID = "ZAK096"
-    const result = await getZerodhaOrderBook(userID)
-
-    console.log("orderBook response:", result);
-
-})()
 
 
 // Holdings Data
