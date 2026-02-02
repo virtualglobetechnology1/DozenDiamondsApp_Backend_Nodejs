@@ -3,8 +3,8 @@ const MotilalBroker = require("./motilalBroker");
 const PanchPaisaBroker = require("./panchPaisaBroker");
 const ProfitmartBroker = require("./profitmartBroker");
 const ShareKhanBroker = require("./shareKhanBroker");
-const ShoonyaBroker=require("./shoonyaBroker");
-const { ZerodhaBroker } = require("./zerodhaBroker");
+const ShoonyaBroker = require("./shoonyaBroker");
+const ZerodhaBroker = require("./zerodhaBroker");
 class BrokerFactory {
   static getBrokerInstance(brokerName, userId) {
     switch (brokerName) {

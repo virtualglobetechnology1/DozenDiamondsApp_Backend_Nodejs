@@ -28,7 +28,9 @@ const zerodhaCustomerLogin = async (req, res) => {
             broker_api_credentials: {
                 api_key,
                 api_secret
-            }
+            },
+            broker_warning_status: "ACTIVE",
+
         });
 
         const broker_id = broker.broker_id;
@@ -55,7 +57,10 @@ const zerodhaCustomerLogin = async (req, res) => {
 
         // Step 4: Save tokens
         await dd_broker.update(
-            { broker_other_details: tokens },
+            {
+                broker_other_details: tokens,
+                broker_warning_status: "ACTIVE"
+            },
             {
                 where: {
                     broker_id,
@@ -119,7 +124,7 @@ const zerodhaCustomerLogin = async (req, res) => {
         //     access_token: session.access_token,
         //     public_token: session.public_token
         // });
-       return successResponse(res, 200, "Success", { broker_name:"Zerodha" })
+        return successResponse(res, 200, "Success", { broker_name: "Zerodha" })
 
     } catch (error) {
         console.log("Error in login:", error);
@@ -159,7 +164,57 @@ const getAccessToken = async (req, res) => {
         return errorResponse(res, 400, "Server Error")
     }
 }
+
+async function getKiteInstance(userID) {
+    const accessToken = await dd_broker.findOne({
+        where: {
+            reg_id: userID,
+            broker_name: "Zerodha"
+        },
+        raw: true
+    })
+
+    if (!accessToken) {
+        throw new Error("Access token not found for user");
+    }
+
+    const kc = new KiteConnect({ api_key: accessToken.broker_api_credentials.api_key });
+    kc.setAccessToken(accessToken.broker_other_details.access_token);
+
+    return kc;
+}
+
+async function getZerodhaOrderBookController(req, res) {
+    try {
+        const userId = req.params.id
+        const kc = await getKiteInstance(userId);
+        const orderBook = await kc.getOrders();
+        // console.log("Zerodha Order Book Response: ", orderBook);
+        return res.status(200).json(orderBook);
+    } catch (error) {
+        return res.status(500).json({ error: error?.message });
+    }
+}
+
+const zerodhaCancelOrderController = async (req, res) => {
+    try {
+        const orderid = req.body.orderid;
+        const userId = req.params.id
+        const kc = await getKiteInstance(userId);
+        const variety = "regular";
+
+        const response = await kc.cancelOrder(variety, orderid)
+        return res.status(200).json(response);
+    } catch (error) {
+        return res.status(500).json({ error: error?.message });
+
+    }
+}
+
+
 module.exports = {
     zerodhaCustomerLogin,
-    getAccessToken
+    getAccessToken,
+    getZerodhaOrderBookController,
+    zerodhaCancelOrderController
 }

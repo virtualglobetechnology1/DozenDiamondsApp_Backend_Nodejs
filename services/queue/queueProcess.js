@@ -1,7 +1,8 @@
+const { processWebhookQueueOrder } = require("../../controllers/webhook/zerodhaWebhookController");
 const { dd_ladders_implementation } = require("../../models/ladder/ladderModels");
 const { dd_orders } = require("../../models/order/orderModel");
-const { realTradingOrderQueue } = require("./queue");
-const { getOrderIdDetailsFromRedis } = require("./queueMethods");
+const { realTradingOrderQueue, webHookOrderQueue } = require("./queue");
+const { getOrderIdDetailsFromRedis, getWebhookFromOrder } = require("./queueMethods");
 
 realTradingOrderQueue.process(async (job) => {
   try {
@@ -27,6 +28,21 @@ realTradingOrderQueue.process(async (job) => {
       await executeOrderForRealTrading(orderObject, isInitialBuyExecuted, "", orderObject.order_user_id, orderObject.order_trading_mode)
     }
 
+    return;
+  } catch (error) {
+    console.error("Error in orderQueue process:", error);
+  }
+});
+
+webHookOrderQueue.process(async (job) => {
+  try {
+    const jobId = job.id;
+    const payload = await getWebhookFromOrder(jobId);
+    if (!payload) {
+      console.warn("payload not found for webhook:", payload);
+      return; // job completes and is removed
+    }
+    await processWebhookQueueOrder(payload);
     return;
   } catch (error) {
     console.error("Error in orderQueue process:", error);
