@@ -21,19 +21,6 @@ const zerodhaCustomerLogin = async (req, res) => {
             });
         }
 
-        // Save temporary credentials (or update if exists)
-        const broker = await dd_broker.create({
-            reg_id: userId,
-            broker_name: "Zerodha",
-            broker_api_credentials: {
-                api_key,
-                api_secret
-            },
-            broker_warning_status: "ACTIVE",
-
-        });
-
-        const broker_id = broker.broker_id;
 
         // Step 1: Create KiteConnect instance
         const kc = new KiteConnect({ api_key });
@@ -54,36 +41,71 @@ const zerodhaCustomerLogin = async (req, res) => {
             api_key,
             api_secret
         };
+        const existingBroker = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "Zerodha" },
+            raw: true,
+        });
 
-        // Step 4: Save tokens
-        await dd_broker.update(
-            {
-                broker_other_details: tokens,
-                broker_warning_status: "ACTIVE"
-            },
-            {
-                where: {
-                    broker_id,
-                    broker_name: "Zerodha"
+        if (!existingBroker) {
+            // Save temporary credentials (or update if exists)
+            const broker = await dd_broker.create({
+                reg_id: userId,
+                broker_name: "Zerodha",
+                broker_api_credentials: {
+                    api_key,
+                    api_secret
+                },
+                broker_warning_status: "ACTIVE",
+            });
+
+            const broker_id = broker.broker_id;
+
+            // Step 4: Save tokens
+            await dd_broker.update(
+                {
+                    broker_other_details: tokens,
+                    broker_warning_status: "ACTIVE"
+                },
+                {
+                    where: {
+                        broker_id,
+                        broker_name: "Zerodha"
+                    }
                 }
-            }
-        );
+            );
 
-        // Step 5: Link broker to user
-        await dd_user_configurations.update(
-            { broker_id },
-            { where: { reg_id: userId } }
-        );
-        
+            // Step 5: Link broker to user
+            await dd_user_configurations.update(
+                { broker_id },
+                { where: { reg_id: userId } }
+            );
+        } else {
+            const broker_id = existingBroker.broker_id;
+            await dd_broker.update(
+                {
+                    broker_other_details: tokens,
+                    broker_warning_status: "ACTIVE"
+                },
+                {
+                    where: {
+                        broker_id,
+                        broker_name: "Zerodha"
+                    }
+                }
+            );
+
+            // Step 5: Link broker to user
+            await dd_user_configurations.update(
+                { broker_id },
+                { where: { reg_id: userId } }
+            );
+        }
 
         const cashInfo = await kc.getMargins();
 
         console.log("balance from  zerodha ", cashInfo);
 
-
-        const currentCashBalance = cashInfo.equity?.available?.cash || 0 
-
-
+        const currentCashBalance = cashInfo.equity?.available?.live_balance || 0
 
         if (cashInfo !== undefined) {
             const recentRun = await dd_recent_run.findOne({
