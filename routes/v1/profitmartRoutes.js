@@ -3,7 +3,7 @@ const profitMartRouter = express.Router()
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
 const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
-const { profitmartCustomerLogin } = require("../../controllers/brokerApis/profimartApis/profitmartApiController");
+const { profitmartCustomerLogin, getProfitmartOrderBook } = require("../../controllers/brokerApis/profimartApis/profitmartApiController");
 
 profitMartRouter.post(
   "/user/:id/profitmartCustomerLogin",
@@ -12,5 +12,8 @@ profitMartRouter.post(
   checkCurrentTradingMode,
   profitmartCustomerLogin
 );
+
+profitMartRouter.get("/user/:id/profitmartOrderBook", getProfitmartOrderBook)
+// profitMartRouter.post("/user/:id/profitmartCancelOrder", sharekhanCancelOrder)
 
 module.exports = profitMartRouter

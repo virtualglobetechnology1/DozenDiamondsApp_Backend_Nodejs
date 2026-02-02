@@ -15,11 +15,17 @@ const {
 } = require("../util/dto/zerodhaResponseData");
 
 class ZerodhaBroker extends BrokerInterface {
+
     constructor(userId) {
         super();
         this.userId = userId;
         this.brokerMethods = require("../controllers/brokerApis/zerodha/zerodhaMethod");
-        this.brokerWebSocketController = require("../controllers/websocket/zerodhaWebsocket/brokerWebSocketController");
+    }
+
+    async webSocketOrderStatus(userId, options) {
+        const { handleExecutedOrdersOnRestart } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+        await handleExecutedOrdersOnRestart(userId);
+        return true;
     }
 
     async webSocketOrderStatus(userId, options) {

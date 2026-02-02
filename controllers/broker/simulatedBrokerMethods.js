@@ -1,5 +1,8 @@
 const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
+const { groupWhatsAppMessage } = require("../../services/groupWhatsappMessage");
+const { sendWhatsAppMessage } = require("../../services/whatsappMessage");
+const {dd_registrations} = require("../../models/user/registrationModel");
 const { convertToCurrency, convertToUnits } = require("../reuse/conversion");
 const { getBrokerageAndTaxes } = require("../smartAPIs/smartApiFunctions");
 const { getUserSimulatedPrice, getLatestStockPrice } = require("../stock/stockMethods");
@@ -63,6 +66,42 @@ const simulatedBroker = async (order) => {
       status = "Partially Executed";
     }
     executedPrice = convertToCurrency(selectedPrice);
+
+     try {
+
+        const user = await dd_registrations.findOne({
+            where: { reg_id: userId },
+            raw: true,
+            });
+  const normalizedMobile = String(user?.reg_mobile).replace(/\D/g, "");
+        await sendWhatsAppMessage({
+        jid:`${normalizedMobile}@s.whatsapp.net`,
+        message: `Hi ${user?.reg_username}
+        Your order executed for ${stockDetails.ticker_name} (${stockDetails.ticker_exchange}).
+        Executed Price: ${executedPrice}
+        Executed Units: ${executedUnits}
+        Order Type: ${orderType}
+        `,
+        });
+        await groupWhatsAppMessage({
+          username: user?.reg_username,
+          message: `${user?.reg_username}'s order executed for ${stockDetails.ticker_name} (${stockDetails.ticker_exchange}).
+          Executed Price: ${executedPrice}
+          Executed Units: ${executedUnits}
+          Order Type: ${orderType}
+          `,
+      });
+        
+      } catch (error) {
+        
+        console.log("Error in sending order creation notification to user");
+
+      }
+
+
+
+
+
   } else {
     status = "Rejected"; // Order is rejected if the conditions don't match
   }

@@ -10,6 +10,7 @@ const { dd_stock } = require("../../models/stock/stockModel");
 const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_trades } = require("../../models/trade/tradeModels");
 const { sequelizeInstance } = require("../../util/database");
+const { Stm } = require("../../util/strategies/Stm");
 const { create_user_activity } = require("../activity/activityMethods");
 const { calculateCashNeededForCurrentOrder, calculateParametersFromOrderTradeList, calculateExecutionPrice, calculateCashGainUsingTrade, calculateTotalExecutedUnitsUsingTrade } = require("../calculations/calculations");
 const { cashHoldingOrder } = require("../order/cashNeededholding");
@@ -328,12 +329,7 @@ const fomoInitialBuyCashAlgo = async (
 ) => {
   try {
     let isPartiallyExecuted = false;
-
-    const C = convertToCurrency(ladderParameters.lad_cash_assigned);
-    const P1 = convertToCurrency(ladderParameters.lad_initial_buy_price);
     const P2 = convertToCurrency(newInitialBuyPrice);
-    const T = convertToCurrency(ladderParameters.lad_target_price);
-    const S = convertToCurrency(ladderParameters.lad_step_size);
 
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
     if (orderDetails.order_status == "CLOSED") {
@@ -405,26 +401,20 @@ const fomoInitialBuyCashAlgo = async (
     const updateLadderData = {}
     const returnObject = {}
     if (!isPartiallyExecuted) {
-      const X = Math.floor((C / P2) * ((2 * T - 2 * P2) / (2 * T - P2)));
-      const R = (C / P2) * (2 / (2 * T - P2));
-      const D = Math.floor(R * S);
-      const i = X;
-      const P01 = P2;
-      const nb = P01 / S;
-      const na = (T - P01) / S;
-      const k = T / P01;
+      const stm = new Stm();
+      const calculatedValues = stm.calculateValuesForFomoInitialBuyOrder(ladderParameters, newInitialBuyPrice);
 
-      updateLadderData.lad_initial_buy_quantity = i;
-      updateLadderData.lad_initial_buy_price = P01;
-      updateLadderData.lad_default_buy_sell_quantity = D;
-      updateLadderData.target_price_multiplier = k;
-      updateLadderData.lad_num_of_steps_above = na;
-      updateLadderData.lad_num_of_steps_below = nb;
+      updateLadderData.lad_initial_buy_quantity = calculatedValues.newInitialBuyQuantity;
+      updateLadderData.lad_initial_buy_price = calculatedValues.newInitialBuyPrice;
+      updateLadderData.lad_default_buy_sell_quantity = calculatedValues.newOrderSize;
+      updateLadderData.target_price_multiplier = calculatedValues.newTargetPriceMultiplier;
+      updateLadderData.lad_num_of_steps_above = calculatedValues.newNumberOfStepsAbove;
+      updateLadderData.lad_num_of_steps_below = calculatedValues.newNumberOfStepsBelow;
 
       await dd_ladders_implementation.update(updateLadderData, { where: { lad_id: orderDetails.order_ladder_id } });
 
-      returnObject.buyQuantity = i;
-      returnObject.newInitialBuyPrice = P01;
+      returnObject.buyQuantity = calculatedValues.newBuyQuantity;
+      returnObject.newInitialBuyPrice = calculatedValues.newInitialBuyPrice;
       returnObject.isPartiallyExecuted = isPartiallyExecuted;
       returnObject.initialOrderExecuted = false;
 
@@ -453,38 +443,23 @@ const fomoInitialBuyCashAlgo = async (
         brokerage: 0,
         otherCharges: 0,
       }
-       
+
       // write function to handle partial initial order execution
       await executePartialInitialBuyOrder(orderDetails, ladderParameters, brokerOrderDetails);
-
       const x1 = convertToUnits(closedUnits);
-      const a = (x1 * (P1 - P2)) - (2 * C);
-      const b = (x1 * (P2 - P1) * 2 * T) + (2 * C * (T + P2));
-      const c = - 2 * T * C * P2;
-      const b_square = b * b;
-      const b_square_minus_4_ac = b_square - (4 * a * c);
-      const root_of_b_square_minus_4_ac = Math.sqrt(b_square_minus_4_ac);
-      const P = (-b + root_of_b_square_minus_4_ac) / (2 * a);
-      const x2 = Math.floor(x1 * (P - P1) / (P2 - P));
-      let R = (x1 + x2) / (T - P);
-      const D = Math.floor(R * S);
-      R = D / S;
-      const _x2 = Math.floor(x2 - R * (P2 - P));
-      const i = x1 + x2;
-      const P01 = P;
-      const nb = P2 / S;
-      const na = (T - P2) / S;
-      const k = T / P01;
 
-      updateLadderData.lad_initial_buy_quantity = i;
-      updateLadderData.lad_initial_buy_price = P01;
-      updateLadderData.lad_default_buy_sell_quantity = D;
-      updateLadderData.target_price_multiplier = k;
-      updateLadderData.lad_num_of_steps_above = na;
-      updateLadderData.lad_num_of_steps_below = nb;
+      const stm = new Stm();
+      const calculatedValues = stm.calculateValuesForFomoPartialInitialBuyOrder(ladderParameters, x1, newInitialBuyPrice);
+
+      updateLadderData.lad_initial_buy_quantity = calculatedValues.newInitialBuyQuantity;
+      updateLadderData.lad_initial_buy_price = calculatedValues.newInitialBuyPrice;
+      updateLadderData.lad_default_buy_sell_quantity = calculatedValues.newOrderSize;
+      updateLadderData.target_price_multiplier = calculatedValues.newTargetPriceMultiplier;
+      updateLadderData.lad_num_of_steps_above = calculatedValues.newNumberOfStepsAbove;
+      updateLadderData.lad_num_of_steps_below = calculatedValues.newNumberOfStepsBelow;
       await dd_ladders_implementation.update(updateLadderData, { where: { lad_id: orderDetails.order_ladder_id } });
 
-      returnObject.buyQuantity = _x2;
+      returnObject.buyQuantity = calculatedValues.newBuyQuantity;
       returnObject.newInitialBuyPrice = P2;
       returnObject.isPartiallyExecuted = isPartiallyExecuted;
       returnObject.initialOrderExecuted = false;

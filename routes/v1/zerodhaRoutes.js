@@ -6,6 +6,7 @@ const { checkCurrentTradingMode } = require("../../middleware/tradingMode");
 const zerodhaRouter = express.Router()
 const cleanErrorHandler = require("../../middleware/clean_error_handler");
 const { zerodhaCustomerLogin } = require("../../controllers/brokerApis/zerodha/zerodhaController");
+const { zerodhaPostbackHandler } = require("../../controllers/webhook/zerodhaWebhookController");
 
 zerodhaRouter.post(
   "/user/:id/zerodhaCustomerLogin",
@@ -15,5 +16,17 @@ zerodhaRouter.post(
   zerodhaCustomerLogin,
   cleanErrorHandler
 );
+
+
+/* Zerodha Postback URL */
+zerodhaRouter.post(
+  "/zerodha/postback",
+  express.json({ type: "*/*" }),
+  zerodhaPostbackHandler
+);
+
+zerodhaRouter.get("/zerodha/postback", (req, res) => {
+  res.status(200).send("Zerodha postback endpoint active");
+});
 
 module.exports = zerodhaRouter

@@ -187,11 +187,6 @@ const createRetainLadder = async (
       }
     );
 
-    await updatePrevClosePriceInDDStockTbl(
-      stockDetails.ticker_security_code,
-      stockExchange
-    );
-
     await dd_stock.increment("number_of_ladder", {
       by: 1,
       where: { ticker_id: ladTickerId },
@@ -412,8 +407,9 @@ function calculateLadderParameters(ladderDetails, currentPrice) {
   );
   console.log("Step Multiplier:", stepMultipler);
 
-  const noOfStepsBelowAtThesePrice =
-    ladderDetails.lad_num_of_steps_below + stepMultipler;
+  const noOfStepsBelowAtThesePrice = convertToCurrency(currentPrice) / convertToCurrency(stepSize)
+  // const noOfStepsBelowAtThesePrice = 
+  //   ladderDetails.lad_num_of_steps_below + stepMultipler;
   console.log("No of Steps Below at This Price:", noOfStepsBelowAtThesePrice);
 
   const cashNeededAtThesePrice =

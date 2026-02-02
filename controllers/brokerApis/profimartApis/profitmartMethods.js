@@ -93,11 +93,9 @@ const profitmartPlaceOrder = async (placeOrderObject, orderObject) => {
         const payload = `jData=${jData}&jKey=${jKey}`;
         const response = await axios.post(url, payload, headers);
 
+
         if (response?.data?.stat === "Ok") {
-            return {
-                ...response?.data,
-                remoteOrderId
-            };
+            return response;
         } else {
             return response;
         }
@@ -233,7 +231,7 @@ const profitmartOrderBookMethod = async (userId) => {
 
         if (response?.data?.emsg && response?.data?.emsg.includes("no data")) {
             return [];
-        } else if (response?.data?.stat?.toLowerCase() === "ok") {
+        } else if (Array.isArray(response?.data)) {
             return response;
         } else {
             throw new Error(`Profitmart API Error: ${response}`);
@@ -266,7 +264,7 @@ const profitmartTradeBookMethod = async (userId) => {
 
         if (response?.data?.emsg && response?.data?.emsg.includes("no data")) {
             return [];
-        } else if (response?.data?.stat?.toLowerCase() === "ok") {
+        } else if (Array.isArray(response?.data)) {
             return response;
         } else {
             throw new Error(`Profitmart API Error: ${response}`);
@@ -293,11 +291,10 @@ const profitmartSingleOrderHistoryMethod = async (userId, norenordno) => {
         const payload = `jData=${jData}&jKey=${jKey}`;
 
         const response = await axios.post(url, payload, { headers });
-        console.log("response", response?.data);
 
         if (response?.data?.emsg && response?.data?.emsg.includes("no data")) {
             return [];
-        } else if (response?.data?.stat?.toLowerCase() === "ok") {
+        } else if (Array.isArray(response?.data)) {
             return response;
         } else {
             throw new Error(`Profitmart API Error: ${response}`);

@@ -2,6 +2,7 @@ const { convertToUnits, convertToCurrency } = require("../controllers/reuse/conv
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
 const { profitmartGetLimits, profitmartGetAllHoldingsDTO, profitmartGetHoldingsDTO, profitmartModifyOrder, profitmartCancelOrder, profitmartGetOrderDetails, profitmartGetTradeReport, profitmartGetOrdersForDay, profitmartPlaceOrder, profitmartGetPortfolioDTO } = require("../util/dto/profitMartResponseData");
+const { validateAfterHourParameter } = require("../helpers/validators");
 
 class ProfitmartBroker extends BrokerInterface {
     constructor(userId) {
@@ -239,6 +240,7 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
     const orderUnits = Math.abs(convertToUnits(orderObject.order_units));
     const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units));
     const newUnits = orderUnits - closeUnits;
+    const isAfterMarket = validateAfterHourParameter();
 
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
     const placeOrderObject = {
@@ -254,14 +256,17 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
         "userID": orderObject.order_user_id
     }
 
-    if (orderType == "LIMIT") {
+    if (orderType == "LMT") {
+        if(isAfterMarket){
+            placeOrderObject.amo = "Yes";
+        }
         placeOrderObject.prc = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
     return placeOrderObject;
 }
 
 const createModifyOrderObject = (orderObject, options = {}, orderResponse) => {
-    const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
+    const orderType = options?.orderType === "MARKET" ? "MKT" : "LMT";
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
 
     const modifyOrderObject = {
@@ -277,7 +282,7 @@ const createModifyOrderObject = (orderObject, options = {}, orderResponse) => {
         "userID": orderObject.order_user_id
     }
 
-    if (orderType == "LIMIT") {
+    if (orderType == "LMT") {
         modifyOrderObject.prc = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
         modifyOrderObject.trgprc = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
@@ -313,7 +318,7 @@ const createGttOrderObject = (orderObject, options = {}) => {
 }
 
 const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
-    const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
+    const orderType = options?.orderType === "MARKET" ? "MKT" : "LMT";
     const transactionType = orderObject.order_type == "BUY" ? "B" : "S"
 
     const modifyOrderObject = {
@@ -336,7 +341,7 @@ const modifyGttOrderObject = (orderObject, options = {}, orderResponse) => {
         "gtdd": getDateAfterDays(179)
     }
 
-    if (orderType == "LIMIT") {
+    if (orderType == "LMT") {
         modifyOrderObject.price = (convertToCurrency(orderObject.order_open_price)).toFixed(2);
     }
     return modifyOrderObject

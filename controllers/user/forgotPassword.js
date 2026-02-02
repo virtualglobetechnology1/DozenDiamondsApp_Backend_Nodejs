@@ -17,7 +17,7 @@ const {
   InternalServerError,
 } = require("../errorhandler/responseHandler.js");
 const { dd_sms_notification } = require("../../models/user/smsNotificationModel.js");
-const { sendSMS } = require("../sms/smsService.js");
+const { sendSMS, sendSmsMsg19 } = require("../sms/smsService.js");
 module.exports = {
   forgetPassword: async (req, res) => {
     try {
@@ -588,8 +588,8 @@ module.exports = {
   smsV: async (req, res) => {
     try {
       const appCode = req.body.app_signature;
-      const {id} = req.params
-      let user = await dd_registrations.findOne({ where: { reg_id: id } ,raw:true});
+      const { id } = req.params
+      let user = await dd_registrations.findOne({ where: { reg_id: id }, raw: true });
 
       if (!user) {
         return res.status(400).send({
@@ -616,7 +616,7 @@ module.exports = {
 
       // make sure we need to create another column to store smsToken.
 
-       await dd_registrations.update(
+      await dd_registrations.update(
 
         {
           reg_sms_otp: resetPasswordOtp,
@@ -627,14 +627,14 @@ module.exports = {
       );
 
       const messsageText = appCode
-  ? `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. - Dozen Diamonds. ${appCode}`
-  : `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it.Team, Dozen Diamonds`;
-     
-         const smsResponse = await sendSMS(user?.reg_mobile , messsageText);
+        ? `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. - Dozen Diamonds. ${appCode}`
+        : `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it.Team, Dozen Diamonds`;
+
+      const smsResponse = await sendSmsMsg19(user?.reg_mobile, gOpt);
 
       console.log("SMS Response:", smsResponse);
-      const paramsObj = new URLSearchParams(smsResponse);
-      const smsGuid = paramsObj.get('guid');
+      // const paramsObj = new URLSearchParams(smsResponse);
+      const smsGuid = smsResponse.message;
 
       await dd_sms_notification.create({
         reg_id: user.reg_id,
@@ -652,7 +652,7 @@ module.exports = {
         },
       });
     } catch (err) {
-      
+
 
       return res.status(500).send({
         status: false,
@@ -666,12 +666,12 @@ module.exports = {
     }
   },
 
-  smsVerify: async (req,res ) => {
+  smsVerify: async (req, res) => {
     try {
-      
-      const {id} = req.params
+
+      const { id } = req.params
       const { otp } = req.body
-      console.log("id",id, otp )
+      console.log("id", id, otp)
       let token = crypto.createHash("sha256").update(otp).digest("hex");
 
       //  console.log("token",token)
@@ -679,7 +679,7 @@ module.exports = {
         where: {
           reg_sms_otp: token,
           reg_sms_otp_exp: { [Op.gt]: currentTime() },
-          reg_id:id
+          reg_id: id
 
         },
         raw: true,

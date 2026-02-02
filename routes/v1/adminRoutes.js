@@ -7,17 +7,17 @@ const {
   modifyTableByLadderId,
   softDeleteWrongOrdersWhenMoreThanOneInitialOrderCreated,
   createAnotherLadderForWronglyCreatedInitialOrder,
-
   executeRealTradingOrderFromTheCodeStuck,
-
   updateDDPIReferenceStock,
   getDDPIReferenceStock,
   addDDPIReferenceStock,
   unverifyEmailAndMobileOfAUsers,
-  getUserOrdersWhoseOrderKeyIsNotPresentInRedis
+  getUserOrdersWhoseOrderKeyIsNotPresentInRedis,
+  addOrderIdInRedisOrderApi,
+  getOrderPriceFromRedisOrderBook
 
 } = require("../../controllers/admin/adminController");
-const { addOrderInRedisOrderBook } = require("../../controllers/order/orderBookRedis");
+
 const {  verifyAdminToken } = require("../../middleware/authLoginMiddleware");
 const { adminLogin } = require("../../controllers/user/loginController");
 
@@ -87,7 +87,12 @@ adminRouter.post(
 
 adminRouter.post(
   "/user/addOrderInRedisOrderBook",
-  addOrderInRedisOrderBook
+   addOrderIdInRedisOrderApi
+);
+
+adminRouter.post(
+  "/user/getOrderPriceFromRedisOrderBook",
+  getOrderPriceFromRedisOrderBook
 );
 
 module.exports = adminRouter;

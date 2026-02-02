@@ -36,7 +36,7 @@ const parseProfitmartOrderStatus = (status) => {
     switch (status) {
         case "COMPLETE": return "complete";
         case "CANCELLED": return "cancelled";
-        case "REJECT": return "rejected";
+        case "REJECTED": return "rejected";
         case "PENDING": return "open";
         case "OPEN": return "open";
         default: return "unknown";
@@ -135,7 +135,7 @@ const profitmartGetOrdersForDay = (response) => {
         status: success,
         message: statusText,
         errorcode: success ? "" : extractProfitmartError(first),
-        data: success ? rows.map(mapProfitmartOrderToAngelOneDTO) : []
+        data: success ? rows.map(mapProfitmartOrderBookToAngelOneDTO) : []
     });
 };
 
@@ -331,8 +331,6 @@ const profitmartGetPortfolioDTO = (response) => {
     const statusText = "SUCCESS";
     const success = isSuccess(response);
 
-    console.log("data____",data);
-    
     console.log(angelOnePortfolioDTO({
         status: success,
         message: statusText,
@@ -443,6 +441,55 @@ const mapProfitmartOrderToAngelOneDTO = (order) => {
         orderid: order?.norenordno,
         status: parseProfitmartOrderStatus(order?.status),
         orderstatus: parseProfitmartOrderStatus(order?.status),
+        updatetime: order?.updtime,
+        exchtime: order?.exchtime,
+        uniqueorderid: order?.norenordno
+    };
+};
+
+const parseProfitmartOrderStatusForOrderBook = (status) => {
+    if (!status) return "unknown";
+    status = status.toUpperCase();
+    switch (status) {
+        case "COMPLETE":
+            return "complete";
+        case "CANCELLED":
+            return "cancelled";
+        case "REJECT":
+        case "REJECTED":
+            return "rejected";
+        case "PENDING":
+        case "OPEN":
+            return "open";
+        default:
+            return "unknown";
+    }
+};
+
+
+const mapProfitmartOrderBookToAngelOneDTO = (order) => {
+    const filledQty = Number(order?.fillshares || 0);
+    const totalQty = Number(order?.qty || 0);
+
+    return {
+        variety: "NORMAL",
+        ordertype: order?.prctyp || "",
+        producttype: getProfitmartProductType(order?.prd),
+        duration: "DAY",
+        price: String(order?.prc || "0"),
+        triggerprice: String(order?.trgprc || "0"),
+        quantity: String(totalQty),
+        disclosedquantity: "0",
+        tradingsymbol: order?.tsym,
+        transactiontype: order?.trantype === "B" ? "BUY" : "SELL",
+        exchange: getProfitmartExchange(order?.exch),
+        symboltoken: order?.token,
+        averageprice: String(order?.avgprc || "0"),
+        filledshares: String(filledQty),
+        unfilledshares: String(totalQty - filledQty),
+        orderid: order?.norenordno,
+        status: parseProfitmartOrderStatusForOrderBook(order?.status),
+        orderstatus: parseProfitmartOrderStatusForOrderBook(order?.status),
         updatetime: order?.updtime,
         exchtime: order?.exchtime,
         uniqueorderid: order?.norenordno

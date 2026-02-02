@@ -772,7 +772,7 @@ const getAngelOneLiveMarketData = async (req_body, user_id) => {
         if (responseData.status) {
             return responseData.data.fetched[0];
         } else {
-            await handleAngelOneErrorStatus(responseData);
+            handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -1239,7 +1239,7 @@ const angelOneFundsAndMargins = async (userId) => {
         if (data?.status) {
             return data.data;
         } else {
-            await handleAngelOneErrorStatus(data);
+            handleAngelOneErrorStatus(data);
         }
 
     } catch (error) {
@@ -1279,7 +1279,7 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (userId) => {
         if (data?.status === true) {
             return data.data;
         } else {
-            await handleAngelOneErrorStatus(data);
+            handleAngelOneErrorStatus(data);
         }
     } catch (error) {
         throw error;
