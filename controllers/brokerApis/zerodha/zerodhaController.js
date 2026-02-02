@@ -28,7 +28,9 @@ const zerodhaCustomerLogin = async (req, res) => {
             broker_api_credentials: {
                 api_key,
                 api_secret
-            }
+            },
+            broker_warning_status: "ACTIVE",
+
         });
 
         const broker_id = broker.broker_id;
@@ -55,7 +57,10 @@ const zerodhaCustomerLogin = async (req, res) => {
 
         // Step 4: Save tokens
         await dd_broker.update(
-            { broker_other_details: tokens },
+            {
+                broker_other_details: tokens,
+                broker_warning_status: "ACTIVE"
+            },
             {
                 where: {
                     broker_id,
