@@ -14,6 +14,7 @@ const moment = require("moment");
 const { dd_ladders_implementation } = require("../../../models/ladder/ladderModels");
 const { Op } = require("sequelize");
 const { convertToCurrency } = require("../../reuse/conversion");
+const { getLatestStockPrice } = require("../../stock/stockMethods");
 const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
 const redis = new Redis(redisOptions);
 
@@ -183,7 +184,7 @@ const zerodhaPlaceOrder = async (placeOrderObject, orderObject) => {
         } = placeOrderObject;
 
         /* 4. Generate remote order id */
-        const remoteOrderId = crypto.randomUUID();
+        // const remoteOrderId = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 
         /* 5. Prepare Zerodha payload */
         const payload = {
@@ -197,7 +198,7 @@ const zerodhaPlaceOrder = async (placeOrderObject, orderObject) => {
             trigger_price: trigger_price || 0,
             disclosed_quantity: disclosed_quantity || 0,
             validity,
-            tag: remoteOrderId
+            tag: "KOSH_ORDER"
         };
 
         console.log("Zerodha PLACE Payload:", payload);
@@ -214,28 +215,7 @@ const zerodhaPlaceOrder = async (placeOrderObject, orderObject) => {
             throw new BadRequestError("Zerodha order placement failed.");
         }
 
-        /* 8. Save order in DB */
-        orderObject.broker_order_id = response.order_id;
-        orderObject.broker_uid = response.order_id;
-        orderObject.remote_order_id = remoteOrderId;
-
-        const order = await dd_orders.create(orderObject);
-
-        /* 9. Set original order id */
-        if (!orderObject.order_original_id) {
-            await dd_orders.update(
-                { order_original_id: order.order_id },
-                { where: { order_id: order.order_id } }
-            );
-        }
-
-        return {
-            success: true,
-            message: "Zerodha Order Placed Successfully",
-            remoteOrderId,
-            brokerOrderId: response.order_id,
-            brokerResponse: response
-        };
+        return response;
 
     } catch (error) {
         console.error("ZERODHA PLACE ORDER ERROR:", error?.message);
@@ -264,10 +244,7 @@ const zerodhaModifyOrder = async (modifyOrderObject, orderObject) => {
 
         const response = await kc.modifyOrder(variety, order_id, params);
         console.log("Zerodha Modify Order Response: ", response);
-        return {
-            ...response,
-            remoteOrderId: orderObject.broker_uid
-        }
+        return response;
 
     }
     catch (error) {
@@ -317,11 +294,8 @@ const zerodhaGetFundsAndMargin = async (userID) => {
     try {
         const kc = await getKiteInstance(userID);
         const response = await kc.getMargins();
-        console.log("Zerodha Funds and Margin Response: ", response);
-        return {
-            ...response,
-            status: true
-        };
+        // console.log("Zerodha Funds and Margin Response: ", response);
+        return response;
     } catch (error) {
         throw error;
     }
@@ -342,7 +316,6 @@ const getZerodhaCustomerPortflioGetAllHoldings = async (userId) => {
     try {
         const kc = await getKiteInstance(userId);
         const holding = await kc.getHoldings();
-        console.log("Zerodha Holdings Response: ", holding);
         return holding;
 
     } catch (error) {
@@ -354,12 +327,37 @@ const getZerodhaOrderBook = async (userId) => {
     try {
         const kc = await getKiteInstance(userId);
         const orderBook = await kc.getOrders();
-        console.log("Zerodha Order Book Response: ", orderBook);
         return orderBook;
     } catch (error) {
         throw error;
     }
 }
+const zerodhaTradeBookMethod = async (userId) => {
+    try {
+        const kc = await getKiteInstance(userId);
+        const orderTrade = await kc.getTrades();
+        console.log("Zerodha Trades Response: ", orderTrade);
+        return orderTrade;
+    } catch (error) {
+        throw error;
+    }
+}
+
+const getZerodhaOrderDetails = async (userId, orderId, api_order_book_details) => {
+    try {
+        console.log("userId, orderId , api_order_book_details", userId, orderId, api_order_book_details);
+        if (!orderId || !Array.isArray(api_order_book_details)) return [];
+
+        const order = api_order_book_details.find(
+            o => String(o.order_id) === String(orderId)
+        );
+
+        return order;
+    } catch (error) {
+        throw error;
+    }
+}
+
 
 
 
@@ -693,35 +691,35 @@ const verifyZerodhaOrderBookforAllUser = async (real_trading_users) => {
 }
 
 
-const getZerodhaLiveMarketData = async (req_body, user_id) => {
-    try {
-        const { exchangeTokens } = req_body
-        const userID = user_id
+// const getZerodhaLiveMarketData = async (req_body, user_id) => {
+//     try {
+//         const { exchangeTokens } = req_body
+//         const userID = user_id
 
-        const kc = await getKiteInstance(userID);
+//         const kc = await getKiteInstance(userID);
 
-        const instruments = exchangeTokens.map(token => `${token.exchange}:${token.tradingsymbol}`)
+//         const instruments = exchangeTokens.map(token => `${token.exchange}:${token.tradingsymbol}`)
 
-        const responseData = await kc.getQuote(instruments);
-        console.log("responseData", responseData)
+//         const responseData = await kc.getQuote(instruments);
+//         console.log("responseData", responseData)
 
-        const formattedData = instruments.map(inst => ({
-            instruments: inst,
-            last_price: responseData[inst]?.last_price ?? 0,
-            open: responseData[inst]?.ohlc?.open ?? 0,
-            high: responseData[inst]?.ohlc?.high ?? 0,
-            low: responseData[inst]?.ohlc?.low ?? 0,
-            close: responseData[inst]?.ohlc?.close ?? 0,
-            volume: responseData[inst]?.volume ?? 0,
-            change: responseData[inst]?.change ?? 0
-        }))
+//         const formattedData = instruments.map(inst => ({
+//             instruments: inst,
+//             last_price: responseData[inst]?.last_price ?? 0,
+//             open: responseData[inst]?.ohlc?.open ?? 0,
+//             high: responseData[inst]?.ohlc?.high ?? 0,
+//             low: responseData[inst]?.ohlc?.low ?? 0,
+//             close: responseData[inst]?.ohlc?.close ?? 0,
+//             volume: responseData[inst]?.volume ?? 0,
+//             change: responseData[inst]?.change ?? 0
+//         }))
 
-        return formattedData
-    } catch (error) {
-        console.error("Error fetching Zerodha live market data:", error);
-        throw error;
-    }
-}
+//         return formattedData
+//     } catch (error) {
+//         console.error("Error fetching Zerodha live market data:", error);
+//         throw error;
+//     }
+// }
 
 const getZerodhaLTPData = async (requestData, userId) => {
     try {
@@ -755,6 +753,49 @@ const getZerodhaLTPData = async (requestData, userId) => {
 }
 
 
+const zerodhaGetLatestPrice = async (tickerDetails) => {
+    // file in stockMethods
+    // getLatestStockPrice
+    const price = await getLatestStockPrice(tickerDetails);
+    return {
+        ltp: price
+    };
+}
+
+const getZerodhaLiveMarketData = async (req_body, user_id) => {
+    try {
+        const { getAngelOneSmartApiToken } = require("../angelOneApis/angelOneMethods");
+        const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
+        const { mode, exchangeTokens } = req_body;
+        const tokenDetails = await getAngelOneSmartApiToken();
+        const url = ANGEL_ONE_LIVE_MARKET_DATA_URL;
+        const headers = tokenDetails?.angelOneHeader;
+
+        const requestBody = {
+            mode: mode,
+            exchangeTokens: exchangeTokens
+        }
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
+
+
+        const responseData = await response.json();
+        if (responseData.status) {
+            return responseData.data.fetched[0];
+        } else {
+            handleAngelOneErrorStatus(responseData);
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+
 module.exports = {
     saveCredsToDB,
     generateLoginUrl,
@@ -776,5 +817,8 @@ module.exports = {
     verifyZerodhaOrderBookforAllUser,
     getCustomerProfile,
     getZerodhaLiveMarketData,
-    getZerodhaLTPData
+    getZerodhaLTPData,
+    zerodhaTradeBookMethod,
+    zerodhaGetLatestPrice,
+    getZerodhaOrderDetails
 }
