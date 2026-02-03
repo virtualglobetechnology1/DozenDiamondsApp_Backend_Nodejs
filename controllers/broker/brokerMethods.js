@@ -85,8 +85,7 @@ const realTradingBroker = async (order) => {
             broker: "AngelOne",
             userId: userId
         }
-        const traTradingService = new TradingService(user);
-
+        const traTradingService = await TradingService.create(user);
         let executedUnits = 0;
         let executedPrice = null;
         let status = "Pending";
@@ -102,9 +101,8 @@ const realTradingBroker = async (order) => {
         } else if (orderDetailsRes.status == "rejected") {
             status = "Rejected";
         }
-        executedPrice = orderDetailsRes.averageprice;
-
-        const tradeBook = await traTradingService.getTradeBook();
+        executedPrice = convertToCurrency(orderDetailsRes.averageprice);
+        const tradeBook = await traTradingService.getTradeBook(orderObject.order_id);
         let orderTradeList = [];
         if (Array.isArray(tradeBook?.data)) {
             orderTradeList = getOrderTradeByOrderId(tradeBook?.data, orderDetailsRes.orderid);
@@ -129,14 +127,30 @@ const realTradingBroker = async (order) => {
             // totalOtherCharges += convertToCurrency(otherCharges);
         }
 
-        const cashGain = calculateParametersFromOrderTradeList(orderTradeList, calculateCashGainUsingTrade);
-        const closedUnits = calculateParametersFromOrderTradeList(orderTradeList, calculateTotalExecutedUnitsUsingTrade);
-        const closedPrice = calculateExecutionPrice(cashGain, closedUnits, orderType);
+        let cashGain = calculateParametersFromOrderTradeList(orderTradeList, calculateCashGainUsingTrade);
+        let closedUnits = calculateParametersFromOrderTradeList(orderTradeList, calculateTotalExecutedUnitsUsingTrade);
+        let closedPrice = calculateExecutionPrice(cashGain, closedUnits, orderType);
+
+        if (orderTradeList.length == 0 || closedPrice == 0 || closedUnits == 0) {
+            closedUnits = executedUnits;
+            closedPrice = executedPrice;
+            cashGain = -executedUnits * executedPrice;
+        }
+
 
         console.log("cashGain, closedUnits, closedPrice, orderTradeList", cashGain, closedUnits, closedPrice, orderTradeList);
 
+        await create_user_activity(
+            `Calculate cashGain, closedUnits, closedPrice for orderId: ${orderObject.order_id} = ${cashGain}, ${closedUnits}, ${closedPrice}.`,
+            userId,
+            orderObject.order_ladder_id || null,
+            {},
+            "Calculate Details",
+            2,
+            null,
+        );
         return {
-            executedUnits : closedUnits,
+            executedUnits: closedUnits,
             executedPrice: closedPrice,
             orderType,
             status,
@@ -216,7 +230,7 @@ const calculateDPChargesForUser = async () => {
             try {
                 const brokerDetails = await dd_broker.findOne({ where: { reg_id: userId }, raw: true });
                 const user = { broker: brokerDetails.broker_name, userId: userId };
-                const tradingService = new TradingService(user);
+                const tradingService = await TradingService.create(user);
 
                 const ticker = position.postn_ticker_id;
                 const exchange = position.postn_exchange;
@@ -291,7 +305,7 @@ const calculateParametersFromOrderTradeList = (orderTradeList, logic) => {
 }
 
 const calculateCashGainUsingTrade = (orderTrade) => {
-    const tradeExecutionPrice = convertToCurrency((orderTrade.fillprice).toFixed(2));
+    const tradeExecutionPrice = convertToCurrency(convertToCurrency((orderTrade.fillprice)).toFixed(2));
     const tradeExecutedUnits = convertToUnits(orderTrade.fillsize);
     const sign = orderTrade.transactiontype === "BUY" ? -1 : 1;
 

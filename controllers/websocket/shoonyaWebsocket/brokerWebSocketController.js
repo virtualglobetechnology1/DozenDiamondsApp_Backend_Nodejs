@@ -280,7 +280,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                             try {
                                 // modify buy order
                                 const user = { broker: "SHOONYA", userId: correspondingBuyOrder.order_user_id };
-                                const tradingService = new TradingService(user);
+                                const tradingService = await TradingService.create(user);
                                 correspondingBuyOrder.order_units = closeUnits;
 
                                 let modifyResponse = {};
@@ -396,7 +396,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                         } else if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) < convertToUnits(ladderOrderSize)) {
                             try {
                                 const user = { broker: "SHOONYA", userId: correspondingSellOrder.order_user_id };
-                                const tradingService = new TradingService(user);
+                                const tradingService = await TradingService.create(user);
                                 correspondingSellOrder.order_units = -closeUnits;
 
                                 let modifyResponse = {};
@@ -491,7 +491,7 @@ const startShoonyaSocketPrice = async(user_id) =>{
     }
 
        const user ={ broker: "SHOONYA" , userId:null}
-       const tradingService = new TradingService(user);
+       const tradingService = await TradingService.create(user);
        await tradingService.restartWebSocket2POINT0(userid,jKeys)
 
     } catch (error) {
@@ -557,7 +557,7 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                 userId: orderObject.order_user_id
             }
 
-            const traTradingService = new TradingService(user);
+            const traTradingService = await TradingService.create(user);
 
             const stock_circuit_range = await dd_stock_price_range.findOne({
                 attributes: ["ticker_id", "upperCircuitPrice", "lowerCircuitPrice", "deleted_stock"],

@@ -6,6 +6,8 @@ const { create_user_activity } = require("../../activity/activityMethods");
 const { convertToUnits, convertToCurrency } = require("../../reuse/conversion");
 const { dd_orders_trades } = require("../../../models/ordersTrades/ordersTradesModel");
 const { generateThreadId } = require("../../calculations/calculations");
+const { dd_broker } = require("../../../models/broker/brokerModel");
+const { USE_REALTIME_WEBSOCKET_FOR_SHOONYA, USE_REALTIME_WEBSOCKET_FOR_SHERKHAN } = require("../../../helpers/constants/brokerContant");
 
 const userSockets = {}; // Object to store WebSocket instances per user
 const userSocketConnecting = {}; // to prevent multiple connections from being made while one is still establishing.
@@ -108,10 +110,34 @@ const processOrders = async (orders, createRealTradingOrder) => {
                 const createdOrder = await createRealTradingOrder(orderObject);
                 if (createdOrder.createOrderList.length > 0 && createdOrder.createOrderList[0].order_id) {
                     await dd_orders.update({ order_status: "CANCELLED_BY_BROKER" }, { where: { order_id: order.order_id } });
-                    await dd_orders_trades.update(
-                        { ot_order_id: createdOrder.createOrderList[0].order_id },
-                        { where: { ot_order_id: order.order_id } }
-                    )
+
+                    const orderTrade = await dd_orders_trades.findOne({
+                        where: { ot_order_id: order.order_id },
+                        raw: true
+                    });
+
+                    try {
+                        if (orderTrade) {
+                            const orderTradeObject = recreateOrderTradeRelationObject(orderTrade);
+                            orderTradeObject.ot_order_id = createdOrder.createOrderList[0].order_id;
+                            await dd_orders_trades.create(orderTradeObject);
+                        }
+                    } catch (error) {
+                        await create_user_activity(
+                            "Error occurred in recreating trades",
+                            order.order_id,
+                            null,
+                            { error: error.message },
+                            "Logging Bugs",
+                            4,
+                            null
+                        );
+
+                        await dd_orders_trades.update(
+                            { ot_order_id: createdOrder.createOrderList[0].order_id },
+                            { where: { ot_order_id: order.order_id } }
+                        );
+                    }
 
                 }
             } catch (error) {
@@ -132,6 +158,29 @@ const processOrders = async (orders, createRealTradingOrder) => {
         throw error;
     }
 };
+
+const recreateOrderTradeRelationObject = (orderTrade) => {
+    const orderTradeObject = {
+        ot_order_type: orderTrade.ot_order_type,
+        ot_order_status: "OPEN",
+        ot_user_id: orderTrade.ot_user_id,
+        ot_position_id: orderTrade.ot_position_id,
+        ot_ladder_id: orderTrade.ot_ladder_id,
+        ot_automated: 1,
+        ot_trade_id: orderTrade.ot_trade_id || null,
+        ot_trade_execution_price: orderTrade.ot_trade_execution_price,
+        ot_trading_mode: orderTrade.ot_trading_mode,
+        ot_trade_units: orderTrade.ot_trade_units,
+        ot_order_units: orderTrade.ot_order_units,
+        ot_trade_order_units: orderTrade.ot_trade_order_units,
+        ot_trade_buy_price: orderTrade.ot_trade_buy_price,
+        ot_order_closed_units: orderTrade.ot_order_closed_units,
+        ot_cash_gain: orderTrade.ot_cash_gain,
+        ot_realized_profit: orderTrade.ot_realized_profit,
+        ot_exchange: orderTrade.ot_exchange,
+    };
+    return orderTradeObject;
+}
 
 const handleAngelOneWebSocketOrderStatusError = (error) => {
     try {
@@ -458,6 +507,28 @@ const handlePlaceGTTOrderResponse = async (responseData, orderObject) => {
     return responseData;
 }
 
+const validateRealTimePriceSocketForRealTrading = async (userId) => {
+    const brokerDetails = await dd_broker.findOne({
+        attributes: ["broker_name"],
+        where: { reg_id: userId },
+        raw: true
+    });
+
+    let flag = false
+    if (brokerDetails) {
+        if (brokerDetails.broker_name == "SHOONYA" && USE_REALTIME_WEBSOCKET_FOR_SHOONYA) {
+            flag = true;
+            return flag;
+        }
+        else if (brokerDetails.broker_name =="SHAREKHAN" && USE_REALTIME_WEBSOCKET_FOR_SHERKHAN) {
+            flag = true;
+            return flag;
+        }
+        
+    }
+    return flag;
+}
+
 module.exports = {
     fetchAllPreviousOrderCancelledByBroker,
     fetchOrderDetailsByBrokerOrderId,
@@ -480,5 +551,6 @@ module.exports = {
     handlePlaceGTTOrderResponse,
     reconnectTimers,         
     reconnectBackoff,
-    HEARTBEAT_INTERVAL
+    HEARTBEAT_INTERVAL,
+    validateRealTimePriceSocketForRealTrading
 }

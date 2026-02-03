@@ -53,7 +53,6 @@ const panchPaisaWebSocketOrderStatus = async (user_id) => {
     }
 };
 
-panchPaisaWebSocketOrderStatus(8261)
 
 
 async function handlePanchPaisaOrderStatus(orderStatus, response, user_id) {
@@ -178,7 +177,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                             try {
                                 // modify buy order
                                 const user = { broker: "AngelOne", userId: correspondingBuyOrder.order_user_id };
-                                const tradingService = new TradingService(user);
+                                const tradingService = await TradingService.create(user);
                                 correspondingBuyOrder.order_units = executedUnits;
 
                                 let modifyResponse = {};
@@ -294,7 +293,7 @@ const handlePartialFilledOrder = async (orderObject, ladderDetails, response, us
                         } else if (Math.abs(convertToUnits(correspondingSellOrder.order_units)) < convertToUnits(ladderOrderSize)) {
                             try {
                                 const user = { broker: "AngelOne", userId: correspondingSellOrder.order_user_id };
-                                const tradingService = new TradingService(user);
+                                const tradingService = await TradingService.create(user);
                                 correspondingSellOrder.order_units = -executedUnits;
 
                                 let modifyResponse = {};
@@ -403,7 +402,7 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
                 userId: orderObject.order_user_id
             }
 
-            const traTradingService = new TradingService(user);
+            const traTradingService = await TradingService.create(user);
 
             const stock_circuit_range = await dd_stock_price_range.findOne({
                 attributes: ["ticker_id", "upperCircuitPrice", "lowerCircuitPrice", "deleted_stock"],
@@ -493,7 +492,7 @@ async function handleRejectedOrderDueToCircuitLimit(orderObject, response, match
 const startPanchPaisaSocketPrice = async() =>{
     try{
        const user = { broker: "5Paisa", userId: null };
-       const tradingService = new TradingService(user);
+       const tradingService = await TradingService.create(user);
        await tradingService.restartWebSocket2POINT0();
     }catch(error){
         console.log("Error in startPanchanPaisa", error);

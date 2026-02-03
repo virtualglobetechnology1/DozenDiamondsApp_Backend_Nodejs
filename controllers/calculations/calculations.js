@@ -533,7 +533,6 @@ const calculateAddCashToLadderValues = (ca, p, ladder, executionPrice) => {
   const s = convertToCurrency(ladder.lad_step_size);
   const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
   const q = convertToUnits(ladder.lad_current_quantity);
-  const i = convertToUnits(ladder.lad_initial_buy_quantity);
   const x = (ca / p) * (2 * t - 2 * p) / (2 * t - p);
   const newX = Math.floor(x);
   const r = d / s;
@@ -573,7 +572,6 @@ const calculateWithdrawCashFromLadderValues = (ca, p, ladder, executionPrice) =>
   const s = convertToCurrency(ladder.lad_step_size);
   const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
   const q = convertToUnits(ladder.lad_current_quantity);
-  const i = convertToUnits(ladder.lad_initial_buy_quantity);
   p = convertToCurrency(p);
   const x = (ca / p) * (2 * t - 2 * p) / (2 * t - p);
   const newX = Math.floor(x);
@@ -649,8 +647,8 @@ const calculateModifyTargetLadderValues = (mt, p, ladder) => {
     newTargetPrice: mt,
     newInitialBuyPrice: P01,
     newFutureStockToBuy: fstb,
-    newNumberOfStepsAbove: newNb,
-    newNumberOfStepsBelow: na,
+    newNumberOfStepsAbove: na,
+    newNumberOfStepsBelow: newNb,
     k: k
   }
 }
@@ -658,6 +656,33 @@ const calculateModifyTargetLadderValues = (mt, p, ladder) => {
 const generateThreadId = () => {
   const threadId = Date.now() + "-" + Math.floor(Math.random() * 1e6);
   return threadId;
+}
+
+const calculateParametersFromOrderTradeList = (orderTradeList, logic) => {
+  let totalValue = 0;
+  for (const orderTrade of orderTradeList) {
+    totalValue += logic(orderTrade);
+  }
+  return totalValue;
+}
+
+const calculateCashGainUsingTrade = (orderTrade) => {
+  const tradeExecutionPrice = convertToCurrency(convertToCurrency((orderTrade.fillprice)).toFixed(2));
+  const tradeExecutedUnits = convertToUnits(orderTrade.fillsize);
+  const sign = orderTrade.transactiontype === "BUY" ? -1 : 1;
+
+  const tradeValue = sign * tradeExecutionPrice * tradeExecutedUnits;
+  return convertToCurrency(tradeValue.toFixed(2)); // ✅ 6994.80
+
+}
+
+const calculateTotalExecutedUnitsUsingTrade = (orderTrade) => {
+  const sign = orderTrade.transactiontype === "BUY" ? 1 : -1;
+  return sign * convertToUnits(orderTrade.fillsize);
+}
+
+const calculateExecutionPrice = (cashGain, closedUnits, type) => {
+  return convertToCurrency((- cashGain / closedUnits).toFixed(5));
 }
 
 
@@ -677,5 +702,9 @@ module.exports = {
   calculateAddCashToLadderValues,
   calculateModifyTargetLadderValues,
   calculateWithdrawCashFromLadderValues,
-  generateThreadId
+  generateThreadId,
+  calculateParametersFromOrderTradeList,
+  calculateCashGainUsingTrade,
+  calculateTotalExecutedUnitsUsingTrade,
+  calculateExecutionPrice
 };

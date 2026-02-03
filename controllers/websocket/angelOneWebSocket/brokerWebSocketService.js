@@ -1,8 +1,8 @@
 const TradingService = require('../../../broker/tradingService');
 const { InternalServerError } = require('../../errorhandler/responseHandler');
-const { dd_orders } = require('../../../models/order/orderModel');
+const { dd_orders, dd_premarket_orders } = require('../../../models/order/orderModel');
 const { verifyOrderBookOfUser, cancelOrderAndOrderTradesFromDb } = require('../../brokerApis/angelOneApis/angelOneMethods');
-const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder, adjustOrderPrice } = require('./brokerWebSocketMethods');
+const { fetchOrderDetailsByBrokerOrderId, userSockets, handleAngelOneErrorStatus, fetchGttOpenOrderListByTickerIds, gttToLimitOrder, adjustOrderPrice, validateRealTimePriceSocketForRealTrading } = require('./brokerWebSocketMethods');
 const { convertToCurrency, convertToUnits } = require('../../reuse/conversion');
 const { updateCountFieldsInAccountTbl } = require('../../account/accountMethods');
 const { dd_stock_price_range } = require('../../../models/stock/stockPriceRangeModel');
@@ -15,17 +15,25 @@ const { dd_ladders_implementation } = require('../../../models/ladder/ladderMode
 const { checkWithPriceForReduceOrder } = require('../../order/reduceOrderExtremeFluctuation');
 const { dd_orders_trades } = require('../../../models/ordersTrades/ordersTradesModel');
 const { create_user_activity } = require('../../activity/activityMethods');
-const { sendOrderNotification } = require('./brokerWebSocketController');
+const { addOrderInRedisOrderBook, removeOrderFromRedisOrderBook } = require('../../order/orderBookRedis');
+const { dd_registrations } = require('../../../util/associations');
+const { validatePremarketTime } = require('../../../helpers/validators');
 let webSocket2POINT0 = null; // to prevent multiple connections from being made while one is still establishing.
 let processingWebSocket2POINT0Interval = null;
 
-
-//  
-
-
-
 const createRealTradingOrder = async (orderObject, options = {}) => {
     try {
+        const isPremarketTime = validatePremarketTime();
+
+        if (isPremarketTime) {
+            await handlePremarketOrder(orderObject, options);
+            return {
+                status: true,
+                duplicateOrderList: [],
+                createOrderList: [],
+            };
+        }
+
         let isInitialBuy = false;
         if (options.isInitialBuy && options.isInitialBuy == true) {
             isInitialBuy = options.isInitialBuy;
@@ -42,7 +50,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
         });
 
         const user = { broker: "AngelOne", userId: orderObject.order_user_id }
-        const traTradingService = new TradingService(user);
+        const traTradingService = await TradingService.create(user);
         if (isDuplicateOrder != null && options.GTT_ORDER) {
             duplicateOrderList.push(orderObject);
         } else {
@@ -51,8 +59,9 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
            
 
             await traTradingService.webSocketOrderStatus(orderObject.order_user_id); //angel one sovket 
-          
-            const message = await verifyOrderBookOfUser(orderObject.order_user_id);
+            if(false){
+                const message = await verifyOrderBookOfUser(orderObject.order_user_id);
+            }
         
             // before creating new order clear timeOut if there is any close socket connection exist
             if (userSockets[orderObject.order_user_id]?.closeSocketTimeout) {
@@ -74,32 +83,56 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
                 if (placeOrderDetails.status == "open" || placeOrderDetails.status == "complete") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
+
+                    const isValid = await validateRealTimePriceSocketForRealTrading(orderObject.order_user_id);
+                    if (isValid) {
+                        await addOrderInRedisOrderBook(
+                            orderObject.order_stock_name,
+                            orderObject.order_exchange,
+                            orderObject.order_open_price,
+                            orderObject.order_id,
+                            orderObject.order_type,
+                            orderObject.order_user_id
+                        );
+                    }
+
                     createOrderList.push(orderDetails);
+                    const { sendOrderNotification } = require('./brokerWebSocketController');
                     await sendOrderNotification(orderObject, orderObject.order_user_id, "Order Created");
+                    if (isInitialBuy == true) {
+                        console.log("Adding order to queue for processing...");
+                        // await orderQueue.add(orderObject, { delay: 120000 });
+                        await orderQueue.add(orderObject, {
+                            delay: 1000 * 60 * FOMO_TIME_IN_MINUTES, // 5 min
+                            removeOnComplete: true,
+                        }); // 5 min delay
+                    }
                 } else if (placeOrderDetails.status == "rejected") {
                     const orderDetails = await fetchOrderDetailsByBrokerOrderId(response.data.orderid);
                     orderObject.order_id = orderDetails.order_id;
                     // If reason is ckt limit
-                    if (placeOrderDetails.text.includes("circuit limit")) {
+                    if (placeOrderDetails?.text?.includes("circuit limit")) {
                         createOrderList.push(orderDetails);
                     } else {
                         await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { order_id: orderDetails.order_id } });
+                        await sendOrderFailureMail(orderObject);
                         throw new InternalServerError("Order rejected by AngelOne", 422, placeOrderDetails.text);
                     }
                 }
+                else {
+                    if (response?.data?.uniqueorderid) {
+                        await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { broker_uid: response.data.uniqueorderid } });
+                    }
+                    await sendOrderFailureMail(orderObject);
+                }
             } else {
+                if (response?.data?.uniqueorderid) {
+                    await dd_orders.update({ order_status: "REJECTED_BY_BROKER" }, { where: { broker_uid: response.data.uniqueorderid } });
+                }
+                await sendOrderFailureMail(orderObject);
                 console.log("Error in createRealTradingOrder_____", response);
                 handleAngelOneErrorStatus(response);
                 // throw new InternalServerError(response.message, response.errorcode);
-            }
-
-            if (isInitialBuy == true) {
-                console.log("Adding order to queue for processing...");
-                // await orderQueue.add(orderObject, { delay: 120000 });
-                await orderQueue.add(orderObject, {
-                    delay: 1000 * 60 * FOMO_TIME_IN_MINUTES, // 5 min
-                    removeOnComplete: true,
-                }); // 5 min delay
             }
 
             await updateCountFieldsInAccountTbl(
@@ -120,7 +153,38 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
     }
 };
 
+const handlePremarketOrder = async (orderObject, options) => {
+    orderObject.options = options;
+    const premarketOrderObject = { orderInfo: orderObject }
+    await dd_premarket_orders.create(premarketOrderObject);
+}
 
+const sendOrderFailureMail = async (orderObject) => {
+    try {
+        const { sendOrderCreationFailedEmail } = require('../../brokerApis/angelOneApis/angelOneApiFailureEmail');
+        const userDetails = await dd_registrations.findByPk(orderObject.order_user_id, { raw: true })
+        await sendOrderCreationFailedEmail({
+            userId: orderObject.order_user_id,
+            userName: userDetails.reg_username,
+            ladderId: orderObject.order_ladder_id,
+            stockName: orderObject.order_stock_name,
+            exchange: orderObject.order_exchange,
+            orderType: orderObject.order_type,
+            time: new Date(),
+        });
+    } catch (error) {
+        await create_user_activity(
+            `Error occurred while sending email for sendOrderFailureMail: ${orderObject.order_user_id}`,
+            orderObject.order_user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
+        console.log("Error in sending email messages for sendOrderFailureMail");
+    }
+}
 
 const startAngelOneSmartAPIWebsocketStreaming2POINT0 = async (jwtToken, feedToken, bseSecurityCodeList, nseSecurityCodeList) => {
     try {
@@ -394,7 +458,7 @@ const checkToConvertGttOrderToLimitOrder = async (tickerIds) => {
                         if (orderToCancel) {
                             convertedGttOrderTickerIds.add(orderToCancel.order_ticker_id);
                             const user = { broker: "AngelOne", userId: orderToCancel.order_user_id }
-                            const traTradingService = new TradingService(user);
+                            const traTradingService = await TradingService.create(user);
                             const cancelGttOrderResponse = await traTradingService.cancelGttOrder(orderToCancel);
                             if (cancelGttOrderResponse.status == true) {
                                 await dd_orders_trades.update(
@@ -459,7 +523,7 @@ const reduceOrderExtremeOrderNotExecuted = async (orderObject) => {
 
         let price = null;
         const user = { broker: "AngelOne", userId: orderDetails.order_user_id }
-        const tradingService = new TradingService(user);
+        const tradingService = await TradingService.create(user);
         const ltp_data = await tradingService.getLatestPrice(orderDetails.order_ticker_id);
         price = ltp_data.ltp;
 
@@ -635,7 +699,7 @@ const cancelRealOrder = async (orderToCancel) => {
                 broker: "AngelOne",
                 userId: orderToCancel.order_user_id,
             };
-            const traTradingService = new TradingService(user);
+            const traTradingService = await TradingService.create(user);
             const orderStatusResponse = await traTradingService.getOrderDetails(
                 orderToCancel
             );
@@ -663,6 +727,11 @@ const cancelRealOrder = async (orderToCancel) => {
                         await cancelOrderAndOrderTradesFromDb(orderToCancel.order_id);
                     }
                 }
+            }
+
+            const isValidated = await validateRealTimePriceSocketForRealTrading(orderToCancel.order_user_id)
+            if (isValidated) {
+                await removeOrderFromRedisOrderBook(orderToCancel.order_id);
             }
         } else {
             if (orderToCancel.order_id) {

@@ -145,6 +145,8 @@ const { shoonyaWebsocketOrderStatus } = require("./controllers/websocket/shoonya
 const BrokerFactory = require("./broker/brokerFactory");
 const { razorpayWebhook } = require("./controllers/subscription/subscription");
 const { startEnqueuer } = require("./services/reminder/reminderEnqueuer");
+const { startWebinarOtpCron } = require("./helpers/cronJobs/webinarOtpCron");
+const zerodhaRouter = require("./routes/v1/zerodhaRoutes");
 
 
 function validateWebhookSignature(payload, signature, secret) {
@@ -278,6 +280,8 @@ app.use("/", (req, res, next) => {
   console.log("Request URL:", req.url);
   next();
 });
+
+app.use("/", zerodhaRouter);
 app.use("/api/v1", router);
 
 app.use("/user", userRoute);
@@ -495,6 +499,7 @@ notificationQueue.process(async (job) => {
 //     console.error("here is the error", error);
 //   }
 // });
+require("./services/queue/queueProcess");
 
 orderQueue.process(async (job) => {
   try {
@@ -575,6 +580,7 @@ app.get("/", function (req, res) {
 });
 //shoonyaWebsocketOrderStatus(8260)
 cronJobs();
+startWebinarOtpCron()
 // initializeFunctionsForRealTradingWhenServerRestart();
 initializeSocketsForOpenOrdersAndPriceForCircuitLimit();
 cronSchedulerToUpdatePreviousClosePriceOfTicker();

@@ -9,7 +9,7 @@ const { BadRequestError, errorResponse, InternalServerError, NotFoundError, Auth
 const { convertToCurrency, convertToUnits } = require("../../reuse/conversion");
 const { getLtpStockListByTokenSymbolsAngelOne } = require("../brokesltpMethods");
 
-const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_MODIFY_ORDER_URL, ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_TRADE_BOOK_URL, ANGEL_ONE_BROKERAGE_CALCULATOR } = require("./angelOneApiConstant");
+const { ANGEL_ONE_PLACE_ORDER_URL, ANGEL_ONE_COOKIE, ANGEL_ONE_INDIVIDUAL_ORDER_STATUS_URL, ANGEL_ONE_CANCEL_ORDER_URL, ANGEL_ONE_FUNDS_AND_MARGINS_URL, ANGEL_ONE_CREATE_RULE_URL, ANGEL_ONE_CANCEL_RULE_URL, ANGEL_ONE_ORDER_BOOK_URL, ANGEL_ONE_RULE_DETAILS_URL, ANGEL_ONE_RULE_MODIFY_URL, ANGEL_ONE_LTP_DATA_URL, ANGEL_ONE_LIVE_MARKET_DATA_URL, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL, ANGEL_ONE_MODIFY_ORDER_URL, ANGEL_ONE_CUSTOMER_LOGIN_URL, ANGEL_ONE_TRADE_BOOK_URL, ANGEL_ONE_BROKERAGE_CALCULATOR, ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL } = require("./angelOneApiConstant");
 const { Op, Sequelize } = require("sequelize");
 const { TOTP } = require("totp-generator");
 const moment = require("moment");
@@ -18,6 +18,8 @@ const { angel_one_raw_orderbook } = require("../../../models/AngelOneOrderBook/a
 const { angel_one_raw_trade_book } = require("../../../models/AngelOneOrderBook/angelOneRawTradeBook");
 const angel_one_user_rms_limit = require("../../../models/AngelOneOrderBook/angelOneRMSLimit");
 const { sendAngelAutoLoginFailedEmail } = require("./angelOneApiFailureEmail");
+const { create_user_activity } = require("../../activity/activityMethods");
+const fs = require("fs");
 
 const ANGEL_ONE_HEADER = (token, apiKey) => {
     if (!token) {
@@ -770,7 +772,7 @@ const getAngelOneLiveMarketData = async (req_body, user_id) => {
         if (responseData.status) {
             return responseData.data.fetched[0];
         } else {
-            await handleAngelOneErrorStatus(responseData);
+            handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -821,7 +823,7 @@ const angelOneOrderBookMethod = async (userId) => {
         if (responseData?.status == true) {
             return responseData;
         } else {
-            await handleAngelOneErrorStatus(responseData);
+            handleAngelOneErrorStatus(responseData);
         }
     } catch (error) {
         throw error;
@@ -1040,42 +1042,72 @@ const handleCancelOrdersByBroker = async (orderObject) => {
 
 const verifyOrderCancelledByBroker = async () => {
     try {
+        const TradingService = require("../../../broker/tradingService");
         console.log("In verifyOrderBookOfAllUser");
         const userIds = await getUserIdsWithOpenOrders();
 
         console.log("userIds__", userIds)
 
-        if (userIds.length > 0) {
-            for (const user_id of userIds) {
-                try {
-                    const openOrderList = await fetchUserNormalOpenOrder(user_id, "REAL");
-                    console.log("openOrderList__", openOrderList)
-                    if (openOrderList.length > 0) {
-                        const order_book_details = await angelOneOrderBookMethod(user_id);
-                        const order_book_details_set = new Set();
-                        if (order_book_details.data) {
-                            order_book_details.data.forEach((order_book) => {
-                                if (order_book.status == "cancelled" || order_book.orderstatus == "cancelled") {
-                                    order_book_details_set.add(order_book.uniqueorderid);
-                                }
-                            })
+        for (const user_id of userIds) {
+            try {
+                const openOrderList = await fetchUserNormalOpenOrder(user_id, "REAL");
+                console.log("openOrderList__", openOrderList)
+                if (openOrderList.length > 0) {
+                    const user = { broker: "AngelOne", userId: user_id }
+                    const traTradingService = await TradingService.create(user);
+                    const orderBook = await traTradingService.getOrderBook(user_id);
+                    if (!orderBook?.data || !Array.isArray(orderBook.data)) {
+                        await create_user_activity(
+                            `${orderBook}`,
+                            user_id,
+                            null,
+                            {},
+                            "Calculate Details",
+                            2,
+                            null,
+                            "res"
+                        );
+                        continue;
+                    }
+
+                    const cancelledSet = new Set();
+                    const executedSet = new Set();
+
+                    for (const ob of orderBook.data) {
+                        const status = ob.status || ob.orderstatus;
+
+                        if (status === "cancelled") {
+                            cancelledSet.add(ob.uniqueorderid);
                         }
 
-                        if (order_book_details_set.size > 0) {
-                            for (const order of openOrderList) {
-                                // check open order is cancelled by broker
-                                if (order_book_details_set.has(order.broker_uid)) {
-                                    await handleCancelOrdersByBroker(order);
-                                } else {
-                                    await handleCancelOrdersByBroker(order);
-                                }
-                            }
+                        if (status === "complete") {
+                            executedSet.add(ob.uniqueorderid);
                         }
                     }
-                } catch (error) {
-                    console.log("error in verifyOrderCancelledByBroker", error)
-                }
 
+                    for (const order of openOrderList) {
+                        if (cancelledSet.has(order.broker_uid)) {
+                            await handleCancelOrdersByBroker(order);
+                        }
+                    }
+
+                    for (const order of openOrderList) {
+                        if (executedSet.has(order.broker_uid)) {
+                            await handleExecutionOrderForGoingToCancelOrder(order);
+                        }
+                    }
+                }
+            } catch (error) {
+                await create_user_activity(
+                    `Error occurred while cancel order at 6:00 pm : ${user_id}`,
+                    user_id,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
+                console.log("error in verifyOrderCancelledByBroker", error)
             }
         }
 
@@ -1083,6 +1115,49 @@ const verifyOrderCancelledByBroker = async () => {
         console.log("error in verifyOrderCancelledByBroker", error);
     }
 }
+
+const handleExecutionOrderForGoingToCancelOrder = async (order) => {
+    try {
+        const { executeOrderForRealTrading } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
+        const ladderDetails = await dd_ladders_implementation.findByPk(order.order_ladder_id, { raw: true })
+        const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
+        await handleCorrespondingOrderCancelStateForExecutedOrder(order);
+        await executeOrderForRealTrading(order, isInitialBuyExecuted, "", order.order_user_id, order.order_trading_mode);
+    } catch (error) {
+        await create_user_activity(
+            `Error occurred while executing order at 6:00 pm : ${order.order_user_id}`,
+            order.order_user_id,
+            null,
+            { error: error.message },
+            "Logging Bugs",
+            4,
+            null
+        );
+    }
+
+}
+
+const handleCorrespondingOrderCancelStateForExecutedOrder = async (order) => {
+    const correspondingOrder = await dd_orders.findOne({
+        where: {
+            previous_ladder_order_id: order?.previous_ladder_order_id || null,
+            order_ladder_id: order.order_ladder_id,
+            order_id: { [Op.ne]: order.order_id },
+            order_type: order.order_type == "BUY" ? "SELL" : "BUY",
+            order_status: "CANCELED",
+            isDeletedOrders: false,
+        },
+        raw: true
+    });
+
+    if (correspondingOrder?.order_cancelled_by_broker == "YES") {
+        await dd_orders.update(
+            { order_status: "CANCELED", order_cancelled_by_broker: "NO", },
+            { where: { order_id: correspondingOrder.order_id } }
+        );
+    }
+}
+
 
 const getAngelOneLTPData = async (requestData, userId) => {
     try {
@@ -1164,7 +1239,7 @@ const angelOneFundsAndMargins = async (userId) => {
         if (data?.status) {
             return data.data;
         } else {
-            await handleAngelOneErrorStatus(data);
+            handleAngelOneErrorStatus(data);
         }
 
     } catch (error) {
@@ -1204,12 +1279,43 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (userId) => {
         if (data?.status === true) {
             return data.data;
         } else {
-            await handleAngelOneErrorStatus(data);
+            handleAngelOneErrorStatus(data);
         }
     } catch (error) {
         throw error;
     }
 };
+
+const getAngelOneCustomerPortfolioGetHoldings = async (userId) => {
+    try {
+        const accessToken = await dd_broker.findOne({
+            where: { reg_id: userId, broker_name: "AngelOne" },
+            raw: true,
+        });
+
+        const token = accessToken?.broker_other_details?.jwtToken;
+        const apiKey = accessToken?.broker_api_credentials?.api_key;
+        const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL;
+        const headers = ANGEL_ONE_HEADER(token, apiKey);
+        const response = await fetch(url, {
+            method: "GET",
+            headers: headers,
+        });
+
+        const data = await response.json();
+        console.log("data", data);
+
+        if (data?.status === true) {
+            return data;
+        } else {
+            handleAngelOneErrorStatus(data);
+        }
+    } catch (err) {
+        console.log(err);
+        throw err;
+    }
+};
+
 const returnUTCtime = (dateString) => {
     const [hours, minutes, seconds] = dateString.split(':').map(Number);
 
@@ -1396,6 +1502,39 @@ const checkAngelOneLoginForUsers = async () => {
                     });
                     const data = await response.json();
                     if (data?.status == true) {
+                        const updatedBrokerDetail = await dd_broker.update(
+                            {
+                                broker_api_credentials: {
+                                    qr_key: qr_key,
+                                    client_code: client_code,
+                                    password: password,
+                                    totp: totp,
+                                    api_key: apiKey,
+                                },
+                                broker_other_details: {
+                                    jwtToken: data?.data?.jwtToken,
+                                    refreshToken: data?.data?.refreshToken,
+                                    feedToken: data?.data?.feedToken,
+                                },
+                                broker_warning_status: "ACTIVE"
+                            },
+                            {
+                                where: { reg_id: userId, broker_name: "AngelOne" },
+                            }
+                        );
+                        const { angelOneWebsocketOrderStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketController");
+                        await angelOneWebsocketOrderStatus(userId);
+
+                        await create_user_activity(
+                            `Angelone autologin  successful for user: ${userId}`,
+                            userId,
+                            null,
+                            {},
+                            "Login",
+                            1,
+                            null,
+                            "res"
+                        );
                         break;
                     }
                     if (count == 2) {
@@ -1408,26 +1547,7 @@ const checkAngelOneLoginForUsers = async () => {
                     }
                     count++;
                 }
-                const updatedBrokerDetail = await dd_broker.update(
-                    {
-                        broker_api_credentials: {
-                            qr_key: qr_key,
-                            client_code: client_code,
-                            password: password,
-                            totp: totp,
-                            api_key: apiKey,
-                        },
-                        broker_other_details: {
-                            jwtToken: data?.data?.jwtToken,
-                            refreshToken: data?.data?.refreshToken,
-                            feedToken: data?.data?.feedToken,
-                        },
-                        broker_warning_status: "ACTIVE"
-                    },
-                    {
-                        where: { reg_id: userId, broker_name: "AngelOne" },
-                    }
-                );
+
             }
             catch (err) {
                 console.log("Error in checkAngelOneLoginForUsers inner", err)
@@ -1538,6 +1658,23 @@ const angelOneTradeBookMethod = async (userId) => {
     }
 }
 
+const getAngelOneSmartApiToken = async () => {
+    let jwtToken = process.env.JWT_TOKEN;
+    jwtToken = fs.readFileSync("smart-api-token.txt", "utf-8");
+    console.log("jwtToken",jwtToken);
+    
+    const apiKey = process.env.API_KEY;
+    const headers = ANGEL_ONE_HEADER(jwtToken, process.env.API_KEY);
+
+    const tokenDetails = {
+        token: "jwtToken",
+        apiKey: apiKey,
+        angelOneHeader: headers
+    }
+    
+    return tokenDetails
+}
+
 module.exports = {
     fillDataInAngelOneUserRMSLimit,
     fillDataInAngelOneRawTradeBookTable,
@@ -1568,5 +1705,7 @@ module.exports = {
     checkAngelOneLoginForUsers,
     fillDataInAngelOneRawOrderBookTable,
     angelOneBrokerageCalculatorMethod,
-    angelOneTradeBookMethod
+    angelOneTradeBookMethod,
+    getAngelOneSmartApiToken,
+    getAngelOneCustomerPortfolioGetHoldings
 }

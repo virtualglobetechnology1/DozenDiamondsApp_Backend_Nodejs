@@ -2,6 +2,7 @@ require("dotenv").config();
 const { where } = require("sequelize");
 const { dd_orders } = require("../../models/order/orderModel.js");
 const { redisOptions } = require("../../util/redisConfig.js");
+const { create_user_activity } = require("../activity/activityMethods.js");
 const { Redis } = require("ioredis");
 const redis = new Redis(redisOptions);
 
@@ -12,7 +13,8 @@ const addOrderInRedisOrderBook = async (
   exchange,
   price,
   orderId,
-  orderType
+  orderType,
+  orderUserId
 ) => {
   try {
     const upperCaseOrderType = orderType.toUpperCase();
@@ -27,6 +29,19 @@ const addOrderInRedisOrderBook = async (
     console.log("Result of the adding order in orderBook: ", redisOutput);
   } catch (error) {
     console.error("here is the adding of th orders in redis error: ", error);
+    try {
+      await create_user_activity(
+        `Redis Order Book Add Failed: ${orderUserId}`,
+        orderUserId,
+        null,
+        { error: error.message },
+        "Logging Bugs",
+        4,
+        null
+      );
+    } catch (error) {
+      console.log("error");
+    }
     throw error;
   }
 };
@@ -55,7 +70,7 @@ const removeOrderFromRedisOrderBook = async (orderId) => {
 
 const isOrderAlreadyExistInRedis = async (orderType, stockName, exchange, orderId) => {
   const upperCaseOrderType = orderType.toUpperCase();
-  const orderKey = `${"orderBook"}:${stockName}:${exchange}:${upperCaseOrderType}`;
+  const orderKey = `${"orderbook"}:${stockName}:${exchange}:${upperCaseOrderType}`;
   const isExist = await redis.zrank(orderKey, orderId);
   if (isExist !== null) {
     return true;

@@ -1,6 +1,6 @@
 const node_cron = require("node-cron");
-const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
-const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers,fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable, fillDataInAngelOneUserRMSLimit } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
+const { recreateRealTradingOrder, verifyRangeOfStock, handleAmoOrderIdConversionToRegularOrderId, executeOrderReconciliation, cancelOpenOrderWhichIsNotPlacedByKoshApp, validateUserCsdl_nsdl, recreateInitialOrderWhichIsNotCreatedInOrderCreationTime, recreatePremarketOrder } = require("../../../controllers/websocket/angelOneWebSocket/brokerWebSocketController");
+const { verifyOrderBookOfAllUser, verifyOrderCancelledByBroker, checkAngelOneLoginForUsers, fillDataInAngelOneRawOrderBookTable, fillDataInAngelOneRawTradeBookTable, fillDataInAngelOneUserRMSLimit } = require("../../../controllers/brokerApis/angelOneApis/angelOneMethods");
 const { angelOneBrokerageCalculator } = require("../../../controllers/brokerApis/angelOneApis/angelOneApiController");
 
 
@@ -70,7 +70,7 @@ module.exports = {
       node_cron.schedule(
         "*/15 * * * *",  // Runs every 15 minutes
         async () => {
-          await cancelOpenOrderWhichIsNotPlacedByKoshApp();
+          // await cancelOpenOrderWhichIsNotPlacedByKoshApp();
           await verifyOrderBookOfAllUser();
         },
       );
@@ -85,6 +85,18 @@ module.exports = {
 
       node_cron.schedule(
         "00 18 * * *",  // Runs every day at 6:00 PM IST
+        async () => { await verifyOrderCancelledByBroker(); },
+        { timezone: "Asia/Kolkata" }
+      );
+
+      node_cron.schedule(
+        "00 20 * * *",  // Runs every day at 8:00 PM IST
+        async () => { await verifyOrderCancelledByBroker(); },
+        { timezone: "Asia/Kolkata" }
+      );
+
+      node_cron.schedule(
+        "00 21 * * *",  // Runs every day at 8:00 PM IST
         async () => { await verifyOrderCancelledByBroker(); },
         { timezone: "Asia/Kolkata" }
       );
@@ -113,6 +125,48 @@ module.exports = {
       console.log("err in cronSchedulerToVerifyRangeOfStock", err);
     }
   },
+
+  cronScheduleToVerifyCsdlNsdl: async () => {
+    try {
+      console.log("In cronScheduleToVerifyCsdlNsdl scheduler");
+
+      node_cron.schedule(
+        "00 11 * * *",  // Runs every day at 11:00 PM IST
+        async () => { await validateUserCsdl_nsdl(); },
+        { timezone: "Asia/Kolkata" }
+      );
+    } catch (err) {
+      console.log("err in cronScheduleToVerifyCsdlNsdl", err);
+    }
+  },
+
+  cronScheduleToRecreatedNotCreatedInitialOrder: async () => {
+    try {
+      console.log("In cronScheduleToRecreatedNotCreatedInitialOrder scheduler");
+
+      node_cron.schedule(
+        "15 18 * * *",  // Runs every day at 6:15 PM IST
+        async () => { await recreateInitialOrderWhichIsNotCreatedInOrderCreationTime(); },
+        { timezone: "Asia/Kolkata" }
+      );
+    } catch (err) {
+      console.log("err in cronScheduleToRecreatedNotCreatedInitialOrder", err);
+    }
+  },
+  cronScheduleToRecreatePremarketOrder: async () => {
+    try {
+      console.log("In cronScheduleToRecreatePremarketOrder scheduler");
+
+      node_cron.schedule(
+        "16 9 * * *",  // Runs every day at 9:16 PM IST
+        async () => { await recreatePremarketOrder(); },
+        { timezone: "Asia/Kolkata" }
+      );
+    } catch (err) {
+      console.log("err in cronScheduleToRecreatePremarketOrder", err);
+    }
+  },
+  
 };
 
 

@@ -1,4 +1,7 @@
-const BASE_URL = "http://rama.kambala.co.in:6002/NorenWClient";
+//const BASE_URL = "https://apitest.kambala.co.in/NorenWClientTP/";
+// const BASE_URL = "http://rama.kambala.co.in:6002/NorenWClient/";
+
+const BASE_URL = "https://profitmax.profitmart.in/NorenWClientTP";
 
 const PROFITMART_LOGIN_API = `${BASE_URL}/QuickAuth`;
 
@@ -45,3 +48,6 @@ module.exports = {
     PROFITMART_SUB_LIMITS_API,
     PROFITMART_MAX_PAYOUT_API
 };
+
+
+

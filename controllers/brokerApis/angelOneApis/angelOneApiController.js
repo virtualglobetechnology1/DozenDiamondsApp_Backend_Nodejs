@@ -61,6 +61,7 @@ const { head } = require("../../../routes/v1/positionRoutes");
 const { angel_one_raw_orderbook } = require("../../../models/AngelOneOrderBook/angelOneRawOrderBook");
 const { Op } = require("sequelize");
 const angel_one_brokerage_summary = require("../../../models/AngelOneOrderBook/angelOneBrokerageSummary");
+const { create_user_activity } = require("../../activity/activityMethods");
 
 const angelOneCustomerLogin = async (req, res, next) => {
   try {
@@ -216,6 +217,15 @@ const angelOneCustomerLogin = async (req, res, next) => {
           });
         }
       }
+      await create_user_activity(
+        `Login successful for user: ${userId}`,
+        userId,
+        {},
+        'Login',
+        1,
+        null,
+        "res"
+      );
       await angelOneWebsocketOrderStatus(userId);
       return successResponse(res, 200, "Success", { broker_name: "AngelOne" });
     } else {
@@ -389,29 +399,48 @@ const angelOneCustomerProfile = async (req, res) => {
   try {
     const userId = req.params.id;
     const accessToken = await dd_broker.findOne({
-      where: { reg_id: userId, broker_name: "AngelOne" },
+      where: { reg_id: userId },
       raw: true,
     });
-    const token = accessToken?.broker_other_details?.jwtToken;
-    const apiKey = accessToken?.broker_api_credentials?.api_key;
-    const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
-    const headers = ANGEL_ONE_HEADER(token, apiKey);
+    if (accessToken.broker_name == "AngelOne") {
+      const token = accessToken?.broker_other_details?.jwtToken;
+      const apiKey = accessToken?.broker_api_credentials?.api_key;
+      const url = ANGEL_ONE_CUSTOMER_PROFILE_URL;
+      const headers = ANGEL_ONE_HEADER(token, apiKey);
 
-    const response = await fetch(url, {
-      method: "GET",
-      headers: headers,
-    });
-    const data = await response.json();
-    console.log("data1422", data);
-    if (data?.message == "SUCCESS") {
-      data.data.lastlogintime = moment(accessToken?.updated_at)
-        .tz("Asia/Kolkata")
-        .format("DD/MM/YYYY, hh:mm:ss A");
-      data.data.broker = "Angel One";
-      return res.status(200).send({ data: data });
-    } else {
-      return errorResponse(res, 400, data?.message, data?.status);
+      const response = await fetch(url, {
+        method: "GET",
+        headers: headers,
+      });
+      const data = await response.json();
+      console.log("data1422", data);
+      if (data?.message == "SUCCESS") {
+        data.data.lastlogintime = moment(accessToken?.updated_at)
+          .tz("Asia/Kolkata")
+          .format("DD/MM/YYYY, hh:mm:ss A");
+        data.data.broker = "Angel One";
+        return res.status(200).send({ data: data });
+      } else {
+        return errorResponse(res, 400, data?.message, data?.status);
+      }
     }
+    else {
+      const TradingService = require("../../../broker/tradingService");
+      const user = {
+        broker: accessToken?.broker_name,
+        userId: userId
+      }
+      const traTradingService = await TradingService.create(user);
+      const response = await traTradingService.getCustomerProfileData(userId);
+      if (response.status == true) {
+        response.data.lastlogintime = moment(accessToken?.updated_at)
+          .tz("Asia/Kolkata")
+          .format("DD/MM/YYYY, hh:mm:ss A");
+        return res.status(200).send({ data: response });
+      }
+
+    }
+
   } catch (err) {
     console.log(err);
     return errorResponse(
@@ -478,55 +507,81 @@ const angelOneFundsAndMargins = async (req, res) => {
   try {
     const userId = req.params.id;
     const accessToken = await dd_broker.findOne({
-      where: { reg_id: userId, broker_name: "ANGELONE" },
+      where: { reg_id: userId },
       raw: true,
     });
 
-    if (!accessToken) {
-      throw new NotFoundError("Broker account not found.");
-    }
+    if (accessToken.broker_name == "AngelOne") {
+      if (!accessToken) {
+        throw new NotFoundError("Broker account not found.");
+      }
 
-    const token = accessToken?.broker_other_details?.jwtToken;
-    const apiKey = accessToken?.broker_api_credentials?.api_key;
+      const token = accessToken?.broker_other_details?.jwtToken;
+      const apiKey = accessToken?.broker_api_credentials?.api_key;
 
-    if (!token || !apiKey) {
-      throw new NotFoundError("Missing broker API credentials.");
-    }
+      if (!token || !apiKey) {
+        throw new NotFoundError("Missing broker API credentials.");
+      }
 
-    const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
-    const headers = ANGEL_ONE_HEADER(token, apiKey);
+      const url = ANGEL_ONE_FUNDS_AND_MARGINS_URL;
+      const headers = ANGEL_ONE_HEADER(token, apiKey);
 
-    const response = await fetch(url, {
-      method: "GET",
-      headers: headers,
-    });
+      const response = await fetch(url, {
+        method: "GET",
+        headers: headers,
+      });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new InternalServerError(
-        `HTTP error ${response.status}: ${errorText}`
-      );
-    }
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new InternalServerError(
+          `HTTP error ${response.status}: ${errorText}`
+        );
+      }
 
-    const data = await response.json();
+      const data = await response.json();
 
-    if (data?.status) {
-      return res.status(200).send({ data: data });
-      // return data.data;
+      if (data?.status) {
+        return res.status(200).send({ data: data });
+        // return data.data;
+      } else {
+        throw new BadRequestError(
+          `${data.message}, Please log in with your broker account.`
+        );
+      }
     } else {
-      throw new BadRequestError(
-        `${data.message}, Please log in with your broker account.`
-      );
+      const TradingService = require("../../../broker/tradingService");
+      const user = {
+        broker: accessToken?.broker_name,
+        userId: userId
+      }
+      const traTradingService = await TradingService.create(user);
+      const response = await traTradingService.getFundsAndMargin(userId);
+      if (response) {
+        return res.status(200).send({
+          data: {
+            status: true,
+            message: "SUCCESS",
+            data: response
+          }
+        });
+      } else {
+        return errorResponse(res, 400, "Failed", response?.status);
+      }
     }
+
+
   } catch (error) {
     console.log("error", error);
 
-    // return errorResponse(res, 500, "Internal Server Error", {
-    //     code: "SERVER_ERROR",
-    //     description: "An unexpected error occurred on the server.",
-    //     suggestion:
-    //         "Please try again later or contact support if the issue persists.",
-    // }, error.message)
+   return errorResponse(
+      res,
+      new InternalServerError(
+        error,
+        500,
+        error?.message
+      ),
+      req.url
+    );
   }
 };
 
@@ -534,41 +589,49 @@ const angelOneCustomerPortfolioGetHoldings = async (req, res) => {
   try {
     const userId = req.params.id;
     const accessToken = await dd_broker.findOne({
-      where: { reg_id: userId, broker_name: "AngelOne" },
+      where: { reg_id: userId },
       raw: true,
     });
-    const token = accessToken?.broker_other_details?.jwtToken;
-    const apiKey = accessToken?.broker_api_credentials?.api_key;
-    const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL;
-    const headers = ANGEL_ONE_HEADER(token, apiKey);
-    const response = await fetch(url, {
-      method: "GET",
-      headers: headers,
-    });
+    if (accessToken.broker_name == "AngelOne") {
+      const token = accessToken?.broker_other_details?.jwtToken;
+      const apiKey = accessToken?.broker_api_credentials?.api_key;
+      const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_HOLDINGS_URL;
+      const headers = ANGEL_ONE_HEADER(token, apiKey);
+      const response = await fetch(url, {
+        method: "GET",
+        headers: headers,
+      });
 
-    const data = await response.json();
-    console.log("data", data);
-
-    if (data?.message == "SUCCESS") {
-      res.status(200).send({ data: data });
-      res.status(200).send({ data: data });
+      const data = await response.json();
+      if (data?.status == true) {
+        res.status(200).send({ data: data });
+      } else {
+        return errorResponse(res, 400, "Failed", data?.status);
+      }
     } else {
-      return errorResponse(res, 400, "Failed", data?.status);
-    }
-  } catch (err) {
-    console.log(err);
+      const TradingService = require("../../../broker/tradingService");
+      const user = {
+        broker: accessToken?.broker_name,
+        userId: userId
+      }
 
+      const traTradingService = await TradingService.create(user);
+      const response = await traTradingService.getCustomerPortfolioGetHoldings(userId);
+      if (response.status == true) {
+        return res.status(200).send({ data: response });
+      }
+    }
+
+  } catch (err) {
+    console.log("error in holding", err);
     return errorResponse(
       res,
-      500,
-      "Internal Server Error",
-      {
-        code: "SERVER_ERROR",
-        description: "An unexpected error occurred on the server.",
-        suggestion:
-          "Please try again later or contact support if the issue persists.",
-      },
-      err.message
+      new InternalServerError(
+        err,
+        500,
+        err?.message
+      ),
+      req.url
     );
   }
 };
@@ -577,36 +640,56 @@ const getAngelOneCustomerPortfolioGetAllHoldings = async (req, res) => {
   try {
     const userID = req.params.id;
     const accessToken = await dd_broker.findOne({
-      where: { reg_id: userID, broker_name: "ANGELONE" },
+      where: { reg_id: userID },
       raw: true,
     });
-    const token = accessToken?.broker_other_details?.jwtToken;
-    const apiKey = accessToken?.broker_api_credentials?.api_key;
 
-    const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL;
-    const headers = ANGEL_ONE_HEADER(token, apiKey);
-    const response = await fetch(url, {
-      method: "GET",
-      headers: headers,
-    });
+    if (accessToken.broker_name == "AngelOne") {
+      const token = accessToken?.broker_other_details?.jwtToken;
+      const apiKey = accessToken?.broker_api_credentials?.api_key;
 
-    const data = await response.json();
-    console.log("data", data);
+      const url = ANGEL_ONE_CUSTOMER_PORTFOLIO_GET_ALL_HOLDINGS_URL;
+      const headers = ANGEL_ONE_HEADER(token, apiKey);
+      const response = await fetch(url, {
+        method: "GET",
+        headers: headers,
+      });
 
-    if (data?.message == "SUCCESS") {
-      return res.status(200).send({ data: data });
+      const data = await response.json();
+      console.log("data", data);
+
+      if (data?.message == "SUCCESS") {
+        return res.status(200).send({ data: data });
+      } else {
+        return errorResponse(res, 400, "Failed", data?.status);
+      }
     } else {
-      return errorResponse(res, 400, "Failed", data?.status);
+      const TradingService = require("../../../broker/tradingService");
+      const user = {
+        broker: accessToken?.broker_name,
+        userId: userID
+      }
+      const traTradingService = await TradingService.create(user);
+      const response = await traTradingService.getCustomerPortfolioGetAllHoldings(userID);
+      if (response.status == true) {
+        return res.status(200).send({ data: response });
+      } else {
+        return errorResponse(res, 400, "Failed", response?.status);
+      }
     }
+
   } catch (error) {
     console.log(error);
 
-    return errorResponse(res, 500, "Internal Server Error", {
-      code: "SERVER_ERROR",
-      description: "An unexpected error occurred on the server.",
-      suggestion:
-        "Please try again later or contact support if the issue persists.",
-    });
+    return errorResponse(
+      res,
+      new InternalServerError(
+        error,
+        500,
+        error?.message
+      ),
+      req.url
+    );
   }
 };
 
@@ -1534,7 +1617,10 @@ const handleAngelOneOrderStatusWS = async (req, res) => {
   try {
     const { closeOrOpen, userId } = req.body;
     if (closeOrOpen == true) {
-      await angelOneWebsocketOrderStatus(userId);
+      const TradingService = require("../../../broker/tradingService");
+      const user = { userId: userId};
+      const traTradingService = await TradingService.create(user);
+      await traTradingService.webSocketOrderStatus(userId);
       res
         .status(200)
         .send({ message: "Open user socket connection successfull..." });
