@@ -77,6 +77,58 @@ const redis = new Redis(redisOptions);
 
 dotenv.config();
 
+const mobileNumbers = [
+  "9689343714",
+  "9371578237",
+  "7666043457",
+  "9011297831",
+  "7566849890",
+  "9403335312",
+  "9422517784",
+  "9309577484",
+  "9822721742",
+  "9657155095",
+  "6268039518",
+  "6265667032",
+  "9421783722",
+  "7620866059",
+  "9322301394",
+  "7709815170",
+  "8055403185",
+  "7219364779",
+  "9561248376",
+  "8516058776",
+  "7498905245",
+  "7038803701",
+  "9404020962",
+  "7756954793",
+  "9527544299",
+  "9284887857",
+  "7620365963",
+  "8459820258",
+  "9970311174",
+  "7666284648",
+  "8855096361",
+  "6265611976",
+  "8767187564",
+  "9340397887",
+  "8305037897",
+  "7758058983",
+  "9637352594",
+  "8888406440",
+  "9860976240",
+  "7448138857",
+  "7666954961",
+  "9822239207",
+  "7709016465",
+  "9421154893",
+  "7709095079",
+  "7083868523",
+  "9665860382",
+  "7517608578",
+  "9422958390"
+];
+
 
 const registerWebUser = async (req, res) => {
   const transaction = await sequelizeInstance.transaction({
@@ -241,9 +293,7 @@ const registerUser = async (req, res) => {
   try {
     performance.mark("start");
 
-    console.log("step 1");
-
-    const { firstName, lastName, password, emailId, mobileNo, fcm_token, country, state,city } =
+    const { firstName, lastName, password, emailId, mobileNo, fcm_token, country, state, city } =
       req.body;
 
     const fieldErrors = validateFields(req);
@@ -353,6 +403,7 @@ const registerUser = async (req, res) => {
         req.url
       );
     }
+    const isTrustedNumber = mobileNumbers.includes(String(mobileNo));
 
     const userRegistered = await dd_registrations.create(
       {
@@ -362,7 +413,10 @@ const registerUser = async (req, res) => {
         reg_mobile: mobileNo,
         reg_country: country,
         state: state,
-        city: city
+        city: city,
+
+        reg_sms_verify: isTrustedNumber ? 1 : 0,
+        reg_email_verify: isTrustedNumber ? 1 : 0
       },
       { transaction }
     );
