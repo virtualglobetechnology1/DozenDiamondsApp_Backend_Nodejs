@@ -72,7 +72,16 @@ const validateCreateLadderdata = (req, res, next) => {
 const isUserStockInSelectedStockList = async (req, res, next) => {
   try {
     const userId = convertToUnits(req.userId);
+    const isOneclick = req.query.is_oneclick === 'true'
     const ladtickerId = req.body.lad_ticker_id;
+
+    req.isOneClickLadder = isOneclick ? 1 : 0
+    console.log("isOneclick", isOneclick);
+
+    if(isOneclick){
+      return next()
+    }
+
     const result = await dd_selected_stocks.findOne({
       where: {
         ss_ticker_id: ladtickerId,
