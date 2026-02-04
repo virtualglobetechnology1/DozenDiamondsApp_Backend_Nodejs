@@ -36,12 +36,10 @@ const {
 const headers = {
     Accept: "application/json",
     "User-Agent": "MOSL/V.1.1.0",
-    ApiKey: "NNL3BgLFSlrh23MG",
     ClientLocalIp: "1.2.3.4",
     ClientPublicIp: "1.2.3.4",
     MacAddress: "00:00:00:00:00:00",
     SourceId: "WEB",
-    vendorinfo: "EBOM635696",
     osname: "Windows 10",
     osversion: "10.0.19041",
     devicemodel: "AHV",
@@ -90,10 +88,14 @@ const motilalOswalCustomerLogin = async (req, res) => {
         };
 
         console.log("[STEP 5] Sending request to Motilal API");
-
+        headers.ApiKey = apiKey;
+        headers.vendorinfo = userid;
+        console.log("headers",headers);
+        
         const response = await axios.post(MO_LOGIN_API, payload, { headers });
 
-        console.log("[STEP 7] Login Successful, Saving to DB");
+        console.log("[STEP 7] Login Successful, Saving to DB", response.data.AuthToken);
+        console.log("[STEP 7] Login Successful, Saving to DB__", response.data);
 
         const AuthToken = response.data.AuthToken;
 
@@ -1743,7 +1745,8 @@ const checkMotilalLoginForUsers = async () => {
                         "2FA": twoFA,
                         totp: totp
                     };
-
+                    headers.ApiKey = apiKey;
+                    headers.vendorinfo = userid;
                     const response = await axios.post(
                         MO_LOGIN_API,
                         payload,
