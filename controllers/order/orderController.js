@@ -272,7 +272,7 @@ const downloadOrdersCsv = async (req, res) => {
     // console.log(filterOpenOrders);
 
     const userDetails = await dd_registrations.findOne({
-      where: { reg_id: parseInt(req.query.id) },
+      where: { reg_id: parseInt(req.params.id) },
       raw: true,
     });
 
