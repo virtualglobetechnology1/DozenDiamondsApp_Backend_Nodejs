@@ -102,7 +102,7 @@ async function sendSmsWithStaticIpMsg91(recipientPhone, otp) {
       }
     );
     if (response.status == 200) {
-      return response.data;
+      return response.data.data;
     }
     return response.data.error;
 
