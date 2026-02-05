@@ -347,6 +347,7 @@ const mapMotilalOrderBookToAngelOneDTO = (o = {}) => {
         filledshares: String(filledQty),
         unfilledshares: String(Math.max(totalQty - filledQty, 0)),
         status: parseMotilalOrderStatus(o?.orderstatus),
+        orderstatus: parseMotilalOrderStatus(o?.orderstatus),
         ordertime: o?.recordinserttime || ""
     };
 };
