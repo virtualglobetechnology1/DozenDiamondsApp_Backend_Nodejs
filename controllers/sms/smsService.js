@@ -96,7 +96,7 @@ async function sendSmsWithStaticIpMsg91(recipientPhone, otp) {
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          "x-internal-key": "super-strog-random-key"
+          "x-internal-key": "super-strong-random-key"
         },
         timeout: 10000
       }
