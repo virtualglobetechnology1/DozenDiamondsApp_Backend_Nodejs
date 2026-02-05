@@ -27,7 +27,7 @@ const { convertToUnits } = require("../../reuse/conversion");
 
 const { v4: uuidv4 } = require("uuid");
 //const { dd_broker } = require("../../../models/broker/brokerModel")
-const { SHOONYA_CUSTOMER_LOGIN_API,SHOONYA_CUSTOMER_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GET_LIVE_MARKET_DATA_URL, SHOONYA_CUSTOMER_GTT_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GTT_PLACE_ORDER_API, SHOONYA_CUSTOMER_LIMITS_ORDER_API, SHOONYA_CUSTOMER_MODIFY_ORDER_API, SHOONYA_CUSTOMER_ORDER_BOOK_API, SHOONYA_CUSTOMER_PLACE_ORDER_API, SHOONYA_CUSTOMER_SINGLE_ORDER_STATUS_API, SHOONYA_CUSTOMER_HOLDING_API, SHOONYA_CUSTOMER_GTT_LIST } = require("./shoonyaApiConstant")
+const { SHOONYA_CUSTOMER_LOGIN_API, SHOONYA_CUSTOMER_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GET_LIVE_MARKET_DATA_URL, SHOONYA_CUSTOMER_GTT_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GTT_PLACE_ORDER_API, SHOONYA_CUSTOMER_LIMITS_ORDER_API, SHOONYA_CUSTOMER_MODIFY_ORDER_API, SHOONYA_CUSTOMER_ORDER_BOOK_API, SHOONYA_CUSTOMER_PLACE_ORDER_API, SHOONYA_CUSTOMER_SINGLE_ORDER_STATUS_API, SHOONYA_CUSTOMER_HOLDING_API, SHOONYA_CUSTOMER_GTT_LIST } = require("./shoonyaApiConstant")
 //const { dd_broker } = require("../../../models/broker/brokerModel");
 //onst { dd_user_configurations } = require("../../../util/associations");
 const {
@@ -43,148 +43,197 @@ const {
   getLtpStockListByTokenSymbolsAngelOne,
 } = require("../brokesltpMethods");
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
+const { dd_recent_run } = require('../../../models/recentRun/recentRunModel');
+const { dd_user_account_details } = require('../../../models/userAcount/userAccountModel');
 
 const SHOONYA_HEADER = () => {
-    return {
-        'Content-Type': 'application/x-www-form-urlencoded'
-    }
+  return {
+    'Content-Type': 'application/x-www-form-urlencoded'
+  }
 }
 
 //why  we using uuid ...
 
 const shoonyaCustomerLogin = async (req, res) => {
-    console.log("\n========== SHOONYA LOGIN FLOW START ==========\n");
-    try {
-        const userId = convertToUnits(req.params.id);
-        const { userid, pwd, vc, apiKey, imei, totp_secret } = req.body;
+  console.log("\n========== SHOONYA LOGIN FLOW START ==========\n");
+  try {
+    const userId = convertToUnits(req.params.id);
+    const { userid, pwd, vc, apiKey, imei, totp_secret } = req.body;
 
-        console.log("[STEP 1] Incoming Request Params:", { userId });
-        console.log("[STEP 2] Incoming Request Body:", { userid, vc, apiKey, imei });
+    console.log("[STEP 1] Incoming Request Params:", { userId });
+    console.log("[STEP 2] Incoming Request Body:", { userid, vc, apiKey, imei });
 
-        if (!userid || !pwd || !vc || !apiKey || !imei || !totp_secret) {
-            console.warn("[VALIDATION ERROR] Missing required parameters.");
-            return res.status(400).json({
-                status: false,
-                message: "Missing required fields in request body"
-            });
-        }
-
-        // Generate TOTP (factor2)
-        const totp = authenticator.generate(totp_secret);
-        console.log("[STEP 3] Generated TOTP (factor2):", totp);
-
-        // Create SHA256 hash of userid|apiKey
-        const appkey = crypto.createHash('sha256')
-            .update(`${userid}|${apiKey}`)
-            .digest('hex');
-        console.log("[STEP 4] Generated AppKey (sha256 of userid|apiKey):", appkey);
-
-        // Hash password
-        const hashPass = crypto.createHash('sha256')
-            .update(pwd)
-        .digest('hex');
-       
-      const pwd_hash = hashPass; 
-        console.log("[STEP 5] Hashed Password Created.");
-
-        // Build login payload
-        const jData = {
-            apkversion: "1.0.0",
-            uid: userid,
-            pwd: hashPass,
-            factor2: totp,
-            imei,
-            source: "API",
-            vc,
-            appkey
-        };
-        const payload = "jData=" + JSON.stringify(jData);
-        console.log("[STEP 6] Final Payload to Shoonya:", payload);
-
-        // Make Shoonya login request
-        console.log("[STEP 7] Sending POST Request to Shoonya API:", SHOONYA_CUSTOMER_LOGIN_API);
-        const response = await axios.post(SHOONYA_CUSTOMER_LOGIN_API, payload, {
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-        });
-
-        console.log("[STEP 8] Received Response from Shoonya:");
-        console.log(JSON.stringify(response.data, null, 2));
-
-        if (response?.data?.stat === 'Ok') {
-            console.log("[STEP 9] Login Successful, Updating Database...");
-
-            const existingBroker = await dd_broker.findOne({
-                where: { reg_id: userId, broker_name: "SHOONYA" },
-                raw: true
-            });
-
-            if (!existingBroker) {
-                console.log("[DB INSERT] Creating new broker entry...");
-                const brokerDetail = await dd_broker.create({
-                    broker_name: "SHOONYA",
-                    reg_id: userId,
-                    broker_api_credentials: { userid, vc, appkey, apiKey, imei, totp_secret,pwd_hash },
-                    broker_other_details: {
-                        susertoken: response.data.susertoken,
-                        susertokenspl: response.data.susertokenspl,
-                        actid: response.data.actid
-                    }
-                });
-
-                console.log("[DB UPDATE] Updating user configuration with new broker_id...");
-                await dd_user_configurations.update(
-                    { broker_id: brokerDetail.dataValues.broker_id },
-                    { where: { reg_id: userId } }
-                );
-            } else {
-                console.log("[DB UPDATE] Updating existing broker record...");
-                await dd_broker.update(
-                    {
-                        broker_api_credentials: { userid, vc, appkey, apiKey, imei, totp_secret ,pwd_hash},
-                        broker_other_details: {
-                            susertoken: response.data.susertoken,
-                            susertokenspl: response.data.susertokenspl,
-                            actid: response.data.actid
-                        }
-                    },
-                    { where: { reg_id: userId, broker_name: "SHOONYA" } }
-                );
-            }
-
-            console.log("[STEP 10] Database updated successfully.");
-            console.log("\n========== SHOONYA LOGIN SUCCESS ==========\n");
-
-            return res.status(200).json({
-                status: true,
-                message: "success",
-                data: { broker_name: "SHOONYA" }
-            });
-        } else { 
-            console.warn("[STEP 11] Login Failed:", response.data);
-            return res.status(400).json({
-                status: false,
-                message: "Shoonya Login Failed",
-                data: response.data
-            });
-        }
-
-    } catch (error) {
-        console.error("\n========== SHOONYA LOGIN ERROR ==========");
-        console.error("Error Message:", error.message);
-        if (error.response) {
-            console.error("Error Response Data:", error.response.data);
-        }
-        if (error.code === 'ECONNABORTED') {
-            console.error("Request Timeout: The Shoonya API may not be reachable or is too slow.");
-        }
-        console.error("=========================================\n");
-
-        return res.status(500).json({
-            status: false,
-            message: "An error occurred during Shoonya login",
-            error: error.message
-        });
+    if (!userid || !pwd || !vc || !apiKey || !imei || !totp_secret) {
+      console.warn("[VALIDATION ERROR] Missing required parameters.");
+      return res.status(400).json({
+        status: false,
+        message: "Missing required fields in request body"
+      });
     }
+
+    // Generate TOTP (factor2)
+    const totp = authenticator.generate(totp_secret);
+    console.log("[STEP 3] Generated TOTP (factor2):", totp);
+
+    // Create SHA256 hash of userid|apiKey
+    const appkey = crypto.createHash('sha256')
+      .update(`${userid}|${apiKey}`)
+      .digest('hex');
+    console.log("[STEP 4] Generated AppKey (sha256 of userid|apiKey):", appkey);
+
+    // Hash password
+    const hashPass = crypto.createHash('sha256')
+      .update(pwd)
+      .digest('hex');
+
+    const pwd_hash = hashPass;
+    console.log("[STEP 5] Hashed Password Created.");
+
+    // Build login payload
+    const jData = {
+      apkversion: "1.0.0",
+      uid: userid,
+      pwd: hashPass,
+      factor2: totp,
+      imei,
+      source: "API",
+      vc,
+      appkey
+    };
+    const payload = "jData=" + JSON.stringify(jData);
+    console.log("[STEP 6] Final Payload to Shoonya:", payload);
+
+    // Make Shoonya login request
+    console.log("[STEP 7] Sending POST Request to Shoonya API:", SHOONYA_CUSTOMER_LOGIN_API);
+    const response = await axios.post(SHOONYA_CUSTOMER_LOGIN_API, payload, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+    });
+
+    console.log("[STEP 8] Received Response from Shoonya:");
+    console.log(JSON.stringify(response.data, null, 2));
+
+    if (response?.data?.stat === 'Ok') {
+      console.log("[STEP 9] Login Successful, Updating Database...");
+
+      const existingBroker = await dd_broker.findOne({
+        where: { reg_id: userId, broker_name: "SHOONYA" },
+        raw: true
+      });
+
+      if (!existingBroker) {
+        console.log("[DB INSERT] Creating new broker entry...");
+        const brokerDetail = await dd_broker.create({
+          broker_name: "SHOONYA",
+          reg_id: userId,
+          broker_api_credentials: { userid, vc, appkey, apiKey, imei, totp_secret, pwd_hash, pwd },
+          broker_other_details: {
+            susertoken: response.data.susertoken,
+            susertokenspl: response.data.susertokenspl,
+            actid: response.data.actid
+          },
+          broker_warning_status: "ACTIVE",
+        });
+
+        console.log("[DB UPDATE] Updating user configuration with new broker_id...");
+        await dd_user_configurations.update(
+          { broker_id: brokerDetail.dataValues.broker_id },
+          { where: { reg_id: userId } }
+        );
+      } else {
+        console.log("[DB UPDATE] Updating existing broker record...");
+        await dd_broker.update(
+          {
+            broker_api_credentials: { userid, vc, appkey, apiKey, imei, totp_secret, pwd_hash, pwd },
+            broker_other_details: {
+              susertoken: response.data.susertoken,
+              susertokenspl: response.data.susertokenspl,
+              actid: response.data.actid
+            },
+            broker_warning_status: "ACTIVE",
+          },
+          { where: { reg_id: userId, broker_name: "SHOONYA" } }
+        );
+      }
+
+      const user = { userId: userId };
+      const TradingService = require("../../../broker/tradingService");
+      const traTradingService = await TradingService.create(user);
+      const fundsResponse = await traTradingService.getFundsAndMargin();
+
+      const currentCashBalance = fundsResponse?.availablecash;
+      console.log("Shoonya Available Margin:", currentCashBalance);
+
+      /* ===============================
+         STEP 6 → ALLOCATE CASH
+      =============================== */
+
+      if (currentCashBalance !== undefined) {
+        const recentRun = await dd_recent_run.findOne({
+          where: { user_id: userId, trading_mode: "REAL" },
+          raw: true,
+        });
+
+        const accountExists = await dd_user_account_details.findOne({
+          where: {
+            account_user_id: userId,
+            account_trading_mode: "REAL",
+            isAccountDetailsDeleted: 0,
+          },
+          raw: true,
+        });
+
+        if (!accountExists) {
+          await dd_user_account_details.create({
+            account_user_id: userId,
+            account_funds_in_play: currentCashBalance,
+            account_cash_left: currentCashBalance,
+            account_cash_deposit: currentCashBalance,
+            account_unallocated_cash: currentCashBalance,
+            account_cash_for_new_ladders: currentCashBalance,
+            account_trading_mode: "REAL",
+            recent_run: recentRun?.recent_run_id,
+          });
+        } else {
+          // const { motilalWebsocketOrderStatus } = require("../../websocket/motilalOswalWebsocket/brokerWebSocketController");
+          // await motilalWebsocketOrderStatus(userId);
+        }
+      }
+
+
+      console.log("[STEP 10] Database updated successfully.");
+      console.log("\n========== SHOONYA LOGIN SUCCESS ==========\n");
+
+      return res.status(200).json({
+        status: true,
+        message: "success",
+        data: { broker_name: "SHOONYA" }
+      });
+    } else {
+      console.warn("[STEP 11] Login Failed:", response.data);
+      return res.status(400).json({
+        status: false,
+        message: "Shoonya Login Failed",
+        data: response.data
+      });
+    }
+
+  } catch (error) {
+    console.error("\n========== SHOONYA LOGIN ERROR ==========");
+    console.error("Error Message:", error.message);
+    if (error.response) {
+      console.error("Error Response Data:", error.response.data);
+    }
+    if (error.code === 'ECONNABORTED') {
+      console.error("Request Timeout: The Shoonya API may not be reachable or is too slow.");
+    }
+    console.error("=========================================\n");
+
+    return res.status(500).json({
+      status: false,
+      message: "An error occurred during Shoonya login",
+      error: error.message
+    });
+  }
 };
 //=================ask ==================
 
@@ -534,6 +583,6 @@ module.exports = {
   getShoonyaCancelOrder,
   getShoonyaIndividualOrderStatus,
   shoonyaOrderBook
-  
+
 };
 // next task is to test  and expose this  api  .... 

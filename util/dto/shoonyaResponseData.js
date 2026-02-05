@@ -200,7 +200,7 @@ const gttGetOrderResponse = (response, script = "UNKNOW") => {
 
 
 const fundAndMarginResponse = (response, script = "UNKNOW") => {
-    console.log("response", response)
+    console.log("response_fundAndMarginResponse", response)
 
     const rawData = response?.data?.[0] || {};
     const status = rawData?.stat?.toLowerCase() === "ok";

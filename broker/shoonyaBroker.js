@@ -1,14 +1,14 @@
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
-const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttGetOrderResponse, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse } = require("../util/dto/shoonyaResponseData");
+const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttGetOrderResponse, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, fundAndMarginResponse } = require("../util/dto/shoonyaResponseData");
 
 class ShoonyaBroker extends BrokerInterface {
     constructor(userId) {
         super();
         this.userId = userId;
         this.brokerMethods = require("../controllers/brokerApis/shoonyaApis/shoonyaMethod")
-        this.brokerWebSocketController =require("../controllers/websocket/shoonyaWebsocket/brokerWebSocketController")
+        this.brokerWebSocketController = require("../controllers/websocket/shoonyaWebsocket/brokerWebSocketController")
     }
 
     async webSocketOrderStatus(userId, options) {
@@ -19,16 +19,16 @@ class ShoonyaBroker extends BrokerInterface {
         return await this.brokerMethods.verifyOrderBookOfUSer(userId);
     }
 
-      async restartWebSocket2POINT0(user_id, token) {
-    return await this.brokerWebSocketService.restartWebSocket2POINT0(
-      user_id,
-      token
-    );
-  }
+    async restartWebSocket2POINT0(user_id, token) {
+        return true;
+    }
 
     async getFundsAndMargin() {
         try {
-            return await this.brokerMethods.shoonyaLimitsMethod(this.userId)
+            const fundMarginResponse = await this.brokerMethods.shoonyaLimitsMethod(this.userId);
+            const formatResponse = fundAndMarginResponse(fundMarginResponse);
+            return formatResponse?.data;
+
         } catch (error) {
             throw error
         }
@@ -45,8 +45,10 @@ class ShoonyaBroker extends BrokerInterface {
     async placeOrder(order, options = {}) {
         try {
             const placeOrderObject = createPlaceOrderObject(order, options)
-            const response=  await this.brokerMethods.shoonyaPlaceOrder(placeOrderObject, order)
-            const formatResponse = placeOrderResponseDTO(response,order.order_stock_name, response?.remoteOrderId)
+            const response = await this.brokerMethods.shoonyaPlaceOrder(placeOrderObject, order)
+            const formatResponse = placeOrderResponseDTO(response, order.order_stock_name, response?.remoteOrderId)
+            const { handlePlaceOrderResponse } = require("../controllers/websocket/angelOneWebSocket/brokerWebSocketMethods");
+            await handlePlaceOrderResponse(formatResponse, order);
             return formatResponse;
         } catch (error) {
             throw error;
@@ -56,7 +58,7 @@ class ShoonyaBroker extends BrokerInterface {
     async modifyOrder(order, options = {}) {
         try {
             const modifyOrderObject = createModifyOrderObject(order, options)
-            const response =  await this.brokerMethods.shoonyaModifyOrder(modifyOrderObject, order)
+            const response = await this.brokerMethods.shoonyaModifyOrder(modifyOrderObject, order)
             const formatResponse = modifyOrderResponseDTO(response, order.order_stock_name, response?.remoteOrderId)
             return formatResponse;
         } catch (error) {
@@ -67,12 +69,12 @@ class ShoonyaBroker extends BrokerInterface {
     async cancelOrder(orderToCancel) {
         try {
             const order_id = orderToCancel.broker_order_id;
-             const remoteOrderId = orderToCancel.broker_uid;
+            const remoteOrderId = orderToCancel.broker_uid;
             const cancelOrderResponse = await this.brokerMethods.shoonyaCancelOrder(
                 order_id,
                 this.userId
             )
-            const formatResponse = cancelOrderResponseDTO(cancelOrderResponse,orderToCancel.order_stock_name, remoteOrderId)
+            const formatResponse = cancelOrderResponseDTO(cancelOrderResponse, orderToCancel.order_stock_name, remoteOrderId)
             return formatResponse;
         } catch (error) {
             throw error;
@@ -82,82 +84,82 @@ class ShoonyaBroker extends BrokerInterface {
     async placeGttOrder(order, options) {
         try {
             const gttOrderObject = createGttOrderObject(order, options = {})
-            const response =  await this.brokerMethods.shoonyaCreateGTTOrderMethod(gttOrderObject,order)
-             const formatResponse = gttPlaceOrderResponse(response)
-            return formatResponse;
-        } catch (error) {
-           throw error;
-        }
-    }
-
-    async modifyGttOrder(order, options){
-        try {
-            const gttOrderObject = modifyGttOrderObject(order,options={})
-             const response =  await this.brokerMethods.shoonyaModifyGTTOrderMethod(gttOrderObject,order)
-              const formatResponse = gttModifyOrderResponse(response)
+            const response = await this.brokerMethods.shoonyaCreateGTTOrderMethod(gttOrderObject, order)
+            const formatResponse = gttPlaceOrderResponse(response)
             return formatResponse;
         } catch (error) {
             throw error;
         }
     }
 
-    async cancelGttOrder(orderToCancel){
+    async modifyGttOrder(order, options) {
+        try {
+            const gttOrderObject = modifyGttOrderObject(order, options = {})
+            const response = await this.brokerMethods.shoonyaModifyGTTOrderMethod(gttOrderObject, order)
+            const formatResponse = gttModifyOrderResponse(response)
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    async cancelGttOrder(orderToCancel) {
         try {
             const ruleDetailsObj = cancelGttOrderObject(orderToCancel);
             const cancelGttOrderResponse = await shoonyaCancelGTTOrderMethod(ruleDetailsObj)
             const formatResponse = gttCancelOrderResponse(cancelGttOrderResponse, orderToCancel.order_stock_name);
             return formatResponse;
         } catch (error) {
-              throw error;
+            throw error;
         }
     }
 
-    async getOrderDetails(orderDetails){
+    async getOrderDetails(orderDetails) {
         try {
             const uniqueOrderId = orderDetails.broker_uid;
             const exchange = orderDetails?.order_exchange
-             const orderStatusResponse = await this.brokerMethods.shooonyaIndividualOrderStatus(
-                    this.userId,
-                    uniqueOrderId,
-                    exchange
-                  );
-             const formatResponse = orderStatusResponseDTO(orderStatusResponse)
+            const orderStatusResponse = await this.brokerMethods.shooonyaIndividualOrderStatus(
+                this.userId,
+                uniqueOrderId,
+                exchange
+            );
+            const formatResponse = orderStatusResponseDTO(orderStatusResponse)
             return formatResponse?.data;
         } catch (error) {
-              throw error;
+            throw error;
         }
-    }  
+    }
 
-    async getGttOrderDetails(orderDetails){
+    async getGttOrderDetails(orderDetails) {
         try {
-            console.log("orderDetails",orderDetails)
+            console.log("orderDetails", orderDetails)
             const gtt_order_id = orderDetails.broker_gtt_id;
             const rule_details_res = await this.brokerMethods.shoonyaListGTTMethod(
                 this.userId,
                 gtt_order_id
             )
-             const formatResponse = gttGetOrderResponse(rule_details_res)
+            const formatResponse = gttGetOrderResponse(rule_details_res)
             return formatResponse;
         } catch (error) {
-             throw error;
+            throw error;
         }
     }
 
-    async getLatestPrice(ticker_id){
+    async getLatestPrice(ticker_id) {
         try {
             const stockDetails = await dd_ticker_list.findOne({
-                where:{ticker_id : ticker_id},
-                raw:true,
+                where: { ticker_id: ticker_id },
+                raw: true,
             })
             const req_body = {
-                exchange:stockDetails?.ticker_exchange,
-                tradingsymbol:stockDetails?.ticker_exchange,
-                symboltoken:stockDetails?.ticker_security_code
+                exchange: stockDetails?.ticker_exchange,
+                tradingsymbol: stockDetails?.ticker_exchange,
+                symboltoken: stockDetails?.ticker_security_code
             }
 
-            return await this.brokerMethods.getShoonyaLiveMarketData(req_body,this.userId)
+            return await this.brokerMethods.getShoonyaLiveMarketData(req_body, this.userId)
         } catch (error) {
-              throw error;
+            throw error;
         }
     }
 }
@@ -208,7 +210,7 @@ const createModifyOrderObject = (orderObject, options = {}) => {
                 ? orderObject.order_units
                 : -orderObject.order_units,
         prd: prd,
-        trantype: orderObject.order_type == "BUY" ?"B":"S",
+        trantype: orderObject.order_type == "BUY" ? "B" : "S",
         prctyp: prctyp,
         ret: "DAY",
         ticker_id: orderObject.order_ticker_id,
@@ -227,8 +229,8 @@ const createGttOrderObject = (orderObject, options = {}) => {
 
     return {
         exch: orderObject.order_exchange,
-        tsym:orderObject.order_stock_name,
-        trantype: orderObject.order_type == "BUY" ? "B":"S" ,
+        tsym: orderObject.order_stock_name,
+        trantype: orderObject.order_type == "BUY" ? "B" : "S",
         prctyp:
             options?.orderType == "MARKET" ? "MKT" : "LMT",
         prd:
@@ -242,14 +244,14 @@ const createGttOrderObject = (orderObject, options = {}) => {
     }
 }
 
-const modifyGttOrderObject = (orderObject , options={}) =>{
-     const orderUnits = Math.abs(convertToUnits(orderObject.order_units))
+const modifyGttOrderObject = (orderObject, options = {}) => {
+    const orderUnits = Math.abs(convertToUnits(orderObject.order_units))
     const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units))
     const newUnits = orderUnits - closeUnits;
     return {
-        al_id:orderObject.broker_gtt_id,
+        al_id: orderObject.broker_gtt_id,
         userID: orderObject.order_user_id,
-         exch: orderObject.order_exchange,
+        exch: orderObject.order_exchange,
         tsym:
             orderObject.order_stock_name.endsWith("-EQ")
                 ? orderObject.order_stock_name
@@ -270,10 +272,10 @@ const modifyGttOrderObject = (orderObject , options={}) =>{
     }
 }
 
-const cancelGttOrderObject = (orderToCancel , options={}) =>{
+const cancelGttOrderObject = (orderToCancel, options = {}) => {
     return {
-        al_id:orderToCancel.broker_gtt_id,
-        userID:orderToCancel.order_user_id
+        al_id: orderToCancel.broker_gtt_id,
+        userID: orderToCancel.order_user_id
     }
 }
 

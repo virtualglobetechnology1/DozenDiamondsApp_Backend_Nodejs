@@ -88,18 +88,7 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
         const response = await axios.post(url, payload, headers);
         console.log("response782", response)
         if (response?.data?.stat == "Ok") {
-
-            orderObject.broker_order_id = response?.norenordno
-            orderObject.broker_uid = remoteOrderId
-
-            const order = await dd_orders.create(orderObject);
-            if (!orderObject.order_original_id) {
-                await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
-            }
-            return {
-                ...response?.data,
-                remoteOrderId: remoteOrderId
-            };
+            return response
         } else {
             return response
         }
