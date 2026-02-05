@@ -157,13 +157,116 @@ const findAllTradesOfUsingOrders = async (ladderIds) => {
     });
 
     if (!trade) {
-      // console.log("TRAde not having");
-
+      console.log("TRAde not having");
       const createdTrade = await createTradeForBuyOrder(buyOrder, buyOrder.order_id, 0, 0);
       findAllTrades.splice(idx, 0, createdTrade);
     }
     idx++;
   }
+  return findAllTrades;
+
+}
+
+const findAllTradesOfUsingOrdersForSplitOrder = async (ladderIds, spiltLadderId) => {
+  const executedBuyOrder = await dd_orders.findAll({
+    where: {
+      // order_ladder_id: lad_id,
+      order_type: "BUY",
+      order_status: "CLOSED",
+      isDeletedOrders: false,
+      order_ladder_id: { [Op.in]: ladderIds }
+    },
+    raw: true
+  });
+
+  // console.log("executedBuyOrder", executedBuyOrder, ladderIds);
+
+
+  const orderIds = executedBuyOrder.map((order) => order.order_id);
+
+  // console.log("orderIds", orderIds);
+  let findAllTrades = await dd_trades.findAll({
+    // attributes: ["trade_id", "trade_total_units", "trade_order_ticket_number", "trade_unsettled_trade_units", "trade_status"],
+    where: {
+      // trade_ladder_id: { [Op.in]: ladderIds },
+      trade_order_ticket_number: { [Op.in]: orderIds },
+      // isDeleteTrade: false
+    },
+    order: [["createdAt", "ASC"]],
+    raw: true
+  });
+
+  const tradeIdsToDelete = [];
+  const seenOrder = {};
+
+  for (const trade of findAllTrades) {
+    if (!seenOrder[trade.trade_order_ticket_number]) {
+      seenOrder[trade.trade_order_ticket_number] = trade.trade_ladder_id;
+    } else {
+      const ladderId = seenOrder[trade.trade_order_ticket_number];
+      if (ladderId == trade.trade_ladder_id) {
+        console.log("DUPLICATE TRADE", trade.trade_id, trade.trade_order_ticket_number);
+        tradeIdsToDelete.push(trade.trade_id); // delete 2nd, 3rd, ...
+      }
+    }
+  }
+
+  if (tradeIdsToDelete.length > 0) {
+    await dd_trades.destroy({
+      where: {
+        trade_id: { [Op.in]: tradeIdsToDelete },
+        trade_ladder_id: spiltLadderId
+      }
+    });
+  }
+
+  await dd_trades.destroy({
+    where: {
+      trade_ladder_id: spiltLadderId
+    }
+  });
+
+  findAllTrades = await dd_trades.findAll({
+    where: {
+      // trade_ladder_id: { [Op.in]: ladderIds },
+      trade_order_ticket_number: { [Op.in]: orderIds },
+      trade_ladder_id: { [Op.ne]: spiltLadderId },
+      // isDeleteTrade: false
+    },
+    order: [["createdAt", "ASC"]],
+    raw: true
+  });
+
+
+  // await dd_trades.destroy({
+  //   where: {
+  //     trade_ladder_id: lad_id,
+  //     trade_order_ticket_number: { [Op.notIn]: orderIds }
+  //   },
+  // });
+
+  let idx = 0;
+  for (const buyOrder of executedBuyOrder) {
+    const trade = await dd_trades.findOne({
+      where: {
+        trade_order_ticket_number: buyOrder.order_id
+      },
+      raw: true
+    });
+
+
+    if (!trade) {
+      if (buyOrder.order_ladder_id != spiltLadderId) {
+        console.log("TRAde__ having");
+        const createdTrade = await createTradeForBuyOrder(buyOrder, buyOrder.order_id, 0, 0);
+        findAllTrades.splice(idx, 0, createdTrade);
+      }
+    }
+    idx++;
+  }
+
+  console.log("findAllTrades", findAllTrades);
+
   return findAllTrades;
 
 }
@@ -190,7 +293,7 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
   });
 
   ladderDetails.lad_current_quantity = convertToUnits(lad_current_quantity);
-  console.log("lad_current_quantity", lad_current_quantity, unitsSoldInThisOrder);
+  console.log("lad_current_quantity", lad_current_quantity, unitsSoldInThisOrder, trade_idx);
 
   let recent_trade_idx = trade_idx;
 
@@ -204,7 +307,7 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
       const tradeDetails = findLatestTrades(tradeList, currentTradeId);
       // console.log("currentTradeId", currentTradeId);
       // console.log("trade_idx", trade_idx);
-      // console.log("tradeDetails", tradeDetails);
+      console.log("tradeDetails", tradeDetails);
       // console.log("tradeList", tradeList);
 
 
@@ -248,6 +351,8 @@ const calculateRealizedProfitAndUnsoldStocksCashGain = async (
           { where: { trade_id: tradeDetails.trade_id } }
         );
         const newTradeExecutionPrice = (-convertToCurrency(tradeDetailsFromDB.trade_cash_gain) / convertToUnits(tradeDetailsFromDB.trade_total_units));
+        console.log("newTradeExecutionPrice___________", newTradeExecutionPrice, qtyToSettle, realizedProfitForThisTrade,);
+
         totalUnsoldStockCashGain +=
           convertToCurrency(newTradeExecutionPrice) * qtyToSettle;
         remainingQtyToSettle -= qtyToSettle;
@@ -2671,9 +2776,9 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimes = async (ladderDefinition
             trade_unsettled_trade_units: trade.trade_unsettled_trade_units * 2,
             trade_settled_trade_units: trade.trade_settled_trade_units * 2,
             trade_execution_price: trade.order_execution_price / 2,
-
+            trade_total_units: trade.trade_total_units * 2,
             trade_status: "UNSETTLED",
-            trade_realized_profit: 0,
+            trade_realized_profit: trade.trade_realized_profit,
           }
           await dd_trades.update(updateTradData, { where: { trade_id: newTrade.trade_id } });
         }
@@ -2759,11 +2864,12 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimes = async (ladderDefinition
                 trade_settled_trade_units: 0,
                 next_trade_id: null,
                 trade_realized_profit: 0,
+                trade_total_units: order.order_units,
                 trade_status: "UNSETTLED",
                 trade_execution_price: order.order_execution_price,
               }
               await dd_trades.update(updateTradData, { where: { trade_id: findLatestTrade.trade_id } });
-
+              cumulativeUnsoldStockCashGain += convertToCurrency(order.order_cash_gain);
               const updateOrderTradData = {
                 ot_trade_units: updateTradData.trade_unsettled_trade_units,
                 ot_order_units: order.order_units,
@@ -2848,10 +2954,11 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimes = async (ladderDefinition
               trade_status: "UNSETTLED",
               trade_previous_trade_id: previous_trade_id,
               trade_execution_price: order.order_execution_price,
+              trade_total_units: order.order_units,
               next_trade_id: null,
               trade_realized_profit: 0,
             }
-
+            cumulativeUnsoldStockCashGain += cashGainForCurrentOrder;
             await dd_trades.update({ next_trade_id: findLatestTrade.trade_id }, { where: { trade_id: previous_trade_id } })
             await dd_trades.update(updateTradData, { where: { trade_id: findLatestTrade.trade_id } });
 
@@ -2990,7 +3097,7 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimes = async (ladderDefinition
         position_details.postn_extra_cash_generated = totalExtraCashGenerated;//
         position_details.postn_unsold_stock_cash_gain = cumulativeUnsoldStockCashGain;//
         position_details.postn_last_executed_price = updatedLadderDetails.lad_last_trade_order_price;//
-        position_details.postn_number_of_ladders = ladderCnt;
+        // position_details.postn_number_of_ladders = ladderCnt;
 
         // position_details.actual_brokerage_cost = totalBrokerage;
         // position_details.total_tax_cost = totalTax;
@@ -3013,7 +3120,36 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimes = async (ladderDefinition
   }
 }
 
-const fixLadderOrderExecutionEntryCreatedMultipleTimesUpdatedForMaitreesAcc = async (ladderDefinitionId) => {
+const createNewTrades = async (ladderDetails, newLadder, splitRatioQty) => {
+  try {
+    const tradeList = await dd_trades.findAll({
+      attributes: { exclude: ["trade_id", "timezone", "createdAt", "updatedAt"] },
+      where: { trade_ladder_id: ladderDetails.lad_id, isDeleteTrade: false },
+      raw: true,
+    })
+
+    let recentTradeId = null;
+
+    for (const trade of tradeList) {
+      trade.trade_ladder_id = newLadder.lad_id;
+      trade.trade_total_units = convertToUnits(trade.trade_total_units) * splitRatioQty;
+      trade.trade_unsettled_trade_units = convertToUnits(trade.trade_unsettled_trade_units) * splitRatioQty;
+      trade.trade_execution_price = convertToCurrency((-convertToCurrency(trade.trade_cash_gain) / trade.trade_total_units).toFixed(2));
+      trade.trade_settled_trade_units = convertToUnits(trade.trade_settled_trade_units) * splitRatioQty;
+      const newTrade = await dd_trades.create(trade);
+      if (newLadder.lad_recent_trade_id == trade.trade_id) {
+        recentTradeId = newTrade.trade_id;
+      }
+    }
+
+    const newTrades = await dd_trades.findAll({ where: { trade_ladder_id: newLadder.lad_id, isDeleteTrade: false }, raw: true });
+    return { newTrades, recentTradeId };
+  } catch (error) {
+    throw error;
+  }
+}
+
+const fixLadderOrderExecutionEntryCreatedMultipleTimesUpdatedForMaitreesAcc = async (ladderDefinitionId, spiltLadderId) => {
   try {
     const ladderList = await dd_ladders_implementation.findAll({
       where: {
@@ -3048,33 +3184,58 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimesUpdatedForMaitreesAcc = as
     let prevApp = 0;
     let trade_idx = -1;
     let prevStockOwn = 0;
-    let findAllTrades = await findAllTradesOfUsingOrders(ladderIds);
+    let findAllTrades = await findAllTradesOfUsingOrdersForSplitOrder(ladderIds, spiltLadderId);
     let initialBuyQty = 0;
     let prevInitialBuyQty = 0;
+    let prevLadderIds = []
     for (const ladderDetails of ladderList) {
-      if (ladderDetails.lad_id == 7728) { // condition for split order
-        ladderIds = [7728]
+      if (ladderDetails.lad_id == spiltLadderId) { // condition for split order
+        ladderIds = [spiltLadderId]
         const previousTrades = findAllTrades;
-        findAllTrades = await dd_trades.findAll({
-          where: {
-            trade_ladder_id: 7728,
-            isDeleteTrade: false
-          },
-          raw: true
-        });
+        await dd_trades.update(
+          { isDeleteTrade: true },
+          {
+            where: {
+              [Op.and]: [
+                { trade_ladder_id: { [Op.in]: prevLadderIds } },
+                { trade_ladder_id: { [Op.ne]: spiltLadderId } },
+              ],
+            },
+          }
+        );
+
         let preTradeIdx = -1;
+        findAllTrades = [];
         for (const trade of previousTrades) {
           preTradeIdx++;
-          const newTrade = findAllTrades[preTradeIdx];
-          const updateTradData = {
-            trade_unsettled_trade_units: trade.trade_unsettled_trade_units * 2,
-            trade_settled_trade_units: trade.trade_settled_trade_units * 2,
-            trade_execution_price: trade.order_execution_price / 2,
-            trade_status: "UNSETTLED",
-            trade_realized_profit: 0,
+          const newDBTrade = await dd_trades.findOne({
+            where: {
+              trade_order_ticket_number: trade.trade_order_ticket_number,
+              trade_ladder_id: spiltLadderId
+            },
+            raw: true
+          });
+
+          if (!newDBTrade) {
+            delete trade.trade_id;
+            delete trade.timezone;
+            delete trade.createdAt;
+            delete trade.updatedAt;
+            trade.trade_ladder_id = spiltLadderId;
+            trade.trade_total_units = convertToUnits(trade.trade_total_units) * 2;
+            trade.trade_unsettled_trade_units = convertToUnits(trade.trade_unsettled_trade_units) * 2;
+            trade.trade_execution_price = convertToCurrency(trade.trade_execution_price) / 2;
+            trade.trade_settled_trade_units = convertToUnits(trade.trade_settled_trade_units) * 2;
+            const newTrade = await dd_trades.create(trade);
+            findAllTrades.push(newTrade);
           }
-          await dd_trades.update(updateTradData, { where: { trade_id: newTrade.trade_id } });
         }
+
+        const splitLadderIds = [ladderDetails.lad_id];
+        const newCreatedTrades = await findAllTradesOfUsingOrders(splitLadderIds);
+        findAllTrades.push(...newCreatedTrades);
+      } else {
+        prevLadderIds.push(ladderDetails.lad_id);
       }
 
       acc_idx++;
@@ -3209,11 +3370,15 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimesUpdatedForMaitreesAcc = as
                 trade_extra_cash_generated: 0,
                 trade_unsettled_trade_units: order.order_units,
                 trade_settled_trade_units: 0,
+                trade_total_units: order.order_units,
                 next_trade_id: null,
                 trade_realized_profit: 0,
                 trade_status: "UNSETTLED",
                 trade_execution_price: order.order_execution_price,
               }
+              cumulativeUnsoldStockCashGain += convertToCurrency(order.order_cash_gain);
+              console.log("cumulativeRealizedProfit cumulativeUnsoldStockCashGain order.cashGAIN cumulative_cash_gain id", cumulativeRealizedProfit, cumulativeUnsoldStockCashGain, order.order_cash_gain, cumulative_cash_gain, order.order_id);
+
               await dd_trades.update(updateTradData, { where: { trade_id: findLatestTrade.trade_id } });
 
               const updateOrderTradData = {
@@ -3313,9 +3478,11 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimesUpdatedForMaitreesAcc = as
               trade_status: "UNSETTLED",
               trade_previous_trade_id: previous_trade_id,
               trade_execution_price: order.order_execution_price,
+              trade_total_units: order.order_units,
               next_trade_id: null,
               trade_realized_profit: 0,
             }
+            cumulativeUnsoldStockCashGain += cashGainForCurrentOrder;
 
             await dd_trades.update({ next_trade_id: findLatestTrade.trade_id }, { where: { trade_id: previous_trade_id } })
             await dd_trades.update(updateTradData, { where: { trade_id: findLatestTrade.trade_id } });
@@ -3391,6 +3558,8 @@ const fixLadderOrderExecutionEntryCreatedMultipleTimesUpdatedForMaitreesAcc = as
             );
 
           }
+
+          console.log("cumulativeRealizedProfit cumulativeUnsoldStockCashGain order.cashGAIN cumulative_cash_gain id", cumulativeRealizedProfit, cumulativeUnsoldStockCashGain, order.order_cash_gain, cumulative_cash_gain, order.order_id);
 
           lad_current_quantity += convertToUnits(order.order_closed_units);
 
@@ -3649,10 +3818,10 @@ const addBrokerageAndTaxes = async (userId = 1099) => {
 //   await fixRealLadderValues()
 // })()
 // (async () => {
-//   await fixLadderOrderExecutionEntryCreatedMultipleTimes(7862)
+//   await fixLadderOrderExecutionEntryCreatedMultipleTimes(7375)
 // })()
 // (async () => {
-//   await fixLadderOrderExecutionEntryCreatedMultipleTimesUpdatedForMaitreesAcc(6847)
+//   await fixLadderOrderExecutionEntryCreatedMultipleTimesUpdatedForMaitreesAcc(6847, 7728)
 // })()
 // (async () => {
 //   await updateAccountParametersForRealAccount(1099)
