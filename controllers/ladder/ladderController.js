@@ -4884,7 +4884,7 @@ const resetLadder = async (req, res) => {
 
       // await decrementLadderCount(ladderDetails.lad_ticker_id);
 
-      const ladderParameters = calculateLadderParameters(
+      const ladderParameters = await calculateLadderParameters(
         ladderDetails,
         market_price
       );
@@ -4906,7 +4906,7 @@ const resetLadder = async (req, res) => {
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
         await createOrderTrades(orderTradeObject, newLadder.lad_trading_mode, "");
       }
-
+      await updateAccountParametersForRealAccount(ladderDetails.lad_user_id, ladderDetails.lad_trading_mode);
       return successResponse(res, 200, "ladder successfully reset.");
     }
 
@@ -5101,7 +5101,7 @@ const resetLadder = async (req, res) => {
       orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
       await createOrderTrades(orderTradeObject, newLadder.lad_trading_mode, "");
     }
-
+    await updateAccountParametersForRealAccount(ladderDetails.lad_user_id, ladderDetails.lad_trading_mode);
     return successResponse(res, 200, "ladder successfully reset.");
   } catch (err) {
     return errorResponse(
@@ -5114,6 +5114,97 @@ const resetLadder = async (req, res) => {
     // throw err;
   }
 };
+
+const updateAccountParametersForRealAccount = async (userId, tradingMode) => {
+  const accountList = await dd_user_account_details.findAll({
+    where: {
+      account_user_id: userId,
+      account_trading_mode: tradingMode,
+      isAccountDetailsDeleted: false
+    }
+  });
+
+  const tradingMode = tradingMode;
+  let count = 0;
+  for (const accountDetails of accountList) {
+    const userId = accountDetails.account_user_id;
+    console.log("updateAccountParameters count", count++, userId);
+
+    const positionList = await dd_positions.findAll({
+      where: {
+        postn_user_id: userId,
+        postn_position_status: "OPEN",
+        isDeletedPosition: false,
+        postn_trading_mode: tradingMode,
+      }
+    })
+
+    const ladderActiveList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_status: "ACTIVE",
+        lad_deleted: false,
+        isDeleteLadImp: false,
+        lad_trading_mode: tradingMode,
+        lad_current_status: "CURRENT"
+      }
+    });
+
+    const ladderInActiveList = await dd_ladders_implementation.findAll({
+      where: {
+        lad_user_id: userId,
+        lad_status: "INACTIVE",
+        lad_deleted: false,
+        isDeleteLadImp: false,
+        lad_trading_mode: tradingMode,
+        lad_current_status: "CURRENT"
+      }
+    });
+
+
+    let totalRealizedProfit = 0;
+    let total_extra_cash_left = 0;
+    let total_extra_cash_generated = 0;
+    let total_unsold_stocks_cash_gain = 0;
+
+    for (const positionDetails of positionList) {
+      totalRealizedProfit += convertToCurrency(positionDetails.postn_realized_profit);
+      total_extra_cash_left += convertToCurrency(positionDetails.postn_extra_cash_generated);
+      total_extra_cash_generated += convertToCurrency(positionDetails.postn_extra_cash_generated);
+      total_unsold_stocks_cash_gain += convertToCurrency(positionDetails.postn_unsold_stock_cash_gain);
+    }
+
+    let inactiveCashNeeded = 0;
+    let activeCashNeeded = 0;
+
+    for (const ladderDetails of ladderActiveList) {
+      activeCashNeeded += convertToCurrency(ladderDetails.lad_cash_needed);
+    }
+
+    for (const ladderDetails of ladderInActiveList) {
+      inactiveCashNeeded += convertToCurrency(ladderDetails.lad_cash_needed);
+    }
+
+
+    await dd_user_account_details.update(
+      {
+        account_cash_for_new_ladders: convertToCurrency(accountDetails.account_unallocated_cash) + convertToCurrency(total_extra_cash_generated),
+        account_extra_cash_left: total_extra_cash_left - convertToCurrency(accountDetails.account_cash_withdrawn),
+        account_extra_cash_generated: total_extra_cash_generated,
+        account_realized_profit: totalRealizedProfit,
+        account_unsold_stocks_cash_gain: total_unsold_stocks_cash_gain,
+        account_cash_needed_for_active_ladders: activeCashNeeded,
+        account_cash_needed_for_inactive_ladders: inactiveCashNeeded,
+      },
+      {
+        where: {
+          account_id: accountDetails.account_id
+        }
+      }
+    );
+
+  }
+}
 
 const recreateLadderForIndividualUser = async (req, res) => {
   try {

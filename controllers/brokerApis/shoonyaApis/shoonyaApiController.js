@@ -46,6 +46,7 @@ const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel");
 const { dd_recent_run } = require('../../../models/recentRun/recentRunModel');
 const { dd_user_account_details } = require('../../../models/userAcount/userAccountModel');
 const TradingService = require('../../../broker/tradingService');
+const { shoonyaOrderBookMethod } = require('./shoonyaMethod');
 
 const SHOONYA_HEADER = () => {
   return {
@@ -253,11 +254,14 @@ const shoonyaOrderbook = async (req, res) => {
   console.log("\n========== SHOONYA LOGIN FLOW START ==========\n");
   try {
     const userId = convertToUnits(req.params.id);
-    const user = { userId: userId };
-    const traTradingService = await TradingService.create(user);
-    const order_book_details = await traTradingService.getOrderBook(userId);
+    const order_book_details = await shoonyaOrderBookMethod(userId);
+    console.log("order_book_details", order_book_details);
+    if (Array.isArray(order_book_details?.data)) {
+      return res.status(200).json(order_book_details.data);
+    } else {
+      return res.status(200).json([]);
 
-    return res.status(200).json(order_book_details);
+    }
 
   } catch (error) {
     console.error("\n========== SHOONYA LOGIN ERROR ==========");
