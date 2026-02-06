@@ -167,6 +167,7 @@ const {
 const {
   razorpayTransaction
 } = require("../../models/subscription/razorPayTransaction");
+const { Stm } = require("../../util/strategies/Stm");
 
 const implementTheLadder = async (req, res, next) => {
   const transaction = await sequelizeInstance.transaction();
@@ -351,10 +352,6 @@ const implementTheLadder = async (req, res, next) => {
       transaction
     });
 
-    await updatePrevClosePriceInDDStockTbl(
-      stockDetails.ticker_security_code,
-      stockExchange
-    );
 
     await updateCountFieldsInAccountTbl(userId, tradingMode, transaction);
 
@@ -1362,13 +1359,14 @@ const softDeleteLadderApi = async (req, res) => {
       const ltp_data = await traTradingService.getLatestPrice(
         ladderDetails.lad_ticker_id
       );
-      price = ltp_data.ltp;
+      price = convertToCurrency(ltp_data.ltp);
     } else {
-      price = await getCurrentPriceBasedOnTradingMode(
-        ladderDetails.lad_trading_mode,
-        tickerData,
-        userId
-      );
+      price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, userId);
+      price = convertToCurrency(price);
+    }
+
+    if (minimumLimitPrice >= price) {
+      throw new BadRequestError("Minimum limit price must be less that current market price.");
     }
 
     const recentRun = await dd_recent_run.findOne({
@@ -2065,6 +2063,16 @@ const mergeLadders = async (req, res) => {
         lad_id: ladder_ids
       }
     });
+
+    const ladder1 = fetchLadders[0];
+    const ladder2 = fetchLadders[1];
+
+    const isInitialBuyExecutedOfLadder1 = ladder1?.lad_initial_buy_executed ? false : true;
+    const isInitialBuyExecutedOfLadder2 = ladder2?.lad_initial_buy_executed ? false : true;
+    if (isInitialBuyExecutedOfLadder1 && isInitialBuyExecutedOfLadder2) {
+      throw new BadRequestError("Merge ladder can not be possible, because initial buy order of one of the ladder is not executed");
+    }
+
     const totalCashGain =
       (Number(fetchLadders[0]?.lad_cash_gain) || 0) +
       (Number(fetchLadders[1]?.lad_cash_gain) || 0);
@@ -2111,90 +2119,35 @@ const mergeLadders = async (req, res) => {
       }
     }
 
-    const ladder1 = fetchLadders[0];
-    const ladder2 = fetchLadders[1];
+    const stm = new Stm();
+    const calculateValues = stm.mergeTwoLadder(ladder1, ladder2);
+ 
+    const P3 = convertToCurrency(calculateValues.newLastTradePrice);
+    const T3 = convertToCurrency(calculateValues.newTargetPrice);
+    const P03 = convertToCurrency(calculateValues.newInitialBuyPrice);
+    const Na3 = convertToCurrency(calculateValues.newNumberOfStepsAbove);
+    const D3 = convertToUnits(calculateValues.newOrderSize);
+    const S3 = convertToCurrency(calculateValues.newStepSize);
+    const nb3 = convertToCurrency(calculateValues.newNumberOfStepsBelow);
 
-    const isInitialBuyExecutedOfLadder1 = ladder1?.lad_initial_buy_executed
-      ? false
-      : true;
-    const isInitialBuyExecutedOfLadder2 = ladder2?.lad_initial_buy_executed
-      ? false
-      : true;
-    if (isInitialBuyExecutedOfLadder1 && isInitialBuyExecutedOfLadder2) {
-      throw new BadRequestError(
-        "Merge ladder can not be possible, because initial buy order of one of the ladder is not executed"
-      );
-    }
+    const newCurrentFutureStockToBuy = convertToCurrency(calculateValues.newFutureStockToBuy);
+    const cashNeededForCurrentOrder = convertToCurrency(calculateValues.newCashNeeded);
 
-    const r1 =
-      convertToUnits(ladder1.lad_initial_buy_quantity) /
-      (convertToCurrency(ladder1.lad_target_price) -
-        convertToCurrency(ladder1.lad_initial_buy_price));
-    const r2 =
-      convertToUnits(ladder2.lad_initial_buy_quantity) /
-      (convertToCurrency(ladder2.lad_target_price) -
-        convertToCurrency(ladder2.lad_initial_buy_price));
-    const r3 = r1 + r2;
-    const P1 = convertToCurrency(ladder1.lad_last_trade_price);
-    const P2 = convertToCurrency(ladder2.lad_last_trade_price);
-    const P3 = convertToCurrency(((P1 * r1 + P2 * r2) / (r1 + r2)).toFixed(2));
-    const i3 =
-      convertToUnits(ladder1.lad_initial_buy_quantity) +
-      convertToUnits(ladder2.lad_initial_buy_quantity);
-    const Q3 =
-      convertToUnits(ladder1.lad_current_quantity) +
-      convertToUnits(ladder2.lad_current_quantity);
-    const T3 = P3 + convertToUnits(Q3) / r3;
-    const P03 = T3 - convertToUnits(i3) / r3;
-    const Na3 =
-      (convertToCurrency(ladder1.lad_num_of_steps_above) +
-        convertToCurrency(ladder2.lad_num_of_steps_above)) /
-      2;
-    const D3 = Math.round(i3 / Na3);
-    const S3 = D3 / r3;
-    const nb3 = P3 / S3;
-
-    console.log("P1__________", P1);
-    console.log("P2__________", P2);
-    console.log("P3__________", P3);
-    console.log("i3__________", i3);
-    console.log("Q3__________", Q3);
-    console.log("T3__________", T3);
-    console.log("P03__________", P03);
-    console.log("Na3__________", Na3);
-    console.log("D3__________", D3);
-    console.log("S3__________", S3);
-
-    const averagePurchasePrice = P3 / 2;
-    const newCurrentFutureStockToBuy = nb3 * D3;
-    const cashNeededForCurrentOrder =
-      newCurrentFutureStockToBuy * averagePurchasePrice;
-
-    const oldCashNeededSum =
-      convertToCurrency(ladder1.lad_cash_needed) +
-      convertToCurrency(ladder2.lad_cash_needed);
-    const differenceInPrevAndCurrentCashNeededOfALadder =
-      cashNeededForCurrentOrder - oldCashNeededSum;
+    const oldCashNeededSum = convertToCurrency(ladder1.lad_cash_needed) + convertToCurrency(ladder2.lad_cash_needed);
+    const differenceInPrevAndCurrentCashNeededOfALadder = cashNeededForCurrentOrder - oldCashNeededSum;
     const updateData = {
-      account_cash_needed_for_active_ladders:
-        differenceInPrevAndCurrentCashNeededOfALadder
+      account_cash_needed_for_active_ladders: differenceInPrevAndCurrentCashNeededOfALadder,
     };
-    await dd_user_account_details.increment(updateData, {
-      where: {
-        account_user_id: user_id,
-        account_trading_mode: tradingMode,
-        isAccountDetailsDeleted: false
-      },
-      raw: true
-    });
+    await dd_user_account_details.increment(updateData, { where: { account_user_id: user_id, account_trading_mode: tradingMode, isAccountDetailsDeleted: false }, raw: true })
 
     merge_ladder_data.lad_user_id = user_id;
     merge_ladder_data.merged_with_lad_ids = ladder_ids;
-    merge_ladder_data.lad_target_price = T3;
-    merge_ladder_data.lad_initial_buy_price = P03;
-    merge_ladder_data.lad_default_buy_sell_quantity = D3;
+    merge_ladder_data.lad_target_price = T3
+    merge_ladder_data.lad_initial_buy_price = P03
+    merge_ladder_data.lad_default_buy_sell_quantity = D3
     merge_ladder_data.lad_step_size = S3;
     merge_ladder_data.lad_num_of_steps_below = nb3;
+    merge_ladder_data.lad_num_of_steps_above = Na3;
     merge_ladder_data.lad_name = newLadderName;
     merge_ladder_data.lad_cash_needed = cashNeededForCurrentOrder;
     merge_ladder_data.lad_cash_gain = totalCashGain;
@@ -2202,9 +2155,7 @@ const mergeLadders = async (req, res) => {
     merge_ladder_data.lad_last_trade_order_price = P3;
     merge_ladder_data.lad_initial_buy_executed = 1;
     merge_ladder_data.lad_cash_assigned = merge_ladder_data.lad_cash_allocated;
-    merge_ladder_data.lad_cash_left =
-      convertToCurrency(ladder1.lad_cash_left) +
-      convertToCurrency(ladder2.lad_cash_left);
+    merge_ladder_data.lad_cash_left = convertToCurrency(ladder1.lad_cash_left) + convertToCurrency(ladder2.lad_cash_left);
     merge_ladder_data.lad_exchange = ladder1.lad_exchange;
     merge_ladder_data.lad_status = "ACTIVE";
     const time_stamp = new Date();
@@ -2214,13 +2165,14 @@ const mergeLadders = async (req, res) => {
       merge_ladder_data.lad_inactivate_time = time_stamp;
     }
 
-    const mergedLadder =
-      await dd_ladders_implementation.create(merge_ladder_data);
+    const mergedLadder = await dd_ladders_implementation.create(
+      merge_ladder_data
+    );
 
     await dd_trades.update(
       {
         trade_ladder_name: newLadderName,
-        trade_ladder_id: mergedLadder.lad_id
+        trade_ladder_id: mergedLadder.lad_id,
       },
       { where: { trade_ladder_id: ladder_ids, trade_user_id: user_id } }
     );
@@ -2715,12 +2667,6 @@ const updateLadderOrderSize = async (req, res) => {
     } = req.body;
     const { userId } = req;
     const id = userId;
-    const ladderObject = {
-      lad_step_size: lad_step_size,
-      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
-      lad_num_of_steps_above: lad_num_of_steps_above,
-      lad_num_of_steps_below: lad_num_of_steps_below
-    };
 
     const ladder = await dd_ladders_implementation.findOne({
       where: {
@@ -2729,13 +2675,9 @@ const updateLadderOrderSize = async (req, res) => {
       }
     });
 
-    const isInitialBuyExecuted = ladder?.lad_initial_buy_executed
-      ? false
-      : true;
+    const isInitialBuyExecuted = ladder?.lad_initial_buy_executed ? false : true;
     if (isInitialBuyExecuted) {
-      throw new BadRequestError(
-        "Order size can not be changed, because initial buy order is not executed"
-      );
+      throw new BadRequestError("Order size can not be changed, because initial buy order is not executed");
     }
 
     const orderDetails = await dd_orders.findAll({
@@ -2750,114 +2692,102 @@ const updateLadderOrderSize = async (req, res) => {
 
     for (const order of orderDetails) {
       if (order.order_follow_up == "MODIFY_TARGET") {
-        throw new BadRequestError(
-          "Order size can not be changed right now, because modify target order is still open"
-        );
-      } else if (order.order_follow_up == "ADD_CASH") {
-        throw new BadRequestError(
-          "Order size can not be changed right now, because add-cash to ladder order is still open"
-        );
-      } else if (order.order_follow_up == "WITHDRAW_CASH") {
-        throw new BadRequestError(
-          "Order size can not be changed right now, because add-cash to ladder order is still open"
-        );
+        throw new BadRequestError("Order size can not be changed right now, because modify target order is still open")
+      }
+      else if (order.order_follow_up == "ADD_CASH") {
+        throw new BadRequestError("Order size can not be changed right now, because add-cash to ladder order is still open")
+      }
+      else if (order.order_follow_up == "WITHDRAW_CASH") {
+        throw new BadRequestError("Order size can not be changed right now, because add-cash to ladder order is still open")
       }
     }
 
-    const p = ladder.lad_initial_buy_executed
-      ? convertToCurrency(ladder.lad_last_trade_order_price)
-      : convertToCurrency(ladder.lad_initial_buy_price);
-    const t = convertToCurrency(ladder.lad_target_price);
-    const d = convertToUnits(lad_default_buy_sell_quantity);
-    const s = convertToCurrency(lad_step_size);
-    const nb = convertToCurrency(p) / convertToCurrency(s);
-    const newT = t;
+    const ladderObject = {
+      lad_step_size: lad_step_size,
+      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
+      lad_num_of_steps_above: lad_num_of_steps_above,
+      lad_num_of_steps_below: lad_num_of_steps_below,
+    };
+
+    const stm = new Stm();
+    const calculatedValues = stm.modifyOrderSize(ladder, lad_default_buy_sell_quantity);
+    const p = convertToCurrency(calculatedValues.newInitialBuyPrice);
+    const d = convertToUnits(calculatedValues.newOrderSize);
+    const s = convertToCurrency(calculatedValues.newStepSize);
+    const nb = calculatedValues.newNumberOfStepsBelow;
+    const newT = convertToCurrency(ladder.lad_target_price);
     const k = convertToCurrency(newT) / convertToCurrency(p);
+    const fstb = calculatedValues.newFutureStockToBuy;
 
-    const app = p / 2;
-    const fstb = nb * d;
-
-    const cashNeededForCurrentOrder = app * fstb;
+    const cashNeededForCurrentOrder = calculatedValues.newCashNeeded;
     ladderObject.lad_cash_needed = cashNeededForCurrentOrder;
     ladderObject.future_stock_to_buy = fstb;
+    ladderObject.lad_step_size = s;
+    ladderObject.lad_num_of_steps_above = calculatedValues.newNumberOfStepsAbove;
+    ladderObject.lad_num_of_steps_below = calculatedValues.newNumberOfStepsBelow;
 
     const previousCashNeeded = convertToCurrency(ladder.lad_cash_needed);
-    const differenceInPrevAndCurrentCashNeededOfALadder =
-      cashNeededForCurrentOrder - previousCashNeeded;
-    const updateData = {
-      account_cash_needed_for_active_ladders:
-        differenceInPrevAndCurrentCashNeededOfALadder
-    };
-    await dd_user_account_details.increment(updateData, {
-      where: {
-        account_user_id: id,
-        account_trading_mode: tradingMode,
-        isAccountDetailsDeleted: false
-      },
-      raw: true
-    });
+    const differenceInPrevAndCurrentCashNeededOfALadder = cashNeededForCurrentOrder - previousCashNeeded;
+    const updateData = { account_cash_needed_for_active_ladders: differenceInPrevAndCurrentCashNeededOfALadder };
+    await dd_user_account_details.increment(updateData, { where: { account_user_id: id, account_trading_mode: tradingMode, isAccountDetailsDeleted: false }, raw: true })
 
     const currentTime = new Date();
 
     const createLadderObject = {
-      lad_ticker_id: ladder.lad_ticker_id,
-      lad_user_id: ladder.lad_user_id,
-      lad_definition_id: ladder.lad_definition_id,
-      lad_position_id: ladder.lad_position_id,
-      lad_ticker: ladder.lad_ticker,
-      lad_name: ladder.lad_name,
-      lad_status: ladder.lad_status,
-      lad_ticker_id: ladder.lad_ticker_id,
-      lad_exchange: ladder.lad_exchange,
-      lad_trading_mode: ladder.lad_trading_mode,
-      lad_cash_allocated: ladder.lad_cash_allocated,
-      lad_cash_gain: ladder.lad_cash_gain,
-      lad_cash_assigned: ladder.lad_cash_assigned,
-      lad_cash_left: ladder.lad_cash_left,
-      lad_last_trade_price: ladder.lad_last_trade_price,
-      lad_last_trade_order_price: ladder.lad_last_trade_order_price,
-      lad_minimum_price: ladder.lad_minimum_price,
-      lad_extra_cash_generated: ladder.lad_extra_cash_generated,
-      lad_realized_profit: ladder.lad_realized_profit,
-      lad_initial_buy_quantity: convertToUnits(ladder.lad_current_quantity),
-      lad_default_buy_sell_quantity: convertToUnits(d),
-      lad_target_price: convertToCurrency(newT),
-      lad_minimum_price: 0,
-      lad_num_of_steps_above: convertToCurrency(lad_num_of_steps_above),
-      lad_num_of_steps_below: nb,
-      lad_step_size: convertToCurrency(s),
-      lad_cash_needed: convertToCurrency(cashNeededForCurrentOrder),
-      lad_initial_buy_price: convertToCurrency(p),
-      target_price_multiplier: k,
-      lad_unsold_stock_cash_gain: ladder.lad_unsold_stock_cash_gain,
-      lad_current_quantity: convertToUnits(ladder.lad_current_quantity),
-      lad_initial_buy_executed: ladder.lad_initial_buy_executed,
-      time_to_recover_investment_in_years:
-        ladder.time_to_recover_investment_in_years,
-      time_to_recover_losses_in_days: ladder.time_to_recover_losses_in_days,
-      no_of_trades_per_month: ladder.no_of_trades_per_month,
-      amount_already_recovered: ladder.amount_already_recovered,
-      lad_executed_orders: ladder.lad_executed_orders,
-      lad_open_orders: ladder.lad_open_orders,
-      lad_recent_trade_id: ladder.lad_recent_trade_id,
-      lad_reinvest_extra_cash: ladder.lad_reinvest_extra_cash,
-      continue_trading_after_hitting_target_price:
-        ladder.continue_trading_after_hitting_target_price,
-      lad_recent_order_id: ladder.lad_recent_order_id,
-      no_of_orders: ladder.no_of_orders,
-      recent_run: ladder.recent_run,
-      lad_initial_order_executed_time: ladder.lad_initial_order_executed_time,
-      total_tax_cost: ladder.total_tax_cost,
-      estimated_brokerage_cost: ladder.estimated_brokerage_cost || 0.0,
-      actual_brokerage_cost: ladder.actual_brokerage_cost || 0.0,
-      estimated_extra_cash_per_month:
-        ladder.estimated_extra_cash_per_month || 0.0,
-      future_stock_to_buy: convertToCurrency(fstb),
-      lad_activate_time: currentTime
-    };
+      "lad_ticker_id": ladder.lad_ticker_id,
+      "lad_user_id": ladder.lad_user_id,
+      "lad_definition_id": ladder.lad_definition_id,
+      "lad_position_id": ladder.lad_position_id,
+      "lad_ticker": ladder.lad_ticker,
+      "lad_name": ladder.lad_name,
+      "lad_status": ladder.lad_status,
+      "lad_ticker_id": ladder.lad_ticker_id,
+      "lad_exchange": ladder.lad_exchange,
+      "lad_trading_mode": ladder.lad_trading_mode,
+      "lad_cash_allocated": ladder.lad_cash_allocated,
+      "lad_cash_gain": ladder.lad_cash_gain,
+      "lad_cash_assigned": ladder.lad_cash_assigned,
+      "lad_cash_left": ladder.lad_cash_left,
+      "lad_last_trade_price": ladder.lad_last_trade_price,
+      "lad_last_trade_order_price": ladder.lad_last_trade_order_price,
+      "lad_minimum_price": ladder.lad_minimum_price,
+      "lad_extra_cash_generated": ladder.lad_extra_cash_generated,
+      "lad_realized_profit": ladder.lad_realized_profit,
+      "lad_initial_buy_quantity": convertToUnits(ladder.lad_current_quantity),
+      "lad_default_buy_sell_quantity": convertToUnits(d),
+      "lad_target_price": convertToCurrency(newT),
+      "lad_minimum_price": 0,
+      "lad_num_of_steps_above": convertToCurrency(ladderObject.lad_num_of_steps_above),
+      "lad_num_of_steps_below": nb,
+      "lad_step_size": convertToCurrency(s),
+      "lad_cash_needed": convertToCurrency(cashNeededForCurrentOrder),
+      "lad_initial_buy_price": convertToCurrency(p),
+      "target_price_multiplier": k,
+      "lad_unsold_stock_cash_gain": ladder.lad_unsold_stock_cash_gain,
+      "lad_current_quantity": convertToUnits(ladder.lad_current_quantity),
+      "lad_initial_buy_executed": ladder.lad_initial_buy_executed,
+      "time_to_recover_investment_in_years": ladder.time_to_recover_investment_in_years,
+      "time_to_recover_losses_in_days": ladder.time_to_recover_losses_in_days,
+      "no_of_trades_per_month": ladder.no_of_trades_per_month,
+      "amount_already_recovered": ladder.amount_already_recovered,
+      "lad_executed_orders": ladder.lad_executed_orders,
+      "lad_open_orders": ladder.lad_open_orders,
+      "lad_recent_trade_id": ladder.lad_recent_trade_id,
+      "lad_reinvest_extra_cash": ladder.lad_reinvest_extra_cash,
+      "continue_trading_after_hitting_target_price": ladder.continue_trading_after_hitting_target_price,
+      "lad_recent_order_id": ladder.lad_recent_order_id,
+      "no_of_orders": ladder.no_of_orders,
+      "recent_run": ladder.recent_run,
+      "lad_initial_order_executed_time": ladder.lad_initial_order_executed_time,
+      "total_tax_cost": ladder.total_tax_cost,
+      "estimated_brokerage_cost": ladder.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladder.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month || 0.0,
+      "future_stock_to_buy": convertToCurrency(fstb),
+      "lad_activate_time": currentTime
+    }
 
-    const newLadderDetails =
-      await dd_ladders_implementation.create(createLadderObject);
+    const newLadderDetails = await dd_ladders_implementation.create(createLadderObject);
 
     await dd_ladders_implementation.update(
       {
@@ -2955,9 +2885,7 @@ const updateLadderOrderSize = async (req, res) => {
         order_exchange: newLadderDetails.lad_exchange,
         order_ticker_id: newLadderDetails.lad_ticker_id,
         order_stock_name: newLadderDetails.lad_ticker,
-        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id
-          ? lastExecutedOrder?.previous_ladder_order_id
-          : null,
+        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id ? lastExecutedOrder?.previous_ladder_order_id : null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
@@ -3176,27 +3104,16 @@ const updateLadderStepSize = async (req, res) => {
     } = req.body;
     const { id } = req.params;
 
-    const ladderObject = {
-      lad_step_size: convertToCurrency(lad_step_size),
-      lad_num_of_steps_above: lad_num_of_steps_above,
-      lad_num_of_steps_below: lad_num_of_steps_below,
-      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity
-    };
-
     const ladder = await dd_ladders_implementation.findOne({
       where: {
         lad_id: lad_id,
-        lad_user_id: id
-      }
+        lad_user_id: id,
+      },
     });
 
-    const isInitialBuyExecuted = ladder?.lad_initial_buy_executed
-      ? false
-      : true;
+    const isInitialBuyExecuted = ladder?.lad_initial_buy_executed ? false : true;
     if (isInitialBuyExecuted) {
-      throw new BadRequestError(
-        "Step size can not be changed, because initial buy order is not executed"
-      );
+      throw new BadRequestError("Step size can not be changed, because initial buy order is not executed");
     }
 
     const orderDetails = await dd_orders.findAll({
@@ -3204,128 +3121,112 @@ const updateLadderStepSize = async (req, res) => {
         order_user_id: id,
         order_ladder_id: lad_id,
         order_status: "OPEN",
-        isDeletedOrders: false
+        isDeletedOrders: false,
       },
       raw: true
     });
 
     for (const order of orderDetails) {
       if (order.order_follow_up == "MODIFY_TARGET") {
-        throw new BadRequestError(
-          "step-size can not be changed right now, because modify target order is still open"
-        );
-      } else if (order.order_follow_up == "ADD_CASH") {
-        throw new BadRequestError(
-          "step-size can not be changed right now, because add-cash to ladder order is still open"
-        );
-      } else if (order.order_follow_up == "WITHDRAW_CASH") {
-        throw new BadRequestError(
-          "step-size can not be changed right now, because add-cash to ladder order is still open"
-        );
+        throw new BadRequestError("step-size can not be changed right now, because modify target order is still open")
+      }
+      else if (order.order_follow_up == "ADD_CASH") {
+        throw new BadRequestError("step-size can not be changed right now, because add-cash to ladder order is still open")
+      }
+      else if (order.order_follow_up == "WITHDRAW_CASH") {
+        throw new BadRequestError("step-size can not be changed right now, because add-cash to ladder order is still open")
       }
     }
 
-    const p = ladder.lad_initial_buy_executed
-      ? convertToCurrency(ladder.lad_last_trade_order_price)
-      : convertToCurrency(ladder.lad_initial_buy_price);
-    const d = convertToUnits(ladder.lad_default_buy_sell_quantity);
-    const s = convertToCurrency(ladder.lad_step_size);
-    const t = convertToCurrency(ladder.lad_target_price);
-    const Na = (t - p) / s;
-    // const d = convertToUnits(lad_default_buy_sell_quantity);
-    // const s = convertToCurrency(lad_step_size);
-    const newD = convertToUnits(lad_default_buy_sell_quantity);
-    const newNa = (Na * d) / newD;
-    const newS = ladderObject.lad_step_size;
-    const newNb = p / newS;
-    const newT = t;
-    const app = p / 2;
-    const fstb = newD * newNb;
-    const CN = app * fstb;
+    const ladderObject = {
+      lad_step_size: convertToCurrency(lad_step_size),
+      lad_num_of_steps_above: lad_num_of_steps_above,
+      lad_num_of_steps_below: lad_num_of_steps_below,
+      lad_default_buy_sell_quantity: lad_default_buy_sell_quantity,
+    };
+
+    const stm = new Stm();
+    const calculatedValues = stm.modifyStepSize(ladder, convertToCurrency(lad_step_size))
+    const p = convertToCurrency(calculatedValues.newInitialBuyPrice);
+    const newD = convertToUnits(calculatedValues.newOrderSize)
+    const newNa = calculatedValues.newNumberOfStepsAbove;
+    const newS = convertToCurrency(calculatedValues.newStepSize);
+    const newT = convertToCurrency(ladder.lad_target_price);
+    const fstb = calculatedValues.newFutureStockToBuy;
+    const CN = calculatedValues.newCashNeeded;
     const k = convertToCurrency(newT) / convertToCurrency(p);
-    const nb = p / s;
+    const nb = calculatedValues.newNumberOfStepsBelow;
 
     const cashNeededForCurrentOrder = CN;
     ladderObject.lad_cash_needed = cashNeededForCurrentOrder;
     ladderObject.future_stock_to_buy = fstb;
+    ladderObject.lad_default_buy_sell_quantity = newD;
+    ladderObject.lad_step_size = newS;
+    ladderObject.lad_num_of_steps_above = calculatedValues.newNumberOfStepsAbove;
+    ladderObject.lad_num_of_steps_below = calculatedValues.newNumberOfStepsBelow;
 
     const previousCashNeeded = convertToCurrency(ladder.lad_cash_needed);
-    const differenceInPrevAndCurrentCashNeededOfALadder =
-      cashNeededForCurrentOrder - previousCashNeeded;
-    const updateData = {
-      account_cash_needed_for_active_ladders:
-        differenceInPrevAndCurrentCashNeededOfALadder
-    };
-    await dd_user_account_details.increment(updateData, {
-      where: {
-        account_user_id: id,
-        account_trading_mode: tradingMode,
-        isAccountDetailsDeleted: false
-      },
-      raw: true
-    });
+    const differenceInPrevAndCurrentCashNeededOfALadder = cashNeededForCurrentOrder - previousCashNeeded;
+    const updateData = { account_cash_needed_for_active_ladders: differenceInPrevAndCurrentCashNeededOfALadder };
+    await dd_user_account_details.increment(updateData, { where: { account_user_id: id, account_trading_mode: tradingMode, isAccountDetailsDeleted: false }, raw: true })
 
     const currentTime = new Date();
 
     const createLadderObject = {
-      lad_ticker_id: ladder.lad_ticker_id,
-      lad_user_id: ladder.lad_user_id,
-      lad_definition_id: ladder.lad_definition_id,
-      lad_position_id: ladder.lad_position_id,
-      lad_ticker: ladder.lad_ticker,
-      lad_name: ladder.lad_name,
-      lad_status: ladder.lad_status,
-      lad_ticker_id: ladder.lad_ticker_id,
-      lad_exchange: ladder.lad_exchange,
-      lad_trading_mode: ladder.lad_trading_mode,
-      lad_cash_allocated: ladder.lad_cash_allocated,
-      lad_cash_gain: ladder.lad_cash_gain,
-      lad_cash_assigned: ladder.lad_cash_assigned,
-      lad_cash_left: ladder.lad_cash_left,
-      lad_last_trade_price: ladder.lad_last_trade_price,
-      lad_last_trade_order_price: ladder.lad_last_trade_order_price,
-      lad_minimum_price: ladder.lad_minimum_price,
-      lad_extra_cash_generated: ladder.lad_extra_cash_generated,
-      lad_realized_profit: ladder.lad_realized_profit,
-      lad_initial_buy_quantity: convertToUnits(ladder.lad_current_quantity),
-      lad_default_buy_sell_quantity: convertToUnits(newD),
-      lad_target_price: convertToCurrency(newT),
-      lad_minimum_price: 0,
-      lad_num_of_steps_above: newNa,
-      lad_num_of_steps_below: nb,
-      lad_step_size: convertToCurrency(newS),
-      lad_cash_needed: convertToCurrency(CN),
-      lad_initial_buy_price: convertToCurrency(p),
-      target_price_multiplier: k,
-      lad_unsold_stock_cash_gain: ladder.lad_unsold_stock_cash_gain,
-      lad_current_quantity: convertToUnits(ladder.lad_current_quantity),
-      lad_initial_buy_executed: ladder.lad_initial_buy_executed,
-      time_to_recover_investment_in_years:
-        ladder.time_to_recover_investment_in_years,
-      time_to_recover_losses_in_days: ladder.time_to_recover_losses_in_days,
-      no_of_trades_per_month: ladder.no_of_trades_per_month,
-      amount_already_recovered: ladder.amount_already_recovered,
-      lad_executed_orders: ladder.lad_executed_orders,
-      lad_open_orders: ladder.lad_open_orders,
-      lad_recent_trade_id: ladder.lad_recent_trade_id,
-      lad_reinvest_extra_cash: ladder.lad_reinvest_extra_cash,
-      continue_trading_after_hitting_target_price:
-        ladder.continue_trading_after_hitting_target_price,
-      lad_recent_order_id: ladder.lad_recent_order_id,
-      no_of_orders: ladder.no_of_orders,
-      recent_run: ladder.recent_run,
-      lad_initial_order_executed_time: ladder.lad_initial_order_executed_time,
-      total_tax_cost: ladder.total_tax_cost || 0,
-      estimated_brokerage_cost: ladder.estimated_brokerage_cost || 0.0,
-      actual_brokerage_cost: ladder.actual_brokerage_cost || 0.0,
-      estimated_extra_cash_per_month:
-        ladder.estimated_extra_cash_per_month || 0.0,
-      future_stock_to_buy: convertToCurrency(fstb),
-      lad_activate_time: currentTime
-    };
+      "lad_ticker_id": ladder.lad_ticker_id,
+      "lad_user_id": ladder.lad_user_id,
+      "lad_definition_id": ladder.lad_definition_id,
+      "lad_position_id": ladder.lad_position_id,
+      "lad_ticker": ladder.lad_ticker,
+      "lad_name": ladder.lad_name,
+      "lad_status": ladder.lad_status,
+      "lad_ticker_id": ladder.lad_ticker_id,
+      "lad_exchange": ladder.lad_exchange,
+      "lad_trading_mode": ladder.lad_trading_mode,
+      "lad_cash_allocated": ladder.lad_cash_allocated,
+      "lad_cash_gain": ladder.lad_cash_gain,
+      "lad_cash_assigned": ladder.lad_cash_assigned,
+      "lad_cash_left": ladder.lad_cash_left,
+      "lad_last_trade_price": ladder.lad_last_trade_price,
+      "lad_last_trade_order_price": ladder.lad_last_trade_order_price,
+      "lad_minimum_price": ladder.lad_minimum_price,
+      "lad_extra_cash_generated": ladder.lad_extra_cash_generated,
+      "lad_realized_profit": ladder.lad_realized_profit,
+      "lad_initial_buy_quantity": convertToUnits(ladder.lad_current_quantity),
+      "lad_default_buy_sell_quantity": convertToUnits(newD),
+      "lad_target_price": convertToCurrency(ladder.lad_target_price),
+      "lad_minimum_price": 0,
+      "lad_num_of_steps_above": newNa,
+      "lad_num_of_steps_below": nb,
+      "lad_step_size": convertToCurrency(newS),
+      "lad_cash_needed": convertToCurrency(CN),
+      "lad_initial_buy_price": convertToCurrency(p),
+      "target_price_multiplier": k,
+      "lad_unsold_stock_cash_gain": ladder.lad_unsold_stock_cash_gain,
+      "lad_current_quantity": convertToUnits(ladder.lad_current_quantity),
+      "lad_initial_buy_executed": ladder.lad_initial_buy_executed,
+      "time_to_recover_investment_in_years": ladder.time_to_recover_investment_in_years,
+      "time_to_recover_losses_in_days": ladder.time_to_recover_losses_in_days,
+      "no_of_trades_per_month": ladder.no_of_trades_per_month,
+      "amount_already_recovered": ladder.amount_already_recovered,
+      "lad_executed_orders": ladder.lad_executed_orders,
+      "lad_open_orders": ladder.lad_open_orders,
+      "lad_recent_trade_id": ladder.lad_recent_trade_id,
+      "lad_reinvest_extra_cash": ladder.lad_reinvest_extra_cash,
+      "continue_trading_after_hitting_target_price": ladder.continue_trading_after_hitting_target_price,
+      "lad_recent_order_id": ladder.lad_recent_order_id,
+      "no_of_orders": ladder.no_of_orders,
+      "recent_run": ladder.recent_run,
+      "lad_initial_order_executed_time": ladder.lad_initial_order_executed_time,
+      "total_tax_cost": ladder.total_tax_cost || 0,
+      "estimated_brokerage_cost": ladder.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladder.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladder.estimated_extra_cash_per_month || 0.0,
+      "future_stock_to_buy": convertToCurrency(fstb),
+      "lad_activate_time": currentTime
+    }
 
-    const newLadderDetails =
-      await dd_ladders_implementation.create(createLadderObject);
+    const newLadderDetails = await dd_ladders_implementation.create(createLadderObject);
 
     // modify old lad_current_status modified and inactive that ladder
     await dd_ladders_implementation.update(
@@ -3412,9 +3313,7 @@ const updateLadderStepSize = async (req, res) => {
         order_exchange: ladderDetails.lad_exchange,
         order_ticker_id: ladderDetails.lad_ticker_id,
         order_stock_name: ladderDetails.lad_ticker,
-        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id
-          ? lastExecutedOrder?.previous_ladder_order_id
-          : null,
+        previous_ladder_order_id: lastExecutedOrder?.previous_ladder_order_id ? lastExecutedOrder?.previous_ladder_order_id : null,
         cumulative_executed_orders:
           lastExecutedOrder?.cumulative_executed_orders + 1 || 0,
         order_settled_trade_units: 0,
@@ -3425,16 +3324,16 @@ const updateLadderStepSize = async (req, res) => {
       const sellOrderData = {
         ...orderBaseData,
         order_type: "SELL",
-        order_units: -ladderDefaultBuySellQty,
+        order_units: -newD,
         order_open_price:
-          convertToCurrency(p) + convertToCurrency(ladderStepSize)
+          convertToCurrency(p) + convertToCurrency(ladderStepSize),
       };
       const buyOrderData = {
         ...orderBaseData,
         order_type: "BUY",
-        order_units: ladderDefaultBuySellQty,
+        order_units: newD,
         order_open_price:
-          convertToCurrency(p) - convertToCurrency(ladderStepSize)
+          convertToCurrency(p) - convertToCurrency(ladderStepSize),
       };
 
       const previousTradeId = await findPreviousTradeId(
@@ -3649,21 +3548,15 @@ const updateLadderTargetPrice = async (req, res) => {
       raw: true
     });
 
-    const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed
-      ? false
-      : true;
+    const isInitialBuyExecuted = ladderDetails?.lad_initial_buy_executed ? false : true;
     if (isInitialBuyExecuted) {
-      throw new BadRequestError(
-        "Target price can not be changed, because initial buy order is not executed"
-      );
+      throw new BadRequestError("Target price can not be changed, because initial buy order is not executed");
     }
 
     const tradingMode = ladderDetails.lad_trading_mode;
 
     if (ladderDetails.lad_current_status == "MODIFIED") {
-      throw new BadRequestError(
-        "Can not place order of modified ladder, your order is already placed"
-      );
+      throw new BadRequestError("Can not place order of modified ladder, your order is already placed")
     }
 
     const orderDetails = await dd_orders.findAll({
@@ -3678,17 +3571,13 @@ const updateLadderTargetPrice = async (req, res) => {
 
     for (const order of orderDetails) {
       if (order.order_follow_up == "MODIFY_TARGET") {
-        throw new BadRequestError(
-          "Order already placed for modify-target of ladder"
-        );
-      } else if (order.order_follow_up == "ADD_CASH") {
-        throw new BadRequestError(
-          "target price can not be changed right now, because add-cash to ladder order is still open"
-        );
-      } else if (order.order_follow_up == "WITHDRAW_CASH") {
-        throw new BadRequestError(
-          "target price can not be changed right now, because add-cash to ladder order is still open"
-        );
+        throw new BadRequestError("Order already placed for modify-target of ladder")
+      }
+      else if (order.order_follow_up == "ADD_CASH") {
+        throw new BadRequestError("target price can not be changed right now, because add-cash to ladder order is still open")
+      }
+      else if (order.order_follow_up == "WITHDRAW_CASH") {
+        throw new BadRequestError("target price can not be changed right now, because add-cash to ladder order is still open")
       }
     }
 
@@ -3706,98 +3595,75 @@ const updateLadderTargetPrice = async (req, res) => {
         ladderDetails.lad_ticker_id
       );
       currentPrice = convertToCurrency(ltp_data.ltp);
-    } else {
-      const tickerData = { tickerId: ladderDetails.lad_ticker_id };
-      currentPrice = await getCurrentPriceBasedOnTradingMode(
-        ladderDetails.lad_trading_mode,
-        tickerData,
-        ladderDetails.lad_user_id
-      );
     }
+    else {
+      const tickerData = { tickerId: ladderDetails.lad_ticker_id }
+      currentPrice = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, ladderDetails.lad_user_id);
+    }
+
 
     currentPrice = convertToCurrency(currentPrice);
     const currentTime = new Date();
-    const calculatedModifiedTargetValues = calculateModifyTargetLadderValues(
-      lad_target_price,
-      currentPrice,
-      ladderDetails
-    );
+    const stm = new Stm();
+    const calculatedModifiedTargetValues = stm.calculateModifyTargetLadderValues(lad_target_price, currentPrice, ladderDetails)
 
     const createLadderObject = {
-      lad_ticker_id: ladderDetails.lad_ticker_id,
-      lad_user_id: ladderDetails.lad_user_id,
-      lad_definition_id: ladderDetails.lad_definition_id,
-      lad_position_id: ladderDetails.lad_position_id,
-      lad_ticker: ladderDetails.lad_ticker,
-      lad_name: ladderDetails.lad_name,
-      lad_status: ladderDetails.lad_status,
-      lad_ticker_id: ladderDetails.lad_ticker_id,
-      lad_exchange: ladderDetails.lad_exchange,
-      lad_trading_mode: ladderDetails.lad_trading_mode,
-      lad_cash_allocated: convertToCurrency(ladderDetails.lad_cash_allocated),
-      lad_cash_gain: ladderDetails.lad_cash_gain,
-      lad_cash_assigned: convertToCurrency(ladderDetails.lad_cash_assigned),
-      lad_cash_left: ladderDetails.lad_cash_left,
-      lad_last_trade_price: ladderDetails.lad_last_trade_price,
-      lad_last_trade_order_price: ladderDetails.lad_last_trade_order_price,
-      lad_minimum_price: ladderDetails.lad_minimum_price,
-      lad_extra_cash_generated: ladderDetails.lad_extra_cash_generated,
-      lad_realized_profit: ladderDetails.lad_realized_profit,
-      lad_initial_buy_quantity: convertToUnits(
-        ladderDetails.lad_initial_buy_quantity
-      ),
-      lad_default_buy_sell_quantity: convertToUnits(
-        ladderDetails.lad_default_buy_sell_quantity
-      ),
-      lad_target_price: convertToCurrency(ladderDetails.lad_target_price),
-      lad_minimum_price: 0,
-      lad_num_of_steps_above: convertToCurrency(
-        ladderDetails.lad_num_of_steps_above
-      ),
-      lad_num_of_steps_below: convertToCurrency(
-        ladderDetails.lad_num_of_steps_below
-      ),
-      lad_step_size: convertToCurrency(ladderDetails.lad_step_size),
-      lad_cash_needed: convertToCurrency(ladderDetails.lad_cash_needed),
-      lad_initial_buy_price: convertToCurrency(currentPrice),
-      target_price_multiplier: convertToCurrency(
-        ladderDetails.target_price_multiplier
-      ),
-      lad_unsold_stock_cash_gain: ladderDetails.lad_unsold_stock_cash_gain,
-      lad_current_quantity: convertToUnits(ladderDetails.lad_current_quantity),
-      lad_initial_buy_executed: ladderDetails.lad_initial_buy_executed,
-      time_to_recover_investment_in_years:
-        ladderDetails.time_to_recover_investment_in_years,
-      time_to_recover_losses_in_days:
-        ladderDetails.time_to_recover_losses_in_days,
-      no_of_trades_per_month: ladderDetails.no_of_trades_per_month,
-      amount_already_recovered: ladderDetails.amount_already_recovered,
-      lad_executed_orders: ladderDetails.lad_executed_orders,
-      lad_open_orders: ladderDetails.lad_open_orders,
-      lad_recent_trade_id: ladderDetails.lad_recent_trade_id,
-      lad_reinvest_extra_cash: ladderDetails.lad_reinvest_extra_cash,
-      continue_trading_after_hitting_target_price:
-        ladderDetails.continue_trading_after_hitting_target_price,
-      lad_recent_order_id: ladderDetails.lad_recent_order_id,
-      no_of_orders: ladderDetails.no_of_orders,
-      recent_run: ladderDetails.recent_run,
-      lad_initial_order_executed_time: currentTime,
-      total_tax_cost: ladderDetails.total_tax_cost,
-      estimated_brokerage_cost: ladderDetails.estimated_brokerage_cost || 0.0,
-      actual_brokerage_cost: ladderDetails.actual_brokerage_cost || 0.0,
-      estimated_extra_cash_per_month:
-        ladderDetails.estimated_extra_cash_per_month || 0.0,
-      future_stock_to_buy: convertToCurrency(ladderDetails.future_stock_to_buy),
-      lad_activate_time: currentTime
-    };
+      "lad_ticker_id": ladderDetails.lad_ticker_id,
+      "lad_user_id": ladderDetails.lad_user_id,
+      "lad_definition_id": ladderDetails.lad_definition_id,
+      "lad_position_id": ladderDetails.lad_position_id,
+      "lad_ticker": ladderDetails.lad_ticker,
+      "lad_name": ladderDetails.lad_name,
+      "lad_status": ladderDetails.lad_status,
+      "lad_ticker_id": ladderDetails.lad_ticker_id,
+      "lad_exchange": ladderDetails.lad_exchange,
+      "lad_trading_mode": ladderDetails.lad_trading_mode,
+      "lad_cash_allocated": convertToCurrency(ladderDetails.lad_cash_allocated),
+      "lad_cash_gain": ladderDetails.lad_cash_gain,
+      "lad_cash_assigned": convertToCurrency(ladderDetails.lad_cash_assigned),
+      "lad_cash_left": ladderDetails.lad_cash_left,
+      "lad_last_trade_price": ladderDetails.lad_last_trade_price,
+      "lad_last_trade_order_price": ladderDetails.lad_last_trade_order_price,
+      "lad_minimum_price": ladderDetails.lad_minimum_price,
+      "lad_extra_cash_generated": ladderDetails.lad_extra_cash_generated,
+      "lad_realized_profit": ladderDetails.lad_realized_profit,
+      "lad_initial_buy_quantity": convertToUnits(ladderDetails.lad_initial_buy_quantity),
+      "lad_default_buy_sell_quantity": convertToUnits(ladderDetails.lad_default_buy_sell_quantity),
+      "lad_target_price": convertToCurrency(ladderDetails.lad_target_price),
+      "lad_minimum_price": 0,
+      "lad_num_of_steps_above": convertToCurrency(ladderDetails.lad_num_of_steps_above),
+      "lad_num_of_steps_below": convertToCurrency(ladderDetails.lad_num_of_steps_below),
+      "lad_step_size": convertToCurrency(ladderDetails.lad_step_size),
+      "lad_cash_needed": convertToCurrency(ladderDetails.lad_cash_needed),
+      "lad_initial_buy_price": convertToCurrency(currentPrice),
+      "target_price_multiplier": convertToCurrency(ladderDetails.target_price_multiplier),
+      "lad_unsold_stock_cash_gain": ladderDetails.lad_unsold_stock_cash_gain,
+      "lad_current_quantity": convertToUnits(ladderDetails.lad_current_quantity),
+      "lad_initial_buy_executed": ladderDetails.lad_initial_buy_executed,
+      "time_to_recover_investment_in_years": ladderDetails.time_to_recover_investment_in_years,
+      "time_to_recover_losses_in_days": ladderDetails.time_to_recover_losses_in_days,
+      "no_of_trades_per_month": ladderDetails.no_of_trades_per_month,
+      "amount_already_recovered": ladderDetails.amount_already_recovered,
+      "lad_executed_orders": ladderDetails.lad_executed_orders,
+      "lad_open_orders": ladderDetails.lad_open_orders,
+      "lad_recent_trade_id": ladderDetails.lad_recent_trade_id,
+      "lad_reinvest_extra_cash": ladderDetails.lad_reinvest_extra_cash,
+      "continue_trading_after_hitting_target_price": ladderDetails.continue_trading_after_hitting_target_price,
+      "lad_recent_order_id": ladderDetails.lad_recent_order_id,
+      "no_of_orders": ladderDetails.no_of_orders,
+      "recent_run": ladderDetails.recent_run,
+      "lad_initial_order_executed_time": currentTime,
+      "total_tax_cost": ladderDetails.total_tax_cost,
+      "estimated_brokerage_cost": ladderDetails.estimated_brokerage_cost || 0.0,
+      "actual_brokerage_cost": ladderDetails.actual_brokerage_cost || 0.0,
+      "estimated_extra_cash_per_month": ladderDetails.estimated_extra_cash_per_month || 0.0,
+      "future_stock_to_buy": convertToCurrency(ladderDetails.future_stock_to_buy),
+      "lad_activate_time": currentTime
+    }
 
-    const newLadderDetails =
-      await dd_ladders_implementation.create(createLadderObject);
+    const newLadderDetails = await dd_ladders_implementation.create(createLadderObject);
     const modifyTargetKey = `modifyTarget-${newLadderDetails.lad_id}`;
-    await setModifyTargetValue(
-      modifyTargetKey,
-      convertToCurrency(lad_target_price)
-    );
+    await setModifyTargetValue(modifyTargetKey, convertToCurrency(lad_target_price));
 
     await dd_ladders_implementation.update(
       {
@@ -4002,26 +3868,20 @@ const updateLadderTargetPrice = async (req, res) => {
       const brokerOrderDetails = await simulatedBroker(order);
 
       if (
-        brokerOrderDetails.status == "Executed" &&
-        newLadderDetails.lad_trading_mode == "SIMULATION-PAPER"
+        brokerOrderDetails.status == "Executed" && newLadderDetails.lad_trading_mode == "SIMULATION-PAPER"
       ) {
-        await handleExecutionOfModifyTargetOrder(
-          buyOrderDetails.createOrderList[0],
-          newLadderDetails,
-          brokerOrderDetails,
-          order,
-          res
-        );
+        await handleExecutionOfModifyTargetOrder(buyOrderDetails.createOrderList[0], newLadderDetails, brokerOrderDetails, order, res)
       }
+
     } else if (stock_to_be_bought < 0) {
       const lastExecutedOrder = await dd_orders.findOne({
         where: {
           order_ladder_id: ladderDetails.lad_id,
           order_status: "CLOSED",
-          isDeletedOrders: false
+          isDeletedOrders: false,
         },
         raw: true,
-        order: [["createdAt", "DESC"]]
+        order: [["createdAt", "DESC"]],
       });
 
       const sellOrderObject = {
@@ -4159,25 +4019,16 @@ const updateLadderTargetPrice = async (req, res) => {
       const brokerOrderDetails = await simulatedBroker(order);
 
       if (
-        brokerOrderDetails.status == "Executed" &&
-        newLadderDetails.lad_trading_mode == "SIMULATION-PAPER"
+        brokerOrderDetails.status == "Executed" && newLadderDetails.lad_trading_mode == "SIMULATION-PAPER"
       ) {
-        await handleExecutionOfModifyTargetOrder(
-          sellOrderDetails.createOrderList[0],
-          newLadderDetails,
-          brokerOrderDetails,
-          order,
-          res
-        );
+        await handleExecutionOfModifyTargetOrder(sellOrderDetails.createOrderList[0], newLadderDetails, brokerOrderDetails, order, res)
       }
     }
 
     let type = "Ladder Update";
     let jsonData = {};
     jsonData.new_target_price = convertToCurrency(lad_target_price);
-    jsonData.initial_purchase_price = convertToCurrency(
-      ladderDetails.lad_initial_buy_price
-    );
+    jsonData.initial_purchase_price = convertToCurrency(ladderDetails.lad_initial_buy_price);
     await create_user_activity(
       `${ladderDetails.lad_ticker} ${ladderDetails.lad_name} Target Price Updated`,
       id,
@@ -4240,120 +4091,90 @@ const moveFundsToLadder = async (req, res) => {
       }
     });
 
-    const isInitialBuyExecutedOfLadder1 =
-      toLadderDetails?.lad_initial_buy_executed ? false : true;
-    const isInitialBuyExecutedOfLadder2 =
-      fromLadderDetails?.lad_initial_buy_executed ? false : true;
+    const isInitialBuyExecutedOfLadder1 = toLadderDetails?.lad_initial_buy_executed ? false : true;
+    const isInitialBuyExecutedOfLadder2 = fromLadderDetails?.lad_initial_buy_executed ? false : true;
     if (isInitialBuyExecutedOfLadder1 && isInitialBuyExecutedOfLadder2) {
-      throw new BadRequestError(
-        "Move funds to ladder can not be possible, because initial buy order of one of the ladder is not executed"
-      );
+      throw new BadRequestError("Move funds to ladder can not be possible, because initial buy order of one of the ladder is not executed");
     }
 
     if (toLadderDetails && fromLadderDetails) {
-      const toLadderCashNeeded = toLadderDetails.lad_cash_needed;
-      const fromLadderCashNeeded = fromLadderDetails.lad_cash_needed;
-
-      const newInitialBuyQty =
-        convertToUnits(toLadderDetails.lad_initial_buy_quantity) +
-        convertToUnits(fromLadderDetails.lad_initial_buy_quantity);
+      const stm = new Stm();
+      const calculatedValues = stm.moveFundsToLadder(fromLadderDetails, toLadderDetails);
 
       const t = convertToCurrency(toLadderDetails.lad_target_price);
-      const Q =
-        convertToUnits(toLadderDetails.lad_current_quantity) +
-        convertToUnits(fromLadderDetails.lad_current_quantity);
-      const p = convertToCurrency(toLadderDetails.lad_last_trade_order_price);
-      const P01 = convertToCurrency(toLadderDetails.lad_initial_buy_price);
+      const Q = convertToUnits(calculatedValues.newCurrentQuantity);
+      const p = convertToCurrency(calculatedValues.newInitialBuyPrice);
+      const d = convertToUnits(calculatedValues.newOrderSize);
 
-      const d = Math.floor(
-        (Q / (t - p)) * convertToCurrency(toLadderDetails.lad_step_size)
-      );
-      const Na = Q / d;
-      const s = (t - p) / Na;
-      const Nb = p / s;
-      const fstb = Nb * d;
-      const app = p / 2;
-      const cn = app * fstb;
+      const Na = convertToCurrency(calculatedValues.newNumberOfStepsAbove);
+      const s = convertToCurrency(calculatedValues.newStepSize);
+      const Nb = convertToCurrency(calculatedValues.newNumberOfStepsBelow);
+      const fstb = convertToCurrency(calculatedValues.newFutureStockToBuy);
+      const cn =convertToCurrency(calculatedValues.newCashNeeded);
 
-      const newCashAllocated =
-        convertToCurrency(toLadderDetails.lad_cash_allocated) +
-        convertToCurrency(fromLadderDetails.lad_cash_allocated);
+      const newCashAllocated = convertToCurrency(toLadderDetails.lad_cash_allocated) + convertToCurrency(fromLadderDetails.lad_cash_allocated);
 
-      const newCashAssigned =
-        convertToCurrency(toLadderDetails.lad_cash_assigned) +
-        convertToCurrency(fromLadderDetails.lad_cash_assigned);
-      const newCashLeft =
-        convertToCurrency(toLadderDetails.lad_cash_left) +
-        convertToCurrency(fromLadderDetails.lad_cash_left);
-      const newCashGain =
-        convertToCurrency(toLadderDetails.lad_cash_gain) +
-        convertToCurrency(fromLadderDetails.lad_cash_gain);
-      const newUnsoldCashGain =
-        convertToCurrency(toLadderDetails.lad_unsold_stock_cash_gain) +
-        convertToCurrency(fromLadderDetails.lad_unsold_stock_cash_gain);
+      const newCashAssigned = convertToCurrency(toLadderDetails.lad_cash_assigned) + convertToCurrency(fromLadderDetails.lad_cash_assigned);
+      const newCashLeft = convertToCurrency(toLadderDetails.lad_cash_left) + convertToCurrency(fromLadderDetails.lad_cash_left);
+      const newCashGain = convertToCurrency(toLadderDetails.lad_cash_gain) + convertToCurrency(fromLadderDetails.lad_cash_gain);
+      const newUnsoldCashGain = convertToCurrency(toLadderDetails.lad_unsold_stock_cash_gain) + convertToCurrency(fromLadderDetails.lad_unsold_stock_cash_gain);
       const qNew = Q;
 
       const currentTime = new Date();
 
       const createLadderObject = {
-        lad_ticker_id: toLadderDetails.lad_ticker_id,
-        lad_user_id: toLadderDetails.lad_user_id,
-        lad_definition_id: toLadderDetails.lad_definition_id,
-        lad_position_id: toLadderDetails.lad_position_id,
-        lad_ticker: toLadderDetails.lad_ticker,
-        lad_name: toLadderDetails.lad_name,
-        lad_status: toLadderDetails.lad_status,
-        lad_ticker_id: toLadderDetails.lad_ticker_id,
-        lad_exchange: toLadderDetails.lad_exchange,
-        lad_trading_mode: toLadderDetails.lad_trading_mode,
-        lad_cash_allocated: newCashAllocated,
-        lad_cash_gain: newCashGain,
-        lad_cash_assigned: newCashAssigned,
-        lad_cash_left: newCashLeft,
-        lad_last_trade_price: toLadderDetails.lad_last_trade_price,
-        lad_last_trade_order_price: toLadderDetails.lad_last_trade_order_price,
-        lad_minimum_price: toLadderDetails.lad_minimum_price,
-        lad_extra_cash_generated: toLadderDetails.lad_extra_cash_generated,
-        lad_realized_profit: toLadderDetails.lad_realized_profit,
-        lad_initial_buy_quantity: convertToUnits(qNew),
-        lad_default_buy_sell_quantity: convertToUnits(d),
-        lad_target_price: convertToCurrency(t),
-        lad_minimum_price: 0,
-        lad_num_of_steps_above: convertToCurrency(Na),
-        lad_num_of_steps_below: Nb,
-        lad_step_size: convertToCurrency(s),
-        lad_cash_needed: convertToCurrency(cn),
-        lad_initial_buy_price: convertToCurrency(p),
-        target_price_multiplier: toLadderDetails.target_price_multiplier,
-        lad_unsold_stock_cash_gain: newUnsoldCashGain,
-        lad_current_quantity: convertToUnits(qNew),
-        lad_initial_buy_executed: toLadderDetails.lad_initial_buy_executed,
-        time_to_recover_investment_in_years:
-          toLadderDetails.time_to_recover_investment_in_years,
-        time_to_recover_losses_in_days:
-          toLadderDetails.time_to_recover_losses_in_days,
-        no_of_trades_per_month: toLadderDetails.no_of_trades_per_month,
-        amount_already_recovered: toLadderDetails.amount_already_recovered,
-        lad_executed_orders: toLadderDetails.lad_executed_orders,
-        lad_open_orders: toLadderDetails.lad_open_orders,
-        lad_recent_trade_id: toLadderDetails.lad_recent_trade_id,
-        lad_reinvest_extra_cash: toLadderDetails.lad_reinvest_extra_cash,
-        continue_trading_after_hitting_target_price:
-          toLadderDetails.continue_trading_after_hitting_target_price,
-        lad_recent_order_id: toLadderDetails.lad_recent_order_id,
-        no_of_orders: toLadderDetails.no_of_orders,
-        recent_run: toLadderDetails.recent_run,
-        lad_initial_order_executed_time:
-          toLadderDetails.lad_initial_order_executed_time,
-        total_tax_cost: toLadderDetails.total_tax_cost,
-        estimated_brokerage_cost:
-          toLadderDetails.estimated_brokerage_cost || 0.0,
-        actual_brokerage_cost: toLadderDetails.actual_brokerage_cost || 0.0,
-        estimated_extra_cash_per_month:
-          toLadderDetails.estimated_extra_cash_per_month || 0.0,
-        future_stock_to_buy: convertToCurrency(fstb),
-        lad_activate_time: currentTime
-      };
+        "lad_ticker_id": toLadderDetails.lad_ticker_id,
+        "lad_user_id": toLadderDetails.lad_user_id,
+        "lad_definition_id": toLadderDetails.lad_definition_id,
+        "lad_position_id": toLadderDetails.lad_position_id,
+        "lad_ticker": toLadderDetails.lad_ticker,
+        "lad_name": toLadderDetails.lad_name,
+        "lad_status": toLadderDetails.lad_status,
+        "lad_ticker_id": toLadderDetails.lad_ticker_id,
+        "lad_exchange": toLadderDetails.lad_exchange,
+        "lad_trading_mode": toLadderDetails.lad_trading_mode,
+        "lad_cash_allocated": newCashAllocated,
+        "lad_cash_gain": newCashGain,
+        "lad_cash_assigned": newCashAssigned,
+        "lad_cash_left": newCashLeft,
+        "lad_last_trade_price": toLadderDetails.lad_last_trade_price,
+        "lad_last_trade_order_price": toLadderDetails.lad_last_trade_order_price,
+        "lad_minimum_price": toLadderDetails.lad_minimum_price,
+        "lad_extra_cash_generated": toLadderDetails.lad_extra_cash_generated,
+        "lad_realized_profit": toLadderDetails.lad_realized_profit,
+        "lad_initial_buy_quantity": convertToUnits(qNew),
+        "lad_default_buy_sell_quantity": convertToUnits(d),
+        "lad_target_price": convertToCurrency(t),
+        "lad_minimum_price": 0,
+        "lad_num_of_steps_above": convertToCurrency(Na),
+        "lad_num_of_steps_below": Nb,
+        "lad_step_size": convertToCurrency(s),
+        "lad_cash_needed": convertToCurrency(cn),
+        "lad_initial_buy_price": convertToCurrency(p),
+        "target_price_multiplier": toLadderDetails.target_price_multiplier,
+        "lad_unsold_stock_cash_gain": newUnsoldCashGain,
+        "lad_current_quantity": convertToUnits(qNew),
+        "lad_initial_buy_executed": toLadderDetails.lad_initial_buy_executed,
+        "time_to_recover_investment_in_years": toLadderDetails.time_to_recover_investment_in_years,
+        "time_to_recover_losses_in_days": toLadderDetails.time_to_recover_losses_in_days,
+        "no_of_trades_per_month": toLadderDetails.no_of_trades_per_month,
+        "amount_already_recovered": toLadderDetails.amount_already_recovered,
+        "lad_executed_orders": toLadderDetails.lad_executed_orders,
+        "lad_open_orders": toLadderDetails.lad_open_orders,
+        "lad_recent_trade_id": toLadderDetails.lad_recent_trade_id,
+        "lad_reinvest_extra_cash": toLadderDetails.lad_reinvest_extra_cash,
+        "continue_trading_after_hitting_target_price": toLadderDetails.continue_trading_after_hitting_target_price,
+        "lad_recent_order_id": toLadderDetails.lad_recent_order_id,
+        "no_of_orders": toLadderDetails.no_of_orders,
+        "recent_run": toLadderDetails.recent_run,
+        "lad_initial_order_executed_time": toLadderDetails.lad_initial_order_executed_time,
+        "total_tax_cost": toLadderDetails.total_tax_cost,
+        "estimated_brokerage_cost": toLadderDetails.estimated_brokerage_cost || 0.0,
+        "actual_brokerage_cost": toLadderDetails.actual_brokerage_cost || 0.0,
+        "estimated_extra_cash_per_month": toLadderDetails.estimated_extra_cash_per_month || 0.0,
+        "future_stock_to_buy": convertToCurrency(fstb),
+        "lad_activate_time": currentTime
+      }
 
       const newLadderDetails =
         await dd_ladders_implementation.create(createLadderObject);
@@ -4454,7 +4275,10 @@ const moveFundsToLadder = async (req, res) => {
 
         let currTradeId = null;
         for (let index = 0; index < toTradeDetails.length; index++) {
-          await updateTradDetails(currTradeId, toTradeDetails[index].trade_id);
+          await updateTradDetails(
+            currTradeId,
+            toTradeDetails[index].trade_id
+          );
           currTradeId = toTradeDetails[index].trade_id;
           if (index === toTradeDetails.length - 1) {
             const tradeId = toTradeDetails[index].trade_id;
@@ -4472,9 +4296,9 @@ const moveFundsToLadder = async (req, res) => {
               where: {
                 trade_id: tradeDetail.trade_id,
                 trade_ladder_id: newLadderDetails.lad_id,
-                trade_status: "UNSETTLED"
+                trade_status: "UNSETTLED",
               },
-              raw: true
+              raw: true,
             }
           );
           currTradeId = tradeDetail.trade_id;
@@ -4495,9 +4319,7 @@ const moveFundsToLadder = async (req, res) => {
           res
         );
 
-        const ladderStepSize = await fetchLadderStepSize(
-          newLadderDetails.lad_id
-        );
+        const ladderStepSize = await fetchLadderStepSize(newLadderDetails.lad_id);
 
         await create_user_activity(
           `Fetching step size of ladder ${newLadderDetails.lad_id} : ${ladderStepSize}`,
@@ -5035,12 +4857,8 @@ const resetLadder = async (req, res) => {
       raw: true
     });
 
-    const tickerData = { tickerId: ladderDetails.lad_ticker_id };
-    const market_price = await getCurrentPriceBasedOnTradingMode(
-      ladderDetails.lad_trading_mode,
-      tickerData,
-      ladderDetails.lad_user_id
-    );
+    const tickerData = { tickerId: ladderDetails.lad_ticker_id }
+    const market_price = await getCurrentPriceBasedOnTradingMode(ladderDetails.lad_trading_mode, tickerData, ladderDetails.lad_user_id);
 
     if (ladderDetails.lad_current_quantity == 0) {
       await dd_orders.update(
@@ -5075,31 +4893,18 @@ const resetLadder = async (req, res) => {
         ladderDetails.lad_user_id,
         ladderDetails.lad_ticker_id
       );
-      const newLadder = await createNewLadderForResetLadder(
-        ladderDetails,
-        ladderParameters,
-        newLadderName
-      );
+      const newLadder = await createNewLadderForResetLadder(ladderDetails, ladderParameters, newLadderName);
       console.log("newLadder", newLadder);
 
       let orderDetails = [];
       const orderObject = createNewInitialOrderObject(newLadder);
-      orderDetails = await createOrder(
-        orderObject,
-        newLadder.lad_trading_mode,
-        true
-      );
+      orderDetails = await createOrder(orderObject, newLadder.lad_trading_mode, true);
       console.log("orderDetails", orderDetails);
 
-      const orderTradeObject =
-        createOrderTradeObjectForInitialBuyOrder(newLadder);
+      const orderTradeObject = createOrderTradeObjectForInitialBuyOrder(newLadder);
       if (orderDetails.createOrderList.length > 0) {
         orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
-        await createOrderTrades(
-          orderTradeObject,
-          newLadder.lad_trading_mode,
-          ""
-        );
+        await createOrderTrades(orderTradeObject, newLadder.lad_trading_mode, "");
       }
 
       return successResponse(res, 200, "ladder successfully reset.");
@@ -5174,18 +4979,13 @@ const resetLadder = async (req, res) => {
     };
 
     await dd_orders.update(
-      {
-        order_status: "CLOSED",
-        order_execution_price:
-          sellOrderDetails.createOrderList[0].order_open_price,
-        order_closed_units: sellOrderObject.order_units
-      },
+      { order_status: "CLOSED", order_execution_price: sellOrderDetails.createOrderList[0].order_open_price, order_closed_units: sellOrderObject.order_units },
       { where: { order_id: sellOrderDetails.createOrderList[0].order_id } }
     );
 
     const unsettledTrades = await dd_trades.findAll({
       where: { trade_ladder_id: lad_id, trade_status: "UNSETTLED" },
-      raw: true
+      raw: true,
     });
 
     console.log("unsettledTrades", unsettledTrades);
@@ -5248,17 +5048,13 @@ const resetLadder = async (req, res) => {
         convertToUnits(ladderDetails.lad_current_quantity) +
       convertToCurrency(ladderDetails.lad_cash_needed);
     const userAccountDetails = await dd_user_account_details.findOne({
-      attributes: [
-        "account_unallocated_cash",
-        "account_cash_needed_for_active_ladders",
-        "account_cash_for_new_ladders"
-      ],
+      attributes: ["account_unallocated_cash", "account_cash_needed_for_active_ladders", "account_cash_for_new_ladders"],
       where: {
         account_user_id: ladderDetails.lad_user_id,
         isAccountDetailsDeleted: false,
-        account_trading_mode: ladderDetails.lad_trading_mode
+        account_trading_mode: ladderDetails.lad_trading_mode,
       },
-      raw: true
+      raw: true,
     });
     const newLadderCashNeeded =
       convertToCurrency(userAccountDetails.account_unallocated_cash) +
@@ -5267,21 +5063,20 @@ const resetLadder = async (req, res) => {
       convertToCurrency(userAccountDetails.account_cash_for_new_ladders) +
       convertToCurrency(newUnallocatedCash);
     const newAccCashNeeded =
-      convertToCurrency(
-        userAccountDetails.account_cash_needed_for_active_ladders
-      ) - convertToCurrency(ladderDetails.lad_cash_needed);
+      convertToCurrency(userAccountDetails.account_cash_needed_for_active_ladders) -
+      convertToCurrency(ladderDetails.lad_cash_needed);
     await dd_user_account_details.update(
       {
         account_unallocated_cash: newLadderCashNeeded,
         account_cash_for_new_ladders: newCashForNewLadder,
-        account_cash_needed_for_active_ladders: newAccCashNeeded
+        account_cash_needed_for_active_ladders: newAccCashNeeded,
       },
       {
         where: {
           account_user_id: ladderDetails.lad_user_id,
           isAccountDetailsDeleted: false,
-          account_trading_mode: ladderDetails.lad_trading_mode
-        }
+          account_trading_mode: ladderDetails.lad_trading_mode,
+        },
       }
     );
 
@@ -5296,21 +5091,12 @@ const resetLadder = async (req, res) => {
       ladderDetails.lad_ticker_id
     );
 
-    const newLadder = await createNewLadderForResetLadder(
-      ladderDetails,
-      ladderParameters,
-      newLadderName
-    );
+    const newLadder = await createNewLadderForResetLadder(ladderDetails, ladderParameters, newLadderName);
 
     let orderDetails = [];
     const orderObject = createNewInitialOrderObject(newLadder);
-    orderDetails = await createOrder(
-      orderObject,
-      newLadder.lad_trading_mode,
-      true
-    );
-    const orderTradeObject =
-      createOrderTradeObjectForInitialBuyOrder(newLadder);
+    orderDetails = await createOrder(orderObject, newLadder.lad_trading_mode, true);
+    const orderTradeObject = createOrderTradeObjectForInitialBuyOrder(newLadder);
     if (orderDetails.createOrderList.length > 0) {
       orderTradeObject.ot_order_id = orderDetails.createOrderList[0].order_id;
       await createOrderTrades(orderTradeObject, newLadder.lad_trading_mode, "");
@@ -5350,14 +5136,13 @@ const recreateLadderForIndividualUser = async (req, res) => {
 const recreateLadderForAllUser = async (req, res) => {
   try {
     const { tradingMode } = req.body;
-    const userAccountList = await dd_user_account_details.findAll({
-      attributes: ["account_user_id"],
-      where: {
-        account_trading_mode: tradingMode,
-        isAccountDetailsDeleted: false
-      },
-      raw: true
-    });
+    const userAccountList = await dd_user_account_details.findAll(
+      {
+        attributes: ["account_user_id"],
+        where: { account_trading_mode: tradingMode, isAccountDetailsDeleted: false },
+        raw: true
+      }
+    );
 
     for (const userAccount of userAccountList) {
       const userId = userAccount.account_user_id;
