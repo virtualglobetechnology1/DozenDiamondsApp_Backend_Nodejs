@@ -889,7 +889,7 @@ const getShoonyaCustomerGetAllHoldings = async (userId) => {
 
         const response = await axios.post(url, payload, headers)
 
-        console.log(response?.data, "800")
+        return response;
 
     } catch (error) {
         throw error;

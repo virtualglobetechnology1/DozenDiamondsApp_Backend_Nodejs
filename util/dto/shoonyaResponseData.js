@@ -11,6 +11,8 @@ const parseShoonyaOrderStatus = (status) => {
             return "partial";
         case "CANCELLED":
             return "cancelled";
+        case "CANCELED":
+            return "cancelled";
         case "REJECTED":
         case "REPLACE REJECTED":
             return "rejected";
@@ -68,6 +70,123 @@ const placeOrderResponseDTO = (response, script = "UNKNOWN", remoteOrderId) => {
         }
     });
 };
+
+const getAllHoldingResponseDTO = (
+    shoonyaResponse,
+    script = "UNKNOWN",
+    remoteOrderId = null
+) => {
+    const raw = shoonyaResponse?.data || [];
+    const status = Array.isArray(raw)
+    console.log("shoonyaResponse__________", raw);
+
+    const mappedData = mapShoonyaHoldingToAngelDTO(raw);
+
+    return commonAngelOneResponseDto({
+        status,
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : "UNKNOWN_ERROR",
+        data: mappedData
+    });
+};
+
+const getHoldingResponseDTO = (
+    shoonyaResponse,
+    script = "UNKNOWN",
+    remoteOrderId = null
+) => {
+    const raw = shoonyaResponse?.data || [];
+    const status = Array.isArray(raw);
+
+    const holdings = status
+        ? raw.map(item => {
+            const symbol = item?.exch_tsym?.[0] || {};
+
+            const quantity = Number(item?.holdqty || 0);
+            const usedQty = Number(item?.usedqty || 0);
+            const btstQty = Number(item?.btstqty || 0);
+            const colQty = Number(item?.colqty || 0);
+            const avgPrice = Number(item?.upldprc || 0);
+
+            return {
+                tradingsymbol: symbol.tsym || "UNKNOWN",
+                exchange: symbol.exch || "NSE",
+                isin: null,                     // Shoonya does not provide ISIN
+                t1quantity: btstQty,
+                realisedquantity: quantity - usedQty,
+                quantity,
+                authorisedquantity: 0,
+                product: "DELIVERY",
+                collateralquantity: colQty,
+                collateraltype: null,
+                haircut: 0,
+                averageprice: avgPrice,
+                ltp: 0,                         // Not available in Shoonya holdings
+                symboltoken: symbol.token || "",
+                close: 0,
+                profitandloss: 0,
+                pnlpercentage: 0
+            };
+        })
+        : [];
+
+    return commonAngelOneResponseDto({
+        status,
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : "UNKNOWN_ERROR",
+        data: holdings
+    });
+};
+
+
+const mapShoonyaHoldingToAngelDTO = (shoonyaHoldings = []) => {
+    let totalInvValue = 0;
+
+    const holdings = shoonyaHoldings.map(item => {
+        const symbol = item?.exch_tsym?.[0] || {};
+
+        const quantity = Number(item?.holdqty || 0);
+        const usedQty = Number(item?.usedqty || 0);
+        const btstQty = Number(item?.btstqty || 0);
+        const colQty = Number(item?.colqty || 0);
+        const avgPrice = Number(item?.upldprc || 0);
+
+        const investedValue = quantity * avgPrice;
+        totalInvValue += investedValue;
+
+        return {
+            tradingsymbol: symbol.tsym || "UNKNOWN",
+            exchange: symbol.exch || "NSE",
+            isin: null,                     // Shoonya does not provide ISIN
+            t1quantity: btstQty,
+            realisedquantity: quantity - usedQty,
+            quantity,
+            authorisedquantity: 0,
+            product: "DELIVERY",
+            collateralquantity: colQty,
+            collateraltype: null,
+            haircut: 0,
+            averageprice: avgPrice,
+            ltp: 0,                         // Not available in Shoonya holdings
+            symboltoken: symbol.token || "",
+            close: 0,
+            profitandloss: 0,
+            pnlpercentage: 0
+        };
+    });
+
+    return {
+        holdings,
+        totalholding: {
+            totalholdingvalue: 0,           // Requires LTP
+            totalinvvalue: Number(totalInvValue.toFixed(2)),
+            totalprofitandloss: 0,
+            totalpnlpercentage: 0
+        }
+    };
+};
+
+
 
 const modifyOrderResponseDTO = (response, script = "UNKNOWN", remoteOrderId) => {
     const status = response?.data?.stat?.toLowerCase() === "ok";
@@ -390,4 +509,4 @@ const fundAndMarginResponse = (response, script = "UNKNOW") => {
 
 
 
-module.exports = { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, liveMarketDateResponse, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse, fundAndMarginResponse, tradeBookResponseDTO, orderBookResponseDTO }
+module.exports = { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, liveMarketDateResponse, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse, fundAndMarginResponse, tradeBookResponseDTO, orderBookResponseDTO, getAllHoldingResponseDTO, getHoldingResponseDTO }
