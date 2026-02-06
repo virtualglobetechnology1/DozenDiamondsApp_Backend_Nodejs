@@ -4884,7 +4884,7 @@ const resetLadder = async (req, res) => {
 
       // await decrementLadderCount(ladderDetails.lad_ticker_id);
 
-      const ladderParameters = calculateLadderParameters(
+      const ladderParameters = await calculateLadderParameters(
         ladderDetails,
         market_price
       );

@@ -372,7 +372,7 @@ const retainLadder = async (
   }
 };
 
-function calculateLadderParameters(ladderDetails, currentPrice) {
+async function calculateLadderParameters(ladderDetails, currentPrice, depth = 0) {
   const cp = convertToCurrency(currentPrice);
   const k = convertToCurrency(ladderDetails.target_price_multiplier);
   const t = k * cp;
@@ -393,6 +393,18 @@ function calculateLadderParameters(ladderDetails, currentPrice) {
   const actualBuyCash = i * initialBuyPrice;
   const numberOfStepsBelow = initialBuyPrice / s;
   const initialBuyQuantity = i;
+
+  if (initialBuyQuantity < 0 && depth < 1) {
+    ladderDetails = await dd_ladders_implementation.findOne({
+      where: {
+        lad_definition_id: ladderDetails.lad_definition_id,
+      },
+      order: [['lad_id', 'ASC']],
+      raw: true
+    });
+    const newParameters = await calculateLadderParameters(ladderDetails, currentPrice, depth + 1);
+    return newParameters;
+  }
 
   return {
     cashAssigned: Number(cashAssigned.toFixed(2)),
