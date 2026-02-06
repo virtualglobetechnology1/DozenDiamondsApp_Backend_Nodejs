@@ -1,7 +1,7 @@
 const { convertToUnits } = require("../controllers/reuse/conversion");
 const { dd_ticker_list } = require("../models/symbolModels/symbolModel");
 const { BrokerInterface } = require("./broker");
-const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttGetOrderResponse, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, tradeBookResponseDTO, orderBookResponseDTO } = require("../util/dto/shoonyaResponseData");
+const { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttGetOrderResponse, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, fundAndMarginResponse, tradeBookResponseDTO, orderBookResponseDTO, getAllHoldingResponseDTO, getHoldingResponseDTO } = require("../util/dto/shoonyaResponseData");
 
 class ShoonyaBroker extends BrokerInterface {
     constructor(userId) {
@@ -36,7 +36,18 @@ class ShoonyaBroker extends BrokerInterface {
 
     async getCustomerPortfolioGetAllHoldings() {
         try {
-            return await this.brokerMethods.getShoonyaCustomerGetAllHoldings(this.userId)
+            const response = await this.brokerMethods.getShoonyaCustomerGetAllHoldings(this.userId);
+            const formatResponse = getAllHoldingResponseDTO(response);
+            return formatResponse;
+        } catch (error) {
+            throw error;
+        }
+    }
+    async getCustomerPortfolioGetHoldings() {
+        try {
+            const response = await this.brokerMethods.getShoonyaCustomerGetAllHoldings(this.userId);
+            const formatResponse = getHoldingResponseDTO(response);
+            return formatResponse;
         } catch (error) {
             throw error;
         }
