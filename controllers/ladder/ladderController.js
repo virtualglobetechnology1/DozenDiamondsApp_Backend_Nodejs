@@ -5124,7 +5124,7 @@ const updateAccountParametersForRealAccount = async (userId, tradingMode) => {
     }
   });
 
-  const tradingMode = tradingMode;
+  tradingMode = tradingMode;
   let count = 0;
   for (const accountDetails of accountList) {
     const userId = accountDetails.account_user_id;
