@@ -17,7 +17,7 @@ const {
   InternalServerError,
 } = require("../errorhandler/responseHandler.js");
 const { dd_sms_notification } = require("../../models/user/smsNotificationModel.js");
-const { sendSMS, sendSmsMsg19 } = require("../sms/smsService.js");
+const { sendSmsWithStaticIpMsg91 } = require("../sms/smsService.js");
 module.exports = {
   forgetPassword: async (req, res) => {
     try {
@@ -630,7 +630,7 @@ module.exports = {
         ? `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it. - Dozen Diamonds. ${appCode}`
         : `Thank you for Registering on Dozen Diamonds. Use the OTP below to complete your verification: ${gOpt} (valid for 10 mins). Do not share it.Team, Dozen Diamonds`;
 
-      const smsResponse = await sendSmsMsg19(user?.reg_mobile, gOpt);
+      const smsResponse = await sendSmsWithStaticIpMsg91(user?.reg_mobile, gOpt);
 
       console.log("SMS Response:", smsResponse);
       // const paramsObj = new URLSearchParams(smsResponse);

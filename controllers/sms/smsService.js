@@ -10,7 +10,7 @@ const SMS_API_CONFIG = {
   udh: '0'
 };
 
-
+const baseUrlOfStaticIp = "https://sms-service.dozendiamonds.com";
 
 
 async function sendSMS(recipientPhone, messageText) {
@@ -81,4 +81,35 @@ async function sendSmsMsg19(recipientPhone, otp) {
   }
 }
 
-module.exports = { sendSMS, sendSmsMsg19 }
+async function sendSmsWithStaticIpMsg91(recipientPhone, otp) {
+  try {
+
+    const payload = {
+      "mobile": recipientPhone,
+      "otp": otp,
+      "provider": "msg19"
+    };
+    const response = await axios.post(
+      `${baseUrlOfStaticIp}/sms/send`,
+      payload,
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "x-internal-key": "super-strong-random-key"
+        },
+        timeout: 10000
+      }
+    );
+    if (response.status == 200) {
+      return response.data.data;
+    }
+    return response.data.error;
+
+  } catch (error) {
+    console.log("here is the error from msg91 static ip:", error);
+    throw error;
+  }
+}
+
+module.exports = { sendSMS, sendSmsMsg19, sendSmsWithStaticIpMsg91 }

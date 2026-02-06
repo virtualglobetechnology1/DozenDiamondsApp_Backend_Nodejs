@@ -325,6 +325,10 @@ const dd_ladders_implementation = sequelizeInstance.define(
       allowNull: false,
       defaultValue: "CURRENT",
     },
+    is_one_click_ladder:{
+      type: DataTypes.TINYINT,
+      allowNull: true,
+    }
   },
   {
     tableName: "dd_ladders_implementation",

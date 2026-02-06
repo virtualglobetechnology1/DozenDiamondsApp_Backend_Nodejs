@@ -22,8 +22,8 @@ const dhanHqRouter = require("./dhanHqRoutes.js");
 const iciciBreezeRouter = require("./iciciRoutes.js");
 const historicalDataRoutes = require("./historicalDataRoutes.js");
 const sharkhanRouter = require("./sharkhanRoutes.js");
-const shoonyaRouter = require("./shoonyaRoutes.js")
-const profitMartRouter=require("./profitmartRoutes.js")
+const shoonyaRouter = require("./shoonyaRoutes.js");
+const profitMartRouter = require("./profitmartRoutes.js");
 const analyticsRoutes = require("./analyticsRoutes.js");
 const smcRouter = require("./smcRoutes.js");
 const fivePaisaRouter = require("./5paisaRoutes.js");
@@ -49,10 +49,17 @@ const profileRouter = require("./profileRoutes.js");
 const { isAuthenticated } = require("../../controllers/authentication.js");
 const { verifyUserToken } = require("../../middleware/authLoginMiddleware.js");
 const contactSupportRouter = require("./contactSupportRoutes.js");
-const { getRazorpayPlans, initiateRazorpayOrder, verifyRazorpayPayment } = require("../../controllers/subscription/subscription.js");
+const {
+  getRazorpayPlans,
+  initiateRazorpayOrder,
+  verifyRazorpayPayment,
+} = require("../../controllers/subscription/subscription.js");
 const { reminderRouter } = require("./reminderRoutes.js");
 const zerodhaRouter = require("./zerodhaRoutes.js");
 const motilalOswalRouter = require("./motilalOswalRoutes.js");
+const {
+  internalNotificationRouter,
+} = require("./internalNotificationRoutes.js");
 
 const router = express.Router();
 router.use("/", historicalDataRoutes);
@@ -97,7 +104,6 @@ router.use("/", appConfigRouter);
 //analytics routers
 router.use("/", analyticsRoutes); //here is the code
 
-
 //application test crons
 router.use("/cron", applicationTestViaCronRouter);
 
@@ -117,8 +123,8 @@ router.use("/", searchRouter);
 router.use("/", adminRouter);
 // contains verification token
 router.use("/user", verifyUserToken, isAuthenticated);
-router.use("/user/priorBuy",priorBuyRouter)
-router.use("/", reminderRouter)
+router.use("/user/priorBuy", priorBuyRouter);
+router.use("/", reminderRouter);
 router.use("/", contactSupportRouter);
 router.use("/", userSettingRouter);
 router.use("/", accountRouter);
@@ -132,9 +138,8 @@ router.get("/user/subscription/plans", getRazorpayPlans);
 router.post("/user/subscription/create-order", initiateRazorpayOrder);
 router.post("/user/subscription/verify-payment", verifyRazorpayPayment);
 
-
 router.use("/", latestPriceRouter);
-
+router.use("/", internalNotificationRouter);
 router.use("/", orderRouter);
 router.use("/", orderTradeRouter);
 router.use("/", tradeRouter);

@@ -272,7 +272,7 @@ const downloadOrdersCsv = async (req, res) => {
     // console.log(filterOpenOrders);
 
     const userDetails = await dd_registrations.findOne({
-      where: { reg_id: parseInt(userId) },
+      where: { reg_id: parseInt(req.params.id) },
       raw: true,
     });
 
@@ -549,8 +549,7 @@ const createPartialOrder = async function (req, res) {
       }
 
       await create_user_activity(
-        `${orderObject.order_stock_name} ${
-          order_type == "SELL" ? "Sell" : "Buy"
+        `${orderObject.order_stock_name} ${order_type == "SELL" ? "Sell" : "Buy"
         } (${orderObject.order_exchange}) Order Created. ${orderDetails.createOrderList[0].order_id}`,
         orderObject.order_user_id,
         orderObject.order_ladder_id,
@@ -571,7 +570,7 @@ const createPartialOrder = async function (req, res) {
 const cancelOrders = async (req, res) => {
   try {
     const { orderId } = req.body
-    if(!orderId){
+    if (!orderId) {
       throw new BadRequestError("orderId is required to cancel order");
     }
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });
@@ -588,7 +587,7 @@ const cancelOrders = async (req, res) => {
 const cancelOpenOrder = async (req, res) => {
   try {
     const { orderId } = req.body
-    if(!orderId){
+    if (!orderId) {
       throw new BadRequestError("orderId is required to cancel order");
     }
     const orderDetails = await dd_orders.findByPk(orderId, { raw: true });

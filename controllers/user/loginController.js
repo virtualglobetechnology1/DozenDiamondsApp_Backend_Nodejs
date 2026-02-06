@@ -259,16 +259,16 @@ const registerWebUser = async (req, res) => {
 
     await transaction.commit();
 
-      /* Send WhatsApp message */
-      if (reg_mobile) {
+    /* Send WhatsApp message */
+    if (reg_mobile) {
       const normalizedMobile = String(reg_mobile).replace(/\D/g, "");
       await sendWhatsAppMessage({
-      jid:`${normalizedMobile}@s.whatsapp.net`,
-      message: `Hi ${reg_username}!
+        jid: `${normalizedMobile}@s.whatsapp.net`,
+        message: `Hi ${reg_username}!
       You have Registered successfully to Dozen Diamonds.`,
       });
-      }
-      /* Send WhatsApp message */
+    }
+    /* Send WhatsApp message */
 
     return successResponse(
       res,
@@ -350,7 +350,7 @@ const registerUser = async (req, res) => {
 
     const userName = `${firstName.trim()} ${lastName.trim()}`;
 
-    console.log("step 2",userName);
+    console.log("step 2", userName);
 
     const checkEmailExistence = await dd_registrations.findOne({
       attributes: ["reg_id"],
@@ -403,7 +403,15 @@ const registerUser = async (req, res) => {
         req.url
       );
     }
-    const isTrustedNumber = mobileNumbers.includes(String(mobileNo));
+    const normalizedMobile = String(mobileNo)
+      .replace(/^\+\d{1,4}[-\s]?/, '') // remove +countrycode with optional dash/space
+      .replace(/\D/g, '')              // remove remaining non-digits
+      .trim();
+
+    console.log(normalizedMobile);
+    const isTrustedNumber = mobileNumbers.includes(normalizedMobile);
+    console.log("here is the isTrustedNumber:", isTrustedNumber);
+
 
     const userRegistered = await dd_registrations.create(
       {
@@ -421,13 +429,13 @@ const registerUser = async (req, res) => {
       { transaction }
     );
 
-    console.log("step 3",userRegistered);
+    console.log("step 3", userRegistered);
 
     if (fcm_token) {
       await upsertFcmToken(userRegistered.reg_id, fcm_token, transaction);
     }
 
-    console.log("step 4",userRegistered);
+    console.log("step 4", userRegistered);
     const userIdPK = userRegistered.reg_id;
     let encryptedPassword = "";
     const canBeUsedWithConcatenationLogic = userIdPK >= 5150;
@@ -496,7 +504,7 @@ const registerUser = async (req, res) => {
     //   await sendWhatsAppMessage({
     //   jid:`${normalizedMobile}@s.whatsapp.net`,
     //   message: `Hi ${userName} You have Registered successfully to Dozen Diamonds.`,
-      
+
     //   });
     //   await groupWhatsAppMessage({
     //     username: userName,
@@ -505,7 +513,7 @@ const registerUser = async (req, res) => {
     // } catch (error) {
     //   console.log("Error in sending WhatsApp message:", error);
     // }
-      
+
     return successResponse(res, 201, "User has been successfully registered.");
   } catch (err) {
     await transaction.rollback();
@@ -567,10 +575,10 @@ const loginWebUser = async (req, res) => {
     if (user?.reg_mobile) {
       const normalizedMobile = String(user.reg_mobile).replace(/\D/g, "");
       await sendWhatsAppMessage({
-      jid:`${normalizedMobile}@s.whatsapp.net`,
-      message: `Hi ${user.reg_username}!
+        jid: `${normalizedMobile}@s.whatsapp.net`,
+        message: `Hi ${user.reg_username}!
       You have LoggedIn successfully to Dozen Diamonds.`,
-    });
+      });
     }
 
     return successResponse(res, 200, "User has been logged in successfully.", {
@@ -817,15 +825,15 @@ const userLogin = async (req, res) => {
     performanceLogger.info(`registerUser took ${duration}ms`);
     // <-- Commit only at the end after all actions
 
-     console.log("testedusermobile",user.reg_mobile)
+    console.log("testedusermobile", user.reg_mobile)
 
-     if (user?.reg_mobile) {
+    if (user?.reg_mobile) {
       // const jid = toWhatsAppJid(user.reg_mobile);
       const normalizedMobile = String(user.reg_mobile).replace(/\D/g, "");
       const jid = `${normalizedMobile}@s.whatsapp.net`;
       await sendWhatsAppMessage({
-      jid,
-      message: `Hi ${user.reg_username}!
+        jid,
+        message: `Hi ${user.reg_username}!
       You have logged in successfully to Dozen Diamonds.`,
       });
     }

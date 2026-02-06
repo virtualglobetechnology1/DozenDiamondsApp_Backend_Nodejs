@@ -2,7 +2,7 @@ const axios = require("axios");
 const { dd_broker } = require("../../../models/broker/brokerModel")
 const { dd_ticker_list } = require("../../../models/symbolModels/symbolModel")
 const { NotFoundError, BadRequestError } = require("../../errorhandler/responseHandler")
-const { SHOONYA_CUSTOMER_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GET_LIVE_MARKET_DATA_URL, SHOONYA_CUSTOMER_GTT_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GTT_PLACE_ORDER_API, SHOONYA_CUSTOMER_LIMITS_ORDER_API, SHOONYA_CUSTOMER_MODIFY_ORDER_API, SHOONYA_CUSTOMER_ORDER_BOOK_API, SHOONYA_CUSTOMER_PLACE_ORDER_API, SHOONYA_CUSTOMER_SINGLE_ORDER_STATUS_API, SHOONYA_CUSTOMER_HOLDING_API, SHOONYA_CUSTOMER_GTT_LIST, SHOONYA_CUSTOMER_LOGIN_API } = require("./shoonyaApiConstant")
+const { SHOONYA_CUSTOMER_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GET_LIVE_MARKET_DATA_URL, SHOONYA_CUSTOMER_GTT_CANCEL_ORDER_API, SHOONYA_CUSTOMER_GTT_PLACE_ORDER_API, SHOONYA_CUSTOMER_LIMITS_ORDER_API, SHOONYA_CUSTOMER_MODIFY_ORDER_API, SHOONYA_CUSTOMER_ORDER_BOOK_API, SHOONYA_CUSTOMER_PLACE_ORDER_API, SHOONYA_CUSTOMER_SINGLE_ORDER_STATUS_API, SHOONYA_CUSTOMER_HOLDING_API, SHOONYA_CUSTOMER_GTT_LIST, SHOONYA_CUSTOMER_LOGIN_API, SHOONYA_CUSTOMER_TRADE_BOOK_API } = require("./shoonyaApiConstant")
 const { dd_orders } = require("../../../models/order/orderModel");
 const ShortUniqueId = require("short-unique-id");
 const { v4: uuidv4 } = require("uuid");
@@ -11,6 +11,7 @@ const { dd_shoonya_order_book } = require("../../../models/ShoonyaOrderBook/shoo
 const { getUserIdsWithOpenOrders, fetchUserNormalOpenOrder } = require("../angelOneApis/angelOneMethods");
 const { sendAngelAutoLoginFailedEmail } = require("../angelOneApis/angelOneApiFailureEmail");
 const { create_user_activity } = require("../../activity/activityMethods");
+const { getLatestStockPrice } = require("../../stock/stockMethods");
 
 const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
 
@@ -26,7 +27,6 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
 
         console.log("inside order for shoonya ")
-
         console.log("orderObject___", placeOrderObject, orderObject)
         const requiredFields = ["exch", "tsym", "qty", "prc", "prd", "trantype", "prctyp", "ret", "ticker_id", "userID"]
         const orderFields = Object.keys(placeOrderObject)
@@ -46,14 +46,8 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
         const jKeys = accessToken?.broker_other_details?.susertoken
         const userid = accessToken?.broker_api_credentials?.userid
         const act_id = accessToken?.broker_other_details?.actid
-   
 
-        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_id: ticker_id }, raw: true })
-        if (stockDetails == null) {
-            throw new NotFoundError("Stock Not Found")
-        }
-
-        const remoteOrderId =  uid.rnd();
+        const remoteOrderId = uid.rnd();
 
         let formattedSym;
         if (exch == "NSE") {
@@ -65,7 +59,7 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
         }
 
         const url = SHOONYA_CUSTOMER_PLACE_ORDER_API
-        const headers = SHOONYA_HEADER
+        const headers = SHOONYA_HEADER;
 
         const jData = JSON.stringify({
             uid: String(userid),
@@ -81,25 +75,12 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
             remarks: String(remoteOrderId)
         });
 
-
-
         const payload = `jData=${jData}&jKey=${jKeys}`;
 
         const response = await axios.post(url, payload, headers);
         console.log("response782", response)
         if (response?.data?.stat == "Ok") {
-
-            orderObject.broker_order_id = response?.norenordno
-            orderObject.broker_uid = remoteOrderId
-
-            const order = await dd_orders.create(orderObject);
-            if (!orderObject.order_original_id) {
-                await dd_orders.update({ order_original_id: order.order_id }, { where: { order_id: order.order_id } });
-            }
-            return {
-                ...response?.data,
-                remoteOrderId: remoteOrderId
-            };
+            return response
         } else {
             return response
         }
@@ -132,10 +113,6 @@ const shoonyaModifyOrder = async (modifyOrderObject, orderObject) => {
         const jKeys = accessToken?.broker_other_details?.susertoken
         const userid = accessToken?.broker_api_credentials?.userid
         const act_id = accessToken?.broker_other_details?.actid
-        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_id: ticker_id }, raw: true })
-        if (stockDetails == null) {
-            throw new NotFoundError("Stock Not Found")
-        }
 
         let formattedSym;
         if (exch == "NSE") {
@@ -185,24 +162,23 @@ const shoonyaModifyOrder = async (modifyOrderObject, orderObject) => {
 
 const shoonyaCancelOrder = async (orderid, userID) => {
     try {
+
+        console.log("orderid, userID", orderid, userID);
         const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SHOONYA" }, raw: true });
+        const jKeys = accessToken?.broker_other_details?.susertoken
+        const userid = accessToken?.broker_api_credentials?.userid;
+        const url = SHOONYA_CUSTOMER_CANCEL_ORDER_API;
 
-        const jKeys = accessToken?.broker_api_credentials?.susertoken
-        const userid = accessToken?.broker_other_details?.userid
-
-        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_id: tickerId }, raw: true })
-        if (stockDetails == null) {
-            throw new NotFoundError("Stock Not Found")
-        }
-
-        const url = SHOONYA_CUSTOMER_CANCEL_ORDER_API
-        const headers = SHOONYA_HEADER
-
-        const jData = {}
-        jData = JSON.stringify({
+        const cancelOrderObj = {
             norenordno: orderid,
             uid: userid
-        })
+        }
+        const headers = SHOONYA_HEADER
+        console.log("cancelOrderObj",cancelOrderObj);
+
+        const jData = JSON.stringify(cancelOrderObj)
+        console.log("jData_________", jData);
+
 
         const payload = `jData=${jData}&jKey=${jKeys}`;
         const response = await axios.post(url, payload, headers)
@@ -219,6 +195,7 @@ const shoonyaCancelOrder = async (orderid, userID) => {
 
 const shooonyaIndividualOrderStatus = async (userID, uniqueorderid, exchange) => {
     try {
+        console.log("userID, uniqueorderid, exchange", userID, uniqueorderid, exchange);
         const accessToken = await dd_broker.findOne({
             where: {
                 reg_id: userID,
@@ -241,8 +218,12 @@ const shooonyaIndividualOrderStatus = async (userID, uniqueorderid, exchange) =>
             exch: exchange
         })
 
+        console.log("jData__________", jData);
+
+
         const payload = `jData=${jData}&jKey=${jKeys}`;
         const response = await axios.post(url, payload, headers)
+        console.log("response____________", response);
 
         if (response?.data) {
             return response
@@ -587,68 +568,97 @@ const shoonyaListGTTMethod = async (userID, id) => {
     }
 }
 
-
 const getShoonyaLiveMarketData = async (req_body, user_id) => {
     try {
-        const userID = user_id;
-        const { exch, token } = req_body;
+        const { getAngelOneSmartApiToken } = require("../angelOneApis/angelOneMethods");
+        const { handleAngelOneErrorStatus } = require("../../websocket/angelOneWebSocket/brokerWebSocketMethods");
+        const { mode, exchangeTokens } = req_body;
+        const tokenDetails = await getAngelOneSmartApiToken();
+        const url = ANGEL_ONE_LIVE_MARKET_DATA_URL;
+        const headers = tokenDetails?.angelOneHeader;
 
-        const accessToken = await dd_broker.findOne({ where: { reg_id: userID, broker_name: "SHOONYA" }, raw: true })
-
-        const jkey = accessToken?.broker_other_details?.susertoken;
-        const uid = accessToken?.broker_api_credentials?.userid;
-
-        const quoteUrl = SHOONYA_CUSTOMER_GET_LIVE_MARKET_DATA_URL;
-        const headers = SHOONYA_HEADER
-
-
-        const jData = JSON.stringify({
-            uid: uid,
-            exch: exch,
-            token: token,
-            jKey: jkey
-        })
-
-        const payload = `jData=${jData}&jKey=${jkey}`;
-        const response = await axios.post(quoteUrl, payload, headers)
-
-        if (response.stat === "Ok") {
-            return response;
-        } else {
-            throw new Error(`Shoonya API Error: ${response.emsg}`);
+        const requestBody = {
+            mode: mode,
+            exchangeTokens: exchangeTokens
         }
 
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(requestBody),
+            maxBodyLength: Infinity
+        });
 
+
+        const responseData = await response.json();
+        if (responseData.status) {
+            return responseData.data.fetched[0];
+        } else {
+            handleAngelOneErrorStatus(responseData);
+        }
     } catch (error) {
-        console.error("Error Modify GTT:", error.response?.data || error.message);
         throw error;
     }
 }
 
+const shoonyaGetLatestPrice = async (tickerDetails) => {
+    // file in stockMethods
+    // getLatestStockPrice
+    const price = await getLatestStockPrice(tickerDetails);
+    return {
+        ltp: price
+    };
+}
+
 const shoonyaOrderBookMethod = async (userId) => {
     try {
-            const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "SHOONYA" }, raw: true });
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "SHOONYA" }, raw: true });
 
-            const uid = accessToken?.broker_api_credentials?.userid;
-            const jKey = accessToken?.broker_other_details?.susertoken;
-            const url = SHOONYA_CUSTOMER_ORDER_BOOK_API
+        const uid = accessToken?.broker_api_credentials?.userid;
+        const jKey = accessToken?.broker_other_details?.susertoken;
+        const url = SHOONYA_CUSTOMER_ORDER_BOOK_API
 
-            const headers = SHOONYA_HEADER
+        const headers = SHOONYA_HEADER
 
-            const jData = JSON.stringify({ uid });
+        const jData = JSON.stringify({ uid });
 
-            const payload = `jData=${jData}&jKey=${jKey}`;
+        const payload = `jData=${jData}&jKey=${jKey}`;
+        const response = await axios.post(url, payload, { headers })
+        if (!Array.isArray(response?.data)) {
+            return [];
+        } else if (Array.isArray(response?.data)) {
+            return response
+        } else {
+            throw new Error(`Shoonya API Error: ${response}`);
+        }
 
-            const response = await axios.post(url, payload, { headers })
-            console.log("response", response?.data)
-         
-             if(response?.emsg && response?.emsg.includes("no data")) {
-                return [];
-            }else if(response?.stat == "oK"){
-                   return response
-            } else {
-                throw new Error(`Shoonya API Error: ${response}`);
-            }
+
+    } catch (error) {
+        console.error("Error Order Book:", error.response?.data || error.message);
+        throw error;
+    }
+}
+
+const shoonyaTradeBookMethod = async (userId) => {
+    try {
+        const accessToken = await dd_broker.findOne({ where: { reg_id: userId, broker_name: "SHOONYA" }, raw: true });
+
+        const uid = accessToken?.broker_api_credentials?.userid;
+        const jKey = accessToken?.broker_other_details?.susertoken;
+        const actid = accessToken?.broker_other_details?.actid
+
+        const url = SHOONYA_CUSTOMER_TRADE_BOOK_API;
+        const headers = SHOONYA_HEADER;
+        const jData = JSON.stringify({ uid, actid });
+        const payload = `jData=${jData}&jKey=${jKey}`;
+        const response = await axios.post(url, payload, { headers })
+        if (!Array.isArray(response?.data)) {
+            return [];
+        } else if (Array.isArray(response?.data)) {
+            return response
+        } else {
+            throw new Error(`Shoonya API Error: ${response}`);
+        }
 
 
     } catch (error) {
@@ -1021,5 +1031,7 @@ module.exports = {
     verifyOrderBookAllUser,
     verifyOrderCancelledByBroker,
     getShoonyaCustomerGetAllHoldings,
-    checkShoonyaLoginForUsers
+    checkShoonyaLoginForUsers,
+    shoonyaGetLatestPrice,
+    shoonyaTradeBookMethod
 }
