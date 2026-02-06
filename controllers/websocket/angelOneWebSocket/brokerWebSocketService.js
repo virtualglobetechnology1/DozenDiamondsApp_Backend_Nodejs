@@ -76,7 +76,7 @@ const createRealTradingOrder = async (orderObject, options = {}) => {
             if (response.status == true) {
                 orderObject.broker_order_id = response.data.orderid;
                 orderObject.broker_uid = response.data.uniqueorderid;
-                const placeOrderDetails = await traTradingService.getOrderDetails({ broker_uid: response.data.uniqueorderid });
+                const placeOrderDetails = await traTradingService.getOrderDetails(orderObject);
                 // const placeOrderDetails = await angelOneIndividualOrderStatus(orderObject.order_user_id, response.data.uniqueorderid);
                 console.log("placeOrderDetails", placeOrderDetails);
 
