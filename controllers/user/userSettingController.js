@@ -346,9 +346,7 @@ const authenicationCDSLNSDL = async (req, res) => {
 
       console.log("orderDetails",orderDetails)
 
-      const orderDetailsRes = await traTradingService.getOrderDetails({
-        broker_uid: orderDetails.createOrderList[0]?.broker_uid,
-      });
+      const orderDetailsRes = await traTradingService.getOrderDetails(orderDetails.createOrderList[0]);
 
       console.log("orderDetailsRes",orderDetailsRes)
       if (

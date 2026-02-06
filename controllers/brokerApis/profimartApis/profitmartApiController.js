@@ -153,7 +153,8 @@ const profitmartCustomerLogin = async (req, res) => {
                         susertoken: response.data.susertoken,
                         actid: response.data.actid,
                         customerProfileData: response.data
-                    }
+                    },
+                    broker_warning_status: "ACTIVE",
                 });
 
                 await dd_user_configurations.update(
@@ -169,7 +170,8 @@ const profitmartCustomerLogin = async (req, res) => {
                             susertoken: response.data.susertoken,
                             actid: response.data.actid,
                             customerProfileData: response.data
-                        }
+                        },
+                        broker_warning_status: "ACTIVE",
                     },
                     { where: { reg_id: userId, broker_name: "PROFITMART" } }
                 );

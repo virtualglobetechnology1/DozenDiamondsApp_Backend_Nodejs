@@ -1,4 +1,4 @@
-const  { genericCancelOrderDTO, genericGTTCancelOrderDTO, genericGTTGetOrderDTO, genericGTTModifyOrderDTO, genericGTTPlaceOrderDTO, genericModifyOrderDTO, genericPlaceOrderDTO } = require("./baseResponseData");
+const { commonAngelOneResponseDto } = require("./baseResponseData");
 
 
 const parseShoonyaOrderStatus = (status) => {
@@ -57,22 +57,22 @@ const getExchange = (exchange) => {
 
 const placeOrderResponseDTO = (response, script = "UNKNOWN", remoteOrderId) => {
     const status = response?.data?.stat?.toLowerCase() === "ok";
-    return genericPlaceOrderDTO({
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : "FAILED",
         errorcode: status ? "" : "UNKNOWN_ERROR",
         data: {
             script,
             orderid: response?.data?.norenordno || null,
-            uniqueorderid: remoteOrderId
+            uniqueorderid: response?.data?.norenordno
         }
     });
 };
 
-const modifyOrderResponseDTO = (response, script = "UNKNOWN" ,remoteOrderId ) => {
+const modifyOrderResponseDTO = (response, script = "UNKNOWN", remoteOrderId) => {
     const status = response?.data?.stat?.toLowerCase() === "ok";
 
-    return genericModifyOrderDTO({
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : "FAILED",
         errorcode: status ? "" : "UNKNOWN_ERROR",
@@ -83,16 +83,16 @@ const modifyOrderResponseDTO = (response, script = "UNKNOWN" ,remoteOrderId ) =>
     })
 }
 
-const cancelOrderResponseDTO = (response, script = "UNKNOW",remoteOrderId) => {
+const cancelOrderResponseDTO = (response, script = "UNKNOW", remoteOrderId) => {
     const status = response?.data?.stat?.toLowerCase() === "ok";
 
-    return genericCancelOrderDTO({
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : "FAILED",
         errorcode: status ? "" : "UNKNOWN_ERROR",
         data: {
             orderid: response?.data?.result || null,
-            uniqueorderid: remoteOrderId
+            uniqueorderid: response?.data?.result
         }
     })
 }
@@ -101,7 +101,7 @@ const orderStatusResponseDTO = (response, script = "UNKNOWN") => {
     const rawData = response?.data?.[0] || {}
 
     const status = rawData?.stat?.toLowerCase() === "ok";
-    return genericOrderStatusDTO({
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : "FAILED",
         errorcode: status ? "" : rawData?.stat,
@@ -119,23 +119,148 @@ const orderStatusResponseDTO = (response, script = "UNKNOWN") => {
             symboltoken: rawData?.token || "",
             averageprice: rawData?.avgprc || 0,
             filledshares: rawData?.fillshares || "0",
-            unfilledshares: (parseFloat(rawData?.qty) - parseFloat(rawData?.fillshares || 0)).toString(),
+            unfilledshares: (Number(rawData?.qty) - Number(rawData?.fillshares || 0)).toString(),
             orderid: rawData?.norenordno || "",
             text: rawData?.status || "",
             status: parseShoonyaOrderStatus(rawData?.status) || "",
-            orderstatus: rawData?.status || "",
+            orderstatus: parseShoonyaOrderStatus(rawData?.status) || "",
             exchtime: rawData?.exch_tm || "",
             updatetime: rawData?.norentm || "",
-            uniqueorderid: rawData?.exchordid || ""
+            uniqueorderid: rawData?.norenordno || ""
         }
     })
 }
+
+const orderBookResponseDTO = (response, script = "UNKNOWN") => {
+    const rawData = response?.data || []
+    const status = true;
+
+    if (!Array.isArray(rawData) || rawData.length === 0) {
+        return commonAngelOneResponseDto({
+            status,
+            message: "SUCCESS",
+            errorcode: "",
+            data: []
+        });
+    }
+
+    const data = rawData.map(order => {
+        const qty = Number(order?.qty || 0);
+        const filled = Number(order?.fillshares || 0);
+
+        return {
+            variety: "NORMAL",
+            ordertype: order?.prctyp === "MKT" ? "MARKET" : "LIMIT",
+            producttype: order?.prd === "C" ? "INTRADAY" : "DELIVERY",
+            duration: order?.ret || "DAY",
+
+            price: order?.prc || "0",
+            triggerprice: "0",
+            quantity: order?.qty || "0",
+            disclosedquantity: "0",
+
+            squareoff: "0",
+            stoploss: "0",
+            trailingstoploss: "0",
+
+            tradingsymbol: order?.tsym || "",
+            transactiontype: order?.trantype === "B" ? "BUY" : "SELL",
+            exchange: order?.exch || "",
+            symboltoken: order?.token || null,
+
+            instrumenttype: "",
+            strikeprice: "-1",
+            optiontype: "",
+            expirydate: "",
+
+            lotsize: "1",
+            cancelsize: order?.qty || "0",
+
+            averageprice: order?.avgprc || "0",
+            filledshares: order?.fillshares || "0",
+            unfilledshares: String(qty - filled),
+
+            orderid: order?.norenordno || "",
+            text: order?.rejreason || "",
+            status: parseShoonyaOrderStatus(order?.status),
+            orderstatus: parseShoonyaOrderStatus(order?.status),
+
+            exchtime: order?.exch_tm || "",
+            updatetime: order?.norentm || "",
+
+            fillid: "",
+            filltime: "",
+            parentorderid: "",
+            uniqueorderid: order?.norenordno || "",
+            exchangeorderid: order?.exchordid || ""
+        };
+    });
+    return commonAngelOneResponseDto({
+        status,
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : rawData?.stat,
+        data
+    })
+}
+
+
+const tradeBookResponseDTO = (response, script = "UNKNOWN") => {
+    const rawData = response?.data || [];
+    const status = true;
+
+    if (!Array.isArray(rawData) || rawData.length === 0) {
+        return commonAngelOneResponseDto({
+            status: true,
+            message: "SUCCESS",
+            errorcode: "",
+            data: []
+        });
+    }
+
+    const data = rawData.map(trade => {
+        const qty = Number(trade?.flqty || trade?.fillshares || 0);
+        const price = Number(trade?.flprc || 0);
+
+        return {
+            exchange: trade?.exch || "",
+            producttype: trade?.prd === "C" ? "INTRADAY" : "DELIVERY",
+            tradingsymbol: trade?.tsym || "",
+
+            instrumenttype: "",
+            symbolgroup: "EQ",
+            strikeprice: "-1",
+            optiontype: "",
+            expirydate: "",
+
+            marketlot: "1",
+            precision: "2",
+            multiplier: "-1",
+
+            tradevalue: (qty * price).toFixed(2),
+            transactiontype: trade?.trantype === "B" ? "BUY" : "SELL",
+
+            fillprice: price.toFixed(2),
+            fillsize: qty.toString(),
+
+            orderid: trade?.norenordno || "",
+            fillid: trade?.flid || "",
+            filltime: trade?.exch_tm?.split(" ")[0] || ""
+        };
+    });
+
+    return commonAngelOneResponseDto({
+        status,
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : rawData?.[0]?.stat,
+        data
+    });
+};
 
 
 const gttPlaceOrderResponse = (response, script = "UNKNOW") => {
     const status = response?.data?.stat == "OI created";
 
-    return genericGTTPlaceOrderDTO({
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : "FAILED",
         errorcode: status ? "" : response?.data?.stat,
@@ -148,7 +273,7 @@ const gttPlaceOrderResponse = (response, script = "UNKNOW") => {
 const gttModifyOrderResponse = (response, script = "UNKNOW") => {
     const status = response?.data?.stat == "OI created";
 
-    return genericGTTModifyOrderDTO({
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : "FAILED",
         errorcode: status ? "" : response?.data?.stat,
@@ -161,7 +286,7 @@ const gttModifyOrderResponse = (response, script = "UNKNOW") => {
 const gttCancelOrderResponse = (response, script = "UNKNOW") => {
     const status = response?.data?.sta.toLowerCase() === "ok";
 
-    return genericGTTCancelOrderDTO({
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : response?.data?.sta,
         errorcode: status ? "" : response?.data?.sta,
@@ -175,7 +300,34 @@ const gttGetOrderResponse = (response, script = "UNKNOW") => {
     const rawData = response?.data?.[0] || {};
     const status = rawData?.stat?.toLowerCase() === "ok";
 
-    return genericGTTGetOrderDTO({
+    return commonAngelOneResponseDto({
+        status,
+        message: status ? "SUCCESS" : "FAILED",
+        errorcode: status ? "" : rawData?.remarks,
+        data: {
+            status: mapInitialStatus(rawData?.ai_t),
+            createddate: rawData?.norentm || null,
+            updatedate: rawData?.upd_tm || null,
+            expirydate: null,
+            clientid: rawData?.actid || "",
+            tradingsymbol: rawData?.tsym || "",
+            symboltoken: rawData?.token?.toString() || "",
+            exchange: getExchange(rawData?.exch),
+            transactiontype: rawData?.trantype === "B" ? "BUY" : "SELL",
+            producttype: rawData?.prd || rawData?.place_order_params?.s_prdt_ali || "",
+            price: rawData?.prc?.toString() || "0",
+            qty: rawData?.qty?.toString() || "0",
+            triggerprice: rawData?.place_order_params?.ti?.toString() || "0",
+            disclosedqty: "0"
+        }
+    })
+}
+
+const liveMarketDateResponse = (response, script = "UNKNOW") => {
+    const rawData = response?.data?.[0] || {};
+    const status = rawData?.stat?.toLowerCase() === "ok";
+
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : "FAILED",
         errorcode: status ? "" : rawData?.remarks,
@@ -200,29 +352,36 @@ const gttGetOrderResponse = (response, script = "UNKNOW") => {
 
 
 const fundAndMarginResponse = (response, script = "UNKNOW") => {
-    console.log("response", response)
+    console.log("response_fundAndMarginResponse", response)
 
-    const rawData = response?.data?.[0] || {};
+    const rawData = response?.data || {};
     const status = rawData?.stat?.toLowerCase() === "ok";
 
-    return genericFundAndMarginDTO({
+    const net =
+        Number(rawData.cash) +
+        Number(rawData.payin) -
+        Number(rawData.payout) -
+        Number(rawData.blk_amt);
+
+
+    return commonAngelOneResponseDto({
         status,
         message: status ? "SUCCESS" : rawData?.stat,
         errorcode: status ? "" : rawData?.stat,
         data: {
-            net: rawData?.mr_eqt_a?.toString() ?? "0",
-            availablecash: rawData?.cash?.toString() ?? "0",
+            net: net?.toString() ?? "0",
+            availablecash: rawData?.payin?.toString() ?? "0",
             availableintradaypayin: rawData?.payin?.toString() ?? "0",
-            availablelimitmargin: rawData?.turnoverlmt?.toString() ?? "0",
+            availablelimitmargin: rawData?.mr_eqt_a?.toString() ?? "0",
             collateral: rawData?.brkcollamt?.toString() ?? "0",
-            m2munrealized: rawData?.blk_amt?.toString() ?? "0",
-            m2mrealized: rawData?.cbu?.toString() ?? "0",
-            utiliseddebits: rawData?.brkage_e_c?.toString() ?? "0",
-            utilisedspan: rawData?.marginused?.toString() ?? "0",
-            utilisedoptionpremium: rawData?.peak_mar?.toString() ?? "0",
-            utilisedholdingsales: "0",
-            utilisedexposure: rawData?.margincurper?.toString() ?? "0",
-            utilisedturnover: rawData?.turnover?.toString() ?? "0",
+            m2munrealized: "0.00",
+            m2mrealized: "0.00",
+            utiliseddebits: "0.00",
+            utilisedspan: "0.00",
+            utilisedoptionpremium: "0.00",
+            utilisedholdingsales: "0.00",
+            utilisedexposure: "0.00",
+            utilisedturnover: "0.00",
             utilisedpayout: rawData?.payout?.toString() ?? "0"
         }
     })
@@ -231,4 +390,4 @@ const fundAndMarginResponse = (response, script = "UNKNOW") => {
 
 
 
-module.exports = { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse ,fundAndMarginResponse }
+module.exports = { placeOrderResponseDTO, modifyOrderResponseDTO, cancelOrderResponseDTO, orderStatusResponseDTO, liveMarketDateResponse, gttPlaceOrderResponse, gttModifyOrderResponse, gttCancelOrderResponse, gttGetOrderResponse, fundAndMarginResponse, tradeBookResponseDTO, orderBookResponseDTO }

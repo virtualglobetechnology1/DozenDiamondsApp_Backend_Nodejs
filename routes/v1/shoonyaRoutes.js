@@ -2,12 +2,14 @@ const express = require("express");
 const shoonyaRouter = express.Router();
 const auth = require("../../auth");
 const { isAuthenticated } = require("../../controllers/authentication");
-const { shoonyaCustomerLogin, getShoonyaPlaceOrder } = require("../../controllers/brokerApis/shoonyaApis/shoonyaApiController");
+const { shoonyaCustomerLogin, getShoonyaPlaceOrder, shoonyaOrderbook, getShoonyaCancelOrder } = require("../../controllers/brokerApis/shoonyaApis/shoonyaApiController");
 //const { shoonyaPlaceOrder } = require("../../controllers/brokerApis/shoonyaApis/shoonyaMethod");
 
 
 
 shoonyaRouter.post("/user/:id/shoonyaCustomerLogin", auth, isAuthenticated, shoonyaCustomerLogin)
+shoonyaRouter.get("/user/:id/shoonyaOrderBook", shoonyaOrderbook);
+shoonyaRouter.post("/user/:id/shoonya/cancelOrder", getShoonyaCancelOrder);
 // sharKhanRouter.get("/user/:id/active-simulator-tickers/fetch", auth, isAuthenticated,)
 // tradeRouter.get("/ticker/sector-list", auth, searchSectorSymbolList)
 shoonyaRouter.post("/user/:id/shoonyaPlaceOrder", auth, isAuthenticated, getShoonyaPlaceOrder)

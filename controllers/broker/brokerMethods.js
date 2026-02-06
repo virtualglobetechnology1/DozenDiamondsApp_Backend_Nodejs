@@ -89,7 +89,7 @@ const realTradingBroker = async (order) => {
         let executedUnits = 0;
         let executedPrice = null;
         let status = "Pending";
-        const orderDetailsRes = await traTradingService.getOrderDetails({ broker_uid: broker_uid });
+        const orderDetailsRes = await traTradingService.getOrderDetails(orderObject);
         if (orderDetailsRes?.status == "complete" || orderDetailsRes?.orderstatus == "complete") {
             status = "Executed";
             const orderUnits = convertToUnits(units);
