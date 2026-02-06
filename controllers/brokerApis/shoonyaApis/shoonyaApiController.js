@@ -163,10 +163,6 @@ const shoonyaCustomerLogin = async (req, res) => {
       const currentCashBalance = fundsResponse?.availablecash;
       console.log("Shoonya Available Margin:", currentCashBalance);
 
-      /* ===============================
-         STEP 6 → ALLOCATE CASH
-      =============================== */
-
       if (currentCashBalance !== undefined) {
         const recentRun = await dd_recent_run.findOne({
           where: { user_id: userId, trading_mode: "REAL" },
@@ -194,6 +190,22 @@ const shoonyaCustomerLogin = async (req, res) => {
             recent_run: recentRun?.recent_run_id,
           });
         } else {
+          // await dd_user_account_details.update(
+          //   {
+          //     account_funds_in_play: currentCashBalance,
+          //     account_cash_left: currentCashBalance,
+          //     account_cash_deposit: currentCashBalance,
+          //     account_unallocated_cash: currentCashBalance,
+          //     account_cash_for_new_ladders: currentCashBalance,
+          //   },
+          //   {
+          //     where: {
+          //       account_user_id: userId,
+          //       account_trading_mode: "REAL",
+          //       isAccountDetailsDeleted: 0,
+          //     },
+          //   }
+          // );
           // const { motilalWebsocketOrderStatus } = require("../../websocket/motilalOswalWebsocket/brokerWebSocketController");
           // await motilalWebsocketOrderStatus(userId);
         }

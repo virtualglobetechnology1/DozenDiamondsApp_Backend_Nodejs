@@ -26,7 +26,6 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
     try {
 
         console.log("inside order for shoonya ")
-
         console.log("orderObject___", placeOrderObject, orderObject)
         const requiredFields = ["exch", "tsym", "qty", "prc", "prd", "trantype", "prctyp", "ret", "ticker_id", "userID"]
         const orderFields = Object.keys(placeOrderObject)
@@ -46,12 +45,6 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
         const jKeys = accessToken?.broker_other_details?.susertoken
         const userid = accessToken?.broker_api_credentials?.userid
         const act_id = accessToken?.broker_other_details?.actid
-   
-
-        const stockDetails = await dd_ticker_list.findOne({ where: { ticker_id: ticker_id }, raw: true })
-        if (stockDetails == null) {
-            throw new NotFoundError("Stock Not Found")
-        }
 
         const remoteOrderId =  uid.rnd();
 
@@ -65,7 +58,7 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
         }
 
         const url = SHOONYA_CUSTOMER_PLACE_ORDER_API
-        const headers = SHOONYA_HEADER
+        const headers = SHOONYA_HEADER;
 
         const jData = JSON.stringify({
             uid: String(userid),
@@ -80,8 +73,6 @@ const shoonyaPlaceOrder = async (placeOrderObject, orderObject) => {
             ret: String(ret),
             remarks: String(remoteOrderId)
         });
-
-
 
         const payload = `jData=${jData}&jKey=${jKeys}`;
 

@@ -168,8 +168,7 @@ class ShoonyaBroker extends BrokerInterface {
 const createPlaceOrderObject = (orderObject, options = {}) => {
     const prctyp = options?.orderType == "MARKET" ? "MKT" : "LMT";
     const orderType = options?.orderType === "MARKET" ? "MARKET" : "LIMIT";
-    const prd =
-        options?.productType == "INTRADAY" ? "MIS" : "C";
+    const prd = options?.productType == "INTRADAY" ? "I" : "C";
 
     const orderUnits = Math.abs(convertToUnits(orderObject.order_units));
     const closeUnits = Math.abs(convertToUnits(orderObject.order_closed_units));
@@ -178,10 +177,7 @@ const createPlaceOrderObject = (orderObject, options = {}) => {
     const placeOrderObject = {
         exch: orderObject.order_exchange,
         tsym: orderObject.order_stock_name,
-        qty:
-            orderObject.order_type == "BUY"
-                ? newUnits
-                : newUnits,
+        qty: newUnits,
         prd: prd,
         trantype: orderObject.order_type == "BUY" ? "B" : "S",
         prctyp: prctyp,
