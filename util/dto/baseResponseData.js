@@ -13,7 +13,7 @@ const angelOneModifyOrderDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data};
+    return { status, message, errorcode, data };
 }
 
 const angelOneCancelOrderDTO = ({
@@ -21,8 +21,8 @@ const angelOneCancelOrderDTO = ({
     message = "",
     errorcode = "",
     data = {}
-}) =>{
-    return { status , message , errorcode ,data};
+}) => {
+    return { status, message, errorcode, data };
 }
 
 const angelOneOrderBookDTO = ({
@@ -31,7 +31,7 @@ const angelOneOrderBookDTO = ({
     errorcode = "",
     data = []
 }) => {
-    return {status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
 
 const angelOneOrderStatus = ({
@@ -39,8 +39,8 @@ const angelOneOrderStatus = ({
     message = "",
     errorcode = "",
     data = {}
-}) =>{
-    return {status,message , errorcode , data}
+}) => {
+    return { status, message, errorcode, data }
 }
 
 const angelOneGTTPlaceOrderDTO = ({
@@ -49,7 +49,7 @@ const angelOneGTTPlaceOrderDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message ,errorcode ,data}
+    return { status, message, errorcode, data }
 }
 
 const angelOneGTTModifyOrderDTO = ({
@@ -58,7 +58,7 @@ const angelOneGTTModifyOrderDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
 
 const angelOneGTTCancelOrderDTO = ({
@@ -66,8 +66,8 @@ const angelOneGTTCancelOrderDTO = ({
     message = "",
     errorcode = "",
     data = {}
-}) =>{
-    return { status , message , errorcode , data}
+}) => {
+    return { status, message, errorcode, data }
 }
 
 const angelOneGTTGetOrderDTO = ({
@@ -76,7 +76,7 @@ const angelOneGTTGetOrderDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
 
 const angelOneFundAndMarginDTO = ({
@@ -85,7 +85,7 @@ const angelOneFundAndMarginDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
 
 const angelOneGetAllHoldingsDTO = ({
@@ -94,7 +94,7 @@ const angelOneGetAllHoldingsDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
 
 const angelOneGetHoldingsDTO = ({
@@ -103,7 +103,7 @@ const angelOneGetHoldingsDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
 
 const angelOneOrderStatusDTO = ({
@@ -112,7 +112,7 @@ const angelOneOrderStatusDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
 const angelOneTradeBookDTO = ({
     status = false,
@@ -120,7 +120,7 @@ const angelOneTradeBookDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
 const angelOnePortfolioDTO = ({
     status = false,
@@ -128,9 +128,18 @@ const angelOnePortfolioDTO = ({
     errorcode = "",
     data = {}
 }) => {
-    return { status , message , errorcode , data}
+    return { status, message, errorcode, data }
 }
-module.exports = { angelOneGTTGetOrderDTO ,angelOnePlaceOrderDTO ,angelOneModifyOrderDTO ,angelOneCancelOrderDTO ,angelOneOrderBookDTO ,angelOneOrderStatus ,angelOneGTTPlaceOrderDTO ,angelOneGTTModifyOrderDTO , angelOneGTTCancelOrderDTO , angelOneFundAndMarginDTO ,angelOneTradeBookDTO, angelOneOrderStatusDTO, angelOneGetAllHoldingsDTO, angelOneGetHoldingsDTO, angelOnePortfolioDTO}
+
+const commonAngelOneResponseDto = ({
+    status = false,
+    message = "",
+    errorcode = "",
+    data = {}
+}) => {
+    return { status, message, errorcode, data }
+}
+module.exports = { angelOneGTTGetOrderDTO, angelOnePlaceOrderDTO, angelOneModifyOrderDTO, angelOneCancelOrderDTO, angelOneOrderBookDTO, angelOneOrderStatus, angelOneGTTPlaceOrderDTO, angelOneGTTModifyOrderDTO, angelOneGTTCancelOrderDTO, angelOneFundAndMarginDTO, angelOneTradeBookDTO, angelOneOrderStatusDTO, angelOneGetAllHoldingsDTO, angelOneGetHoldingsDTO, angelOnePortfolioDTO, commonAngelOneResponseDto }
 
 
 
