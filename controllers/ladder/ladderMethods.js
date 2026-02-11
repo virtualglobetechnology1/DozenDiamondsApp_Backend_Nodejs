@@ -966,7 +966,19 @@ const handleCancelOrderWhenActivateLadder = async (ladderDetails, ladderStatus) 
               );
             }
           } else {
-            await createRealTradingOrder(order);
+            try {
+              await createRealTradingOrder(order);
+            } catch (error) {
+              await create_user_activity(
+                `Error occurred for user in creating order: ${order.order_user_id}`,
+                order.order_user_id,
+                order.order_ladder_id,
+                { error: error.message },
+                "Logging Bugs",
+                4,
+                null
+              );
+            }
           }
         }
       }

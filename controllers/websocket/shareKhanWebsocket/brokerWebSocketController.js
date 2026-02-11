@@ -214,6 +214,17 @@ const shareKhanWebsocketOrderStatus = async (user_id) => {
                 if (response.status === 100 && response.data?.SharekhanOrderID) {
                     console.log("response____", response);
                     console.log("response.data", response.data);
+                    const jsonData = response?.data || {}
+                    await create_user_activity(
+                        `Sharekhan order status: ${response.data?.SharekhanOrderID}`,
+                        user_id,
+                        null,
+                        jsonData,
+                        "Logging calls",
+                        5,
+                        null,
+                        null,
+                    );
                     await handleOrderAck(response.data, ws.clientId);
                 }
             } catch (error) {
@@ -284,6 +295,38 @@ const shareKhanWebsocketOrderStatus = async (user_id) => {
     }
 }
 
+const handleShareKhanOrderTracking = async () => {
+    try {
+        const brokerList = await dd_broker.findAll({
+            where: { broker_name: "SHAREKHAN" },
+            raw: true
+        });
+
+        for (const broker of brokerList) {
+            const userId = broker.reg_id;
+            try {
+                const { handleExecutedOrdersOnRestart } = require("../angelOneWebSocket/brokerWebSocketController");
+                await handleExecutedOrdersOnRestart(userId);
+            } catch (error) {
+                await create_user_activity(
+                    `Error occurred for user in Share Khan websocket: ${userId}`,
+                    userId,
+                    null,
+                    { error: error.message },
+                    "Logging Bugs",
+                    4,
+                    null
+                );
+            }
+        }
+    } catch (error) {
+        console.log("HANDLE handleShareKhanOrderTracking", error?.message);
+
+    }
+
+}
+
 module.exports = {
-    shareKhanWebsocketOrderStatus
+    shareKhanWebsocketOrderStatus,
+    handleShareKhanOrderTracking
 }

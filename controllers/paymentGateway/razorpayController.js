@@ -209,17 +209,6 @@ const razorpayVerifyOrder = async (req, res) => {
       newPlanStartDate = moment(existingPlan.plan_expiry).toDate();
     }else if(existingPlan && (existingPlan.status == 'EXPIRED' || moment(existingPlan.plan_expiry).isBefore(moment()))) {
       console.log("existingPlan.status",existingPlan)
-       await dd_ladders_implementation.update(
-        { lad_status: "ACTIVE" },
-        {
-          where: {
-            lad_user_id: id,
-            lad_status: "INACTIVE",
-            lad_trading_mode: "REAL"
-          }
-        }
-      );
-
       await recreateRealOrdersDueToSubscription(id);
 
     }else{

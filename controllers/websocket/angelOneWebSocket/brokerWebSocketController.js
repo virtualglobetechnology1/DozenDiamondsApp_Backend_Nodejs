@@ -47,6 +47,7 @@ const moment = require("moment");
 const { dd_user_account_details } = require("../../../models/userAcount/userAccountModel");
 const { dd_cron_logger } = require("../../../models/cronLogger/cronLogger");
 const { Stm } = require("../../../util/strategies/Stm");
+const { isOrderProcessStateAlreadyExistInRedis, addOrderProcessState, removeOrderProcessState } = require("../../../services/redis/redis");
 
 const WEBSOCKET_ORDER_STATUS_URL = "wss://tns.angelone.in/smart-order-update";
 
@@ -608,6 +609,12 @@ const executeOrderForRealTrading = async (
     tradingMode,
     order_status
 ) => {
+    const isAlreadyProcessing = await isOrderProcessStateAlreadyExistInRedis(orderObject);
+    if (isAlreadyProcessing) {
+        return;
+    } else {
+        await addOrderProcessState(orderObject);
+    }
     try {
         const order = {
             id: orderObject.order_id,
@@ -2643,6 +2650,9 @@ const executeOrderForRealTrading = async (
 
     } catch (error) {
         throw error;
+    }
+    finally {
+        await removeOrderProcessState(orderObject);
     }
 }
 
