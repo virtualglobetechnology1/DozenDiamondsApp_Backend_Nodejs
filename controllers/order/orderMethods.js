@@ -87,7 +87,7 @@ const {
 } = require("../trade/tradeMethods");
 const { checkWithPrice } = require("./orderGenerationMethods");
 const { handleLimitOrdersValidations } = require("./orderValidationMethods");
-const { dd_selected_stocks } = require("../../util/associations.js");
+const { dd_selected_stocks, dd_user_configurations } = require("../../util/associations.js");
 const {
   addLadderCashNeededInAccountUnallocatedCash,
 } = require("../account/accountUpdateMethods");
@@ -9638,95 +9638,102 @@ const cancelRealOrdersDueToSubscription = async (userId) => {
 
 const recreateRealOrdersDueToSubscription = async (userId) => {
   try {
-    console.log("recreateRealOrdersDueToSubscription", userId)
-
-    const recreateOrder = await dd_orders.findAll({
+    const ladders = await dd_ladders_implementation.findAll({
       where: {
-        order_user_id: userId,
-        order_status: "CANCELLED_BY_SUBSCRIPTION",
-        order_trading_mode: "REAL",
-        isDeletedOrders: false,
+        lad_user_id: userId,
+        lad_trading_mode: "REAL",
+        lad_status: "INACTIVE",
+        lad_current_status: "CURRENT",
+        isDeleteLadImp: false,
+        lad_deleted: false
+      },
+      raw: true,
+    })
+
+    const ladderStatus = "ACTIVE";
+    for (const ladder of ladders) {
+      await updateLadderImplementationStatus(ladderStatus, ladder);
+    }
+  } catch (error) {
+    throw error;
+  }
+}
+
+async function updateLadderImplementationStatus(ladderStatus, ladder) {
+  try {
+    const userId = ladder.lad_user_id;
+    const ladderId = ladder.lad_id;
+    const ladderReinvestExtraCash = ladder.lad_reinvest_extra_cash;
+    const tradingMode = ladder.lad_trading_mode;
+
+    const updateObject = {};
+    if (ladderStatus !== null && ladderStatus !== undefined) {
+      const lad_time = new Date();
+      if (ladderStatus == "ACTIVE") {
+        updateObject.lad_activate_time = lad_time;
+      } else if (ladderStatus == "INACTIVE") {
+        updateObject.lad_inactivate_time = lad_time;
+      }
+      updateObject.lad_status = ladderStatus;
+      const { handleCancelOrderWhenActivateLadder } = require("../ladder/ladderMethods.js");
+      await handleCancelOrderWhenActivateLadder(ladder, ladderStatus);
+    }
+    if (
+      ladderReinvestExtraCash !== null &&
+      ladderReinvestExtraCash !== undefined
+    ) {
+      updateObject.lad_reinvest_extra_cash = ladderReinvestExtraCash;
+    }
+    await dd_ladders_implementation.update(updateObject, {
+      where: { lad_id: ladderId },
+    });
+
+    const { account_cash_needed_for_inactive_ladders } = await dd_user_account_details.findOne({
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false
       },
       raw: true,
     });
-    if (recreateOrder.length === 0) {
-      console.log("No orders found for this user!");
+
+    const updateAccountData = {};
+    if (ladderStatus === "INACTIVE") {
+      updateAccountData.account_cash_needed_for_inactive_ladders =
+        convertToCurrency(account_cash_needed_for_inactive_ladders) +
+        convertToCurrency(ladder.lad_cash_needed);
+
+      await dd_user_configurations.update({ user_subscription_verified: "EXPIRED" }, {
+        where: { reg_id: userId },
+      });
+    } else {
+      updateAccountData.account_cash_needed_for_inactive_ladders =
+        convertToCurrency(account_cash_needed_for_inactive_ladders) -
+        convertToCurrency(ladder.lad_cash_needed);
+
+      await dd_user_configurations.update({ user_subscription_verified: "ACTIVE" }, {
+        where: { reg_id: userId },
+      });
     }
-    const recreateOrderWithoutId = recreateOrder.map(({ order_id, ...rest }) => ({
-      ...rest,
-      order_status: "OPEN"
-    }));
 
-    for (const order of recreateOrderWithoutId) {
-      try {
-        const user = {
-          broker: "AngelOne",
-          userId: userId
-        }
-        const traTradingService = await TradingService.create(user);
-        console.log("order", order, "order.is_gtt_order", order.broker_gtt_id, order?.broker_uid)
-        if (order?.broker_gtt_id) {
-          const gttOrderObject = limitOrderToGtt(order);
-          const orderDetails = await createRealTradingOrder(gttOrderObject);
-          console.log("orderDetails", orderDetails)
-
-          if (
-            orderDetails?.createOrderList &&
-            orderDetails?.createOrderList?.[0]?.order_type === "BUY" &&
-            orderDetails?.createOrderList?.[0]?.order_status === "OPEN"
-          ) {
-            await dd_orders_trades.update(
-              { ot_order_id: orderDetails?.createOrderList?.[0]?.order_id },
-              { where: { ot_order_status: "OPEN", ot_order_type: "BUY", ot_ladder_id: orderDetails?.createOrderList?.[0]?.order_ladder_id, ot_user_id: orderDetails?.createOrderList?.[0]?.order_user_id } }
-            )
-          }
-
-          if (
-            orderDetails?.createOrderList &&
-            orderDetails?.createOrderList?.[0]?.order_type === "SELL" &&
-            orderDetails?.createOrderList?.[0]?.order_status === "OPEN"
-          ) {
-            await dd_orders_trades.update(
-              { ot_order_id: orderDetails?.createOrderList?.[0]?.order_id },
-              { where: { ot_order_status: "OPEN", ot_order_type: "SELL", ot_ladder_id: orderDetails?.createOrderList?.[0]?.order_ladder_id, ot_user_id: orderDetails?.createOrderList?.[0]?.order_user_id } }
-            )
-          }
-        } else {
-          if (order?.broker_uid) {
-            const recreateBrokerUidOrder = await traTradingService.placeOrder(order);
-            console.log("recreateBrokerUidOrder", recreateBrokerUidOrder)
-            if (recreateBrokerUidOrder?.status === true) {
-              const orderDetails = await dd_orders.findOne({
-                where: {
-                  broker_uid: recreateBrokerUidOrder?.data?.uniqueorderid
-                },
-                raw: true,
-              });
-
-              if (orderDetails && orderDetails?.order_type == "BUY" && orderDetails?.order_status == "OPEN") {
-                await dd_orders_trades.update(
-                  { ot_order_id: orderDetails?.order_id },
-                  { where: { ot_order_status: "OPEN", ot_order_type: "BUY", ot_ladder_id: orderDetails?.order_ladder_id, ot_user_id: orderDetails?.order_user_id } }
-                )
-              }
-
-              if (orderDetails && orderDetails?.order_type == "SELL" && orderDetails?.order_status == "OPEN") {
-                await dd_orders_trades.update(
-                  { ot_order_id: orderDetails?.order_id },
-                  { where: { ot_order_status: "OPEN", ot_order_type: "SELL", ot_ladder_id: orderDetails?.order_ladder_id, ot_user_id: orderDetails?.order_user_id } }
-                )
-              }
-
-            }
-          }
-        }
-      } catch (innerErr) {
-        console.error(`Failed to Recreate order ${order.order_id}:`, innerErr);
-      }
-    }
+    await dd_user_account_details.update(updateAccountData, {
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false
+      },
+    });
 
   } catch (error) {
-    throw error;
+    await create_user_activity(
+      `Error occurred while creating subscription for user : ${ladder.lad_user_id}`,
+      ladder.lad_user_id,
+      ladder.lad_id,
+      { error: error.message },
+      "Logging Bugs",
+      4,
+      null
+    );
   }
 }
 
