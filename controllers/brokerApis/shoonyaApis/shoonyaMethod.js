@@ -12,6 +12,7 @@ const { getUserIdsWithOpenOrders, fetchUserNormalOpenOrder } = require("../angel
 const { sendAngelAutoLoginFailedEmail } = require("../angelOneApis/angelOneApiFailureEmail");
 const { create_user_activity } = require("../../activity/activityMethods");
 const { getLatestStockPrice } = require("../../stock/stockMethods");
+const crypto = require('crypto');
 
 const uid = new ShortUniqueId({ length: 13, dictionary: "number" });
 
@@ -915,7 +916,7 @@ const checkShoonyaLoginForUsers = async () => {
                     continue;
                 }
 
-                const { userid, vc, apiKey, imei, totp_secret, appkey, pwd_hash } = creds;
+                const { userid, vc, apiKey, imei, totp_secret, pwd_hash, pwd } = creds;
 
                 if (!userid || !vc || !apiKey || !imei || !totp_secret || !pwd_hash) {
                     console.log("Invalid Shoonya credentials for user:", userId);
@@ -928,9 +929,7 @@ const checkShoonyaLoginForUsers = async () => {
                     const totp = authenticator.generate(totp_secret);
 
                     // Prepare final appkey
-                    const finalAppKey = appkey
-                        ? appkey
-                        : crypto.createHash("sha256").update(`${userid}|${apiKey}`).digest("hex");
+                    const finalAppKey = crypto.createHash("sha256").update(`${userid}|${apiKey}`).digest("hex");
 
                     // Build login payload
                     const jData = {
@@ -953,7 +952,7 @@ const checkShoonyaLoginForUsers = async () => {
                         { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
                     );
 
-                    const data = response.data;
+                    const data = response?.data;
 
                     if (data?.stat == "Ok") {
                         // Update database
@@ -966,7 +965,8 @@ const checkShoonyaLoginForUsers = async () => {
                                     imei,
                                     totp_secret,
                                     appkey: finalAppKey,
-                                    pwd_hash
+                                    pwd_hash,
+                                    pwd
                                 },
                                 broker_other_details: {
                                     susertoken: data.susertoken,
