@@ -8,6 +8,7 @@ const {
 const {
   getUserAccountCashDetails,
   getUserAccountDetails,
+  refreshNav,
 } = require("../../controllers/account/accountController");
 const {
   resetUserAccountData,
@@ -48,6 +49,12 @@ accountRouter.delete(
   "/user/:id/account/reset-retain-ladder",
   checkCurrentTradingMode,
   resetWithRetainLadder
+);
+
+accountRouter.post(
+  "/user/:id/refresh-nav",
+  checkCurrentTradingMode,
+  refreshNav
 );
 accountRouter.post("/user/:id/account/block", (req, res) => {
   blockingAccount(req, res, genericWs);
