@@ -33,6 +33,7 @@ const { dd_user_stock } = require("../../models/stock/userStocksModel");
 const { dd_transactions } = require("../../models/transactions/ddTransactionModel");
 const TradingService = require("../../broker/tradingService");
 const { dd_brokerage_and_taxes } = require("../../models/brokerageAndTaxes/brokerageAndTaxes");
+const { createTransaction } = require("./accountMethods");
 
 const getAccountDetailsApi = async (req, res) => {
   try {
@@ -388,9 +389,107 @@ const getUserAccountDetails = async (req, res) => {
   }
 };
 
+const refreshNav = async (req, res) => {
+  try {
+    const userId = req.params.id;
+    const tradingMode = "REAL";
+    const accountDetails = await dd_user_account_details.findOne({
+      attributes: { exclude: ["createdAt", "updatedAt"] },
+      where: {
+        account_user_id: userId,
+        account_trading_mode: tradingMode,
+        isAccountDetailsDeleted: false,
+      },
+      raw: true,
+    });
+
+    if (!accountDetails) {
+      throw new NotFoundError("User Real Trading account details not found");
+    }
+
+    const user = { userId: userId };
+
+    const traTradingService = await TradingService.create(user);
+    let brokerFund = {}
+    try {
+      brokerFund = await traTradingService.getFundsAndMargin();
+    } catch (error) {
+      throw new InternalServerError(error.message);
+    }
+
+    // u alc   cn  avil  l
+    // 10 100 - 50  100  20
+
+    // u alc   cn  avil  l
+    // 10 100 - 50  70  20
+
+    // u alc   cn  avil  l    10 rs added in broker cash
+    // 10 100 - 50  80  20
+
+    const brokerAvailableCash = convertToCurrency(brokerFund.availablecash);
+    const accUnallocatedCash = convertToCurrency(accountDetails.account_unallocated_cash);
+    const accCashNeeded = convertToCurrency(accountDetails.account_cash_needed_for_active_ladders);
+    const koshAvailableCash = accCashNeeded + accUnallocatedCash;
+    if (koshAvailableCash < brokerAvailableCash) {
+      const cashToAddInKoshAcc = brokerAvailableCash - koshAvailableCash;
+      const updateAccObj = {
+        account_funds_in_play: convertToCurrency(accountDetails.account_funds_in_play) + cashToAddInKoshAcc,
+        account_cash_left: convertToCurrency(accountDetails.account_cash_left) + cashToAddInKoshAcc,
+        account_cash_deposit: convertToCurrency(accountDetails.account_cash_deposit) + cashToAddInKoshAcc,
+        account_unallocated_cash: convertToCurrency(accountDetails.account_unallocated_cash) + cashToAddInKoshAcc,
+        account_cash_for_new_ladders: convertToCurrency(accountDetails.account_cash_for_new_ladders) + cashToAddInKoshAcc,
+      }
+
+      await createTransaction(userId, "DEPOSIT", cashToAddInKoshAcc);
+      await dd_user_account_details.update(updateAccObj,
+        {
+          where: {
+            account_user_id: userId,
+            account_trading_mode: tradingMode,
+            isAccountDetailsDeleted: 0,
+          },
+        }
+      );
+    } else {
+      const cashToWithdrawFromKoshAcc = brokerAvailableCash - koshAvailableCash;
+      if (cashToWithdrawFromKoshAcc == 0) {
+        return successResponse(res, 200, "Account is up-to-date");
+      } else {
+        const updateAccObj = {
+          account_funds_in_play: convertToCurrency(accountDetails.account_funds_in_play) + cashToWithdrawFromKoshAcc,
+          account_cash_left: convertToCurrency(accountDetails.account_cash_left) + cashToWithdrawFromKoshAcc,
+          account_cash_deposit: convertToCurrency(accountDetails.account_cash_deposit) + cashToWithdrawFromKoshAcc,
+          account_unallocated_cash: convertToCurrency(accountDetails.account_unallocated_cash) + cashToWithdrawFromKoshAcc,
+          account_cash_for_new_ladders: convertToCurrency(accountDetails.account_cash_for_new_ladders) + cashToWithdrawFromKoshAcc,
+        }
+        await createTransaction(userId, "WITHDRAW", cashToWithdrawFromKoshAcc);
+        await dd_user_account_details.update(updateAccObj,
+          {
+            where: {
+              account_user_id: userId,
+              account_trading_mode: tradingMode,
+              isAccountDetailsDeleted: 0,
+            },
+          }
+        );
+      }
+    }
+
+    return successResponse(res, 200, "Account NAV updated");
+  } catch (error) {
+    return errorResponse(
+      res,
+      new InternalServerError("Server Error", 500, error.message),
+      req.originalUrl
+    );
+  }
+};
+
+
 module.exports = {
   getAccountDetailsApi,
   addFundToUserAccount,
   getUserAccountDetails,
   getUserAccountCashDetails,
+  refreshNav
 };

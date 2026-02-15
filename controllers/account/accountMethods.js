@@ -7,6 +7,7 @@ const { dd_selected_stocks } = require("../../util/associations");
 const {
   dd_user_account_details,
 } = require("../../models/userAcount/userAccountModel");
+const { dd_kosh_broker_transactions } = require("../../models/transactions/koshBrokerTransactionsModel");
 
 const calculateTotalCashForActiveLadders = async (userId) => {
   const request_time = moment().format("HH:mm:ss");
@@ -192,9 +193,20 @@ const updateCountFieldsInAccountTbl = async (
     throw error; // Return error status
   }
 };
+
+const createTransaction = async (userId, transactionType, amount) => {
+  const transactionObj = {
+    reg_id: userId,
+    amount: amount,
+    transaction_type: transactionType
+  }
+
+  await dd_kosh_broker_transactions.create(transactionObj);
+}
 module.exports = {
   calculateTotalCashForActiveLadders,
   updateCountFieldsInAccountTbl,
   calculateCashNeeded,
   calculateAvgPurchasePrice,
+  createTransaction
 };
