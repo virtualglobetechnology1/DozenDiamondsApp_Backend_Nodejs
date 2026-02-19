@@ -34,16 +34,26 @@ const getLadderCreationTickers = async (userId, tradingMode) => {
       ladderCreationTickerList.map(async (ladderCreation) => {
         let bseTokenSymbolList = [];
         let nseTokenSymbolList = [];
+        let nasdaqTokenSymbolList = [];
+        let nyseTokenSymbolList = [];
 
         if (ladderCreation.ss_exchange === "NSE") {
           nseTokenSymbolList.push(ladderCreation.ss_security_code);
         } else if (ladderCreation.ss_exchange === "BSE") {
           bseTokenSymbolList.push(ladderCreation.ss_security_code);
         }
+        else if (ladderCreation.ss_exchange === "NASDAQ") {
+          nasdaqTokenSymbolList.push(ladderCreation.ss_ticker);
+        }
+        else if (ladderCreation.ss_exchange === "NYSE") {
+          nyseTokenSymbolList.push(ladderCreation.ss_ticker);
+        }
 
         let tickerDetails = await getLtpStockListByTokenSymbols(
           bseTokenSymbolList,
-          nseTokenSymbolList
+          nseTokenSymbolList,
+          nasdaqTokenSymbolList,
+          nyseTokenSymbolList
         );
         console.log("tickerDetails before retry", tickerDetails);
         let count = 0;
