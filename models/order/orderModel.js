@@ -92,7 +92,7 @@ const dd_orders = sequelizeInstance.define(
       allowNull: false,
     },
     order_exchange: {
-      type: DataTypes.ENUM("NSE", "BSE"),
+      type: DataTypes.ENUM("NSE", "BSE", "NASDAQ", "NYSE"),
       allowNull: false,
     },
     order_ticker_id: {
