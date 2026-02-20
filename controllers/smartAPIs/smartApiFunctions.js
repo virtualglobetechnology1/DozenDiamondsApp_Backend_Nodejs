@@ -42,7 +42,9 @@ const ANGEL_ONE_HEADER = (token, apiKey) => {
 module.exports = {
   getLtpStockListByTokenSymbols: async (
     bseTokenSymbolList,
-    nseTokenSymbolList
+    nseTokenSymbolList,
+    nasdaqTokenSymbolList,
+    nyseTokenSymbolList
   ) => {
     try {
       console.log("bseTokenSymbolList", bseTokenSymbolList);
@@ -63,26 +65,164 @@ module.exports = {
         exchangeTokens: {},
       };
 
-      if (nseTokenSymbolList) {
-        body.exchangeTokens.NSE = nseTokenSymbolList;
-      }
-      if (bseTokenSymbolList) {
-        body.exchangeTokens.BSE = bseTokenSymbolList;
-      }
-
+      let response = {}
       console.log("body", body);
       const headers = {
         "X-PrivateKey": process.env.API_KEY,
         Authorization: `Bearer ${jwtToken}`,
         "Content-Type": "application/json",
       };
-      const response = await fetch(url, {
-        method: "POST",
-        body: JSON.stringify(body),
-        headers: headers,
-      });
-      console.log("here is the response: ");
-      let responseData = await response.json();
+
+
+      let responseData = {}
+      if (nseTokenSymbolList) {
+        body.exchangeTokens.NSE = nseTokenSymbolList;
+        response = await fetch(url, {
+          method: "POST",
+          body: JSON.stringify(body),
+          headers: headers,
+        });
+        responseData = await response.json();
+      }
+      if (bseTokenSymbolList) {
+        body.exchangeTokens.BSE = bseTokenSymbolList;
+        response = await fetch(url, {
+          method: "POST",
+          body: JSON.stringify(body),
+          headers: headers,
+        });
+        responseData = await response.json();
+      }
+
+      const USAStockURL = "https://stockprices.dev/api/stocks/";
+      const FALLBACK_URL = "https://www.alphavantage.co/query";
+      const FINNHUB_URL = "https://finnhub.io/api/v1/quote";
+
+      const ALPHA_KEY = process.env.ALPHA_VANTAGE_KEY || "PH8CO93TAYKB84WP";
+      const FINNHUB_KEY = process.env.FINNHUB_API_KEY || "d6bmbbhr01qp4li00uk0d6bmbbhr01qp4li00ukg";
+
+      if (nasdaqTokenSymbolList || nyseTokenSymbolList) {
+        const usaSymbols = [
+          ...(nasdaqTokenSymbolList || []),
+          ...(nyseTokenSymbolList || []),
+        ];
+
+        let fetched = [];
+        let unfetched = [];
+
+        for (const symbol of usaSymbols) {
+          if (!symbol) {
+            unfetched.push({
+              exchange: "USA",
+              symbolToken: symbol,
+              message: "Symbol token cannot be empty",
+              errorCode: "US400",
+            });
+            continue;
+          }
+
+          try {
+            let priceData = null;
+
+            /* ========= PRIMARY (stockprices.dev) ========= */
+            try {
+              const response = await fetch(`${USAStockURL}${symbol}`);
+              if (response.ok) {
+                const data = await response.json();
+                if (data?.Price) {
+                  priceData = {
+                    ltp: parseFloat(data.Price),
+                    tradingSymbol: data.Ticker,
+                  };
+                }
+              }
+            } catch (_) { }
+
+            /* ========= FALLBACK 1 (Alpha Vantage) ========= */
+            if (!priceData) {
+              try {
+                const fallbackRes = await fetch(
+                  `${FALLBACK_URL}?function=GLOBAL_QUOTE&symbol=${symbol}&apikey=${ALPHA_KEY}`
+                );
+
+                const fallbackData = await fallbackRes.json();
+                const quote = fallbackData["Global Quote"];
+
+                if (quote && quote["05. price"]) {
+                  priceData = {
+                    ltp: parseFloat(quote["05. price"]),
+                    tradingSymbol: quote["01. symbol"],
+                  };
+                }
+              } catch (_) { }
+            }
+
+            /* ========= FALLBACK 2 (Finnhub) ========= */
+            if (!priceData) {
+              try {
+                const finnhubRes = await fetch(
+                  `${FINNHUB_URL}?symbol=${symbol}&token=${FINNHUB_KEY}`
+                );
+
+                const finnhubData = await finnhubRes.json();
+
+                // Finnhub returns:
+                // { c: currentPrice, h: high, l: low, o: open, pc: prevClose }
+
+                if (finnhubData && finnhubData.c && finnhubData.c > 0) {
+                  priceData = {
+                    ltp: parseFloat(finnhubData.c),
+                    tradingSymbol: symbol,
+                  };
+                }
+              } catch (_) { }
+            }
+
+            /* ========= RESULT HANDLING ========= */
+            if (priceData) {
+              fetched.push({
+                exchange: "USA",
+                tradingSymbol: priceData.tradingSymbol,
+                symbolToken: symbol,
+                ltp: priceData.ltp,
+              });
+            } else {
+              unfetched.push({
+                exchange: "USA",
+                symbolToken: symbol,
+                message: "Symbol not found",
+                errorCode: "US404",
+              });
+            }
+          } catch (err) {
+            unfetched.push({
+              exchange: "USA",
+              symbolToken: symbol,
+              message: "Failed to fetch price",
+              errorCode: "US500",
+            });
+          }
+        }
+
+        if (fetched.length === 0) {
+          responseData = {
+            success: true,
+            message: "SUCCESS",
+            errorCode: "",
+            data: { fetched: [], unfetched },
+          };
+        } else {
+          responseData = {
+            status: true,
+            message: "SUCCESS",
+            errorcode: "",
+            data: { fetched, unfetched },
+          };
+        }
+      }
+
+
+
 
       if (responseData.success == false) {
         return responseData;

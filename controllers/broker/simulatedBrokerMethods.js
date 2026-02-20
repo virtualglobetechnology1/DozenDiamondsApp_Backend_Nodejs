@@ -114,10 +114,13 @@ const simulatedBroker = async (order) => {
     symbol_name: stockDetails.ticker_name,
     exchange: stockDetails.ticker_exchange
   }
-
+  let brokerage = 0;
+  let otherCharges = 0;
   console.log("brokerageParametersObj", brokerageParametersObj);
-  const brokerageAndTaxes = await getBrokerageAndTaxes(brokerageParametersObj);
-  const { brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes);
+  if (stockDetails.ticker_exchange != "NYSE" && stockDetails.ticker_exchange != "NASDAQ") {
+    const brokerageAndTaxes = await getBrokerageAndTaxes(brokerageParametersObj);
+    ({ brokerage, otherCharges } = brokerageAndTaxesCalculator(brokerageAndTaxes));
+  } 
 
   return {
     executedUnits,
