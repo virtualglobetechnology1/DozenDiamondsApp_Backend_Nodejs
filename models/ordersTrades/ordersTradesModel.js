@@ -93,7 +93,7 @@ const dd_orders_trades = sequelizeInstance.define('dd_orders_trades', {
         allowNull: true,
     },
     ot_exchange: {
-        type: DataTypes.ENUM('BSE', 'NSE'),
+        type: DataTypes.ENUM('BSE', 'NSE','NASDAQ', 'NYSE'),
         allowNull: false,
     },
     ot_order_status: {
@@ -205,7 +205,7 @@ const dd_orders_trades_auxiliary = sequelizeInstance.define('dd_orders_trades_au
         allowNull: true,
     },
     ot_exchange: {
-        type: DataTypes.ENUM('BSE', 'NSE'),
+        type: DataTypes.ENUM('BSE', 'NSE', "NASDAQ", "NYSE"),
         allowNull: false,
     },
     ot_order_status: {
