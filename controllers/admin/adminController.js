@@ -1720,6 +1720,21 @@ const getOrderPriceFromRedisOrderBook = async (req, res) => {
   }
 };
 
+const setRealtimePrice = async (req, res) => {
+  // tickerKey, price
+  try {
+    const { symbol, exchange, price } = req.body;
+    if (!symbol || !exchange || !price) {
+      throw new BadRequestError("symbol, exchange or price field missing");
+    }
+    const tickerKey = `${symbol.toUpperCase()}-${exchange.toUpperCase()}`;
+    await redis.hset('REALTIME_PRICE', tickerKey, price);
+    return successResponse(res, 200, "Price updated successfully", {});
+  } catch (error) {
+    return errorResponse(res, error, req.url);
+  }
+
+};
 
 module.exports = {
   addDDPIReferenceStock,
@@ -1735,5 +1750,6 @@ module.exports = {
   unverifyEmailAndMobileOfAUsers,
   getUserOrdersWhoseOrderKeyIsNotPresentInRedis,
   addOrderIdInRedisOrderApi,
-  getOrderPriceFromRedisOrderBook
+  getOrderPriceFromRedisOrderBook,
+  setRealtimePrice
 };
