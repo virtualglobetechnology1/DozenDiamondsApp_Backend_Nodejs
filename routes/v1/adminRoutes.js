@@ -14,7 +14,8 @@ const {
   unverifyEmailAndMobileOfAUsers,
   getUserOrdersWhoseOrderKeyIsNotPresentInRedis,
   addOrderIdInRedisOrderApi,
-  getOrderPriceFromRedisOrderBook
+  getOrderPriceFromRedisOrderBook,
+  setRealtimePrice
 
 } = require("../../controllers/admin/adminController");
 
@@ -93,6 +94,11 @@ adminRouter.post(
 adminRouter.post(
   "/user/getOrderPriceFromRedisOrderBook",
   getOrderPriceFromRedisOrderBook
+);
+
+adminRouter.post(
+  "/user/setRealtimePrice",
+  setRealtimePrice
 );
 
 module.exports = adminRouter;
